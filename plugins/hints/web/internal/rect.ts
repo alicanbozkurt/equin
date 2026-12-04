@@ -18,6 +18,33 @@ export function inflate(rect: HintRect, by: number): HintRect {
   };
 }
 
+/**
+ * `rect` kept `margin` inside a `width`×`height` frame: each edge past the
+ * frame's inset edge is pulled back to it (a rect wholly outside collapses to
+ * no size on that edge). A ring drawn `margin` outside the result is then
+ * whole inside the frame.
+ */
+export function keepInside(
+  rect: HintRect,
+  frame: { readonly width: number; readonly height: number },
+  margin: number,
+): HintRect {
+  const [x, width] = clampSpan(rect.x, rect.width, frame.width, margin);
+  const [y, height] = clampSpan(rect.y, rect.height, frame.height, margin);
+  return { x, y, width, height };
+}
+
+function clampSpan(
+  start: number,
+  size: number,
+  frame: number,
+  margin: number,
+): [number, number] {
+  const lo = Math.min(Math.max(start, margin), frame - margin);
+  const hi = Math.max(Math.min(start + size, frame - margin), lo);
+  return [lo, hi - lo];
+}
+
 export function rectOf(el: Element): HintRect {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, width: r.width, height: r.height };

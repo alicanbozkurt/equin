@@ -20,6 +20,9 @@
   --hint-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The stage supplies --hint-glide-ms from GLIDE_MS, which also times the glide. */
   --hint-glide: var(--hint-glide-ms, 0s) var(--hint-ease);
+  /* The stage also supplies --hint-ring, the ring line's width, from RING_PX:
+     it keeps every ringed box that far inside the frame, so the line is
+     never cut by the window's edge. */
   position: absolute;
   inset: 0;
   /* The scrim is a 200vmax shadow: the stage is its frame (the viewport, or an exhibit's box). */
@@ -35,7 +38,7 @@
   opacity: 0;
   box-shadow:
     0 0 0 200vmax oklch(0 0 0 / 0.66),
-    0 0 0 2px oklch(from var(--hint-accent) l c h / 0.9),
+    0 0 0 var(--hint-ring, 2px) oklch(from var(--hint-accent) l c h / 0.9),
     0 0 24px 2px oklch(from var(--hint-accent) l c h / 0.35);
   transition:
     opacity 0.3s,
@@ -59,7 +62,7 @@
 /* A step that must not dim the app: only the ring. */
 .hint-spot[data-mode="ring"] {
   box-shadow:
-    0 0 0 2px oklch(from var(--hint-accent) l c h / 0.9),
+    0 0 0 var(--hint-ring, 2px) oklch(from var(--hint-accent) l c h / 0.9),
     0 0 24px 2px oklch(from var(--hint-accent) l c h / 0.35);
 }
 
@@ -89,12 +92,12 @@
 @keyframes hint-halo {
   0% {
     box-shadow:
-      0 0 0 2px var(--hint-accent),
+      0 0 0 var(--hint-ring, 2px) var(--hint-accent),
       0 0 0 0 oklch(from var(--hint-accent) l c h / 0.5);
   }
   100% {
     box-shadow:
-      0 0 0 2px var(--hint-accent),
+      0 0 0 var(--hint-ring, 2px) var(--hint-accent),
       0 0 0 14px oklch(from var(--hint-accent) l c h / 0);
   }
 }

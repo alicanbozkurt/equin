@@ -310,6 +310,9 @@ html[data-pip] .mp-fs {
   flex: 1 1 0;
   min-height: 0;
   align-self: stretch;
+  /* The slider's own room for its knob's halo (`--slider-reach`, its padding)
+     lies in the capsule's padding, so the stops stay where the capsule puts them. */
+  margin-block: calc(-1 * var(--slider-reach));
 }
 
 /* ── Settings ── */

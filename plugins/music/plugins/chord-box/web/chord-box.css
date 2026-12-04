@@ -105,14 +105,20 @@
  * A box is a painted frame; its click target is the full-bleed button behind
  * its content (`.chord-box-hit`), so the frame's hover and focus states read
  * off that button. Its paint follows its state (`ChordBox`): ghost while
- * empty, tile once filled, tint-quiet when given. */
+ * empty, tile once filled, tint-quiet when given.
+ *
+ * Every mark of a state (focus, selected, now) is drawn INSIDE the box's own
+ * border box — an outline at a negative offset, inset rings — and nothing
+ * moves it: a box sits in a dozen hosts (a strip that scrolls, a chart row
+ * that clips, a keyboard row), and a ring or a lift outside it would need
+ * each of them to leave room. */
 .chord-box {
   container-type: inline-size;
   border-radius: 10px;
   transition:
     background-color 0.12s,
     border-color 0.12s,
-    transform 0.12s;
+    box-shadow 0.12s;
 }
 .chord-box-hit {
   border-radius: inherit;
@@ -124,12 +130,13 @@
 .chord-box-hit:focus-visible {
   outline: none;
 }
-.chord-box:has(.chord-box-hit:enabled:hover) {
+.chord-box:not([data-now]):has(.chord-box-hit:enabled:hover) {
   border-color: var(--faint-foreground);
 }
+/* Over the edge: the outline covers the frame's own border. */
 .chord-box:has(.chord-box-hit:focus-visible) {
   outline: 2px solid var(--foreground);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .chord-box .chord-num {
   font-size: clamp(22px, 38cqi, 44px);
@@ -165,13 +172,14 @@
 }
 .chord-box[data-selected] {
   border: 2px solid var(--muted-foreground);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--foreground) 7%, transparent);
+  box-shadow: inset 0 0 0 4px
+    color-mix(in srgb, var(--foreground) 7%, transparent);
 }
-/* The chord sounding now: lifted, ringed in its own colour (the raw `--fn` as
- * a line, not a paint). */
+/* The chord sounding now: its edge and an inner ring in its own colour (the
+ * raw `--fn` as a line, not a paint). */
 .chord-box[data-now] {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 2px var(--fn, var(--chord-outside));
+  border-color: var(--fn, var(--chord-outside));
+  box-shadow: inset 0 0 0 2px var(--fn, var(--chord-outside));
 }
 
 @media (prefers-reduced-motion: reduce) {

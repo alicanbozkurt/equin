@@ -48,7 +48,7 @@ export interface ChordBoxProps extends Passthrough<HTMLDivElement> {
   state: "filled" | "given" | "empty";
   /** Absent: no text (a held tie, an empty answer). */
   label?: ChordBoxLabel;
-  /** The chord sounding now: lifted and ringed in its colour. */
+  /** The chord sounding now: edged and ringed in its colour, inside the box. */
   now?: boolean;
   selected?: boolean;
   hit?: ChordBoxHit;

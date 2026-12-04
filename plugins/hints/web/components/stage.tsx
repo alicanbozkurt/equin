@@ -15,7 +15,7 @@ import {
   type Point,
   type Size,
 } from "../internal/placement";
-import type { HintRect } from "../internal/rect";
+import { keepInside, type HintRect } from "../internal/rect";
 import "./hints.css";
 
 /** A box the stage draws around: a rect in the frame's coordinates and its corner radius. */
@@ -86,6 +86,30 @@ const HALO_SLOTS = 2;
 const GLIDE_MS = 450;
 
 /**
+ * How far the spotlight's and a halo's ring line reaches outside their box —
+ * `--hint-ring`, the line's width in hints.css. The stage clips at its frame
+ * (the window), so it draws every ringed box at least this far inside it
+ * ({@link ringedBox}): a target flush with the window's edge (the tab strip,
+ * the action bar) keeps its whole ring, whoever declared the step or tip.
+ */
+const RING_PX = 2;
+
+/**
+ * Where a ringed piece is drawn: its box kept {@link RING_PX} inside the
+ * frame, so the ring line around it is never cut by the window's edge. Only
+ * the soft light beyond the line (the glow, the halo's fading pulse) may
+ * leave the frame. An unmeasured frame (the first render) draws the box as
+ * given, and so does a target wholly off screen (a step's anchor scrolled
+ * away): kept inside, it would collapse to a lit sliver at the window's edge.
+ */
+function ringedBox(box: StageBox, frame: Size): StageBox {
+  if (frame.width === 0 || frame.height === 0) return box;
+  const rect = keepInside(box.rect, frame, RING_PX);
+  if (rect.width === 0 || rect.height === 0) return box;
+  return { ...box, rect };
+}
+
+/**
  * Draws a {@link StageScene} filling its positioned parent (the viewport, via
  * the host's overlay; a framed box in an exhibit). Click-through except the
  * cards (a caption too is click-through) and, during the welcome, the scrim.
@@ -97,12 +121,17 @@ export function HintStage({ scene }: { scene: StageScene }) {
     <div
       ref={frameRef}
       className="hint-stage"
-      style={{ "--hint-glide-ms": `${GLIDE_MS}ms` } as React.CSSProperties}
+      style={
+        {
+          "--hint-glide-ms": `${GLIDE_MS}ms`,
+          "--hint-ring": `${RING_PX}px`,
+        } as React.CSSProperties
+      }
     >
       <Spot spot={scene.spot} frame={frame} />
       {scene.spot.mode === "cover" && <div className="hint-blocker" />}
       {Array.from({ length: HALO_SLOTS }, (_, i) => (
-        <Halo key={i} box={scene.halos[i] ?? null} />
+        <Halo key={i} box={scene.halos[i] ?? null} frame={frame} />
       ))}
       <Card card={scene.card} frame={frame} />
       <Welcome content={scene.welcome} />
@@ -129,7 +158,7 @@ function Spot({ spot, frame }: { spot: StageSpot; frame: Size }) {
           },
           radius: 0,
         }
-      : last;
+      : ringedBox(last, frame);
   const follow = useFollow(box.id);
   return (
     <Placed
@@ -144,10 +173,11 @@ function Spot({ spot, frame }: { spot: StageSpot; frame: Size }) {
   );
 }
 
-function Halo({ box }: { box: StageBox | null }) {
-  const last = useLatest(box);
-  const follow = useFollow(last?.id ?? null);
-  if (last === null) return null;
+function Halo({ box, frame }: { box: StageBox | null; frame: Size }) {
+  const latest = useLatest(box);
+  const follow = useFollow(latest?.id ?? null);
+  if (latest === null) return null;
+  const last = ringedBox(latest, frame);
   return (
     <Placed
       decorative

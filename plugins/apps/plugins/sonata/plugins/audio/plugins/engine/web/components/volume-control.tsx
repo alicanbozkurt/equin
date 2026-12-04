@@ -47,9 +47,9 @@ export function VolumeControl() {
       />
       <HoverExpandPanel>
         {/* The gap to the speaker lives inside the fold, so the folded control
-            is exactly the speaker's width; the vertical inset keeps the
-            thumb's focus ring inside the fold's clip. */}
-        <Inset x="xs" y="2xs">
+            is exactly the speaker's width. The thumb's focus ring needs no
+            room here: the slider keeps it inside its own box. */}
+        <Inset x="xs">
           <Slider
             value={volume}
             min={0}

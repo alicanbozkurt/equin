@@ -49,7 +49,3 @@
 .chord-box.chord-row-box .chord-num.chord-box-name {
   font-size: 10.5px;
 }
-/* Ringed, not lifted: a lift would shift the row's own content. */
-.chord-box.chord-row-box[data-now] {
-  transform: none;
-}

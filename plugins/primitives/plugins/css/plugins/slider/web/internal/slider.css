@@ -20,9 +20,27 @@
 
   --slider-track: var(--slider-track-h);
   --slider-thumb: var(--slider-knob-size);
-  /* The knob's shadow (shadow group, none by default) under its halo: a 3px
-     ring in the knob-ring colour (transparent by default). */
-  --slider-halo: var(--shadow-slider-knob), 0 0 0 3px var(--slider-knob-ring);
+  /* The knob's halo: a ring this wide round it — the knob-ring colour at
+     rest (transparent by default), the focus ring when focused. */
+  --slider-halo-w: 3px;
+  /* The knob's shadow (shadow group, none by default) under its halo. */
+  --slider-halo: var(--shadow-slider-knob),
+    0 0 0 var(--slider-halo-w) var(--slider-knob-ring);
+  /* How far the knob's mark reaches past its centre's stops: the knob's growth
+     on hover (scale 1.15) plus its halo, which the scale grows too.
+     The slider pays that room INSIDE its own box (the padding below), so the
+     knob and its halo at min, at max and focused stay in the box whatever the
+     host clips with — no host has to leave room for them. */
+  --slider-reach: calc(
+    (var(--slider-thumb) / 2 + var(--slider-halo-w)) * 1.15 -
+      var(--slider-thumb) / 2
+  );
+  padding-inline: var(--slider-reach);
+  /* Across the track the 1rem input already holds part of it. */
+  padding-block: max(
+    0px,
+    calc(var(--slider-reach) - (1rem - var(--slider-thumb)) / 2)
+  );
 }
 
 .slider-input {
@@ -50,12 +68,12 @@
 .slider-input:focus-visible::-webkit-slider-thumb {
   box-shadow:
     var(--shadow-slider-knob),
-    0 0 0 3px var(--ring);
+    0 0 0 var(--slider-halo-w) var(--ring);
 }
 .slider-input:focus-visible::-moz-range-thumb {
   box-shadow:
     var(--shadow-slider-knob),
-    0 0 0 3px var(--ring);
+    0 0 0 var(--slider-halo-w) var(--ring);
 }
 
 /* WebKit / Blink */
@@ -127,8 +145,9 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--slider-thumb) / 2);
-  right: calc(var(--slider-thumb) / 2);
+  /* The wrapper's padding (the knob's reach), then half a thumb. */
+  left: calc(var(--slider-reach) + var(--slider-thumb) / 2);
+  right: calc(var(--slider-reach) + var(--slider-thumb) / 2);
   pointer-events: none;
 }
 
@@ -167,6 +186,8 @@
 .slider[data-orientation="vertical"] {
   flex-direction: column;
   min-height: 0;
+  /* The reach along the track, and across it (the input is a thumb wide). */
+  padding: var(--slider-reach);
 }
 
 /* The input takes the wrapper's whole height and no more: a flex share with
@@ -185,8 +206,12 @@
 .slider-rail {
   position: absolute;
   left: 50%;
-  top: calc(var(--slider-thumb) / 2 - var(--slider-track) / 2);
-  bottom: calc(var(--slider-thumb) / 2 - var(--slider-track) / 2);
+  top: calc(
+    var(--slider-reach) + var(--slider-thumb) / 2 - var(--slider-track) / 2
+  );
+  bottom: calc(
+    var(--slider-reach) + var(--slider-thumb) / 2 - var(--slider-track) / 2
+  );
   width: var(--slider-track);
   transform: translateX(-50%);
   border-radius: 9999px;
@@ -218,8 +243,8 @@
 .slider[data-orientation="vertical"] .slider-marks {
   left: 0;
   right: 0;
-  top: calc(var(--slider-thumb) / 2);
-  bottom: calc(var(--slider-thumb) / 2);
+  top: calc(var(--slider-reach) + var(--slider-thumb) / 2);
+  bottom: calc(var(--slider-reach) + var(--slider-thumb) / 2);
 }
 .slider[data-orientation="vertical"] .slider-detent {
   top: auto;
