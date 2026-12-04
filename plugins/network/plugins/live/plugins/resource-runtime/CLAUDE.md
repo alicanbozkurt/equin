@@ -55,8 +55,13 @@ it once and re-presents its types as its own public surface.
 - **Flush is level-parallel.**
   - `flushNotifies` groups the dependsOn DAG by depth (`entry.depth`); a level
     drains concurrently, with a barrier between levels.
-  - `drainEntry` snapshots + clears pending synchronously and keeps its per-pk
-    loop sequential (monotonic versions).
+  - `drainEntry` snapshots + clears pending synchronously: one pending per pk,
+    so each pk's version and snapshot advance monotonically. Its distinct pks
+    drain concurrently, `DRAIN_TUPLE_CONCURRENCY` (= `READ_KEY_SHARE`, 3) at a
+    time — the push path holds no read-admit slot, so this is the bound on one
+    resource's fan-out. A throwing tuple no longer drops the rest of the drain.
+    Before: a shared upstream change paid N × one recompute (attempt-work, 5
+    tuples, last delivered 2.2 s after a main advance).
   - **Only an entry with downstream is on the barrier.** A leaf (no
     `downstream`) drains as a lane (`entry.lane`): the pass releases the flush
     loop once its barrier entries are done, so the next pass runs while a slow

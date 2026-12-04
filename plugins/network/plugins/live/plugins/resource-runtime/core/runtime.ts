@@ -3275,6 +3275,53 @@ const READ_SPAWN_CONCURRENCY = 6;
 // reads waiting on each other's queued flights.
 const READ_KEY_SHARE = 3;
 
+// How many of ONE entry's tuples a drain recomputes at once (`drainPendings`).
+// A shared upstream change (`recomputeOn`, a ref head) notifies every
+// subscribed tuple of a per-tuple resource in one flush; drained one after
+// another, the Nth tuple's update waited for all N-1 before it (main,
+// 2026-12-04: attempt-work's 5 tuples delivered at 1.1 / 1.3 / 1.6 / 1.8 /
+// 2.2 s after one main advance, ~0.2-0.35 s each under load). Distinct tuples
+// share no per-tuple state (version, snapshot, held value, span), and one pk
+// is never in two pendings of a drain, so each tuple stays sequential while
+// tuples overlap. Bounded at the read gate's key share: the push path holds no
+// read-admit slot (it is level-parallel by design), so this is what keeps one
+// resource's flush from fanning out N loaders at once — the same ceiling a key
+// gets on the read path. Heavy reads inside a loader still wait on their own
+// host-wide gates.
+const DRAIN_TUPLE_CONCURRENCY = READ_KEY_SHARE;
+
+// Run `drain` over `items`, at most `limit` at a time, in their order. Every
+// item runs even when an earlier one throws (a throw used to drop the rest of
+// the drain's tuples, left unapplied); the first error is rethrown once all
+// have settled, the rest attached as its AggregateError's siblings.
+async function drainConcurrently<T>(
+  items: readonly T[],
+  drain: (item: T) => Promise<void>,
+  limit: number = DRAIN_TUPLE_CONCURRENCY,
+): Promise<void> {
+  const errors: unknown[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const item = items[next++]!;
+      try {
+        await drain(item);
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1)
+    throw new AggregateError(
+      errors,
+      `${errors.length} tuple drains failed: ${String(errors[0])}`,
+    );
+}
+
 // The longest a `readCost: "memory"` read may take before its declaration is
 // reported as broken (`checkMemoryRead`): far above a memory read (a lookup,
 // a slice of a held list — well under 10 ms), far below any I/O the gate
@@ -4061,7 +4108,10 @@ export function createResourceRuntime(
   // what makes the durable seed converge. The in-memory union (`opts.readSet`) is
   // left untouched (display). Must be read SYNCHRONOUSLY right
   // after awaiting the loader; every persisted resource is param-less (single pk),
-  // so no concurrent same-key run can clobber the per-run capture in between.
+  // so no concurrent same-key run can clobber the per-run capture in between —
+  // which matters since a drain runs distinct pks concurrently
+  // (`DRAIN_TUPLE_CONCURRENCY`): a multi-tuple persisted entry would need a
+  // per-run capture here.
   function persistReadSet(entry: RegistryEntry): string[] {
     const last = opts.lastReadSet?.(entry.key);
     return last !== undefined && last.length > 0
@@ -9082,8 +9132,9 @@ export function createResourceRuntime(
   // Begins with a synchronous snapshot+clear of pending and a debounce-timer
   // cancel, so concurrent sibling entries in the same level never tear each
   // other's state and every cascade this entry emits has settled before the
-  // next (deeper) level reads it. The per-pk loop stays sequential — the version
-  // and keyed snapshot for a single (key,pk) must advance monotonically.
+  // next (deeper) level reads it. Each pk drains once per drain (one pending per
+  // pk), so its version and keyed snapshot advance monotonically; distinct pks
+  // drain concurrently, `DRAIN_TUPLE_CONCURRENCY` at a time (`drainPendings`).
   async function drainEntry(entry: RegistryEntry): Promise<void> {
     // A debounced entry drains only when its own window elapsed: a flush some
     // other resource scheduled leaves its pending (and owed acks) held, or a
@@ -9316,7 +9367,9 @@ export function createResourceRuntime(
     );
   }
 
-  // The per-pk half of `drainEntry`, over the pendings it took.
+  // The per-pk half of `drainEntry`, over the pendings it took: one pending per
+  // pk (`pendingNotifies` is keyed by it), the pks drained concurrently up to
+  // `DRAIN_TUPLE_CONCURRENCY` — see there for why that is sound and bounded.
   async function drainPendings(
     entry: RegistryEntry,
     pending: readonly PendingNotify[],
@@ -9337,7 +9390,7 @@ export function createResourceRuntime(
     // and research/2026-07-18-global-bounded-working-set-resource-contract.md.
     const persisted = isPersisted(entry);
 
-    for (const pendingEntry of pending) {
+    const drainOne = async (pendingEntry: PendingNotify): Promise<void> => {
       const { params, affected } = pendingEntry;
       const pk = paramsKey(params);
       // What this pending's recompute costs (its `push` origins), for `onPush`.
@@ -9355,7 +9408,7 @@ export function createResourceRuntime(
       ) {
         broadcastAckOnly(entry, pendingEntry);
         appliedPendings.add(pendingEntry);
-        continue;
+        return;
       }
       // A membership entry (bounded window / point / the M5 alias) runs the
       // incremental membership path instead of the non-membership FULL branch.
@@ -9370,7 +9423,7 @@ export function createResourceRuntime(
         } else {
           await drainMembershipScoped(entry, pendingEntry, persisted, meter);
         }
-        continue;
+        return;
       }
       // The non-membership path: a push / invalidate entry, recomputed FULL (`affected`
       // is always null here — A25). A keyed entry is always a membership entry;
@@ -9383,7 +9436,7 @@ export function createResourceRuntime(
             `"${entry.key}" is keyed but has no membership — a deferred resource drained before bindDeferredResources()?`,
           ),
         );
-        continue;
+        return;
       }
       // D8 — a recompute that changed nothing is not a change. A held-value
       // entry (`holdsValue`: every pushed, non-persisted value) with a held
@@ -9460,7 +9513,7 @@ export function createResourceRuntime(
           ));
           valueComputed = true;
         } catch (err) {
-          if (evictOnContractError(entry, params, err)) continue;
+          if (evictOnContractError(entry, params, err)) return;
           reportLoaderError(`loader failed for ${entry.key}`, err);
           // D8: a refused holder sits on an error, not on the held value.
           entry.held.delete(pk);
@@ -9474,7 +9527,7 @@ export function createResourceRuntime(
           // invalidate downstream state based on a torn read. Never persist on
           // the failure path. No ack either — a failed recompute never proved
           // anything was re-read.
-          continue;
+          return;
         }
 
         // L2: persist the value on loader SUCCESS only, floored by the
@@ -9522,7 +9575,7 @@ export function createResourceRuntime(
         // A version minted with no frame — nobody is known to hold anything at
         // it (as below). A deferred mint minted nothing: the held value stands.
         if (!deferMint) entry.held.delete(pk);
-        continue;
+        return;
       }
       if (unchanged) {
         broadcastAckOnly(entry, pendingEntry);
@@ -9613,7 +9666,9 @@ export function createResourceRuntime(
         pendingEntry.changedAt,
         pendingEntry.heardAt,
       );
-    }
+    };
+
+    await drainConcurrently(pending, drainOne);
   }
 
   // --- WS handler ---
