@@ -4,11 +4,14 @@ Read layout where the browser already computed it.
 
 ## API
 
-- `afterLayout(read)` → cancel — run `read` once the current frame is styled
-  and laid out, before it paints. `read` may set React state and may return a
-  **write** (a DOM mutation built from what it read). Every read queued in the
-  frame runs in one batch: reads first, then the returned writes, all inside
-  one `flushSync`, so their React updates commit before paint.
+- `afterLayout(read, about?)` → cancel — run `read` once the current frame is
+  styled and laid out, before it paints. `read` may set React state and may
+  return a **write** (a DOM mutation built from what it read). Every read
+  queued in the frame runs in one batch: reads first, then the returned writes,
+  all inside one `flushSync`, so their React updates commit before paint.
+  `about` is a getter for the element(s) the read measures, asked only if the
+  phase loops: the loop error names them (see *How*). Pass it whenever the
+  read has an element.
 - `runAsAfterLayout(fn, delivered)` — run a `ResizeObserver` callback as part
   of the phase: reads queued by what it commits run at its end, same frame.
   `delivered` is the callback's entry targets: their shallowest depth bounds
@@ -49,7 +52,11 @@ step). Readers mounted by the phase's own commit, or by a commit inside
 another observer's callback (element-size wraps its callbacks in
 `runAsAfterLayout`), are drained in the same frame instead of arming a new
 observation mid-delivery, which the browser would defer with a "loop
-completed" error. A read that keeps re-queueing itself throws after 50 passes.
+completed" error. A read that keeps re-queueing itself throws after 50 passes,
+naming the reads still queued: each by its `about` elements (`data-source`,
+the file:line that rendered it, else tag and class), else by the frame that
+queued it — a stack taken only in a phase's last 3 passes, so a phase that
+settles pays nothing for it (report-1796387248-81y2tz named only the drain).
 A read that throws does not cost the rest of the batch its turn: every read
 runs, then the failures are rethrown (one error, or an `AggregateError`).
 
@@ -140,7 +147,9 @@ and `dom/layout-host` (`useHostFlowAxis`).
 - Exemptions:
   - Exempts itself from: `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
 - Web:
-  - Exports (types): `AfterLayoutRead`
+  - Exports (types):
+    - `AfterLayoutRead`
+    - `AfterLayoutSubject`
   - Exports (values):
     - `afterLayout`
     - `commitInPhase`

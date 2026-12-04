@@ -11,7 +11,24 @@ export type AfterLayoutRead = () => void | (() => void);
 interface Entry {
   read: AfterLayoutRead;
   live: boolean;
+  /** What the read is about — the elements it measures — named by the loop
+   * error (see {@link AfterLayoutSubject}). */
+  about: AfterLayoutSubject | undefined;
+  /** Where the read was queued — the caller's frame, taken only in a phase's
+   * last {@link TRACED_PASSES} passes (see {@link drain}), so the loop error
+   * can say where a read with no subject came from. */
+  origin: string | null;
 }
+
+/**
+ * The elements a read measures, asked only when a phase loops: the loop error
+ * names each by its `data-source` (the file:line that rendered it) or tag and
+ * class — the observer a minified stack frame cannot name. A getter, because
+ * what a read measures is often resolved inside it (a target getter, a ref
+ * filled by the commit that queued it).
+ */
+export type AfterLayoutSubject = () =>
+  Element | readonly Element[] | null | undefined;
 
 /**
  * Passes one phase may take before it is a loop: each pass's commit may mount
@@ -20,6 +37,18 @@ interface Entry {
  * frame forever.
  */
 const MAX_PASSES = 50;
+
+/**
+ * The passes before {@link MAX_PASSES} whose queued reads record where they
+ * were queued: enough for a loop of a few reads to show every one of them, and
+ * nothing at all for a phase that settles (a stack costs microseconds, taken
+ * for every read of a frame it would add up).
+ */
+const TRACED_PASSES = 3;
+
+/** True while {@link drain} runs its traced passes: {@link afterLayout} then
+ * records each read's origin. */
+let tracing = false;
 
 /**
  * Settle passes one phase may take before it is a loop (see {@link settle}).
@@ -159,12 +188,20 @@ const atOnce =
  * Readers mounted by the phase's own commit run in the same phase. Returns a
  * cancel (for an effect's cleanup).
  */
-export function afterLayout(read: AfterLayoutRead): () => void {
+export function afterLayout(
+  read: AfterLayoutRead,
+  about?: AfterLayoutSubject,
+): () => void {
   if (atOnce) {
     read()?.();
     return noop;
   }
-  const entry: Entry = { read, live: true };
+  const entry: Entry = {
+    read,
+    live: true,
+    about,
+    origin: tracing ? queuedAt(new Error().stack) : null,
+  };
   pending.push(entry);
   if (!inPhase) schedulePhase();
   return () => {
@@ -547,41 +584,104 @@ function drain(): void {
     unobserveNative(trigger, document.documentElement);
     armed = false;
   }
-  for (let pass = 0; pending.length > 0; pass++) {
-    if (pass >= MAX_PASSES) {
-      pending = [];
-      throw new Error(
-        `afterLayout: still queueing reads after ${MAX_PASSES} passes in one frame — a read re-queues itself through the commit it causes`,
-      );
+  try {
+    for (let pass = 0; pending.length > 0; pass++) {
+      if (pass >= MAX_PASSES) {
+        const looping = pending;
+        pending = [];
+        throw new Error(
+          `afterLayout: still queueing reads after ${MAX_PASSES} passes in one frame — a read re-queues itself through the commit it causes; queued at: ${describeOrigins(looping)}`,
+        );
+      }
+      tracing = pass >= MAX_PASSES - TRACED_PASSES;
+      drainPass();
     }
-    const batch = pending;
-    pending = [];
-    // One reader's throw must not cost every other reader of the frame its
-    // measure: each runs on its own, and the failures are rethrown after the
-    // batch has committed — loudly, as an uncaught error naming them all.
-    const errors: unknown[] = [];
-    const attempt = (fn: () => void): void => {
-      try {
-        fn();
-      } catch (err) {
-        errors.push(err);
-      }
-    };
-    commitInPhase(() => {
-      const writes: (() => void)[] = [];
-      for (const entry of batch) {
-        if (!entry.live) continue;
-        attempt(() => {
-          const write = entry.read();
-          if (write) writes.push(write);
-        });
-      }
-      for (const write of writes) attempt(write);
-    });
-    if (errors.length === 1) throw errors[0];
-    if (errors.length > 1)
-      throw new AggregateError(errors, "afterLayout: several reads threw");
+  } finally {
+    tracing = false;
   }
+}
+
+/** Run one batch of the queued reads (see {@link drain}). */
+function drainPass(): void {
+  const batch = pending;
+  pending = [];
+  // One reader's throw must not cost every other reader of the frame its
+  // measure: each runs on its own, and the failures are rethrown after the
+  // batch has committed — loudly, as an uncaught error naming them all.
+  const errors: unknown[] = [];
+  const attempt = (fn: () => void): void => {
+    try {
+      fn();
+    } catch (err) {
+      errors.push(err);
+    }
+  };
+  commitInPhase(() => {
+    const writes: (() => void)[] = [];
+    for (const entry of batch) {
+      if (!entry.live) continue;
+      attempt(() => {
+        const write = entry.read();
+        if (write) writes.push(write);
+      });
+    }
+    for (const write of writes) attempt(write);
+  });
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1)
+    throw new AggregateError(errors, "afterLayout: several reads threw");
+}
+
+/**
+ * The caller's frame of a stack taken in {@link afterLayout}: the first line
+ * past this module's own frames — the hook or effect that queued the read.
+ */
+function queuedAt(stack: string | undefined): string {
+  const frames = (stack ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("at ") || l.includes("@"));
+  // Frame 0 is afterLayout itself; the queuer is the next.
+  const caller = frames[1] ?? frames[0] ?? "unknown";
+  // A page's own origin says nothing (the chunk path after it is the build's
+  // artifact, which does); a file path keeps only its file name.
+  return caller
+    .replace(/^at /, "")
+    .replace(/https?:\/\/[^/]+\//, "")
+    .replace(/(\(|^)\/(?:[^/()\s]+\/)+/, "$1");
+}
+
+/** The elements a read is about, labelled; null when it names none. */
+function subjectOf(entry: Entry): string | null {
+  if (entry.about === undefined) return null;
+  let subject: ReturnType<AfterLayoutSubject>;
+  try {
+    subject = entry.about();
+  } catch (err) {
+    // Asked while the loop error is being built: a getter's own failure is
+    // named in it, never thrown in its place (which would hide the loop).
+    return `(its subject threw: ${err instanceof Error ? err.message : String(err)})`;
+  }
+  if (subject === null || subject === undefined) return null;
+  const els = Array.isArray(subject) ? subject : [subject as Element];
+  if (els.length === 0) return null;
+  return els.slice(0, 2).map(elementLabel).join("+");
+}
+
+/** The distinct places the still-pending reads were queued from, most
+ * frequent first — short: a report keeps one line of 300 characters. */
+function describeOrigins(entries: readonly Entry[]): string {
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    if (!e.live) continue;
+    const o = subjectOf(e) ?? e.origin ?? "unknown";
+    counts.set(o, (counts.get(o) ?? 0) + 1);
+  }
+  if (counts.size === 0) return "only reads cancelled before they ran";
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+  const named = ranked.slice(0, 2).map(([o, n]) => (n > 1 ? `${o} ×${n}` : o));
+  const more = ranked.length - named.length;
+  return named.join("; ") + (more > 0 ? ` (+${more} more)` : "");
 }
 
 /**

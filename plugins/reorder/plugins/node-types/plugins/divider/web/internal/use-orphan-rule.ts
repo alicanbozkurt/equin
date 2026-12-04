@@ -55,7 +55,7 @@ export function useOrphanRule(
       if (parent) setOrphan(isOrphan(unit));
     };
     const observer = new MutationObserver(judge);
-    const cancel = afterLayout(judge);
+    const cancel = afterLayout(judge, () => el);
     return () => {
       cancel();
       observer.disconnect();

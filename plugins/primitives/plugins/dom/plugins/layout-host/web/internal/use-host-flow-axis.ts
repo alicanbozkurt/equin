@@ -28,13 +28,16 @@ export function useHostFlowAxis(
 
   useLayoutEffect(
     () =>
-      afterLayout(() => {
-        const node = sentinel.current;
-        const found = node ? layoutHost(node) : null;
-        if (!found) return;
-        setAxis(flowAxis(found));
-        if (followResize) setHost(found);
-      }),
+      afterLayout(
+        () => {
+          const node = sentinel.current;
+          const found = node ? layoutHost(node) : null;
+          if (!found) return;
+          setAxis(flowAxis(found));
+          if (followResize) setHost(found);
+        },
+        () => sentinel.current?.parentElement,
+      ),
     [sentinel, followResize],
   );
 

@@ -73,7 +73,7 @@ export function useScrollFade<T extends HTMLElement>(): ScrollFade<T> {
 
   useResizeObserver(() => node, measure, { deps: [node] });
   // Intentionally no dependency list — see signal 3 above.
-  useLayoutEffect(() => afterLayout(measure));
+  useLayoutEffect(() => afterLayout(measure, () => node));
 
   return {
     measureRef: setNode,

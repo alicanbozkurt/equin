@@ -140,10 +140,13 @@ export function useResizeObserver(
     const structure = new MutationObserver(() => {
       if (retargetPending) return;
       retargetPending = true;
-      cancelRetarget = afterLayout(() => {
-        retargetPending = false;
-        return retarget() ? handler() : undefined;
-      });
+      cancelRetarget = afterLayout(
+        () => {
+          retargetPending = false;
+          return retarget() ? handler() : undefined;
+        },
+        () => [...observed.keys()],
+      );
     });
     const watchedParents = new Set<Node>();
     /** Re-resolve the target set; true when it changed. */
@@ -185,10 +188,13 @@ export function useResizeObserver(
 
     // Resolve, subscribe and take the initial measure after layout — never on
     // the commit path, where each read forces a full style recalc.
-    const cancelInitial = afterLayout(() => {
-      retarget();
-      return observed.size === 0 ? undefined : handler();
-    });
+    const cancelInitial = afterLayout(
+      () => {
+        retarget();
+        return observed.size === 0 ? undefined : handler();
+      },
+      () => resolveTargets(latestTarget.current),
+    );
 
     return () => {
       cancelInitial();
@@ -295,10 +301,13 @@ export function useElementSize<R, T extends HTMLElement = HTMLElement>(
     // which is when this hook's RAF-debounced measures commit anyway.
     let release = (): void => {};
     const cancelResolve = resolves
-      ? afterLayout(() => {
-          const el = resolveTarget(node);
-          if (el) release = observeInPhase(observer, el);
-        })
+      ? afterLayout(
+          () => {
+            const el = resolveTarget(node);
+            if (el) release = observeInPhase(observer, el);
+          },
+          () => node,
+        )
       : ((release = observeInPhase(observer, node)), () => {});
     return () => {
       cancelResolve();
@@ -387,9 +396,12 @@ export function useResizeObserverSet(
       const release = observeInPhase(observer, el, () => resized([el]));
       // First measure after layout (no forced recalc in the ref callback),
       // before paint (no first-paint flash).
-      const cancelFirst = afterLayout(() => {
-        if (el.isConnected) handler([el]);
-      });
+      const cancelFirst = afterLayout(
+        () => {
+          if (el.isConnected) handler([el]);
+        },
+        () => el,
+      );
       return () => {
         cancelFirst();
         release();

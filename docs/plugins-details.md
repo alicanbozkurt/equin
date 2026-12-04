@@ -59952,7 +59952,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
           - Web:
-            - Exports (types): `AfterLayoutRead`
+            - Exports (types):
+              - `AfterLayoutRead`
+              - `AfterLayoutSubject`
             - Exports (values):
               - `afterLayout`
               - `commitInPhase`

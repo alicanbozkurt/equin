@@ -6,6 +6,7 @@ export {
   observeInPhase,
   runAsAfterLayout,
   type AfterLayoutRead,
+  type AfterLayoutSubject,
 } from "./internal/after-layout";
 
 export default {
