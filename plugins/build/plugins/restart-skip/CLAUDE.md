@@ -16,7 +16,7 @@
 - Central:
   - Uses:
     - `packages/source-digest.closureChangedSince`
-    - `packages/source-digest.closureDigestNow`
+    - `packages/source-digest.closureMatches`
   - Routes: `POST /api/restart-skip/central/adopt`
 - Core:
   - Uses: `infra/endpoints.defineEndpoint`

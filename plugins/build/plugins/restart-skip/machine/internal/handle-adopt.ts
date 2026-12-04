@@ -6,7 +6,7 @@ import {
 } from "@plugins/infra/plugins/spawn/plugins/daemon/server";
 import {
   closureChangedSince,
-  closureDigestNow,
+  closureMatches,
 } from "@plugins/packages/plugins/source-digest/server";
 import { adoptDeploy } from "../../core";
 import { RestartSkip } from "@plugins/build/plugins/restart-skip/plugins/hooks/server";
@@ -28,7 +28,7 @@ export const handleAdopt = implementMachine(adoptDeploy, async ({ body }) => {
       bootInputs: RestartSkip.BootInput.getContributions(),
       children: liveSupervisedIncarnations(),
       closureSince: closureChangedSince,
-      digestNow: closureDigestNow,
+      closureMatches,
     }),
     body,
   );

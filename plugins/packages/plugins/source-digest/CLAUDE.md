@@ -71,6 +71,16 @@ const digest = await sourceDigest([myCode]);
   batched and yielded 5,371 times, letting unrelated backend work land inside
   it (build pipeline step 13: 0.33 → 0.12 s). The stats are the floor; only a
   change signal removes them.
+- **`closureChangedSince` also says what the closure holds** (`ClosureContent`:
+  each file's sha256, the package directories (compared by `name@version`), builtins, import-map
+  names), read by the same walk — and **`closureMatches(entries, expected,
+  counterpart)`** walks another tree's closure against it, file by file through
+  `counterpart` (the path in `expected`'s tree a file stands for), stopping at
+  the first file that differs. Restart-skip's question across main's slots
+  ("does that checkout hold exactly the code this process runs?") is then one
+  walk of its own closure plus part of one walk of the other: it used to digest
+  both trees whole and walk its own a third time (2.1–6.2 s → 0.5–2.4 s on a
+  loaded host when the code differs, which is most deploys).
 - **The facts outlive the process (`shared/facts-store.ts`).** Every file's
   facts (sha256 + imports) are recorded under its stamp in one SQLite
   database shared by every process on the host (`sourceFactsDir`, WAL), keyed
@@ -109,7 +119,7 @@ backfill runs once per change of its derivation code: `page/links`,
 
 ## Plugin reference
 
-- Description: Digest of the code a source set loads: sourceDigest(sets) — sha256 over the static runtime import closure of the modules each set includes (repo files by relative path and bytes, packages by name@version, builtins by name; type-only imports erased), computed once per process, every defined set started at a serving backend's boot. What persisted or inherited state stamps itself with, so a cache built by other code is refused without a version anyone bumps. Central's reach to the source-digest closure walk: closureChangedSince(entries, sinceMs) — whether nothing a closure loads (repo files, package resolution entries) changed since an instant, by inode change time — and sourceDigest(sets), the digest of the code a set loads. The same walk the server barrel serves (shared/), so central reads its code exactly as a backend does: restart-skip's judgement, and central's own code build (build/central-build-id).
+- Description: Digest of the code a source set loads: sourceDigest(sets) — sha256 over the static runtime import closure of the modules each set includes (repo files by relative path and bytes, packages by name@version, builtins by name; type-only imports erased), computed once per process, every defined set started at a serving backend's boot. What persisted or inherited state stamps itself with, so a cache built by other code is refused without a version anyone bumps. Central's reach to the source-digest closure walk: closureChangedSince(entries, sinceMs) — whether nothing a closure loads (repo files, package resolution entries) changed since an instant, by inode change time — closureMatches(entries, expected, counterpart), whether another checkout's closure holds exactly that code (stopping at the first file that differs), and sourceDigest(sets), the digest of the code a set loads. The same walk the server barrel serves (shared/), so central reads its code exactly as a backend does: restart-skip's judgement, and central's own code build (build/central-build-id).
 - Cross-plugin:
   - Imported by:
     - `apps/pages/content-search`
@@ -134,17 +144,19 @@ backfill runs once per change of its derivation code: `page/links`,
 - Server:
   - Exports (values):
     - `closureChangedSince`
-    - `closureDigestNow`
     - `closureFiles`
+    - `closureMatches`
     - `closureRefusal`
     - `sourceDigest`
 - Central:
   - Exports (values):
     - `closureChangedSince`
-    - `closureDigestNow`
+    - `closureMatches`
     - `sourceDigest`
 - Core:
   - Exports (types):
+    - `ClosureContent`
+    - `ClosureMatch`
     - `ClosureSince`
     - `SourceSet`
   - Exports (values):

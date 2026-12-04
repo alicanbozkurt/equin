@@ -5,7 +5,11 @@ import {
   realpath,
   stat,
 } from "@plugins/packages/plugins/timed-fs/core";
-import type { ClosureSince } from "@plugins/packages/plugins/source-digest/core";
+import type {
+  ClosureContent,
+  ClosureMatch,
+  ClosureSince,
+} from "@plugins/packages/plugins/source-digest/core";
 import type { BootInput } from "@plugins/build/plugins/restart-skip/plugins/hooks/core";
 import type { AdoptRequest, AdoptVerdict, ChildIncarnation } from "../core";
 
@@ -43,11 +47,15 @@ export interface ProcessView {
     sinceMs: number,
   ) => Promise<ClosureSince>;
   /**
-   * source-digest's `closureDigestNow`: the digest of a closure's code as the
-   * disk holds it now (repo files by relative path and bytes) — what tells
-   * two checkouts' code apart, handed in like `closureSince`.
+   * source-digest's `closureMatches`: whether a closure on disk now (another
+   * checkout's) holds exactly the code a `closureSince` walk read here,
+   * stopping at the first file that differs — handed in like `closureSince`.
    */
-  digestNow: (entries: readonly string[]) => Promise<string>;
+  closureMatches: (
+    entries: readonly string[],
+    expected: ClosureContent,
+    counterpart: (path: string) => string | null,
+  ) => Promise<ClosureMatch>;
 }
 
 const NODE_MODULES = `${sep}node_modules${sep}`;
@@ -92,6 +100,12 @@ const NODE_MODULES = `${sep}node_modules${sep}`;
  * the deploy then keeps the spec naming this checkout. Bytes, not change
  * times, because a fresh checkout's files are all new — and sound here
  * because 1–5 hold this process's own files to what it loaded.
+ *
+ * Each closure is walked once here: the walk of 4 (and of each child in 5)
+ * reads every file's bytes' hash along with its change time, and the other
+ * checkout's walk compares against it file by file, stopping at the first
+ * that differs — a deploy that changed the code (most of them) is answered
+ * after part of one walk, not after digesting both trees whole.
  */
 export async function judgeAdoption(
   p: ProcessView,
@@ -112,9 +126,13 @@ export async function judgeAdoption(
       `the deploy spawns another Bun (${req.bin}, running ${p.bin})`,
     );
   }
+  // Another checkout: where it is, from the entry's path in it (cheap — the
+  // walks that compare its code come once this process is judged).
+  let elsewhere: Elsewhere | null = null;
   if ((await realpathOr(p.entry)) !== (await realpathOr(req.entry))) {
-    const elsewhere = await sameCodeElsewhere(p, req.entry);
-    if (elsewhere !== null) return elsewhere;
+    const located = await locateElsewhere(p, req.entry);
+    if (located.kind === "verdict") return located.verdict;
+    elsewhere = located.elsewhere;
   }
 
   const inputs = [
@@ -134,7 +152,8 @@ export async function judgeAdoption(
 
   // From the entry's real path: resolution answers real paths, as the loader's
   // keys are.
-  const closure = await p.closureSince([await realpath(p.entry)], since);
+  const entry = await realpath(p.entry);
+  const closure = await p.closureSince([entry], since);
   switch (closure.kind) {
     case "unmeasurable":
       return cannotJudge(`the closure cannot be measured: ${closure.reason}`);
@@ -153,68 +172,115 @@ export async function judgeAdoption(
   if (stray !== undefined) {
     return restart(`a loaded module the closure no longer reaches: ${stray}`);
   }
+  const children: JudgedChild[] = [];
   for (const child of p.children) {
-    const why = await childChanged(child, p.closureSince);
-    if (why === null) continue;
-    const reason = `the child ${child.label}: ${why.reason}`;
-    return why.blind ? cannotJudge(reason) : restart(reason);
+    const judged = await childChanged(child, p.closureSince);
+    if (judged.kind === "unchanged") {
+      children.push(judged);
+      continue;
+    }
+    const reason = `the child ${child.label}: ${judged.reason}`;
+    return judged.blind ? cannotJudge(reason) : restart(reason);
+  }
+  if (elsewhere !== null) {
+    const verdict = await sameCodeElsewhere(p, elsewhere, {
+      entry,
+      closure,
+      children,
+    });
+    if (verdict !== null) return verdict;
   }
   return { kind: "adopted", root: p.root };
 }
 
+/** The other checkout a deploy spawns from, and how a path here maps there. */
+interface Elsewhere {
+  /** This process's checkout (real path). */
+  root: string;
+  /** The other checkout (real path). */
+  otherRoot: string;
+}
+
 /**
- * `null` when the checkout holding `reqEntry` holds exactly the code this
- * process runs from its own (see {@link judgeAdoption}); else the verdict
- * saying why not.
+ * Where the other checkout is: the one holding `reqEntry` at the path this
+ * process's entry has in its own; else the verdict saying why not.
  */
-async function sameCodeElsewhere(
+async function locateElsewhere(
   p: ProcessView,
   reqEntry: string,
-): Promise<AdoptVerdict | null> {
-  const restart = (reason: string): AdoptVerdict => ({
-    kind: "restart",
-    reason,
-  });
+): Promise<
+  | { kind: "elsewhere"; elsewhere: Elsewhere }
+  | { kind: "verdict"; verdict: AdoptVerdict }
+> {
   const root = await realpath(p.root);
   const entry = await realpath(p.entry);
   const otherEntry = await realpathOr(reqEntry);
   const rel = relative(root, entry);
   if (rel.startsWith("..") || !otherEntry.endsWith(`${sep}${rel}`)) {
-    return restart(
-      `the deploy spawns another entry (${reqEntry}, running ${p.entry})`,
-    );
+    return {
+      kind: "verdict",
+      verdict: {
+        kind: "restart",
+        reason: `the deploy spawns another entry (${reqEntry}, running ${p.entry})`,
+      },
+    };
   }
-  const otherRoot = otherEntry.slice(0, -(rel.length + 1));
-  const there = (path: string): string | null => {
-    const r = relative(root, path);
-    return r.startsWith("..") || isAbsolute(r) ? null : join(otherRoot, r);
+  return {
+    kind: "elsewhere",
+    elsewhere: { root, otherRoot: otherEntry.slice(0, -(rel.length + 1)) },
   };
+}
 
-  const digests = async (
+/** A path under `from`, at the same place under `to`; `null` outside `from`. */
+function rebase(from: string, to: string, path: string): string | null {
+  const r = relative(from, path);
+  return r.startsWith("..") || isAbsolute(r) ? null : join(to, r);
+}
+
+/**
+ * `null` when the other checkout holds exactly the code this process runs
+ * from its own (see {@link judgeAdoption}); else the verdict saying why not.
+ * `here` is what the walks of this process's own closures read.
+ */
+async function sameCodeElsewhere(
+  p: ProcessView,
+  { root, otherRoot }: Elsewhere,
+  here: {
+    entry: string;
+    closure: ClosureContent;
+    children: readonly JudgedChild[];
+  },
+): Promise<AdoptVerdict | null> {
+  const restart = (reason: string): AdoptVerdict => ({
+    kind: "restart",
+    reason,
+  });
+  // A file of the other checkout stands for the one at its place here.
+  const back = (path: string) => rebase(otherRoot, root, path);
+
+  const matches = async (
     entries: readonly string[],
+    closure: ClosureContent,
     what: string,
   ): Promise<AdoptVerdict | null> => {
-    const mapped = entries.map(there);
-    if (mapped.some((m) => m === null))
+    const there = entries.map((e) => rebase(root, otherRoot, e));
+    if (there.some((t) => t === null))
       return restart(`${what} loads code outside ${root}`);
-    let here: string;
-    let away: string;
-    try {
-      here = await p.digestNow(entries);
-      away = await p.digestNow(mapped as string[]);
-    } catch (err) {
-      return {
-        kind: "cannot-judge",
-        reason: `${what}: the closure cannot be measured: ${err instanceof Error ? err.message : String(err)}`,
-      };
+    const match = await p.closureMatches(there as string[], closure, back);
+    switch (match.kind) {
+      case "same":
+        return null;
+      case "differs":
+        return restart(
+          `${what}: ${otherRoot} holds other code than ${root} — ${match.what}`,
+        );
+      case "unmeasurable":
+        return {
+          kind: "cannot-judge",
+          reason: `${what}: the closure cannot be measured: ${match.reason}`,
+        };
     }
-    return here === away
-      ? null
-      : restart(`${what}: ${otherRoot} holds other code than ${root}`);
   };
-
-  const entryVerdict = await digests([entry], "the entry's closure");
-  if (entryVerdict !== null) return entryVerdict;
 
   const inputs = [
     { what: "the runtime's resolution inputs", paths: p.runtimeInputs },
@@ -222,7 +288,7 @@ async function sameCodeElsewhere(
   ];
   for (const input of inputs) {
     for (const path of await expand(input.paths)) {
-      const away = there(path);
+      const away = rebase(root, otherRoot, path);
       // Outside the checkout (a data dir): the same file either way.
       if (away === null) continue;
       const differs = await bytesDiffer(path, away);
@@ -231,14 +297,17 @@ async function sameCodeElsewhere(
     }
   }
 
-  for (const child of p.children) {
-    const entries = child.code?.entries;
-    if (entries === null || entries === undefined)
-      return restart(
-        `the child ${child.label}: it runs code this process cannot point at`,
-      );
-    const childVerdict = await digests(
-      await Promise.all(entries.map((e) => realpath(e))),
+  const entryVerdict = await matches(
+    [here.entry],
+    here.closure,
+    "the entry's closure",
+  );
+  if (entryVerdict !== null) return entryVerdict;
+
+  for (const child of here.children) {
+    const childVerdict = await matches(
+      child.entries,
+      child.closure,
       `the child ${child.label}`,
     );
     if (childVerdict !== null) return childVerdict;
@@ -265,16 +334,29 @@ async function bytesDiffer(a: string, b: string): Promise<string | null> {
   return x === y ? null : a;
 }
 
+/** A live child whose code is untouched since it spawned: its closure as read. */
+interface JudgedChild {
+  kind: "unchanged";
+  label: string;
+  /** Its module entries (real paths). */
+  entries: readonly string[];
+  closure: ClosureContent;
+}
+
 /**
  * Why `child` may not be running what a respawn now would (`blind`: its
- * closure could not be measured), or `null`.
+ * closure could not be measured), or its closure when it is.
  */
 async function childChanged(
   child: ChildIncarnation,
   closureSince: ProcessView["closureSince"],
-): Promise<{ reason: string; blind: boolean } | null> {
+): Promise<JudgedChild | { kind: "changed"; reason: string; blind: boolean }> {
   const { code, spawnedAtMs } = child;
-  const changed = (reason: string) => ({ reason, blind: false });
+  const changed = (reason: string) => ({
+    kind: "changed" as const,
+    reason,
+    blind: false,
+  });
   if (code === null || code.entries === null) {
     return changed("it runs code this process cannot point at");
   }
@@ -292,13 +374,14 @@ async function childChanged(
   switch (closure.kind) {
     case "unmeasurable":
       return {
+        kind: "changed",
         reason: `its closure cannot be measured: ${closure.reason}`,
         blind: true,
       };
     case "changed":
       return changed(describe(closure.path, closure.changedAtMs));
     case "unchanged":
-      return null;
+      return { kind: "unchanged", label: child.label, entries, closure };
   }
 }
 

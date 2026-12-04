@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   closureChangedSince,
-  closureDigestNow,
+  closureMatches,
 } from "@plugins/packages/plugins/source-digest/server";
 import type { AdoptRequest } from "../../core";
 import { judgeAdoption, type ProcessView } from "../../shared/judge";
@@ -62,7 +62,7 @@ async function startProcess(loaded: string[]): Promise<ProcessView> {
     bootInputs: [{ what: "the migration SQL", paths: [at("migrations")] }],
     children: [],
     closureSince: closureChangedSince,
-    digestNow: closureDigestNow,
+    closureMatches,
   };
 }
 
@@ -308,4 +308,70 @@ test("another checkout whose resolution input differs: restart", async () => {
     deploy({ entry: join(other, "bin/index.ts") }),
   );
   expect(v.kind === "restart" && v.reason).toContain("resolution inputs");
+});
+
+test("another checkout whose closure differs: the restart names the first differing file", async () => {
+  await write(CHECKOUT);
+  const p = await startProcess(EAGER);
+  const other = await otherCheckout({
+    ...CHECKOUT,
+    "app/a.ts": `export const a = 2;\n`,
+  });
+  const v = await judgeAdoption(
+    p,
+    deploy({ entry: join(other, "bin/index.ts") }),
+  );
+  expect(v.kind === "restart" && v.reason).toContain(join(other, "app/a.ts"));
+});
+
+test("another checkout whose closure reaches one more file: restart", async () => {
+  await write(CHECKOUT);
+  const p = await startProcess(EAGER);
+  const other = await otherCheckout({
+    ...CHECKOUT,
+    "app/lazy.ts": `import { x } from "./extra";\nexport const lazy = x;\n`,
+    "app/extra.ts": `export const x = 1;\n`,
+  });
+  const v = await judgeAdoption(
+    p,
+    deploy({ entry: join(other, "bin/index.ts") }),
+  );
+  expect(v.kind).toBe("restart");
+});
+
+test("another checkout whose closure reaches one file fewer: restart", async () => {
+  await write(CHECKOUT);
+  const p = await startProcess(EAGER);
+  const other = await otherCheckout({
+    ...CHECKOUT,
+    "bin/index.ts": `import { a } from "../app/a";\nimport { p } from "fake-pkg";\nexport const run = () => [a, p];\n`,
+  });
+  const v = await judgeAdoption(
+    p,
+    deploy({ entry: join(other, "bin/index.ts") }),
+  );
+  expect(v.kind).toBe("restart");
+});
+
+test("another checkout where a live worker's code differs: restart", async () => {
+  await write(CHECKOUT);
+  const p = await withWorker(await startProcess(EAGER));
+  const other = await otherCheckout({
+    ...CHECKOUT,
+    "worker/lib.ts": `export const w = 2;\n`,
+  });
+  const v = await judgeAdoption(
+    p,
+    deploy({ entry: join(other, "bin/index.ts") }),
+  );
+  expect(v.kind === "restart" && v.reason).toContain("the child test.worker");
+});
+
+test("another checkout with the same code, a live worker included: adopted", async () => {
+  await write(CHECKOUT);
+  const p = await withWorker(await startProcess(EAGER));
+  const other = await otherCheckout(CHECKOUT);
+  expect(
+    await judgeAdoption(p, deploy({ entry: join(other, "bin/index.ts") })),
+  ).toEqual({ kind: "adopted", root });
 });

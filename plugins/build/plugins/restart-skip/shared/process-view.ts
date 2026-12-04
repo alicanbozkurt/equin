@@ -23,7 +23,7 @@ const RUNTIME_INPUTS = [
 export function currentProcessView(
   host: Pick<
     ProcessView,
-    "bootInputs" | "children" | "closureSince" | "digestNow"
+    "bootInputs" | "children" | "closureSince" | "closureMatches"
   >,
 ): ProcessView {
   return {

@@ -1,7 +1,7 @@
 import { implement } from "@plugins/infra/plugins/endpoints/core";
 import {
   closureChangedSince,
-  closureDigestNow,
+  closureMatches,
 } from "@plugins/packages/plugins/source-digest/central";
 import { adoptCentralDeploy } from "../../core";
 import { judgeAdoption } from "../../shared/judge";
@@ -21,7 +21,7 @@ export const handleCentralAdopt = implement(
         bootInputs: [],
         children: [],
         closureSince: closureChangedSince,
-        digestNow: closureDigestNow,
+        closureMatches,
       }),
       body,
     );

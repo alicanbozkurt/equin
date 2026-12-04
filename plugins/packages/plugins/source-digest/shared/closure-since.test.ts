@@ -60,12 +60,9 @@ test("an untouched closure is unchanged, and lists every file it reaches, lazy o
   const r = await since(at);
   expect(r.kind).toBe("unchanged");
   if (r.kind !== "unchanged") return;
-  expect([...r.files].map((f) => f.slice(dir.length + 1)).sort()).toEqual([
-    "b.ts",
-    "entry.ts",
-    "lazy.ts",
-    "lib/index.ts",
-  ]);
+  expect(
+    [...r.files.keys()].map((f) => f.slice(dir.length + 1)).sort(),
+  ).toEqual(["b.ts", "entry.ts", "lazy.ts", "lib/index.ts"]);
 });
 
 test("an edit inside a lazily imported module is a change", async () => {
@@ -156,11 +153,7 @@ test("a later walk reads a rewritten file again: its new imports are followed, n
   const r = await since(await started());
   expect(r.kind).toBe("unchanged");
   if (r.kind !== "unchanged") return;
-  expect([...r.files].map((f) => f.slice(dir.length + 1)).sort()).toEqual([
-    "b.ts",
-    "entry.ts",
-    "extra.ts",
-    "lazy.ts",
-    "lib/index.ts",
-  ]);
+  expect(
+    [...r.files.keys()].map((f) => f.slice(dir.length + 1)).sort(),
+  ).toEqual(["b.ts", "entry.ts", "extra.ts", "lazy.ts", "lib/index.ts"]);
 });

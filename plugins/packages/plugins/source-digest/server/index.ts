@@ -6,7 +6,7 @@ import { prewarmSourceDigests } from "../shared/digest";
 
 export {
   closureChangedSince,
-  closureDigestNow,
+  closureMatches,
   closureFiles,
   closureRefusal,
   sourceDigest,

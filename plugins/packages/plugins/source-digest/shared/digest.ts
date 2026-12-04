@@ -10,7 +10,13 @@ import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { yieldMacrotask } from "@plugins/packages/plugins/macrotask-yield/core";
 import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
-import { allSourceSets, type ClosureSince, type SourceSet } from "../core";
+import {
+  allSourceSets,
+  type ClosureContent,
+  type ClosureMatch,
+  type ClosureSince,
+  type SourceSet,
+} from "../core";
 import { storedFacts, storeFacts } from "./facts-store";
 import {
   isCodeFile,
@@ -306,6 +312,19 @@ async function walkClosure(
   }
 }
 
+/**
+ * The facts of `path` as the disk holds it now, with its bytes' sha256: a file
+ * whose present stamp some process read it under holds those bytes, so their
+ * facts are known; any other is read now.
+ */
+async function currentFacts(path: string): Promise<KnownFacts> {
+  const now = await stat(path);
+  const known = await knownFacts(path, now);
+  if (known !== null) return known;
+  const read = await readFacts(path, now);
+  return { sha256: read.sha256, facts: read.facts };
+}
+
 async function closureOf(entries: readonly string[]): Promise<Closure> {
   const closure: Closure = {
     files: new Map(),
@@ -315,18 +334,10 @@ async function closureOf(entries: readonly string[]): Promise<Closure> {
   };
   const packageIds = new Map<string, Promise<string>>();
   await walkClosure(entries, {
-    // A file whose present stamp some process read it under holds those
-    // bytes: their sha256 and imports are known. Any other is read now.
     async facts(path) {
-      const now = await stat(path);
-      const known = await knownFacts(path, now);
-      if (known !== null) {
-        closure.files.set(path, known.sha256);
-        return known.facts;
-      }
-      const read = await readFacts(path, now);
-      closure.files.set(path, read.sha256);
-      return read.facts;
+      const { sha256, facts } = await currentFacts(path);
+      closure.files.set(path, sha256);
+      return facts;
     },
     async package(pkg) {
       closure.packages.add(await packageIdOf(pkg.dir, packageIds));
@@ -386,7 +397,10 @@ export async function closureChangedSince(
   entries: readonly string[],
   sinceMs: number,
 ): Promise<ClosureSince> {
-  const files = new Set<string>();
+  const files = new Map<string, string>();
+  const packages = new Set<string>();
+  const builtins = new Set<string>();
+  const importMapOnly = new Set<string>();
   const checked = new Set<string>();
   const assertBefore = async (
     path: string,
@@ -403,31 +417,41 @@ export async function closureChangedSince(
       // anything is read. One whose stamp is the one its facts were read
       // under holds those same bytes — its facts are reused, not read again.
       async facts(path) {
-        files.add(path);
         checked.add(path);
         const before = await stat(path);
         if (before.ctimeMs >= sinceMs) {
           throw new ChangedSince(path, before.ctimeMs);
         }
         const known = await knownFacts(path, before);
-        if (known !== null) return known.facts;
-        const { after, facts } = await readFacts(path, before);
+        if (known !== null) {
+          files.set(path, known.sha256);
+          return known.facts;
+        }
+        const { after, facts, sha256 } = await readFacts(path, before);
         if (after.ctimeMs >= sinceMs) {
           throw new ChangedSince(path, after.ctimeMs);
         }
+        files.set(path, sha256);
         return facts;
       },
       async package(pkg) {
         await assertBefore(pkg.entry, lstat);
         await assertBefore(join(pkg.dir, "package.json"), stat);
+        // Its directory, not its version: this walk stats, never reads, a
+        // package (`closureMatches` reads the versions it compares).
+        packages.add(pkg.dir);
       },
-      builtin() {},
+      builtin(specifier) {
+        builtins.add(specifier);
+      },
       // Nothing on disk to stat: the walk found no package of that name NOW,
       // so a process started now loads nothing for it either. One that
       // appeared since resolves as a package above (its entry's ctime is
       // after the instant); one that came and went is, if this process ever
       // loaded it, a loaded module gone — the caller's own check.
-      importMapOnly() {},
+      importMapOnly(specifier) {
+        importMapOnly.add(specifier);
+      },
     });
   } catch (err) {
     if (err instanceof ChangedSince) {
@@ -443,7 +467,106 @@ export async function closureChangedSince(
     }
     throw err;
   }
-  return { kind: "unchanged", files };
+  return { kind: "unchanged", files, packages, builtins, importMapOnly };
+}
+
+class Differs extends Error {
+  constructor(readonly what: string) {
+    super(`[source-digest] ${what}`);
+  }
+}
+
+/**
+ * Whether the closure of `entries`, as the disk holds it now, is exactly the
+ * code of `expected` (a closure read by {@link closureChangedSince}, usually
+ * in another checkout): its files pair up one to one — each through
+ * `counterpart`, the path in `expected`'s tree a file of this one stands for
+ * (`null`: it has none) — with equal bytes, and both reach the same packages
+ * (`name@version`), builtins and import-map names. What a process spawned
+ * over `entries` would load is then byte for byte what `expected` describes.
+ *
+ * Stops at the first file that differs: a deploy that changed the code (the
+ * common answer) is told so after walking only up to that file, never after
+ * digesting both trees whole. Bytes, not change times: a fresh checkout's
+ * files are all new. Never throws for what it measures: a closure the walk
+ * cannot follow is `unmeasurable`.
+ */
+export async function closureMatches(
+  entries: readonly string[],
+  expected: ClosureContent,
+  counterpart: (path: string) => string | null,
+): Promise<ClosureMatch> {
+  let files = 0;
+  const packages = new Set<string>();
+  const builtins = new Set<string>();
+  const importMapOnly = new Set<string>();
+  const packageIds = new Map<string, Promise<string>>();
+  // `expected` holds package directories; compared by `name@version`.
+  let expectedPackages = new Set<string>();
+  try {
+    expectedPackages = new Set(
+      await Promise.all(
+        [...expected.packages].map((dir) => packageIdOf(dir, packageIds)),
+      ),
+    );
+    await walkClosure(entries, {
+      async facts(path) {
+        const there = counterpart(path);
+        if (there === null) throw new Differs(`${path} has no counterpart`);
+        const want = expected.files.get(there);
+        if (want === undefined) {
+          throw new Differs(`${path} (${there} is not in the closure)`);
+        }
+        const { sha256, facts } = await currentFacts(path);
+        if (sha256 !== want) throw new Differs(`${path} holds other bytes`);
+        files++;
+        return facts;
+      },
+      async package(pkg) {
+        const id = await packageIdOf(pkg.dir, packageIds);
+        if (!expectedPackages.has(id)) throw new Differs(`the package ${id}`);
+        packages.add(id);
+      },
+      builtin(specifier) {
+        if (!expected.builtins.has(specifier)) {
+          throw new Differs(`the builtin ${specifier}`);
+        }
+        builtins.add(specifier);
+      },
+      importMapOnly(specifier) {
+        if (!expected.importMapOnly.has(specifier)) {
+          throw new Differs(`the import-map name ${specifier}`);
+        }
+        importMapOnly.add(specifier);
+      },
+    });
+  } catch (err) {
+    if (err instanceof Differs) return { kind: "differs", what: err.what };
+    if (err instanceof UnmeasurableClosureError) {
+      return { kind: "unmeasurable", reason: err.message };
+    }
+    // A file gone between resolving it and reading it: the tree moved.
+    const gone = err as NodeJS.ErrnoException;
+    if (gone.code === "ENOENT" && typeof gone.path === "string") {
+      return { kind: "differs", what: `${gone.path} is gone` };
+    }
+    throw err;
+  }
+  // Every one found in `expected`, each at most once: equal counts leave
+  // nothing of `expected` this closure does not reach.
+  const missing =
+    files !== expected.files.size
+      ? `${expected.files.size - files} file(s) of the closure it does not reach`
+      : packages.size !== expectedPackages.size
+        ? "a package it does not import"
+        : builtins.size !== expected.builtins.size
+          ? "a builtin it does not import"
+          : importMapOnly.size !== expected.importMapOnly.size
+            ? "an import-map name it does not import"
+            : null;
+  return missing === null
+    ? { kind: "same" }
+    : { kind: "differs", what: missing };
 }
 
 /**
@@ -581,21 +704,6 @@ export async function sourceDigest(
   const result = await digestOf(pathsOf(sets));
   if (!result.ok) throw result.error;
   return result.digest;
-}
-
-/**
- * The digest of the closure of `entries` (absolute module paths) as the disk
- * holds it NOW — never memoized, unlike {@link sourceDigest} (which names the
- * code this process loaded, read once). For comparing two trees' code at the
- * moment of asking: restart-skip's "does that checkout hold exactly the code
- * this one runs?" across main's slots. Equal for equal code wherever the
- * checkout lives (repo files by path relative to the closure, packages by
- * `name@version`); throws when the walk cannot follow the code (fails closed).
- */
-export async function closureDigestNow(
-  entries: readonly string[],
-): Promise<string> {
-  return computeDigest([...entries].sort());
 }
 
 /**
