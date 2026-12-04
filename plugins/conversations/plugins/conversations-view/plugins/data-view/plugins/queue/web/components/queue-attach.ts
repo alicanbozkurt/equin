@@ -12,17 +12,16 @@ const managerColumns = exposedColumns(taskManagerShape.exposure);
 /**
  * The task a queue conversation is drawn beneath: its task's manager (the
  * task whose live agent watches it — a supervisor watching what it filed), or
- * `null` — the person's own task, or one whose agent is waiting on the person
- * (a question, a permission), which surfaces as a row of its own until it is
- * answered. The ONE rule both the DataView's `attach` and the queue's step
- * flags read, so a row the list nests is never counted among the rows a step
- * moves past.
+ * `null` — the person's own task. A supervised task is ALWAYS drawn beneath
+ * its supervisor, a question to the person included: the supervisor's row is
+ * kept among the groups waiting on the person instead
+ * ({@link supervisingTaskIds}), so the question shows there, nested. The ONE
+ * rule both the DataView's `attach` and the queue's step flags read, so a row
+ * the list nests is never counted among the rows a step moves past.
  */
 export function queueParentTaskId(row: {
-  readonly waitingFor: string | null;
   readonly $columns: ContributedColumns;
 }): string | null {
-  if (row.waitingFor != null) return null;
   return managerColumns.read(row).managerTaskId ?? null;
 }
 
@@ -30,14 +29,17 @@ export function queueParentTaskId(row: {
  * The tasks whose supervised work is running: every manager, up the chain, of
  * a task with a working or starting live conversation — so a supervisor that
  * waits on its agents reads under Working rather than among the groups waiting
- * on the person. The manager relation is the one {@link queueParentTaskId}
- * reads, taken whatever the row waits for (a supervisor asking the person
- * something still has its own manager waiting on it).
+ * on the person. Except a manager, up the chain, of a task waiting on the
+ * person (a question, a permission): that tree waits on the person, and its
+ * question is drawn nested beneath it ({@link queueParentTaskId}), so it must
+ * not be tucked away under Working. The manager relation is the one
+ * {@link queueParentTaskId} reads.
  */
 export function supervisingTaskIds(
   live: readonly {
     readonly taskId: string;
     readonly status: string;
+    readonly waitingFor: string | null;
     readonly $columns: ContributedColumns;
   }[],
 ): Set<string> {
@@ -47,16 +49,25 @@ export function supervisingTaskIds(
     if (manager != null && manager !== row.taskId)
       managerOf.set(row.taskId, manager);
   }
-  const supervising = new Set<string>();
-  for (const row of live) {
-    if (row.status !== "working" && row.status !== "starting") continue;
-    // Walk up the managers; a task already marked had its chain walked.
-    let manager = managerOf.get(row.taskId);
-    while (manager !== undefined && !supervising.has(manager)) {
-      supervising.add(manager);
-      manager = managerOf.get(manager);
+  // Every manager, up the chain, of the rows `start` picks; a task already
+  // marked had its chain walked.
+  const ancestorsOf = (start: (row: (typeof live)[number]) => boolean) => {
+    const marked = new Set<string>();
+    for (const row of live) {
+      if (!start(row)) continue;
+      let manager = managerOf.get(row.taskId);
+      while (manager !== undefined && !marked.has(manager)) {
+        marked.add(manager);
+        manager = managerOf.get(manager);
+      }
     }
-  }
+    return marked;
+  };
+  const supervising = ancestorsOf(
+    (row) => row.status === "working" || row.status === "starting",
+  );
+  for (const task of ancestorsOf((row) => row.waitingFor != null))
+    supervising.delete(task);
   return supervising;
 }
 

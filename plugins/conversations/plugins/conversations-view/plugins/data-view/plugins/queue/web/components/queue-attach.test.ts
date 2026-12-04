@@ -1,11 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { taskManagerShape } from "@plugins/tasks/plugins/orchestration/plugins/watch/core";
-import { stepFlags, supervisingTaskIds } from "./queue-attach";
+import {
+  queueParentTaskId,
+  stepFlags,
+  supervisingTaskIds,
+} from "./queue-attach";
 
 /** A live row of `taskId`, managed by `manager` (null: the person's own). */
-const row = (taskId: string, status: string, manager: string | null) => ({
+const row = (
+  taskId: string,
+  status: string,
+  manager: string | null,
+  waitingFor: string | null = null,
+) => ({
   taskId,
   status,
+  waitingFor,
   $columns: {
     [taskManagerShape.exposure.slice]: {
       managerTaskId: manager,
@@ -34,6 +44,30 @@ describe("supervisingTaskIds", () => {
         row("child", "gone", "sup"),
       ]).size,
     ).toBe(0);
+  });
+});
+
+describe("queueParentTaskId", () => {
+  test("a supervised task is drawn beneath its manager, a question to the person included", () => {
+    expect(queueParentTaskId(row("child", "waiting", "sup"))).toBe("sup");
+    expect(queueParentTaskId(row("child", "waiting", "sup", "question"))).toBe(
+      "sup",
+    );
+    expect(queueParentTaskId(row("own", "waiting", null))).toBeNull();
+  });
+});
+
+describe("supervisingTaskIds — a tree waiting on the person", () => {
+  test("no manager up the chain of a question reads as supervising, even with other agents running", () => {
+    const ids = supervisingTaskIds([
+      row("root", "waiting", null),
+      row("sup", "waiting", "root"),
+      row("asking", "waiting", "sup", "question"),
+      row("busy", "working", "sup"),
+      row("other-sup", "waiting", null),
+      row("other-busy", "working", "other-sup"),
+    ]);
+    expect([...ids].sort()).toEqual(["other-sup"]);
   });
 });
 
