@@ -36,6 +36,7 @@ import {
   type MapsLinkPlace,
 } from "../internal/maps-links";
 import { untilDay } from "../internal/until-day";
+import { FactRow, FactRowButton, FactRowDetail } from "../parts/fact-row";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import {
   compactCount,
@@ -149,17 +150,11 @@ export function InfoRow({
   action?: ReactNode;
 }): ReactNode {
   return (
-    <Stack
-      direction="row"
-      align="center"
-      gap="md"
-      // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
-      className="min-h-10 border-t py-xs first:border-t-0"
-    >
+    <FactRow>
       <Icon icon={icon} className="size-5 text-muted-foreground" />
       <Fill>{children}</Fill>
       {action}
-    </Stack>
+    </FactRow>
   );
 }
 
@@ -180,7 +175,7 @@ export function HoursRow({
     <CollapsibleProvider>
       <HoursTrigger tone={line.tone} word={line.word} rest={line.rest} />
       <CollapsibleContent>
-        <Stack gap="2xs" className="pb-xs pl-xl">
+        <FactRowDetail>
           {weekRows(hours, details.utcOffsetMinutes, new Date(now)).map((r) => (
             <Line key={r.day} className="gap-md">
               <Fill>
@@ -193,7 +188,7 @@ export function HoursRow({
               </Text>
             </Line>
           ))}
-        </Stack>
+        </FactRowDetail>
       </CollapsibleContent>
     </CollapsibleProvider>
   );
@@ -212,14 +207,10 @@ function HoursTrigger({
   if (ctx === null)
     throw new Error("HoursTrigger outside its CollapsibleProvider");
   return (
-    <Line
-      as="button"
-      type="button"
-      aria-expanded={ctx.open}
-      aria-controls={ctx.contentId}
+    <FactRowButton
+      expanded={ctx.open}
+      controls={ctx.contentId}
       onClick={ctx.toggle}
-      // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
-      className="min-h-10 w-full gap-md border-t py-xs text-left first:border-t-0"
     >
       <Icon icon={hoursIcon} className="size-5 text-muted-foreground" />
       <Fill>
@@ -229,7 +220,7 @@ function HoursTrigger({
         </Text>
       </Fill>
       <CollapsibleChevron open={ctx.open} />
-    </Line>
+    </FactRowButton>
   );
 }
 
@@ -396,26 +387,30 @@ export function MapsActions({
   children?: ReactNode;
 }): ReactNode {
   return (
-    <Line className="gap-xs border-t p-md">
-      <Fill>
-        <NewTabButton
-          href={mapsHref(place)}
-          className="w-full text-white hover:opacity-90"
-          style={{ background: ink }}
-        >
-          Open in Google Maps
-        </NewTabButton>
-      </Fill>
-      <IconButton
-        icon={directionsIcon}
-        label="Directions"
-        variant="outline"
-        render={
-          <a href={directionsHref(place)} target="_blank" rel="noreferrer" />
-        }
-      />
-      {children}
-    </Line>
+    // The content of a place card's footer bar (`Part.Panel`'s `footer`): it
+    // spans the bar.
+    <Fill>
+      <Line className="gap-xs">
+        <Fill>
+          <NewTabButton
+            href={mapsHref(place)}
+            className="w-full text-white hover:opacity-90"
+            style={{ background: ink }}
+          >
+            Open in Google Maps
+          </NewTabButton>
+        </Fill>
+        <IconButton
+          icon={directionsIcon}
+          label="Directions"
+          variant="outline"
+          render={
+            <a href={directionsHref(place)} target="_blank" rel="noreferrer" />
+          }
+        />
+        {children}
+      </Line>
+    </Fill>
   );
 }
 

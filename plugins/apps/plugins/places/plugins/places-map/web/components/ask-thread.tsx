@@ -32,6 +32,7 @@ import {
   type AskPick,
 } from "../internal/ask-picks";
 import { GoogleResultCard, type GoogleHit } from "./google-result-card";
+import { FoldSummaryLine } from "../parts/fold-line";
 import {
   boundsEqual,
   roundedBounds,
@@ -190,13 +191,7 @@ function Picks(
   const names = picks.slice(0, SUMMARY_NAMES).map((p) => p.hit.name);
   return (
     <Stack gap="2xs">
-      <Line
-        as="button"
-        type="button"
-        aria-expanded={open}
-        onClick={() => onToggleExpanded(toolUseId)}
-        className="w-full gap-xs rounded-md border px-sm py-xs text-left text-muted-foreground hover:bg-hover-fill"
-      >
+      <FoldSummaryLine open={open} onToggle={() => onToggleExpanded(toolUseId)}>
         <Icon icon={open ? collapseIcon : expandIcon} className="size-4" />
         <Fill>
           <Text variant="caption" tone="muted">
@@ -206,7 +201,7 @@ function Picks(
         <Text variant="caption" tone="muted">
           {open ? "Hide" : "Show"}
         </Text>
-      </Line>
+      </FoldSummaryLine>
       <FoldMotion open={open}>
         <PickCards {...props} picks={picks} />
       </FoldMotion>

@@ -23,7 +23,6 @@ import {
   CollapsibleChevron,
   CollapsibleContent,
   CollapsibleProvider,
-  CollapsibleTrigger,
 } from "@plugins/primitives/plugins/collapsible/web";
 import {
   placeTagTree,
@@ -48,6 +47,8 @@ import {
 import { AppShellBrand } from "@plugins/primitives/plugins/app-shell/web";
 import { placeSearchText } from "../internal/fields";
 import { TagFilterBox } from "./tag-filter-box";
+import { FoldTitleLine } from "../parts/fold-line";
+import { MenuNote } from "../parts/menu-note";
 
 export type TagSidebarProps = {
   /** Every saved place (the faceted counts run over them). */
@@ -220,40 +221,34 @@ export function TagSidebar(props: TagSidebarProps) {
                 {count}
               </Line>
             ) : (
-            <Line className="gap-2xs">
-              <AppShellBrand form="icon" />
-              {open ? (
-                <Fill>
-                  <CollapsibleTrigger
-                    aria-label="Collapse sidebar"
-                    className="gap-sm rounded-md p-xs hover:bg-hover-fill"
-                  >
-                    <Fill>
-                      <Text variant="heading">Places</Text>
-                    </Fill>
-                    {count}
-                    {chevron}
-                  </CollapsibleTrigger>
-                </Fill>
-              ) : (
-                <>
+              <Line className="gap-2xs">
+                <AppShellBrand form="icon" />
+                {open ? (
                   <Fill>
-                    <DataViewViewChip appearance="title" />
-                  </Fill>
-                  {/* Rigid: the trigger is full-width by default; here it
-                      sizes to its count and chevron beside the title. */}
-                  <Rigid>
-                    <CollapsibleTrigger
-                      aria-label="Expand sidebar"
-                      className="gap-sm rounded-md p-xs hover:bg-hover-fill"
-                    >
+                    <FoldTitleLine label="Collapse sidebar">
+                      <Fill>
+                        <Text variant="heading">Places</Text>
+                      </Fill>
                       {count}
                       {chevron}
-                    </CollapsibleTrigger>
-                  </Rigid>
-                </>
-              )}
-            </Line>
+                    </FoldTitleLine>
+                  </Fill>
+                ) : (
+                  <>
+                    <Fill>
+                      <DataViewViewChip appearance="title" />
+                    </Fill>
+                    {/* Rigid: the trigger is full-width by default; here it
+                      sizes to its count and chevron beside the title. */}
+                    <Rigid>
+                      <FoldTitleLine label="Expand sidebar">
+                        {count}
+                        {chevron}
+                      </FoldTitleLine>
+                    </Rigid>
+                  </>
+                )}
+              </Line>
             )}
             <CollapsibleContent>
               <Stack gap="sm">
@@ -316,7 +311,7 @@ export function TagSidebar(props: TagSidebarProps) {
 /** The Google types a tag is auto-set from, read-only at the foot of its ⋯ menu. */
 function GoogleTypes({ types }: { types: readonly string[] }): ReactNode {
   return (
-    <Stack gap="2xs" className="px-sm py-xs">
+    <MenuNote>
       <Text variant="caption" tone="muted">
         Auto-set from Google types
       </Text>
@@ -333,7 +328,7 @@ function GoogleTypes({ types }: { types: readonly string[] }): ReactNode {
           ))}
         </Cluster>
       )}
-    </Stack>
+    </MenuNote>
   );
 }
 

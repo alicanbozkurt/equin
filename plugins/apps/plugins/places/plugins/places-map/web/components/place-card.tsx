@@ -1,11 +1,9 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { Rigid } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import {
   SectionLabel,
   Text,
@@ -46,7 +44,7 @@ import { usePlaceDetails } from "@plugins/apps/plugins/places/plugins/place-deta
 import { placeVisual, type PlaceVisual } from "../internal/place-visual";
 import { washInk } from "../internal/pin-paint";
 import { TagMark } from "@plugins/tag-tree/plugins/picker/web";
-import { DROP_HEAD_PX, PlaceDropHead } from "./place-drop";
+import { PlaceDropHead } from "./place-drop";
 import {
   DetailsNotice,
   GoogleCredit,
@@ -57,7 +55,9 @@ import {
   RatingLine,
 } from "./place-facts";
 import { PlaceHero } from "./place-hero";
-import { cardColumnProps, type CardFrame } from "./card-frame";
+import { PlaceCardShell, type CardFrame } from "./card-frame";
+import { PlaceCardHead } from "../parts/place-card-head";
+import { TintedNote, TintedNoteField } from "../parts/tinted-note";
 import {
   PhotosGrid,
   PhotosHeader,
@@ -94,9 +94,6 @@ const titleDraft = defineKept({
 });
 
 const ROLE_TOGGLES: readonly TagRole[] = ["want", "been"];
-
-/** The drop under the hero, drawn at this multiple of the map pin. */
-const HERO_SCALE = 1.9;
 
 /**
  * The selected place, as a floating card on the right of the map — or drilled
@@ -200,10 +197,10 @@ export function PlaceCard({
   );
 
   return (
-    <Column
+    <PlaceCardShell
       ref={ref}
-      {...cardColumnProps(
-        frame,
+      frame={frame}
+      photos={
         showPhotos
           ? {
               header: (
@@ -213,222 +210,181 @@ export function PlaceCard({
                   onBack={() => setPhotosOpen(false)}
                 />
               ),
+              body: <PhotosGrid photos={rich.photos} place={place} />,
             }
-          : null,
-      )}
-      body={
-        showPhotos ? (
-          <PhotosGrid photos={rich.photos} place={place} />
-        ) : (
-          <>
-            <ScrollTopOnMount />
-            {/* In a sheet the name comes first — what its peek shows — and
-                the photos under it; elsewhere the hero leads. */}
-            {frame.kind === "sheet" ? null : hero}
-            <Stack direction="row" align="start" gap="md" className="px-md">
-              <HeroDrop visual={visual} />
-              <Fill>
-                <Stack gap="2xs" className="pt-sm">
-                  <PlaceTitleInput
-                    // Keyed by the stored name: a rename arriving from
-                    // elsewhere starts the field over from it.
-                    key={placeName(place)}
-                    place={place}
-                    onCommit={(title) =>
-                      updatePlace.mutateAsync({ params, body: { title } })
-                    }
-                  />
-                  {place.title !== null && place.googlePlaceId !== null ? (
-                    <Text variant="caption" tone="faint">
-                      {`On Google: ${place.name}`}
-                    </Text>
-                  ) : null}
-                  {isCustomPlace(place) ? (
-                    <Cluster gap="xs" align="center">
-                      <Text variant="caption" tone="faint">
-                        Custom pin — no Google place
-                      </Text>
-                      <Button
-                        variant="link"
-                        aspect="inline"
-                        onClick={onMovePin}
-                      >
-                        <Icon icon={moveIcon} />
-                        Move
-                      </Button>
-                    </Cluster>
-                  ) : null}
-                  <KindLine place={place} visual={visual} />
-                  {richPending ? (
-                    <Loading variant="text" label="Asking Google…" />
-                  ) : rich !== null ? (
-                    <>
-                      <RatingLine details={rich} />
-                      {closed ? null : <OpenNowLine details={rich} />}
-                    </>
-                  ) : null}
-                  <ClosedLine status={place.businessStatus} />
-                  <LostLine lostAt={place.googleLostAt} />
-                </Stack>
-              </Fill>
-              {frame.kind === "sheet" ? (
-                <Rigid className="pt-sm">
-                  <IconButton
-                    icon={closeIcon}
-                    label="Close"
-                    onClick={onClose}
-                  />
-                </Rigid>
-              ) : null}
-            </Stack>
-            {frame.kind === "sheet" ? hero : null}
-            <Stack gap="lg" className="p-md">
-              <DetailsNotice details={details} />
-              {rich !== null ? (
-                <PhotoThumbs
-                  photos={rich.photos}
-                  onShowAll={() => setPhotosOpen(true)}
-                />
-              ) : null}
-              {rich?.summary !== undefined ? (
-                <Text variant="body" tone="muted">
-                  {rich.summary}
-                </Text>
-              ) : null}
-              <Line className="gap-xs">
-                {ROLE_TOGGLES.map((role) => {
-                  const tag = roleTag(role, byId, tags);
-                  const on = place.tags.includes(tag.id);
-                  return (
-                    <Fill key={role}>
-                      <RoleToggle
-                        tag={tag}
-                        tags={tags}
-                        on={on}
-                        onToggle={() =>
-                          void setTags(
-                            on
-                              ? place.tags.filter((id) => id !== tag.id)
-                              : [...place.tags, tag.id],
-                          )
-                        }
-                      />
-                    </Fill>
-                  );
-                })}
-              </Line>
-              <Section label="Tags">
-                <Cluster gap="xs">
-                  {shownTags.map((t) => (
-                    <TagChip
-                      key={t.id}
-                      tag={t}
-                      tags={tags}
-                      tinted
-                      auto={place.autoTags.includes(t.id)}
-                      onRemove={() =>
-                        void setTags(place.tags.filter((id) => id !== t.id))
-                      }
-                    />
-                  ))}
-                  <TagPicker
-                    place={place}
-                    places={places}
-                    tags={tags}
-                    {...(tagsOpen === undefined ? {} : { open: tagsOpen })}
-                    {...(onTagsOpenChange === undefined
-                      ? {}
-                      : { onOpenChange: onTagsOpenChange })}
-                    onPick={(tagId) =>
-                      // A tag replaces the ancestors of it the place carried:
-                      // "Restaurants › French" says "Restaurants" already.
-                      void setTags([
-                        ...place.tags.filter(
-                          (id) => !isTagUnder(tagId, id, tags),
-                        ),
-                        tagId,
-                      ])
-                    }
-                  />
-                </Cluster>
-              </Section>
-              <NoteSlip
-                // Keyed by place and stored note: a note saved elsewhere, or
-                // another place selected, starts the field over from it.
-                key={`${place.id}:${place.note}`}
-                place={place}
-                onCommit={(note) =>
-                  updatePlace.mutateAsync({ params, body: { note } })
-                }
-              />
-              <Stack gap="none">
-                <GoogleFactRows
-                  rich={rich}
-                  address={place.address}
-                  closed={closed}
-                />
-                <InfoRow icon={savedIcon}>
-                  <Stack gap="none">
-                    <Text variant="body">
-                      {`Saved ${fmt.date(place.createdAt, { year: "always" })}`}
-                    </Text>
-                    {place.primaryType !== null ? (
-                      <Text variant="caption" tone="faint">
-                        {`Google type · ${place.primaryType.replaceAll("_", " ")}`}
-                      </Text>
-                    ) : null}
-                  </Stack>
-                </InfoRow>
-                <IconRow place={place} ownIcon={visual.ownIcon} />
-              </Stack>
-              {rich !== null ? <GoogleCredit /> : null}
-            </Stack>
-          </>
-        )
+          : null
       }
-      footer={
-        showPhotos ? undefined : (
-          <MapsActions place={place} ink={washInk(visual.mainColor)}>
-            <IconButton
-              icon={deleteIcon}
-              label="Delete place"
-              onClick={() =>
-                void confirmDialog({
-                  title: `Delete “${name}”?`,
-                  description:
-                    "It leaves your map, with its tags and note. Saving it again starts afresh.",
-                  confirmLabel: "Delete place",
-                  onConfirm: async () => {
-                    await deletePlace.mutateAsync({ params });
-                    onClose();
-                  },
-                })
+      media={
+        <>
+          <ScrollTopOnMount />
+          {/* In a sheet the name comes first — what its peek shows — and
+              the photos under it; elsewhere the hero leads. */}
+          {frame.kind === "sheet" ? null : hero}
+          <PlaceCardHead
+            drop={<PlaceDropHead visual={visual} />}
+            trailing={
+              frame.kind === "sheet" ? (
+                <IconButton icon={closeIcon} label="Close" onClick={onClose} />
+              ) : undefined
+            }
+          >
+            <PlaceTitleInput
+              // Keyed by the stored name: a rename arriving from
+              // elsewhere starts the field over from it.
+              key={placeName(place)}
+              place={place}
+              onCommit={(title) =>
+                updatePlace.mutateAsync({ params, body: { title } })
               }
             />
-          </MapsActions>
-        )
+            {place.title !== null && place.googlePlaceId !== null ? (
+              <Text variant="caption" tone="faint">
+                {`On Google: ${place.name}`}
+              </Text>
+            ) : null}
+            {isCustomPlace(place) ? (
+              <Cluster gap="xs" align="center">
+                <Text variant="caption" tone="faint">
+                  Custom pin — no Google place
+                </Text>
+                <Button variant="link" aspect="inline" onClick={onMovePin}>
+                  <Icon icon={moveIcon} />
+                  Move
+                </Button>
+              </Cluster>
+            ) : null}
+            <KindLine place={place} visual={visual} />
+            {richPending ? (
+              <Loading variant="text" label="Asking Google…" />
+            ) : rich !== null ? (
+              <>
+                <RatingLine details={rich} />
+                {closed ? null : <OpenNowLine details={rich} />}
+              </>
+            ) : null}
+            <ClosedLine status={place.businessStatus} />
+            <LostLine lostAt={place.googleLostAt} />
+          </PlaceCardHead>
+          {frame.kind === "sheet" ? hero : null}
+        </>
       }
-    />
-  );
-}
-
-/** The pin's head scaled up from its centre, standing on the hero's foot. */
-function HeroDrop({ visual }: { visual: PlaceVisual }): ReactNode {
-  const room = (DROP_HEAD_PX * (HERO_SCALE - 1)) / 2;
-  return (
-    <span
-      className="relative block"
-      style={{
-        width: DROP_HEAD_PX,
-        height: DROP_HEAD_PX,
-        scale: String(HERO_SCALE),
-        margin: room,
-        marginTop: -(DROP_HEAD_PX / 2),
-        filter: "drop-shadow(0 4px 6px rgb(0 0 0 / 0.18))",
-      }}
+      footer={
+        <MapsActions place={place} ink={washInk(visual.mainColor)}>
+          <IconButton
+            icon={deleteIcon}
+            label="Delete place"
+            onClick={() =>
+              void confirmDialog({
+                title: `Delete “${name}”?`,
+                description:
+                  "It leaves your map, with its tags and note. Saving it again starts afresh.",
+                confirmLabel: "Delete place",
+                onConfirm: async () => {
+                  await deletePlace.mutateAsync({ params });
+                  onClose();
+                },
+              })
+            }
+          />
+        </MapsActions>
+      }
     >
-      <PlaceDropHead visual={visual} />
-    </span>
+      <Stack gap="lg">
+        <DetailsNotice details={details} />
+        {rich !== null ? (
+          <PhotoThumbs
+            photos={rich.photos}
+            onShowAll={() => setPhotosOpen(true)}
+          />
+        ) : null}
+        {rich?.summary !== undefined ? (
+          <Text variant="body" tone="muted">
+            {rich.summary}
+          </Text>
+        ) : null}
+        <Line className="gap-xs">
+          {ROLE_TOGGLES.map((role) => {
+            const tag = roleTag(role, byId, tags);
+            const on = place.tags.includes(tag.id);
+            return (
+              <Fill key={role}>
+                <RoleToggle
+                  tag={tag}
+                  tags={tags}
+                  on={on}
+                  onToggle={() =>
+                    void setTags(
+                      on
+                        ? place.tags.filter((id) => id !== tag.id)
+                        : [...place.tags, tag.id],
+                    )
+                  }
+                />
+              </Fill>
+            );
+          })}
+        </Line>
+        <Section label="Tags">
+          <Cluster gap="xs">
+            {shownTags.map((t) => (
+              <TagChip
+                key={t.id}
+                tag={t}
+                tags={tags}
+                tinted
+                auto={place.autoTags.includes(t.id)}
+                onRemove={() =>
+                  void setTags(place.tags.filter((id) => id !== t.id))
+                }
+              />
+            ))}
+            <TagPicker
+              place={place}
+              places={places}
+              tags={tags}
+              {...(tagsOpen === undefined ? {} : { open: tagsOpen })}
+              {...(onTagsOpenChange === undefined
+                ? {}
+                : { onOpenChange: onTagsOpenChange })}
+              onPick={(tagId) =>
+                // A tag replaces the ancestors of it the place carried:
+                // "Restaurants › French" says "Restaurants" already.
+                void setTags([
+                  ...place.tags.filter((id) => !isTagUnder(tagId, id, tags)),
+                  tagId,
+                ])
+              }
+            />
+          </Cluster>
+        </Section>
+        <NoteSlip
+          // Keyed by place and stored note: a note saved elsewhere, or
+          // another place selected, starts the field over from it.
+          key={`${place.id}:${place.note}`}
+          place={place}
+          onCommit={(note) =>
+            updatePlace.mutateAsync({ params, body: { note } })
+          }
+        />
+        <Stack gap="none">
+          <GoogleFactRows rich={rich} address={place.address} closed={closed} />
+          <InfoRow icon={savedIcon}>
+            <Stack gap="none">
+              <Text variant="body">
+                {`Saved ${fmt.date(place.createdAt, { year: "always" })}`}
+              </Text>
+              {place.primaryType !== null ? (
+                <Text variant="caption" tone="faint">
+                  {`Google type · ${place.primaryType.replaceAll("_", " ")}`}
+                </Text>
+              ) : null}
+            </Stack>
+          </InfoRow>
+          <IconRow place={place} ownIcon={visual.ownIcon} />
+        </Stack>
+        {rich !== null ? <GoogleCredit /> : null}
+      </Stack>
+    </PlaceCardShell>
   );
 }
 
@@ -506,20 +462,14 @@ function NoteSlip({
   // An unsaved note survives a reload; cleared once its save is taken.
   const note = useKept(noteDraft, place.note, { subject: place.id });
   return (
-    <Stack
-      direction="row"
-      align="start"
-      gap="xs"
-      className="rounded-lg border border-warning/30 bg-warning/10 px-sm py-xs"
-    >
+    <TintedNote tone="slip" lead>
       <Icon icon={quoteIcon} className="size-5 text-warning" />
       <Fill>
-        <Textarea
+        <TintedNoteField
           keep={note}
           fitContent
           placeholder="Why this place? Who told you about it?"
           aria-label="Note"
-          className="min-h-0 resize-none border-transparent bg-transparent p-none shadow-none focus-visible:ring-0"
           onBlur={() => {
             if (note[0] === place.note) return;
             void submitKept(note[3], async (next) => {
@@ -529,7 +479,7 @@ function NoteSlip({
           }}
         />
       </Fill>
-    </Stack>
+    </TintedNote>
   );
 }
 

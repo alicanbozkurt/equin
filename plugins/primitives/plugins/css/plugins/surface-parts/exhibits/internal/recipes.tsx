@@ -14,7 +14,16 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { Part } from "../../web";
-import { at, bottomAt, DIMS, Fills, NOOP, PaneStage, Probe } from "./kit";
+import {
+  at,
+  bottomAt,
+  DIMS,
+  Fills,
+  NOOP,
+  PaneStage,
+  PanelStage,
+  Probe,
+} from "./kit";
 
 // One exhibit per page recipe (research/2026-11-27-global-surface-parts.md,
 // "Page archetypes are recipes, not components"): what a pane of that kind is
@@ -167,6 +176,54 @@ const canvas = isolatedExhibit({
       { kind: "pinnedRight", slot: "canvas" },
       { kind: "topPack", after: "origin", slot: "canvas", gap: 0 },
       bottomAt("canvas", "stage-end"),
+      { kind: "noClip" },
+    ],
+  },
+});
+
+// ── Floating card: Panel `skin="card"` + media ────────────────────────
+// A record's detail card over a canvas (the Places place card): a hero edge
+// to edge at the top of the scrolling body, content on the card's text edge,
+// the main action in the footer.
+const CARD_TEXT = 12;
+const floatingCard = isolatedExhibit({
+  id: "surface-parts/recipe-floating-card",
+  label: "Recipe · floating detail card: Panel skin card + media",
+  widths: [340],
+  render: () => (
+    <PanelStage height={320}>
+      <Part.Panel
+        skin="card"
+        media={<div className="h-24 bg-muted" data-geo="media" />}
+        footer={<Fills id="footer">Open</Fills>}
+      >
+        <Text variant="title">
+          <Fills id="title">A place</Fills>
+        </Text>
+        <Part.Rule data-geo="rule" />
+        <Part.Rows>
+          <Part.Row data-geo="row" onSelect={NOOP}>
+            A row
+          </Part.Row>
+        </Part.Rows>
+      </Part.Panel>
+    </PanelStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [
+      // The media is on `edge` and directly under the panel's top: no block
+      // padding above it.
+      at("media", 0),
+      { kind: "pinnedRight", slot: "media" },
+      { kind: "topPack", after: "origin", slot: "media", gap: 0 },
+      // The body starts one card pad under the media, on the card's text edge.
+      { kind: "topPack", after: "media", slot: "title", gap: CARD_TEXT },
+      at("title", CARD_TEXT),
+      at("rule", 0),
+      at("row", CARD_TEXT - 8),
+      // The footer's content is on the same text edge.
+      at("footer", CARD_TEXT),
       { kind: "noClip" },
     ],
   },
@@ -454,6 +511,7 @@ const form = isolatedExhibit({
 export const recipeExhibits: Exhibit[] = [
   detail,
   canvas,
+  floatingCard,
   reading,
   cardGrid,
   chat,

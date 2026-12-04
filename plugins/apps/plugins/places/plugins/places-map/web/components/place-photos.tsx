@@ -38,6 +38,8 @@ import {
 } from "@plugins/infra/plugins/endpoints/web";
 import { usePhotoSrcs } from "../internal/photo-src";
 import { mapsHref, type MapsLinkPlace } from "../internal/maps-links";
+import { MediaPill } from "../parts/media-pill";
+import { MasonryTile, PhotoMasonry } from "../parts/photo-masonry";
 
 const backIcon = symbol("arrow-back");
 
@@ -207,20 +209,23 @@ export function PhotosHeader({
   onBack: () => void;
 }): ReactNode {
   return (
-    // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
-    <Line className="gap-xs border-b px-sm py-xs">
-      <IconButton icon={backIcon} label="Back" onClick={onBack} />
-      <Fill>
-        <Stack gap="none">
-          <Text variant="body" tone="strong">
-            Photos
-          </Text>
-          <Text variant="caption" tone="muted">
-            {`${place.name} · ${count} from Google`}
-          </Text>
-        </Stack>
-      </Fill>
-    </Line>
+    // The content of the photos panel's header bar (`Part.Panel`'s `header`):
+    // it spans the bar, so a long name truncates in it.
+    <Fill>
+      <Line className="gap-xs">
+        <IconButton icon={backIcon} label="Back" onClick={onBack} />
+        <Fill>
+          <Stack gap="none">
+            <Text variant="body" tone="strong">
+              Photos
+            </Text>
+            <Text variant="caption" tone="muted">
+              {`${place.name} · ${count} from Google`}
+            </Text>
+          </Stack>
+        </Fill>
+      </Line>
+    </Fill>
   );
 }
 
@@ -268,12 +273,7 @@ export function PhotosGrid({
             <Loading variant="spinner" label="Loading photos…" />
           </Pin>
         )}
-        <div
-          className={cn(
-            "columns-2 gap-xs p-xs",
-            ready ? "animate-in fade-in-0 duration-300" : "invisible",
-          )}
-        >
+        <PhotoMasonry shown={ready}>
           {photos.map((p, i) => (
             <PhotoTile
               key={p.name}
@@ -302,7 +302,7 @@ export function PhotosGrid({
               </Stack>
             </Center>
           </a>
-        </div>
+        </PhotoMasonry>
       </div>
     </ImageGallery>
   );
@@ -369,8 +369,7 @@ function PhotoTile({
 }): ReactNode {
   const author = photo.authors[0];
   return (
-    // The columns' vertical gap: padding, since a column flow has no row gap.
-    <div className="break-inside-avoid pb-xs">
+    <MasonryTile>
       <div
         className={cn(
           hoverRevealGroup,
@@ -390,9 +389,7 @@ function PhotoTile({
         )}
         {owner ? (
           <Pin to="top-right" offset="sm" layer="float">
-            <span className="rounded-full bg-white/90 px-xs text-caption text-black">
-              Owner
-            </span>
+            <MediaPill look="light">Owner</MediaPill>
           </Pin>
         ) : null}
         {author !== undefined ? (
@@ -402,7 +399,7 @@ function PhotoTile({
             layer="float"
             className={hoverRevealTarget}
           >
-            <span className="rounded-full bg-black/55 px-xs text-caption text-white backdrop-blur-sm">
+            <MediaPill look="scrim">
               {author.uri !== undefined ? (
                 <a
                   href={author.uri}
@@ -415,10 +412,10 @@ function PhotoTile({
               ) : (
                 author.name
               )}
-            </span>
+            </MediaPill>
           </Pin>
         ) : null}
       </div>
-    </div>
+    </MasonryTile>
   );
 }

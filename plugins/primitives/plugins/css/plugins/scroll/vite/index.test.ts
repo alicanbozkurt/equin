@@ -8,6 +8,7 @@ const ROOT = "/repo";
 const FILE = `${ROOT}/src/thing.tsx`;
 const SCROLL = "@plugins/primitives/plugins/css/plugins/scroll/web";
 const COLUMN = "@plugins/primitives/plugins/css/plugins/column/web";
+const PARTS = "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 
 async function stamp(code: string): Promise<string> {
   const contribution = scrollSiteBabelPlugin({ repoRoot: ROOT });
@@ -40,6 +41,19 @@ describe("scroll site stamp", () => {
     // The one inside a .map callback belongs to the component it is written in.
     expect(out).toContain(site("Pane#2"));
     expect(out).toContain(site("Other#0"));
+  });
+
+  it("stamps a surface part whose body is a scroller, by where the surface is written", async () => {
+    const out = await stamp(`
+      import { Part } from "${PARTS}";
+      import { Part as Other } from "./elsewhere";
+      function A() { return <><Part.Panel>a</Part.Panel><Part.Pane layout="flow">b</Part.Pane><Part.Card>c</Part.Card><Other.Panel /></>; }
+    `);
+    expect(out).toContain(site("A#0"));
+    expect(out).toContain(site("A#1"));
+    expect(out).not.toContain(site("A#2"));
+    expect(out).toContain(`<Part.Card>`);
+    expect(out).toContain(`<Other.Panel />`);
   });
 
   it("goes first, so a spread after it can carry the keep", async () => {

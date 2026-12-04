@@ -1,6 +1,6 @@
 # Surface parts: feature code writes no spacing
 
-Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the reset, the measured proofs, the recipes and the lint exist; no app is migrated. "As implemented: step 1" below is the record of what was built and measured, and it corrects several claims of the design sections, which are kept as written. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc. The list was recut on 2026-11-30 after twenty real panes rejected four of its cuts: "Revision: 2026-11-30" is the current list, its measurements and its score on forty panes.
+Status: step 1 is built and on main (task-1795993089-bc3gol): the parts, the reset, the measured proofs, the recipes and the lint exist. Step 2, the Places pilot, is done ("As implemented: Places pilot"). "As implemented: step 1" below is the record of what was built and measured, and it corrects several claims of the design sections, which are kept as written. An independent review of a first draft found five blockers; this version is the design after them ("Review findings" at the end). Open decisions close the doc. The list was recut on 2026-11-30 after twenty real panes rejected four of its cuts: "Revision: 2026-11-30" is the current list, its measurements and its score on forty panes.
 
 **In short.** A closed list of surfaces and parts, none of which can state an inset, covers the app's screens well by archetype (94%, an upper bound) and a held-out quarter of the prototypes badly (43% for the frozen list). Two ways of producing the edges were built and measured; the one the brief describes loses, and the recommendation is the rail reduced to two variables and a reset. Nothing here asks for a visual decision yet.
 
@@ -656,6 +656,127 @@ An independent agent reviewed the diff against the merge base. It confirmed the 
 | "Three behaviours differ" for an existing caller undercounted | The list above is the full one |
 
 Not acted on: the bars of a `reading` or `wide` pane are inline-size containers, so an unnamed container query inside a bar resolves against the bar (documented); `recipe-chat` asserts only where its composer starts.
+
+## As implemented: Places pilot (2026-11-30, task-1796053611-fx0d41)
+
+Step 2 of "Migration". Places is built from the parts: its debt entry for `surface-parts/no-spacing-in-feature` is gone and the app is clean under the lint. Where this section and the sections above disagree, this one is what was measured.
+
+**In short.** The lint is satisfied, and nothing moved by more than 12px, but the shared parts absorbed a minority of the app. Three shared parts are used (`Panel`, `Full`, `State`); no content part (`Section`, `Rows`, `Row`, `Facts`, `Rule`, `Callout`, `Disclosure`, `Option`, `Timeline`, `Strip`) and no `Card` or `Pane` fit a single Places site without a visible change. Nine local parts hold the rest, against a threshold of four.
+
+### What was built
+
+| Surface | Before | Now |
+|---|---|---|
+| Side panel (list or gallery of the preset's places) | `Column` with a hand-padded header line and footer strip | `Part.Panel`: header and footer are its bars, the DataView is in a `Part.Full`, the empty states are `Part.State centred` |
+| Page overlay panel | `Column`, a three-line hand-padded header, `rail-x-sm` around its messages | `Part.Panel`: the three lines are one header bar, messages are `Part.State` |
+| Place card and Google place card (floating, or drilled into the panel) | `Column` whose props came from `cardColumnProps`; body `p-md`, footer `border-t p-md` | `PlaceCardShell`: a card-skin `Part.Panel` with the hero as `media`, the Maps actions as `footer`, the drill's Back line as `header` |
+| Photos panel of a card | header strip, grid `p-xs` | the same shell's `Part.Panel`, the grid in a `Part.Full` |
+| Pick bar | `Surface` with `p-sm` | a card-skin `Part.Panel` body in the `Surface` |
+| Tag sidebar | `Column inset="sm"` | unchanged (below) |
+
+Sites: the lint reported 61 violations at 44 places in 14 files. A shared part took 16 places, 28 went into local parts. The doc predicted "six parts absorb about 34 of 42".
+
+### The counts
+
+| Count | Value | Reads as |
+|---|---|---|
+| Local parts declared | **11** | Over the threshold of 4: parts are missing (table below) |
+| Props added to a shared part | **4, all on `Part.Panel`**: `media`, `skin`, `keep` (`keep` on `Part.Pane` too), `layout` | More than one on one part: Panel's cut is wrong for a detail card, and it lacked the `fill` body a Card and a Pane have |
+| `Part.Full` uses per surface | 1 each on the side panel, the overlay panel, the photos panel; 0 elsewhere | Under the threshold of 2 |
+| Lint exemptions left in Places | 0 debt, 0 sanctioned, 9 `local-part` | Target met for debt |
+| Per-site disables | 2 of the old `rail/no-adhoc-band`, both in the `FactRow` local part (its rule spans the card's text column on purpose). 0 of the new rule. The 7 band disables Places had are gone | |
+| Spellings the lint does not see, left in Places | 1 primitive spacing prop: `Column inset="sm"` on the tag sidebar. 1 `style` padding, inside a declared local part (`PlaceCardHead` pads by `--pad-card`, for which no utility exists). No `cp-*`, `menu-field`, template-built class or cross-file class constant | |
+| Parts found stepping out of a box that did not reset | 0 | The three `Full`s are direct children of their region; DataView rows inside them keep the same gutter as on main (measured, 0px) |
+| `Stack` / `Cluster` `gap` props left | 55 (2xs 20, xs 13, sm 9, none 9, md 2, lg 2) | Parts absorbed none: `--part-gap` is 0 in a panel, so every card body is still its own `Stack gap` |
+| Review rounds | 1 code review, 1 visual check of the pairs, each by an independent agent | Target 1 |
+
+### Local parts, and what each says is missing
+
+All in `places/plugins/places-map/web/parts/`, one file each, declared `kind: "local-part"` in `places/exempt/index.ts`.
+
+| Local part | Sites | Why no shared part fit | Missing from the list |
+|---|---|---|---|
+| `PlaceCardHead` | 3 | The pin's head stands half on the hero, the name beside it | An overlap of media and body. One-off |
+| `TintedNote` | 5 | Washed notes in the app's own accents, padded xs / sm; `Callout` has status tones only and one size (sm / md, bordered) | `Callout`: an accent tone and a compact size. The reviewer judged this one expressible by a variant |
+| `FactRow` | 4 | Ruled, 40px rows led by an icon, with rich content and an action; one folds a body out under its text | A ruled row with a lead and a trailing action; `Disclosure` with the chevron at the end. `Facts` is label / value only |
+| `PhotoMasonry` | 2 | Two flowing columns of photos at their own shape | A masonry. One-off |
+| `MediaPill` | 3 | A caption pill on a photo | Leaf work: a `Badge` look |
+| `ResultRow` | 3 | A multi-line row lit by a hover linked with a map pin, holding its own controls | The multi-line row the held-out test and the twenty panes both asked for |
+| `FoldLine` | 3 | A fold's button drawn as a title line or a bordered summary, outside any list of rows | A fold trigger that is not a region row. Weak: it is a padded button |
+| `FilterBox` | 5 | A sunken box of chip rows where a chip group is a drop target | A chip group / drop zone. One-off |
+| `MenuNote` | 1 | Content handed to another plugin's dropdown, which is not a region | Nothing in the list: it goes when menus are Panels |
+| `ChipRail` | 1 | The phone's floating chips on the map, under the DataView's search pill: on no surface, under a band whose height is only known measured | Floating chrome over a canvas as a surface; `Part.Strip` is the same line inside a region |
+| `PickBarFrame` | 1 | The pick bar floats on the map and, on a phone, is pushed down by the measured height of the chips: an offset in px no part states | Floating chrome over a canvas as a surface, as for `ChipRail` |
+
+Two alike across apps would be `ResultRow` and `FactRow` (both "a row that is not one line of text"): the same shape the first twenty panes named.
+
+### What the shared parts needed
+
+| Change | Screen that needed it | Why |
+|---|---|---|
+| `Part.Panel` `media` | Place card | The hero is edge to edge at the top of the scrolling body. In the region it would sit under the body's block padding; `Card` has `media` but does not scroll |
+| `Part.Panel` `skin: "menu" \| "card"` | Place card, pick bar | The panel skin pads the body by the panel pad (4px) and its bars by 4px: right for a menu, 8px short on each side of a card's body and footer. `card` gives a panel the `Part.Card` distances and its footer the card pad |
+| `Part.Panel` `layout: "flow" \| "fill"` | Side panel list | A `Full` in a panel still has the panel pad above and under it, so the list sat 4px lower and the panel grew 8px. `fill` is the body a Card and a Pane already have: no inset on either axis, the one child keeps its own gutter. The list is back on main's pixels |
+| Card skin: header bar pads `2xs` on both axes, no minimum height | Drilled card | A bar is 37px with a 28px control and puts its content on the text edge; main's Back line was 33px with the button's box 2px from the edge, so its label was on the card's text edge. The 4px pushed the card's last visible line under the footer, and the usual inset stood the label 10px further in than the body (found by the third eye check). A card-skin header is the way back (one quiet button), not a toolbar |
+| `keep` on `Part.Pane` and `Part.Panel`, stamped by the build (`scroll/vite`) | Side panel, cards | Every panel shared the one `<Scroll>` call site in `parts.tsx`: two panels on a screen stopped keeping their scroll across a reload, and one panel's offset could be restored into another. The stamp now names a surface by where it is written. Found by the review |
+| Recipe exhibit `surface-parts/recipe-floating-card` | | Measures the media on `edge` and flush with the top, the body one card pad under it, the footer on the same text edge |
+
+### Visual result
+
+Captured on main and on the build at 1400x900 with `places-map/e2e/surface-shots.ts`, which also records the box of every text and control off the map; the two sets are diffed by number, not by eye. Main is at the 2026-11-30 recut of the parts (e372d7d08c), which changed no Places pixel: no Places surface used a part before this pilot.
+
+| State | Pair | Result |
+|---|---|---|
+| Floating place card | ba-1796386865-j1mlcs | Identical |
+| Card drilled into the panel | ba-1796386861-mxhxob | Identical |
+| Card scrolled to facts and footer | ba-1796386862-hoy2y2 | Identical |
+| Tag picker popover | ba-1796386863-pmu61d | Identical |
+| Photos panel | ba-1796386864-qdhgqx | Back button and title 4px further in |
+| Side panel, list and gallery | ba-1796386856-zsb4q9, ba-1796386857-jxdcmz | Header controls 8px further in on each side; footer text 4px further in; rows and cards on the same pixels |
+| Short list, tag filter box | ba-1796386866-kx5os9 | The same; filter box and sidebar identical |
+| Tag sidebar, folded and unfolded | ba-1796386867-90op57, ba-1796387187-mtz2e0 | Sidebar identical; the side panel as above |
+| Search results in the side panel, a Google result and no match | ba-1796386859-ob6d54, ba-1796386858-nzfvlr | Header title 8px further in, Clear 8px further in; results on the same pixels |
+| None of the places in view | ba-1796386860-p1e374 | Message 16px higher and on one line where it took two, its actions 60px higher, the panel 60px shorter: main padded this state by 12px and 16px by hand, a State in a panel stands 12px from the bars |
+| Pick bar | ba-1796386869-uqeglc | 8px taller and 4px wider on each side, its content on the same line |
+| Page overlay panel | ba-1796386870-mtvc77 | Rows identical; header 4px higher and 4px further in; footer 4px lower and 4px further in |
+| Page overlay, page missing | ba-1796386871-e6ww42 | Header as above; message 4px further in |
+| Phone (390x844): map, chips, the list's sheet at its peek, half and raised | ba-1796386872-0e6uys, ba-1796386873-4uv4uz, ba-1796386874-9484wv | The sheet's In view / All chips 8px further in (the same header rule); search pill, chips, grabber and rows identical |
+| Phone: a place's card in the sheet, as it opens, raised, at its facts | ba-1796386875-c8wsnn, ba-1796386876-o7wh2w, ba-1796386877-50pqhk | Identical |
+| Phone: tag filter sheet | ba-1796386878-8ued53 | Identical |
+
+Every shift comes from one of three rules of the Panel skin: a bar's content is on the body's text edge (12px) where Places had 2, 4 or 8px; a bar pads 4px on the block axis; a `State` in a flow body stands 12px from the bars. These pairs are against main of 2026-12-04, which changed Places four times during the pilot and was carried into the migrated files each time: the phone layout (88831530bc: a full-screen map under a search pill and chips, one sheet for the list and the card), search results in the side panel (73930e5388), the held-spot form of the pick bar, and photo strips on Google results (f72c340e02). Two local parts come from that code: `ChipRail` (the phone's floating chips on the map) and `PickBarFrame` (the pick bar's floating card under a measured top offset). Earlier sets, on earlier mains, showed the same desktop shifts; the search pair of the first set (ba-1796060456-aokzfe) showed the popover scrolled 9px sideways on the build side, a bug of the shared popover that was on main too (fixed there by 9a469e60cb), first reported here as identical and caught by the user. Not captured: the hours row unfolded, the tag row menu's note, a page place's card (the same shell as the other cards), the phone card at the sheet's full rest, the Ask thread (its history row moved into the new search page), the phone's search page, page overlay and held-spot bar, the transcript's picks list.
+
+In the first sets (not these) the toolbar over the map sat 17 to 31px further right on the build side of every pair: it is anchored to the right and the status chip beside it was narrower at capture time (a dot, where main showed a count). Not a change of this pilot.
+
+A second independent agent looked at the fourteen pairs of the set before the two fixes by eye, zoomed on every edge, without being told the measurements. It agrees with the table but for two things: it read the scrolled card as identical where the Back bar does move (10px in, 4px taller, confirmed on a zoomed crop), and it adds that in the drilled card the 4px taller Back bar pushes the body down, so the last visible line (the address) is cut by the footer where it showed whole, and that the empty state is 4px tighter above and under while the filled list is 4px looser.
+
+An independent agent looked at the first set of pairs and found three regressions, all fixed before these: an empty state pushed 12px down by `State centred` in a panel that hugs its content (now a plain State), a pick bar cramped by the menu skin (now the card skin), and page rows 4px shorter after a 2px padding was dropped (restored, in `ResultRow`).
+
+### Evidence on the open questions
+
+1. **`Part.Pane` or `PaneScroll`.** None: the Places pane is one full-bleed DataView and states no inset, so nothing became a `Part.Pane`.
+2. **Which part pins.** None.
+3. **Header, bar and Card cuts.** The most evidence.
+   - A header of three lines works as one bar holding a `Stack`, but takes the bar's 4px block padding (it had 8 / 4).
+   - A bar does not stretch its content: 7 of 9 bar contents had to be wrapped in `<Fill>` to span the bar. The bar should do it.
+   - A card's footer needs the card pad; the skin was added for it.
+   - A one-line floating bar (the pick bar) has no surface: it is a Panel body, so it is a scroller with a reserved gutter for one line.
+   - A panel whose body is one DataView wants Pane's `fill`: `Full` in a padded body leaves 4px above and under the list.
+4. **Rhythm.** A panel's `--part-gap` is 0, so each card body is a `Stack gap="lg"` of its own and a head a `Stack gap="2xs"`. One value per surface did not describe a single body here.
+5. **A Row under a padder.** None: no `Part.Row` is used.
+6. **The reset's holes.** None hit. The one raw padding is inside a local part, in a media block that holds no part.
+7. **Classic scrollbars.** Not measured. Every Places panel now reserves the gutter, the pick bar included.
+8. **`Part.*` as the spelling.** It cost one thing: the build stamp that names a scroller by its call site matched an imported identifier and had to learn `<Part.Panel>`.
+
+Not asked, and found: a `Part.State` given a bare string draws it at the inherited size, larger than `Placeholder`'s body text; the two messages here wrap their text in `<Text variant="body">`. A State should own its text style.
+
+### Against the 2026-11-30 recut
+
+The pilot was written against step 1's list and rebased onto the recut; it uses none of the new members. Read against them, not built: the page overlay's header (icon, title, a link at the end, a line of counts under it) is the `Part.Head` anatomy and could be `header={<Part.Head … />}`, at the cost of the head's own type and gaps (a visible change); the cards' bodies are `Stack gap="lg"` where `Part.Group` and the two rhythm steps would give 0 and 4px in a panel, so the rhythm recut does not reach a card-skin panel. `Part.Pinned`, Card `layout` / `maxHeight`, Pane `overlay` and `wide` have no site in Places. No local part is replaced by a new member.
+
+### Review of the implementation
+
+An independent agent reviewed the diff. Acted on: the shared scroll site (above); the card head padded by `space-md` while the body under it is on `--pad-card` (now the same token); a `min-h-15` standing in for the 2px it replaced (removed; the 2px is in the `ResultRow` local part); the photos header not spanning its bar; the exhibit asserting less than its comment. Not acted on, and still true: the pick bar is a scroller; the head of a place card lives in the panel's `media` with its text, which bends that slot; `TintedNote`, `FoldLine`, `MediaPill` and `MenuNote` are thin.
 
 ## Migration
 

@@ -5,7 +5,10 @@ import {
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { RowActions } from "@plugins/primitives/plugins/row-actions/web";
-import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
+import {
+  Scroll,
+  type ScrollKeep,
+} from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import "./parts.css";
@@ -142,6 +145,12 @@ export interface PartPaneProps {
    */
   overlay?: ReactNode;
   layout: PaneLayout;
+  /**
+   * The body scroller's keep across a reload (`Scroll`'s `keep`). Leave it
+   * unset: the build writes the pane's call site here, so the body is kept
+   * under where the pane is written, not under this file.
+   */
+  keep?: ScrollKeep;
   children: ReactNode;
 }
 
@@ -156,6 +165,7 @@ function PartPane({
   footer,
   overlay,
   layout,
+  keep,
   children,
 }: PartPaneProps) {
   return (
@@ -163,7 +173,7 @@ function PartPane({
       <div className="part-surface part-pane" data-layout={layout}>
         <Bars edge="top" bars={toolbar} />
         <div className="part-body">
-          <Scroll axis="y" fill className="part-scroll">
+          <Scroll axis="y" fill keep={keep} className="part-scroll">
             <div className="part-region">{children}</div>
           </Scroll>
           {overlay === undefined ? null : (
@@ -176,13 +186,45 @@ function PartPane({
   );
 }
 
+/**
+ * What kind of floating surface a panel is: its skin.
+ *
+ * - `menu` (the default): a menu, a popover, a list panel. The panel pad
+ *   around the body, rows on the fill edge.
+ * - `card`: a floating detail card (a record's card over a canvas). The card
+ *   pad around the body, as in a `Part.Card`, and around its footer, which
+ *   holds the card's main action.
+ */
+export type PanelSkin = "menu" | "card";
+
+/**
+ * How a panel's body meets the panel's edge: `flow` (the default) pads to
+ * `text`; `fill` pays no inset, on either axis — its one child (a DataView,
+ * a tree, a table) runs edge to edge under the header's hairline and keeps
+ * its own gutter. The same two words as a card's `layout`.
+ */
+export type PanelLayout = "flow" | "fill";
+
 export interface PartPanelProps {
+  skin?: PanelSkin;
+  layout?: PanelLayout;
   /** The title bar. */
   header?: ReactNode;
   /** Bars under the header (a search field, tabs): one, or an array. */
   toolbar?: PartBars;
+  /**
+   * One block edge to edge at the top of the body, scrolling with it (a
+   * hero image, a preview). Not a bar: it has no hairline and does not stay.
+   */
+  media?: ReactNode;
   /** Bars at the bottom (actions, a status line): one, or an array. */
   footer?: PartBars;
+  /**
+   * The body scroller's keep across a reload (`Scroll`'s `keep`). Leave it
+   * unset: the build writes the panel's call site here, so the body is kept
+   * under where the panel is written, not under this file.
+   */
+  keep?: ScrollKeep;
   children: ReactNode;
 }
 
@@ -191,10 +233,23 @@ export interface PartPanelProps {
  * a sheet, a sidebar. One anatomy; the host (what floats it, how wide, how
  * tall) is not its business, and neither is any inset.
  */
-function PartPanel({ header, toolbar, footer, children }: PartPanelProps) {
+function PartPanel({
+  skin = "menu",
+  layout = "flow",
+  header,
+  toolbar,
+  media,
+  footer,
+  keep,
+  children,
+}: PartPanelProps) {
   return (
     <CardDepthContext.Provider value={0}>
-      <div className="part-surface part-panel">
+      <div
+        className="part-surface part-panel"
+        data-skin={skin}
+        data-layout={layout}
+      >
         <Bars
           edge="top"
           lead={
@@ -207,7 +262,10 @@ function PartPanel({ header, toolbar, footer, children }: PartPanelProps) {
         {/* Both axes on purpose (a base-ui ScrollArea viewport does): a part on
           `edge` ends exactly on the padding edge, so it cannot create sideways
           scroll. */}
-        <Scroll axis="both" fill className="part-scroll">
+        <Scroll axis="both" fill keep={keep} className="part-scroll">
+          {media === undefined ? null : (
+            <div className="part-media">{media}</div>
+          )}
           <div className="part-region">{children}</div>
         </Scroll>
         <Bars edge="bottom" bars={footer} />

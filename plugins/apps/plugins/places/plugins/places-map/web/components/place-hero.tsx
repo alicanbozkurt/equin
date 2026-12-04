@@ -19,6 +19,7 @@ import { placePhotoAsset } from "@plugins/apps/plugins/places/plugins/place-deta
 import { usePhotoSrcs } from "../internal/photo-src";
 import type { PlaceVisual } from "../internal/place-visual";
 import { PHOTO_FETCH_PX } from "./place-photos";
+import { MediaPillButton } from "../parts/media-pill";
 
 const prevIcon = symbol("chevron-left");
 const nextIcon = symbol("chevron-right");
@@ -152,17 +153,15 @@ function PhotoStrip({
       {photos.length > 1 ? (
         <>
           <Pin to="top-left" offset="sm" layer="float">
-            <button
-              type="button"
+            <MediaPillButton
+              label={`All ${photos.length} photos`}
               onClick={onShowAll}
-              aria-label={`All ${photos.length} photos`}
-              className="rounded-full bg-black/45 px-xs py-2xs text-caption text-white backdrop-blur-sm hover:bg-black/60"
             >
               <Line className="gap-2xs">
                 <Icon icon={photosIcon} className="size-3.5" />
                 {`${index + 1} / ${photos.length}`}
               </Line>
-            </button>
+            </MediaPillButton>
           </Pin>
           {index > 0 ? (
             <Pin

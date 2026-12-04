@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDataViewControls } from "@plugins/primitives/plugins/data-view/web";
-import { DATA_VIEW_HEADER_OFFSET_VAR } from "@plugins/primitives/plugins/data-view/core";
-import { spaceLength } from "@plugins/primitives/plugins/css/plugins/space-ramp/core";
 import {
   BottomSheet,
   Button,
@@ -9,8 +7,7 @@ import {
   type SheetDetent,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { OverlayInteractive } from "@plugins/primitives/plugins/css/plugins/overlay/web";
-import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
-import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { ChipRail } from "../parts/chip-rail";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
@@ -157,18 +154,9 @@ export function PlacesPhoneChrome({
 
   return (
     <>
-      <div
-        ref={chipsRef}
-        // Under the search pill (the band's measured height), the band's
-        // gutter shared.
-        style={{
-          paddingTop: `calc(var(${DATA_VIEW_HEADER_OFFSET_VAR}) - ${spaceLength("sm")})`,
-        }}
-      >
-        <div ref={rowRef}>
-          <FilterChips tags={tags} onOpenFilter={() => setFilterOpen(true)} />
-        </div>
-      </div>
+      <ChipRail ref={chipsRef} rowRef={rowRef}>
+        <FilterChips tags={tags} onOpenFilter={() => setFilterOpen(true)} />
+      </ChipRail>
       {chips === null ? null : (
         <DetentSheet
           label={shown.label}
@@ -221,8 +209,7 @@ function FilterChips({
     ...roots.filter((t) => t.role === null),
   ];
   return (
-    <Scroll axis="x" hideScrollbar className="clip-room-for-hit-areas-y">
-      <Line className="gap-xs px-md">
+    <>
         <OverlayInteractive>
           <Button
             variant="floating"
@@ -265,7 +252,6 @@ function FilterChips({
             </OverlayInteractive>
           );
         })}
-      </Line>
-    </Scroll>
+    </>
   );
 }

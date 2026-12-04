@@ -1,17 +1,16 @@
 import type { ReactNode } from "react";
-import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   Button,
-  cn,
   controlsGapClassFor,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import { PANEL_WIDTH } from "./card-frame";
+import { PanelHost } from "./card-frame";
 
 const searchIcon = symbol("search");
 const clearIcon = symbol("close");
@@ -50,28 +49,34 @@ export function SearchResultsPanel({
   const title = `Results for “${query}”`;
   if (drill !== null) {
     return drill(
-      <Line className="border-b p-2xs">
-        <Button variant="ghost" onClick={onBack}>
-          <Icon icon={backIcon} />
-          {title}
-        </Button>
-      </Line>,
+      <Button variant="ghost" onClick={onBack}>
+        <Icon icon={backIcon} />
+        {title}
+      </Button>,
     );
   }
   return (
-    <Column
-      fill
-      style={{ width: PANEL_WIDTH }}
-      header={
-        <Line className={cn(controlsGapClassFor("sm"), "border-b p-xs")}>
-          <Icon icon={searchIcon} className="text-muted-foreground" />
+    <PanelHost>
+      <Part.Panel
+        layout="fill"
+        header={
           <Fill>
-            <Text variant="label">{title}</Text>
+            <Line className={controlsGapClassFor("sm")}>
+              <Icon icon={searchIcon} className="text-muted-foreground" />
+              <Fill>
+                <Text variant="label">{title}</Text>
+              </Fill>
+              <IconButton
+                icon={clearIcon}
+                label="Clear search"
+                onClick={onClear}
+              />
+            </Line>
           </Fill>
-          <IconButton icon={clearIcon} label="Clear search" onClick={onClear} />
-        </Line>
-      }
-      body={children}
-    />
+        }
+      >
+        {children}
+      </Part.Panel>
+    </PanelHost>
   );
 }

@@ -6,7 +6,18 @@
 
 - Description: Places — the places you want to go and have been, on a map: saved Google places organised by one nested tag tree, coloured by their tags.
 - Exemptions:
-  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+  - Exempts itself from:
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/place-card-head.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/tinted-note.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/fact-row.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/photo-masonry.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/media-pill.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/result-row.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/fold-line.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/filter-box.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/menu-note.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/pick-bar-frame.tsx` (local-part)
+    - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/chip-rail.tsx` (local-part)
 - Sub-plugins:
   - **`ask`** [exempt] — Ask Sonnet in the Places search bar, server half (portable): the Places task category and the conversations_ext_places_ask side-table of the Google candidates each run has seen, served lookup-only…
   - **`fixtures`** — Places fixtures, server half: writePlacesFixture writes a PlacesFixture through the app's real write paths — the starter tag tree a fresh install seeds, the fixture's tags through the tag tree's own…

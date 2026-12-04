@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   Button,
@@ -8,6 +7,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import type { LatLng } from "@plugins/map/core";
+import { PickBarFrame } from "../parts/pick-bar-frame";
 import {
   placeName,
   type Place,
@@ -65,7 +65,7 @@ export function PinPickBar({
 }): ReactNode {
   if (pick.kind === "spot") {
     return (
-      <Surface level="overlay" className="p-sm" style={{ marginTop: topInset }}>
+      <PickBarFrame topInset={topInset}>
         {/* A form: Enter in the field submits through Save itself, so it
             shares the button's pending state (no second save while one runs). */}
         <form
@@ -95,7 +95,7 @@ export function PinPickBar({
             </Button>
           </Line>
         </form>
-      </Surface>
+      </PickBarFrame>
     );
   }
   const hint =
@@ -105,7 +105,7 @@ export function PinPickBar({
         ? "Name the pin, then click the map where it goes"
         : "Click the map where it goes";
   return (
-    <Surface level="overlay" className="p-sm" style={{ marginTop: topInset }}>
+    <PickBarFrame topInset={topInset}>
       <Line className="gap-sm">
         {pick.kind === "drop" ? (
           <Input
@@ -130,6 +130,6 @@ export function PinPickBar({
           Cancel
         </Button>
       </Line>
-    </Surface>
+    </PickBarFrame>
   );
 }

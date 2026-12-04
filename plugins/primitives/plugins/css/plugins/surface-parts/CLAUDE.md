@@ -19,7 +19,7 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 | Surface | Slots (props) |
 | --- | --- |
 | `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. The child of a `PaneChrome` left at its default inset; the pane header stays `PaneChrome`'s |
-| `Part.Panel` | `header`, `toolbar` (0..n), `footer` (0..n). Popover, menu, dialog, sheet, sidebar: the host floats and sizes it |
+| `Part.Panel` | `header`, `toolbar` (0..n), `media`, `footer` (0..n), `skin`: `menu` \| `card`, `layout`: `flow` \| `fill`. Popover, menu, dialog, sheet, sidebar, floating card: the host floats and sizes it |
 | `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`. No children: a one-line card. A card in a card is drawn as a well |
 
 **The head anatomy** is one shape wherever there is a title: a lead `icon`, the
@@ -169,6 +169,23 @@ is counted nowhere: do not use one, declare a local part.
   body pins directly under the bars, and the bars reserve the body's scrollbar
   gutter (`scrollbar-gutter: stable`): with a classic scrollbar, bars and body
   end on one edge.
+- **A panel's `skin` is its surface kind, not a spacing knob.** `menu` (the
+  default) keeps the panel pad around the body; `card` is a floating detail
+  card (a record's card over a canvas: the Places place card) and keeps the
+  card pad around the body and its footer, like a `Part.Card`. A panel's
+  `media` is one block edge to edge at the top of the body, scrolling with it
+  (a hero). Its header bar is the way back from the card: a thin line (the
+  `2xs` step around one quiet button on both axes, so the button's label
+  lands on the card's text edge), not a toolbar. Recipe:
+  `surface-parts/recipe-floating-card`.
+- **A panel whose body is one list is `layout="fill"`**, as a card's: no
+  inset on either axis, so a DataView starts on the header's hairline and
+  ends on the footer's, and keeps the panel's gutter itself. A `Full` in a
+  `flow` panel still has the panel pad above and under it.
+- **A pane's and a panel's body is kept across a reload under where the
+  surface is written.** The build stamps `keep` on every `<Part.Pane>` and
+  `<Part.Panel>` (scroll's `vite/` stamp), as it does on a `<Scroll>`: two
+  panels on one screen are two kept scrollers, not one shared site.
 - **`Part.Pane` is a second scroller inside `PaneChrome`'s `PaneScroll`**, which
   then never scrolls. Whether it should replace `PaneScroll` is a pilot
   decision.
@@ -218,7 +235,7 @@ Geometry assertions are mostly about x: check a screenshot too.
   `card-body`, `rhythm`, `wide`, `state-in-fill`, `overlay`.
 - Recipes (`exhibits/internal/recipes.tsx`), to copy: `recipe-detail`,
   `recipe-detail-cards` (a detail pane built from slot contributions: a Head
-  over a stack of Cards), `recipe-canvas`, `recipe-reading`,
+  over a stack of Cards), `recipe-canvas`, `recipe-floating-card`, `recipe-reading`,
   `recipe-card-grid`, `recipe-chat`, `recipe-form`. The record-list recipe
   needs the live app: `exhibits/recipe-record-list` (in `plugin-meta/exhibits`).
 - The real DataView and `Loading` in a region, on both placements:
@@ -229,13 +246,14 @@ Geometry assertions are mostly about x: check a screenshot too.
 
 ## Plugin reference
 
-- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
 - Web:
   - Uses:
     - `primitives/collapsible.CollapsibleChevron`
     - `primitives/collapsible.FoldMotion`
     - `primitives/collapsible.useCollapsible`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/scroll.ScrollKeep`
     - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/row-actions.RowActions`
@@ -243,6 +261,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `CardLayout`
     - `CardMaxHeight`
     - `PaneLayout`
+    - `PanelLayout`
+    - `PanelSkin`
     - `PartBars`
     - `PartCalloutProps`
     - `PartCardProps`
@@ -271,6 +291,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/color-palette` ×11
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
+  - Imported by: `apps/places/places-map`
 - Exemptions:
   - Exempted by:
     - `active-data` (1 debt)
@@ -286,7 +307,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/isle` (1 debt)
     - `apps/mail` (1 debt)
     - `apps/pages` (1 debt)
-    - `apps/places` (1 debt)
+    - `apps/places` (0 debt)
     - `apps/plugin-studio` (1 debt)
     - `apps/prototypes` (1 debt)
     - `apps/sonata` (1 debt)

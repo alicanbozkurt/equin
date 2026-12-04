@@ -9727,7 +9727,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/type-scale --line-height-caption`
     - **`places`** — Places — the places you want to go and have been, on a map: saved Google places organised by one nested tag tree, coloured by their tags.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/place-card-head.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/tinted-note.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/fact-row.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/photo-masonry.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/media-pill.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/result-row.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/fold-line.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/filter-box.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/menu-note.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/pick-bar-frame.tsx` (local-part)
+          - `surface-parts/no-spacing-in-feature` — `plugins/places-map/web/parts/chip-rail.tsx` (local-part)
       - Plugins:
         - **`ask`** — Ask Sonnet in the Places search bar, server half (portable): the Places task category and the conversations_ext_places_ask side-table of the Google candidates each run has seen, served lookup-only as places.ask.candidates (what a pick's card is drawn from).
           - Server:
@@ -10129,7 +10140,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 160 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 162 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
               - `primitives/data-view` ×15
               - `apps/places/places-core` ×11
               - `primitives/css/ui-kit` ×9
@@ -10152,6 +10163,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `integrations/google-maps` ×2
               - `page/place` ×2
               - `primitives/css/clip` ×2
+              - `primitives/css/fill` ×2
               - `primitives/css/layer` ×2
               - `primitives/css/rigid` ×2
               - `primitives/css/text` ×2
@@ -10171,7 +10183,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/column.Column`
               - `primitives/css/control-panel.ControlPanel`
               - `primitives/css/coords.Placed`
-              - `primitives/css/fill.Fill`
               - `primitives/css/grid.Grid`
               - `primitives/css/inline.Inline`
               - `primitives/css/line.Line`
@@ -10182,6 +10193,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/spinner.Spinner`
               - `primitives/css/status-dot.StatusDot`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/surface.Surface`
               - `primitives/css/toggle-chip.SegmentedControl`
               - `primitives/css/yield.yieldClass`
@@ -57562,13 +57574,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar: header, toolbar, footer), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
           - Web:
             - Uses:
               - `primitives/collapsible.CollapsibleChevron`
               - `primitives/collapsible.FoldMotion`
               - `primitives/collapsible.useCollapsible`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/scroll.ScrollKeep`
               - `primitives/css/sticky.Sticky`
               - `primitives/css/text.Text`
               - `primitives/row-actions.RowActions`
@@ -57576,6 +57589,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CardLayout`
               - `CardMaxHeight`
               - `PaneLayout`
+              - `PanelLayout`
+              - `PanelSkin`
               - `PartBars`
               - `PartCalloutProps`
               - `PartCardProps`
@@ -57604,6 +57619,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×11
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
+            - Imported by: `apps/places/places-map`
           - Exemptions:
             - Exempted by:
               - `active-data` (1 debt)
@@ -57619,7 +57635,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/isle` (1 debt)
               - `apps/mail` (1 debt)
               - `apps/pages` (1 debt)
-              - `apps/places` (1 debt)
+              - `apps/places` (0 debt)
               - `apps/plugin-studio` (1 debt)
               - `apps/prototypes` (1 debt)
               - `apps/sonata` (1 debt)

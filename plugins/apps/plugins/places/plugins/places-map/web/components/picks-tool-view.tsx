@@ -29,6 +29,7 @@ import type { PlaceCandidate } from "@plugins/integrations/plugins/google-maps/p
 import type { PlacesPicks } from "@plugins/apps/plugins/places/plugins/ask/core";
 import { useAskCandidates } from "../internal/ask-picks";
 import { ASK_PICK_PIN_TYPE } from "../internal/ask-pick";
+import { ResultRowItem } from "../parts/result-row";
 
 /** One pick as the transcript row lists it: its rank, why, and the place behind it if known. */
 interface ShownPick {
@@ -176,13 +177,9 @@ function PickRow({ pick, hover }: { pick: ShownPick; hover: LinkedHover }) {
   const id = `${PIN_PREFIX}${pick.placeId}`;
   const highlighted = useIsHovered(hover, id);
   return (
-    <li
-      onMouseEnter={() => hover.report(id, true)}
-      onMouseLeave={() => hover.report(id, false)}
-      className={cn(
-        "rounded-md px-xs py-2xs transition-colors",
-        highlighted && "bg-hover-fill",
-      )}
+    <ResultRowItem
+      highlighted={highlighted}
+      onHover={(over) => hover.report(id, over)}
     >
       <Stack direction="row" gap="sm" align="start">
         <Center
@@ -209,6 +206,6 @@ function PickRow({ pick, hover }: { pick: ShownPick; hover: LinkedHover }) {
           </Text>
         </Stack>
       </Stack>
-    </li>
+    </ResultRowItem>
   );
 }

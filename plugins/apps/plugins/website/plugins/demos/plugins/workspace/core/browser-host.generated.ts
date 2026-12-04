@@ -670,6 +670,7 @@ export const browserHost = {
     "primitives.css.sticky",
     "primitives.css.sticky.stack",
     "primitives.css.surface",
+    "primitives.css.surface-parts",
     "primitives.css.switch",
     "primitives.css.text",
     "primitives.css.theme-boundary",

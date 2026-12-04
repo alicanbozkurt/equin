@@ -12,11 +12,10 @@ import type {
 } from "@plugins/primitives/plugins/data-view/core";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { clipClasses } from "@plugins/primitives/plugins/css/plugins/clip/web";
-import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
-import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
@@ -46,7 +45,8 @@ import {
 import type { PageOverlay } from "@plugins/apps/plugins/places/plugins/page-overlay/web";
 import { placeVisual } from "../internal/place-visual";
 import { pageItemPinData } from "../internal/page-item";
-import { PANEL_WIDTH } from "./card-frame";
+import { PanelHost } from "./card-frame";
+import { ResultRowBody } from "../parts/result-row";
 import { PlacePhotoWash } from "./place-glyph";
 import { RatingLine, TodayHours } from "./place-facts";
 import { ResourceView } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -165,13 +165,6 @@ export interface PageOverlayPanelProps {
   form?: "card" | "sheet";
 }
 
-/** The panel's width props in its form. */
-function widthProps(form: "card" | "sheet" | undefined) {
-  return form === "sheet"
-    ? { className: "w-full" }
-    : { style: { width: PANEL_WIDTH } };
-}
-
 /**
  * A page's places laid over the map, as the panel on the right (the side
  * panel's spot and width): "From a page" and × (back to the plain map); the
@@ -223,17 +216,17 @@ function SourceFrame({
   body: ReactNode;
 }): ReactNode {
   return (
-    <Column
-      fill
-      {...widthProps(form)}
-      header={
-        // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a Band only once the overlay panel column owns its inset — today it hand-pads, so a Band here would sit on a different edge than its content
-        <Stack gap="xs" className="border-b px-sm pt-sm pb-xs">
-          <SourceLine onClose={onClose} />
-        </Stack>
-      }
-      body={body}
-    />
+    <PanelHost form={form}>
+      <Part.Panel
+        header={
+          <Fill>
+            <SourceLine onClose={onClose} />
+          </Fill>
+        }
+      >
+        {body}
+      </Part.Panel>
+    </PanelHost>
   );
 }
 
@@ -247,13 +240,11 @@ function ReadPanel(
         onClose={onClose}
         form={props.form}
         body={
-          // The panel's strips pad px-sm by hand until its Column owns the
-          // inset (task-1794239361-kagy27): the message opens the same edge.
-          <div className="rail-x-sm">
-            <Placeholder>
+          <Part.State>
+            <Text variant="body" tone="muted">
               This page no longer exists — there are no places to show.
-            </Placeholder>
-          </div>
+            </Text>
+          </Part.State>
         }
       />
     );
@@ -261,17 +252,15 @@ function ReadPanel(
   if (drill !== null) {
     const open = overlay.items.find((i) => i.blockId === props.selectedBlockId);
     return drill(
-      <Line className="border-b p-2xs">
-        <Button variant="ghost" onClick={onBack} className={OVERLAY_TEXT}>
-          <Icon icon={backIcon} />
-          {overlay.page.title}
-          {open === undefined ? null : (
-            <Text variant="caption" tone="muted">
-              {`· ${open.n} of ${overlay.items.length}`}
-            </Text>
-          )}
-        </Button>
-      </Line>,
+      <Button variant="ghost" onClick={onBack} className={OVERLAY_TEXT}>
+        <Icon icon={backIcon} />
+        {overlay.page.title}
+        {open === undefined ? null : (
+          <Text variant="caption" tone="muted">
+            {`· ${open.n} of ${overlay.items.length}`}
+          </Text>
+        )}
+      </Button>,
     );
   }
   return <PanelList {...props} overlay={overlay} />;
@@ -309,83 +298,91 @@ function PanelList(
   const fresh = items.filter((i) => i.saved === null);
   const saved = items.length - fresh.length;
   return (
-    <Column
-      fill
-      {...widthProps(props.form)}
-      header={
-        // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a Band only once the overlay panel column owns its inset — today it hand-pads, so a Band here would sit on a different edge than its content
-        <Stack gap="xs" className="border-b px-sm pt-sm pb-xs">
-          <SourceLine onClose={onClose} />
-          <Line className="gap-xs">
-            <PageIcon icon={page.icon} className="size-5" />
-            <Fill>
-              <Text variant="heading" tone="strong">
-                {page.title}
-              </Text>
-            </Fill>
-            <Button
-              variant="ghost"
-              className={OVERLAY_TEXT}
-              {...inAppLinkProps(
-                pageDetailRoute.link(pagesApp, { pageId: page.id }),
-              )}
-            >
-              <Icon icon={backIcon} />
-              Page
-            </Button>
-          </Line>
-          <Line className="gap-sm">
-            <Text variant="caption" tone="muted">
-              <strong className="text-foreground">{items.length}</strong>
-              {items.length === 1 ? " place" : " places"}
-            </Text>
-            <SummaryKey kind="saved">{`${saved} saved`}</SummaryKey>
-            {fresh.length > 0 ? (
-              <SummaryKey kind="fresh">{`${fresh.length} not saved`}</SummaryKey>
-            ) : null}
-            {unplaced > 0 ? (
-              <Text variant="caption" tone="muted">
-                {`${unplaced} not on the map`}
-              </Text>
-            ) : null}
-          </Line>
-        </Stack>
-      }
-      body={
-        items.length === 0 ? (
-          <div className="rail-x-sm">
-            <Placeholder>
-              No Google place on this page has a location yet.
-            </Placeholder>
-          </div>
-        ) : (
-          <PageOverlayRows {...props} />
-        )
-      }
-      footer={
-        // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a Band only once the overlay panel column owns its inset — today it hand-pads, so a Band here would sit on a different edge than its content
-        <Line className="gap-xs border-t px-sm py-xs">
-          <IconButton
-            icon={fitIcon}
-            label="Fit the page's places"
-            onClick={onFit}
-          />
+    <PanelHost form={props.form}>
+      <Part.Panel
+        header={
           <Fill>
-            <Text variant="caption" tone="muted">
-              {fresh.length > 0
-                ? `${fresh.length} not in your places yet`
-                : "All of them are in your places"}
-            </Text>
+            <Stack gap="xs">
+              <SourceLine onClose={onClose} />
+              <Line className="gap-xs">
+                <PageIcon icon={page.icon} className="size-5" />
+                <Fill>
+                  <Text variant="heading" tone="strong">
+                    {page.title}
+                  </Text>
+                </Fill>
+                <Button
+                  variant="ghost"
+                  className={OVERLAY_TEXT}
+                  {...inAppLinkProps(
+                    pageDetailRoute.link(pagesApp, { pageId: page.id }),
+                  )}
+                >
+                  <Icon icon={backIcon} />
+                  Page
+                </Button>
+              </Line>
+              <Line className="gap-sm">
+                <Text variant="caption" tone="muted">
+                  <strong className="text-foreground">{items.length}</strong>
+                  {items.length === 1 ? " place" : " places"}
+                </Text>
+                <SummaryKey kind="saved">{`${saved} saved`}</SummaryKey>
+                {fresh.length > 0 ? (
+                  <SummaryKey kind="fresh">{`${fresh.length} not saved`}</SummaryKey>
+                ) : null}
+                {unplaced > 0 ? (
+                  <Text variant="caption" tone="muted">
+                    {`${unplaced} not on the map`}
+                  </Text>
+                ) : null}
+              </Line>
+            </Stack>
           </Fill>
-          {fresh.length > 0 ? (
-            <Button className={OVERLAY_FILL} onClick={() => onSaveAll(fresh)}>
-              <Icon icon={saveAllIcon} />
-              {`Save all ${fresh.length}`}
-            </Button>
-          ) : null}
-        </Line>
-      }
-    />
+        }
+        footer={
+          <Fill>
+            <Line className="gap-xs">
+              <IconButton
+                icon={fitIcon}
+                label="Fit the page's places"
+                onClick={onFit}
+              />
+              <Fill>
+                <Text variant="caption" tone="muted">
+                  {fresh.length > 0
+                    ? `${fresh.length} not in your places yet`
+                    : "All of them are in your places"}
+                </Text>
+              </Fill>
+              {fresh.length > 0 ? (
+                <Button
+                  className={OVERLAY_FILL}
+                  onClick={() => onSaveAll(fresh)}
+                >
+                  <Icon icon={saveAllIcon} />
+                  {`Save all ${fresh.length}`}
+                </Button>
+              ) : null}
+            </Line>
+          </Fill>
+        }
+      >
+        {items.length === 0 ? (
+          <Part.State>
+            <Text variant="body" tone="muted">
+              No Google place on this page has a location yet.
+            </Text>
+          </Part.State>
+        ) : (
+          // The list is a DataView: it spans the panel edge to edge and its
+          // rows keep the panel's gutter themselves.
+          <Part.Full>
+            <PageOverlayRows {...props} />
+          </Part.Full>
+        )}
+      </Part.Panel>
+    </PanelHost>
   );
 }
 
@@ -513,7 +510,7 @@ function PageItemRow({
     // The row's one flexible cell: the body below truncates in it, so its
     // text never runs under the row's Save.
     <Fill>
-      <Line className="gap-sm py-2xs">
+      <ResultRowBody>
         <span className={cn("relative block size-14 rounded-lg", rigidClass())}>
           <span
             className={cn(
@@ -578,7 +575,7 @@ function PageItemRow({
             )}
           </Stack>
         </Fill>
-      </Line>
+      </ResultRowBody>
     </Fill>
   );
 }

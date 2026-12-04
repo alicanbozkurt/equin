@@ -13,16 +13,14 @@ import type {
   HostedToolbar,
   HostedToolbarParts,
 } from "@plugins/primitives/plugins/data-view/core";
-import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { SegmentedControl } from "@plugins/primitives/plugins/css/plugins/toggle-chip/web";
 import {
   Button,
-  cn,
   controlsGapClassFor,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
@@ -51,7 +49,7 @@ import {
   type CameraRestStore,
 } from "../internal/camera-rest-store";
 import { placeVisual } from "../internal/place-visual";
-import { PANEL_WIDTH } from "./card-frame";
+import { PanelHost } from "./card-frame";
 import { PlaceCover, PlaceGlyph, PlaceTile } from "./place-glyph";
 import { TodayHours } from "./place-facts";
 
@@ -192,12 +190,10 @@ export function PlacesPanel(props: PlacesPanelProps): ReactNode {
 
   if (drill !== null) {
     return drill(
-      <Line className="border-b p-2xs">
-        <Button variant="ghost" onClick={onBack}>
-          <Icon icon={backIcon} />
-          {`${preset} · ${scope === "in-view" ? "in view" : "all"}`}
-        </Button>
-      </Line>,
+      <Button variant="ghost" onClick={onBack}>
+        <Icon icon={backIcon} />
+        {`${preset} · ${scope === "in-view" ? "in view" : "all"}`}
+      </Button>,
     );
   }
 
@@ -253,6 +249,7 @@ function PanelList(
   );
 
   let body: ReactNode;
+  let listed = false;
   let footer: ReactNode = null;
   if (scoped === null) {
     // The camera has not rested yet: what is in view is not known.
@@ -265,100 +262,106 @@ function PanelList(
     );
   } else if (!noMap && scoped.shown.length === 0) {
     body = (
-      <Stack gap="sm" className="p-md">
-        <PanelEmpty icon={outOfViewIcon}>
-          None of the {rows.length} places of <strong>{preset}</strong> are in
-          view.
-        </PanelEmpty>
-        <Center axis="horizontal">
+      <PanelEmpty
+        icon={outOfViewIcon}
+        next={
           <Line className="gap-sm">
             {fit}
             {showAll}
           </Line>
-        </Center>
-      </Stack>
+        }
+      >
+        None of the {rows.length} places of <strong>{preset}</strong> are in
+        view.
+      </PanelEmpty>
     );
   } else {
+    // The list is a DataView: the panel's body is it alone (`fill`), edge to
+    // edge under the header, its rows keeping the panel's gutter themselves.
+    listed = true;
     body = <PanelRows {...props} shown={shown ?? scoped.shown} />;
     if (!noMap && scope === "in-view" && scoped.outside > 0) {
       footer = (
-        // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
-        <Line className="gap-xs border-t px-sm py-xs">
-          <Fill>
-            <Text variant="caption" tone="muted">
-              {`${scoped.outside} more outside the map`}
-            </Text>
-          </Fill>
-          {fit}
-          {showAll}
-        </Line>
+        <Fill>
+          <Line className="gap-xs">
+            <Fill>
+              <Text variant="caption" tone="muted">
+                {`${scoped.outside} more outside the map`}
+              </Text>
+            </Fill>
+            {fit}
+            {showAll}
+          </Line>
+        </Fill>
       );
     }
   }
 
   return (
-    <Column
-      fill
-      {...(props.form === "sheet"
-        ? { className: "w-full" }
-        : { style: { width: PANEL_WIDTH } })}
-      header={
-        // A row of controls whose smallest are `sm` (the segments): on touch
-        // its gap keeps neighbouring 44px hit areas apart.
-        <Line className={cn(controlsGapClassFor("sm"), "border-b p-xs")}>
-          <SegmentedControl<PanelScope>
-            label="Which places"
-            value={noMap ? "all" : scope}
-            onChange={onScopeChange}
-            options={
-              noMap
-                ? [
-                    {
-                      id: "all",
-                      label: `All ${rows.length}`,
-                      tooltip: `Every place of ${preset} — there is no map here, so none is "in view"`,
-                    },
-                  ]
-                : [
-                    {
-                      id: "in-view",
-                      label:
-                        scoped === null
-                          ? "In view"
-                          : `In view ${scoped.inView}`,
-                      tooltip:
-                        "The places the map shows — follows the map as you move it",
-                    },
-                    {
-                      id: "all",
-                      label: `All ${rows.length}`,
-                      tooltip: `Every place of ${preset}`,
-                    },
-                  ]
-            }
-          />
-          <Fill />
-          {/* A sheet lists; the gallery and Hide are the side panel's. */}
-          {props.form === "sheet" ? null : (
-            <>
-              <SegmentedControl<"list" | "gallery">
-                label="Layout"
-                value={layout}
-                onChange={onLayoutChange}
-                options={LAYOUT_OPTIONS}
+    <PanelHost form={props.form}>
+      <Part.Panel
+        header={
+          <Fill>
+            {/* A row of controls whose smallest are `sm` (the segments): on
+              touch its gap keeps neighbouring 44px hit areas apart. */}
+            <Line className={controlsGapClassFor("sm")}>
+              <SegmentedControl<PanelScope>
+                label="Which places"
+                value={noMap ? "all" : scope}
+                onChange={onScopeChange}
+                options={
+                  noMap
+                    ? [
+                        {
+                          id: "all",
+                          label: `All ${rows.length}`,
+                          tooltip: `Every place of ${preset} — there is no map here, so none is "in view"`,
+                        },
+                      ]
+                    : [
+                        {
+                          id: "in-view",
+                          label:
+                            scoped === null
+                              ? "In view"
+                              : `In view ${scoped.inView}`,
+                          tooltip:
+                            "The places the map shows — follows the map as you move it",
+                        },
+                        {
+                          id: "all",
+                          label: `All ${rows.length}`,
+                          tooltip: `Every place of ${preset}`,
+                        },
+                      ]
+                }
               />
-              <IconButton
-                icon={hideIcon}
-                label="Hide the list"
-                onClick={() => onLayoutChange("hidden")}
-              />
-            </>
-          )}
-        </Line>
-      }
-      body={body}
-      footer={footer}
-    />
+              <Fill />
+              {/* A sheet lists; the gallery and Hide are the side panel's. */}
+              {props.form === "sheet" ? null : (
+                <>
+                  <SegmentedControl<"list" | "gallery">
+                    label="Layout"
+                    value={layout}
+                    onChange={onLayoutChange}
+                    options={LAYOUT_OPTIONS}
+                  />
+                  <IconButton
+                    icon={hideIcon}
+                    label="Hide the list"
+                    onClick={() => onLayoutChange("hidden")}
+                  />
+                </>
+              )}
+            </Line>
+          </Fill>
+        }
+        footer={footer}
+        layout={listed ? "fill" : "flow"}
+      >
+        {body}
+      </Part.Panel>
+    </PanelHost>
   );
 }
 
@@ -474,19 +477,25 @@ function PanelRowsView(
 
 function PanelEmpty({
   icon,
+  next,
   children,
 }: {
   icon: IconRef;
+  /** What the user can do about it, under the message. */
+  next?: ReactNode;
   children: ReactNode;
 }): ReactNode {
   return (
-    <Center className="p-lg">
+    // Not `centred`: the panel hugs a short body, so there is no room to
+    // centre in, and that variant's padding only pushes the message down.
+    <Part.State>
       <Stack gap="xs" align="center">
         <Icon icon={icon} className="size-6 text-muted-foreground" />
         <Text variant="body" tone="muted" className="text-center">
           {children}
         </Text>
+        {next}
       </Stack>
-    </Center>
+    </Part.State>
   );
 }

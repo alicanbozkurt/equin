@@ -2,7 +2,6 @@ import { useState, type ReactNode, type Ref } from "react";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -18,7 +17,8 @@ import { usePlaceDetails } from "@plugins/apps/plugins/places/plugins/place-deta
 import type { AskPickNote } from "../internal/ask-picks";
 import { washInk } from "../internal/pin-paint";
 import type { GoogleHit } from "./google-result-card";
-import { cardColumnProps, type CardFrame } from "./card-frame";
+import { PlaceCardShell, type CardFrame } from "./card-frame";
+import { TintedNote } from "../parts/tinted-note";
 import {
   DetailsNotice,
   GoogleCredit,
@@ -135,10 +135,10 @@ export function GooglePlaceCard({
     </PlaceHero>
   );
   return (
-    <Column
+    <PlaceCardShell
       ref={ref}
-      {...cardColumnProps(
-        frame,
+      frame={frame}
+      photos={
         showPhotos
           ? {
               header: (
@@ -148,102 +148,94 @@ export function GooglePlaceCard({
                   onBack={() => setPhotosOpen(false)}
                 />
               ),
+              body: <PhotosGrid photos={rich.photos} place={mapsPlace} />,
             }
-          : null,
-      )}
-      body={
-        showPhotos ? (
-          <PhotosGrid photos={rich.photos} place={mapsPlace} />
-        ) : (
-          <>
-            <ScrollTopOnMount />
-            {/* In a sheet the name comes first — what its peek shows. */}
-            {frame.kind === "sheet" ? null : hero}
-            <Stack gap="lg" className="p-md">
-              <Stack direction="row" align="start" gap="sm">
-                <Fill>
-                  <Stack gap="2xs">
-                    <Text variant="title" tone="strong">
-                      {hit.name}
-                    </Text>
-                    {hit.line === undefined ? null : (
-                      <Text variant="caption" tone="muted">
-                        {hit.line}
-                      </Text>
-                    )}
-                    <RatingLine details={facts ?? result} />
-                    {closed ? (
-                      <Cluster>
-                        <Badge
-                          variant={
-                            result.businessStatus === "CLOSED_PERMANENTLY"
-                              ? "failed"
-                              : "attention"
-                          }
-                          shape="pill"
-                        >
-                          {result.businessStatus === "CLOSED_PERMANENTLY"
-                            ? "Permanently closed"
-                            : "Temporarily closed"}
-                        </Badge>
-                      </Cluster>
-                    ) : details.status === "loading" ? (
-                      <Loading variant="text" label="Asking Google…" />
-                    ) : (
-                      <OpenNowLine details={facts ?? result} />
-                    )}
-                  </Stack>
-                </Fill>
-                {frame.kind === "sheet" ? (
-                  <IconButton
-                    icon={closeIcon}
-                    label="Close"
-                    onClick={onClose}
-                  />
-                ) : null}
-              </Stack>
-              {frame.kind === "sheet" ? hero : null}
-              {pick === null ? null : <PickNote pick={pick} />}
-              {pageNote === null ? null : (
-                <PageNote pageTitle={pageNote.pageTitle} onSave={onSave} />
-              )}
-              <DetailsNotice details={details} />
-              {rich !== null ? (
-                <PhotoThumbs
-                  photos={rich.photos}
-                  onShowAll={() => setPhotosOpen(true)}
-                />
-              ) : null}
-              {rich?.summary !== undefined ? (
-                <Text variant="body" tone="muted">
-                  {rich.summary}
-                </Text>
-              ) : null}
-              <Stack gap="none">
-                <GoogleFactRows
-                  rich={rich}
-                  address={result.address ?? ""}
-                  closed={closed}
-                />
-              </Stack>
-              {rich !== null ? <GoogleCredit /> : null}
-            </Stack>
-          </>
-        )
+          : null
+      }
+      media={
+        <>
+          <ScrollTopOnMount />
+          {/* In a sheet the name comes first — what its peek shows. */}
+          {frame.kind === "sheet" ? null : hero}
+        </>
       }
       footer={
-        showPhotos ? undefined : (
-          <MapsActions place={mapsPlace} ink={ink}>
-            {pageNote === null ? (
-              <Button variant="outline" onClick={onSave}>
-                <Icon icon={saveIcon} />
-                Save
-              </Button>
-            ) : null}
-          </MapsActions>
-        )
+        <MapsActions place={mapsPlace} ink={ink}>
+          {pageNote === null ? (
+            <Button variant="outline" onClick={onSave}>
+              <Icon icon={saveIcon} />
+              Save
+            </Button>
+          ) : null}
+        </MapsActions>
       }
-    />
+    >
+      <Stack gap="lg">
+        <Stack direction="row" align="start" gap="sm">
+          <Fill>
+            <Stack gap="2xs">
+              <Text variant="title" tone="strong">
+                {hit.name}
+              </Text>
+              {hit.line === undefined ? null : (
+                <Text variant="caption" tone="muted">
+                  {hit.line}
+                </Text>
+              )}
+              <RatingLine details={facts ?? result} />
+              {closed ? (
+                <Cluster>
+                  <Badge
+                    variant={
+                      result.businessStatus === "CLOSED_PERMANENTLY"
+                        ? "failed"
+                        : "attention"
+                    }
+                    shape="pill"
+                  >
+                    {result.businessStatus === "CLOSED_PERMANENTLY"
+                      ? "Permanently closed"
+                      : "Temporarily closed"}
+                  </Badge>
+                </Cluster>
+              ) : details.status === "loading" ? (
+                <Loading variant="text" label="Asking Google…" />
+              ) : (
+                <OpenNowLine details={facts ?? result} />
+              )}
+            </Stack>
+          </Fill>
+          {frame.kind === "sheet" ? (
+            <IconButton icon={closeIcon} label="Close" onClick={onClose} />
+          ) : null}
+        </Stack>
+        {frame.kind === "sheet" ? hero : null}
+        {pick === null ? null : <PickNote pick={pick} />}
+        {pageNote === null ? null : (
+          <PageNote pageTitle={pageNote.pageTitle} onSave={onSave} />
+        )}
+        <DetailsNotice details={details} />
+        {rich !== null ? (
+          <PhotoThumbs
+            photos={rich.photos}
+            onShowAll={() => setPhotosOpen(true)}
+          />
+        ) : null}
+        {rich?.summary !== undefined ? (
+          <Text variant="body" tone="muted">
+            {rich.summary}
+          </Text>
+        ) : null}
+        <Stack gap="none">
+          <GoogleFactRows
+            rich={rich}
+            address={result.address ?? ""}
+            closed={closed}
+          />
+        </Stack>
+        {rich !== null ? <GoogleCredit /> : null}
+      </Stack>
+    </PlaceCardShell>
   );
 }
 
@@ -259,7 +251,7 @@ function PageNote({
   onSave: () => Promise<void>;
 }): ReactNode {
   return (
-    <Stack gap="xs" className="rounded-md bg-(--place-overlay)/10 px-sm py-xs">
+    <TintedNote tone="page">
       <Stack direction="row" gap="xs" align="start">
         <Icon icon={pageIcon} className="size-4 text-(--place-overlay)" />
         <Text variant="caption">
@@ -274,17 +266,14 @@ function PageNote({
         <Icon icon={saveToMineIcon} />
         Save to my places
       </Button>
-    </Stack>
+    </TintedNote>
   );
 }
 
 /** Sonnet's words on a pick: the facts it checked, what makes it special, its sources. */
 function PickNote({ pick }: { pick: AskPickNote }): ReactNode {
   return (
-    <Stack
-      gap="xs"
-      className="rounded-md bg-primary/10 px-sm py-xs text-primary-text"
-    >
+    <TintedNote tone="pick">
       <Stack direction="row" gap="xs" align="start">
         <Icon icon={whyIcon} className="size-4" />
         <Text variant="caption" tone="strong">
@@ -297,6 +286,6 @@ function PickNote({ pick }: { pick: AskPickNote }): ReactNode {
       {pick.sources.length === 0 ? null : (
         <PickSources sources={pick.sources} />
       )}
-    </Stack>
+    </TintedNote>
   );
 }

@@ -74,6 +74,13 @@
   --part-gap: 0px;
   --part-gap-tight: var(--space-xs);
 }
+/* A floating detail card: the card's distances on a panel. */
+.part-panel[data-skin="card"] {
+  --part-fill: max(0px, calc(var(--pad-card) - var(--pad-row-x)));
+  --part-row-pad: min(var(--pad-card), var(--pad-row-x));
+  --part-block-start: var(--pad-card);
+  --part-block-end: var(--pad-card);
+}
 .part-card {
   --part-fill: max(0px, calc(var(--pad-card) - var(--pad-row-x)));
   --part-row-pad: min(var(--pad-card), var(--pad-row-x));
@@ -236,6 +243,20 @@
 .part-bar:empty {
   display: none;
 }
+/* A card-skin panel's footer holds the card's main action: the card pad
+   around it, like the body above. */
+.part-panel[data-skin="card"] > .part-bars[data-edge="bottom"] > .part-bar {
+  padding-block: var(--pad-card);
+}
+/* A card-skin panel's header is the way back from the card (one quiet
+   button), not a toolbar: a thin line over the card, the button's box a hair
+   from the bar's edges on both axes. The button pads its own label, so the
+   label lands on the card's text edge; at the bar's usual inset it would
+   stand a button pad further in than everything under it. */
+.part-panel[data-skin="card"] > .part-bars[data-edge="top"] > .part-bar {
+  min-height: 0;
+  padding: var(--space-2xs);
+}
 .part-bar-title {
   flex: 1 1 0;
   min-width: 0;
@@ -271,7 +292,7 @@
   cursor: default;
 }
 
-/* A card's media: one block edge to edge, above the body. */
+/* A card's or a panel's media: one block edge to edge, above the body. */
 .part-media {
   flex: none;
   min-width: 0;
@@ -306,6 +327,11 @@
 .part-region[data-surface="card"] {
   min-height: 0;
 }
+/* Under a panel's media the region is what is left of the body, not all of
+   it: at its full height it would always scroll by the media's height. */
+.part-scroll > .part-media + .part-region {
+  min-height: 0;
+}
 .part-pane > .part-body > .part-scroll > .part-region {
   --rail-edge: open;
 }
@@ -325,7 +351,9 @@
    scroller, the region's nearest container) and computed here, once. The
    bars are containers too and reserve the scroller's gutter, so a bar's
    column and the body's are one. */
-.part-pane:is([data-layout="reading"], [data-layout="wide"]) > .part-body > .part-scroll {
+.part-pane:is([data-layout="reading"], [data-layout="wide"])
+  > .part-body
+  > .part-scroll {
   container-type: inline-size;
 }
 .part-pane:is([data-layout="reading"], [data-layout="wide"]) > .part-bars {
@@ -334,13 +362,18 @@
 /* A bar's content is on `text` in every layout: in a reading pane the bars
    keep to the column too (a composer under a transcript), their hairline
    still on the pane's edge. */
-.part-pane:is([data-layout="reading"], [data-layout="wide"]) > .part-bars > .part-bar {
+.part-pane:is([data-layout="reading"], [data-layout="wide"])
+  > .part-bars
+  > .part-bar {
   padding-inline: max(
     var(--part-row-pad),
     calc((100cqi - var(--part-measure)) / 2)
   );
 }
-.part-pane:is([data-layout="reading"], [data-layout="wide"]) > .part-body > .part-scroll > .part-region {
+.part-pane:is([data-layout="reading"], [data-layout="wide"])
+  > .part-body
+  > .part-scroll
+  > .part-region {
   --part-out-fill: var(--pad-row-x);
   --part-out-edge: max(
     var(--part-row-pad),
@@ -359,6 +392,7 @@
    No gutter is reserved, in the body or the bars: a canvas never scrolls, and
    a pane today reserves none. */
 .part-pane[data-layout="fill"] > .part-body > .part-scroll > .part-region,
+.part-panel[data-layout="fill"] > .part-scroll > .part-region,
 .part-region[data-surface="card"][data-layout="fill"] {
   --part-out-fill: 0px;
   --part-out-edge: 0px;
@@ -381,9 +415,10 @@
 .part-pane[data-layout="fill"] > .part-bars {
   scrollbar-gutter: auto;
 }
-/* Card `fill`: the same state one surface down. What a `rail-follow` band in
-   it pays is the CARD's text distance, and the body is as tall as its one
-   child. */
+/* Card and panel `fill`: the same state one surface down. What a
+   `rail-follow` band in it pays is the SURFACE's own text distance, and the
+   body is as tall as its one child (a panel hugs a short list). */
+.part-panel[data-layout="fill"] > .part-scroll > .part-region,
 .part-region[data-surface="card"][data-layout="fill"] {
   --pane-inset: calc(var(--part-fill) + var(--part-row-pad));
   --part-owed: calc(var(--part-fill) + var(--part-row-pad));

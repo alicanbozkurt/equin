@@ -11,13 +11,14 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useIsHovered } from "@plugins/primitives/plugins/data-view/web";
 import type { LinkedHover } from "@plugins/primitives/plugins/data-view/core";
 import type { PlaceCandidate } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
-import { layerClasses } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import { clipClasses } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import type { GoogleResultVisual } from "../internal/google-result";
 import type { AskPickNote } from "../internal/ask-picks";
 import { OpenNowLine, RatingLine } from "./place-facts";
 import { PlacePhotoWash } from "./place-glyph";
 import { PickSources } from "./pick-sources";
+import { ResultRow } from "../parts/result-row";
+import { TintedNote } from "../parts/tinted-note";
 
 const saveIcon = symbol("add");
 const savedIcon = symbol("check");
@@ -76,23 +77,14 @@ export function GoogleResultCard({
   const { result } = hit;
   const highlighted = useIsHovered(hover, hit.placeId);
   return (
-    <div
-      data-google-place-id={hit.placeId}
-      onMouseEnter={() => hover.report(hit.placeId, true)}
-      onMouseLeave={() => hover.report(hit.placeId, false)}
-      className={cn(
-        "relative rounded-panel-row p-sm transition-colors",
-        highlighted && "bg-hover-fill",
-      )}
+    <ResultRow
+      placeId={hit.placeId}
+      highlighted={highlighted}
+      onHover={(over) => hover.report(hit.placeId, over)}
+      open={
+        onOpen === undefined ? undefined : { label: `Show ${hit.name}`, onOpen }
+      }
     >
-      {onOpen === undefined ? null : (
-        <button
-          type="button"
-          aria-label={`Show ${hit.name}`}
-          onClick={onOpen}
-          className={cn(layerClasses(), "rounded-panel-row")}
-        />
-      )}
       <Stack
         gap="sm"
         // Over the hit button: clicks pass through but to its controls.
@@ -138,15 +130,10 @@ export function GoogleResultCard({
             </Text>
           )}
           {pick === undefined ? null : (
-            <Stack
-              direction="row"
-              gap="xs"
-              align="start"
-              className="rounded-md bg-primary/10 px-sm py-2xs text-primary-text"
-            >
+            <TintedNote tone="pick" lead dense>
               <Icon icon={whyIcon} className="size-3.5" />
               <Text variant="caption">{pick.why}</Text>
-            </Stack>
+            </TintedNote>
           )}
           {pick?.about === undefined ? null : (
             <Text variant="caption">{pick.about}</Text>
@@ -171,7 +158,7 @@ export function GoogleResultCard({
           )}
         </Stack>
       </Stack>
-    </div>
+    </ResultRow>
   );
 }
 

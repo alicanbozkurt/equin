@@ -6,8 +6,8 @@
 // to write one meant every forgotten one lost the reader's place, found only
 // after the fact by the dev loss detector (7 scrollers, 13 losses in two days).
 // The name a scroller needs is where it is written, which the build knows: on
-// every `<Scroll>` (and `<Column>`, whose body is one) imported from its barrel
-// and written with no `keep`, this adds
+// every `<Scroll>` (and `<Column>`, `<Part.Pane>` and `<Part.Panel>`, whose body
+// is one) imported from its barrel and written with no `keep`, this adds
 //
 //   keep={{ kind: "site", site: "plugins/…/file.tsx#Component#0" }}
 //
@@ -39,7 +39,16 @@ import { relative, sep } from "node:path";
  * The components stamped, by the barrel they are imported from: a closed list
  * of the scroll primitives whose `keep` is a `ScrollKeep`.
  */
-const STAMPED: ReadonlyArray<{ source: string; name: string }> = [
+const STAMPED: ReadonlyArray<{
+  source: string;
+  name: string;
+  /**
+   * The export is a namespace of components (`Part`): these members of it are
+   * the stamped ones, written `<Part.Panel>`. Unset: the export is the
+   * component itself.
+   */
+  members?: readonly string[];
+}> = [
   {
     source: "@plugins/primitives/plugins/css/plugins/scroll/web",
     name: "Scroll",
@@ -47,6 +56,13 @@ const STAMPED: ReadonlyArray<{ source: string; name: string }> = [
   {
     source: "@plugins/primitives/plugins/css/plugins/column/web",
     name: "Column",
+  },
+  {
+    // A surface part's body scroller: named by where the SURFACE is written,
+    // not by the one `<Scroll>` inside the part that every surface shares.
+    source: "@plugins/primitives/plugins/css/plugins/surface-parts/web",
+    name: "Part",
+    members: ["Pane", "Panel"],
   },
 ];
 
@@ -92,8 +108,15 @@ function nameOf(node: unknown): string | undefined {
   return undefined;
 }
 
-/** The stamped component a JSX name refers to — by its import, never by spelling. */
-function stampedComponent(path: NodePath, local: string): boolean {
+/**
+ * The stamped component a JSX name refers to — by its import, never by
+ * spelling. `member` is the property of a `<Local.Member>` element.
+ */
+function stampedComponent(
+  path: NodePath,
+  local: string,
+  member: string | undefined,
+): boolean {
   const binding = path.scope.getBinding(local);
   if (binding === undefined || binding.kind !== "module") return false;
   const spec = binding.path.node;
@@ -101,7 +124,14 @@ function stampedComponent(path: NodePath, local: string): boolean {
   const decl = binding.path.parent;
   const source = nameOf(decl.source);
   const imported = nameOf(spec.imported);
-  return STAMPED.some((s) => s.source === source && s.name === imported);
+  return STAMPED.some(
+    (s) =>
+      s.source === source &&
+      s.name === imported &&
+      (member === undefined
+        ? s.members === undefined
+        : s.members !== undefined && s.members.includes(member)),
+  );
 }
 
 /** Whether the element already carries a `keep` attribute. */
@@ -179,12 +209,25 @@ export default function scrollSiteBabelPlugin({
           program.traverse({
             JSXOpeningElement(path: NodePath) {
               const name = path.node.name as Node;
-              if (
-                name.type !== "JSXIdentifier" ||
-                typeof name.name !== "string"
-              )
-                return;
-              if (!stampedComponent(path, name.name)) return;
+              let local: string | undefined;
+              let member: string | undefined;
+              if (name.type === "JSXIdentifier") {
+                local = typeof name.name === "string" ? name.name : undefined;
+              } else if (name.type === "JSXMemberExpression") {
+                // `<Part.Panel>`: one level, an identifier on each side.
+                const object = name.object as Node;
+                const property = name.property as Node;
+                if (
+                  object.type === "JSXIdentifier" &&
+                  typeof object.name === "string" &&
+                  typeof property.name === "string"
+                ) {
+                  local = object.name;
+                  member = property.name;
+                }
+              }
+              if (local === undefined) return;
+              if (!stampedComponent(path, local, member)) return;
               const attributes = path.node.attributes as Node[];
               if (hasKeep(attributes)) return;
               const component = enclosingComponent(path);

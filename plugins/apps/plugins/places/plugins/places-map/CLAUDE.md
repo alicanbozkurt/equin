@@ -6,6 +6,27 @@ Reference UI: prototype `proto-1791725279-9yramg` at its defaults
 (`status=been-want`, `emoji=material`, `drop=bare`, `crowd=google`,
 `size=small`, `far-count=label`). Plan: `research/2026-10-15-apps-places-map-spots.md`.
 
+## Spacing: surface parts, no hand-picked inset
+
+The app is built from surface parts (`primitives/css/surface-parts`, its first
+pilot): feature code here states no padding, margin or `rail-*`
+(`surface-parts/no-spacing-in-feature`, no debt entry).
+
+- The side panel, the page overlay panel and the pick bar are `Part.Panel`s;
+  a place's card is a card-skin `Part.Panel` (`PlaceCardShell`,
+  `card-frame.tsx`): the hero and the head as its `media`, the Maps actions
+  as its `footer`, a drill's Back line as its `header`. A list is a DataView
+  in a `Part.Full`; an empty or missing state is a `Part.State`.
+- Shapes the shared list lacks are declared local parts, one file each in
+  `web/parts/`, exempted by name in `places/exempt/index.ts`
+  (`kind: "local-part"`); each file's header says why no shared part fits:
+  `PlaceCardHead`, `TintedNote`, `FactRow`, `PhotoMasonry`, `MediaPill`,
+  `ResultRow`, `FoldLine`, `FilterBox`, `MenuNote`, `ChipRail`, `PickBarFrame`. A new shape goes there,
+  never a padding class in a component.
+- Not on parts yet: the tag sidebar is a `Column inset="sm"` (a primitive's
+  spacing prop), because the tag picker inside it (`tag-tree/picker`, not
+  migrated) follows the rail that column publishes.
+
 ## The screen (`web/components/places-screen.tsx`)
 
 `PlacesScreen` waits for both live reads (`usePlaces`, `usePlaceTags`,
@@ -377,17 +398,17 @@ scrolls, its footer stays):
   the photos panel: the SAME card element (local `photosOpen` state, in both
   `PlaceCard` and `GooglePlaceCard`) swaps its header / body / footer for
   `PhotosHeader` / `PhotosGrid` (the photos header replaces the frame's own,
-  Back line included — `cardColumnProps(frame, photos)` in `card-frame.tsx`)
+  Back line included — `PlaceCardShell` in `card-frame.tsx`)
   and glides to `PLACE_PHOTOS_WIDTH` (760px, `cardWidthProps` — one
   element, so the width transitions) from its frame's width — 340px floating,
   `PANEL_WIDTH` drilled into the side panel, whose card hugs it and widens
-  leftwards with it. `cardColumnProps` derives the width for every frame, so
+  leftwards with it. `PlaceCardShell` derives the width for every frame, so
   no frame can draw a card that jumps. It shows every photo Google shares — at most ten, Google's cap, no
   categories — in two columns at their own shape, each credited on hover
   (the place's own uploads marked Owner: the author is named as the place),
   then a "More on Google Maps" tile to the full album; a photo opens the
   viewer (an `ImageGallery`). Back returns to the card. Both share the
-  Column's one scroller, so each resets it on mount (`ScrollTopOnMount`). The screen's reach
+  panel's one scroller, so each resets it on mount (`ScrollTopOnMount`). The screen's reach
   constants (and the map's fit-padding probe) keep the resting width — the
   card's or the panel's — so the wider photos panel overlays the map while it
   is open, and the camera's padding never moves under the user.
@@ -561,7 +582,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
     - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
     - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-  - Uses: 160 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 162 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×15
     - `apps/places/places-core` ×11
     - `primitives/css/ui-kit` ×9
@@ -584,6 +605,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `integrations/google-maps` ×2
     - `page/place` ×2
     - `primitives/css/clip` ×2
+    - `primitives/css/fill` ×2
     - `primitives/css/layer` ×2
     - `primitives/css/rigid` ×2
     - `primitives/css/text` ×2
@@ -603,7 +625,6 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/css/column.Column`
     - `primitives/css/control-panel.ControlPanel`
     - `primitives/css/coords.Placed`
-    - `primitives/css/fill.Fill`
     - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
@@ -614,6 +635,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `primitives/css/spacing.Stack`
     - `primitives/css/spinner.Spinner`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/css/toggle-chip.SegmentedControl`
     - `primitives/css/yield.yieldClass`
