@@ -122,7 +122,7 @@ const refusalText = (r: DecisionRefusal) =>
 export const openDecisionTool = Mcp.tool({
   name: "open_decision",
   when: granted(decisionsOpen),
-  description: `Open a decision: something only the user can settle, recorded where they answer it. The decision belongs to your task; the user sees every decision that needs them in the Decisions inbox, and their answer comes back to you as an event turn naming it. Keep its text current with \`update_decision\` as your understanding changes, and close it with its outcome once acted on.
+  description: `Open a decision: something only the user can settle, recorded where they answer it. The decision belongs to your task; the user sees every decision that needs them in the Decisions inbox, and their answer comes back to you as an event turn naming it. Keep its text current with \`update_decision\` as your understanding changes, and close it with its outcome as soon as the user has decided: closed means decided — the follow-through (a push, a build) is your task's work, never a reason to keep it open, since an open decision reads as waiting on the user.
 
 States: \`decision\` (pick an option or say what instead), \`action\` (something only the user can do), \`fyi\` (nothing to decide, they should know), \`other\` (your own word, \`stateLabel\`).`,
   inputSchema: {
@@ -162,8 +162,8 @@ export const updateDecisionTool = Mcp.tool({
 **Edit its text** the way \`Edit\` edits a file — read it first with \`read_decision\` (its body is shown as \`> \`-quoted lines; match the text without the \`> \`), then pass \`edits\`: each replaces \`old_string\` with \`new_string\` in one field (\`question\`, \`body\`, or one option's text with \`option: "<key>"\`). \`old_string\` must occur exactly once in that field unless \`replace_all\`. Edits apply in order, all or none.
 - Rewrite a field whole: \`question\`, \`body\`, \`options\` (the whole list — how you add, remove or reorder options, or move \`recommended\`). A field is either rewritten or edited in one call, not both.
 - Change where it stands: \`state\` (\`stateLabel\` with \`other\`), \`label\`.
-- Close it once acted on: \`state: "closed"\` with \`outcome\` (what was decided). A closed decision keeps its text; set a non-closed \`state\` in the same call to reopen and edit it.
-- Answer the user's question on it: \`reply\` (fills their oldest unanswered one).
+- Close it once the user has decided: \`state: "closed"\` with \`outcome\` (what was decided). Closed means decided — do not keep it open while the follow-through (a push, a build) runs; that is your task's work. A close also answers any note of the user's still waiting (\`reply\` in the same call answers the oldest in your words; \`reply\` needs such a note). A closed decision keeps its text; set a non-closed \`state\` in the same call to reopen and edit it.
+- The user's note (free text, no pick) is their answer OR their question. If it settles the decision, close it as above. If it asks something or leaves it open, \`reply\` (fills their oldest unanswered note) — a reply without a close hands the decision back to the user: it reads "Needs you" again.
 - Add a note to its thread: \`update\` ("pushed a1b2c3") — for events, not for changing what it says. Accepted on a closed decision too.
 
 Any update counts as acting on the answers the user sent it.`,
@@ -197,7 +197,9 @@ Any update counts as acting on the answers the user sent it.`,
       .min(1)
       .max(4_000)
       .optional()
-      .describe("Your answer to the user's oldest unanswered question on it."),
+      .describe(
+        "Your answer to the user's oldest unanswered note on it. On an open decision, without a close in the same call, it hands the decision back to the user (Needs you). Refused when no note of theirs waits.",
+      ),
     update: z
       .string()
       .min(1)
@@ -234,7 +236,17 @@ Any update counts as acting on the answers the user sent it.`,
     const done = [
       out.transition === "closed" ? "closed" : null,
       out.transition === "reopened" ? "reopened" : null,
-      out.consumed.question ? "replied to the user's question" : null,
+      out.consumed.questions > 0 && out.state !== "closed"
+        ? "replied to the user's note (back with the user)"
+        : null,
+      out.consumed.questions > 0 &&
+      out.state === "closed" &&
+      out.transition !== "closed"
+        ? "replied to the user's note"
+        : null,
+      out.consumed.questions > 0 && out.transition === "closed"
+        ? "answered the user's note by closing"
+        : null,
       input.update !== undefined ? "noted" : null,
       out.consumed.answers > 0
         ? `acted on ${out.consumed.answers === 1 ? "the user's answer" : `${out.consumed.answers} answers`}`

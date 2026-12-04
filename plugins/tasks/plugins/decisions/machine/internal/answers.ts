@@ -147,8 +147,8 @@ export function answerTurnText(
     questions === 0
       ? `The user answered ${answers.length === 1 ? "1 of your decisions" : `${answers.length} of your decisions`}:`
       : picks === 0
-        ? `The user asked about ${answers.length === 1 ? "1 of your decisions" : `${answers.length} of your decisions`}:`
-        : `The user answered ${picks} and asked about ${questions} of your decisions:`;
+        ? `The user wrote on ${answers.length === 1 ? "1 of your decisions" : `${answers.length} of your decisions`}:`
+        : `The user answered ${picks} and wrote on ${questions} of your decisions:`;
   const lines = answers.map((a) => {
     let note: string | null = null;
     if (a.note !== null) {
@@ -170,10 +170,12 @@ export function answerTurnText(
   const how: string[] = [];
   if (picks > 0)
     how.push(
-      'Act on each answer, then close it with update_decision({ decision, state: "closed", outcome }) — or update it if it needs the user again.',
+      "Each pick is the user's decision: close it now with update_decision({ decision, state: \"closed\", outcome }) and carry it out — closed means decided; the follow-through (a push, a build) is your task's, not a reason to keep it open. If the pick needs the user again, update it instead.",
     );
   if (questions > 0)
-    how.push("Answer each question with update_decision({ decision, reply }).");
+    how.push(
+      'Each note is the user\'s answer or their question. If it settles the decision, close it now with update_decision({ decision, state: "closed", outcome }) (a reply to the note may go with it) and carry it out — closed means decided. If it asks something or leaves it open, answer with update_decision({ decision, reply }), which hands the decision back to the user.',
+    );
   return `${head}\n\n${lines.join("\n")}\n\n${how.join(" ")}`;
 }
 

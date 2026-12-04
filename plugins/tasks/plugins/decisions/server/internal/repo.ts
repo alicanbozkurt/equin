@@ -334,7 +334,10 @@ export interface UpdateDecisionInput {
   label?: string;
   /** Required when `state` becomes `closed`; refused otherwise. */
   outcome?: string;
-  /** Answers the user's oldest question the agent has not replied to. */
+  /**
+   * Answers the user's oldest note the agent has not replied to. On an open
+   * decision, without a close, it hands it back to the user (Needs you).
+   */
   reply?: string;
   /** A note in the thread, on an open or a closed decision. */
   update?: string;
@@ -360,8 +363,11 @@ export type UpdateDecisionResult =
       state: DecisionState;
       /** Whether the call closed or reopened it. */
       transition: "closed" | "reopened" | null;
-      /** What the call consumed: answers it now acts on, and whether `reply` answered a question. */
-      consumed: { answers: number; question: boolean };
+      /**
+       * What the call consumed: answers it now acts on, and the user's notes
+       * it answered (`reply` fills the oldest; a close settles them all).
+       */
+      consumed: { answers: number; questions: number };
     }
   | DecisionRefusal;
 
@@ -375,6 +381,9 @@ export type UpdateDecisionResult =
  *   which reopens it (`closedAt` and `outcome` cleared — the old outcome is
  *   kept in its version history).
  * - Any update consumes the answers the user sent it (ends "Sent").
+ * - A close answers every note the user sent that waits for a reply (the
+ *   oldest with `reply` if given, the rest with the outcome): a note that
+ *   decided it is settled by closing, not by a reply that hands it back.
  */
 export async function updateDecision(
   exec: DbExecutor,
@@ -466,27 +475,41 @@ export async function updateDecision(
       );
   }
 
-  let questionId: string | null = null;
-  if (input.reply !== undefined) {
-    const [pending] = await exec
-      .select({ id: _decisionExchanges.id })
-      .from(_decisionExchanges)
-      .where(
-        and(
-          eq(_decisionExchanges.decisionId, row.id),
-          eq(_decisionExchanges.kind, "question"),
-          isNull(_decisionExchanges.agentText),
-        ),
-      )
-      .orderBy(asc(_decisionExchanges.createdAt), asc(_decisionExchanges.id))
-      .limit(1);
-    if (pending === undefined)
-      return refuse(
-        "no-pending-question",
-        `${row.label} has no question from the user waiting for a reply. To add a note, use \`update\`.`,
-      );
-    questionId = pending.id;
-  }
+  // The user's notes not answered yet, oldest first. A reply fills the
+  // oldest and hands the decision back to the user; a close settles them all
+  // (the outcome is the answer: a note that decided it needs no reply first).
+  const pendingQuestions =
+    input.reply !== undefined || closing
+      ? await exec
+          .select({ id: _decisionExchanges.id })
+          .from(_decisionExchanges)
+          .where(
+            and(
+              eq(_decisionExchanges.decisionId, row.id),
+              eq(_decisionExchanges.kind, "question"),
+              isNull(_decisionExchanges.agentText),
+            ),
+          )
+          .orderBy(
+            asc(_decisionExchanges.createdAt),
+            asc(_decisionExchanges.id),
+          )
+          .limit(EXCHANGES_PER_DECISION_MAX)
+      : [];
+  if (input.reply !== undefined && pendingQuestions.length === 0)
+    return refuse(
+      "no-pending-question",
+      `${row.label} has no question from the user waiting for a reply. To add a note, use \`update\`.`,
+    );
+  const answered = (
+    closing ? pendingQuestions : pendingQuestions.slice(0, 1)
+  ).map((q, i) => ({
+    id: q.id,
+    text:
+      i === 0 && input.reply !== undefined
+        ? input.reply
+        : `Closed: ${input.outcome!.trim()}`,
+  }));
   if (input.update !== undefined) {
     const n = countOf(
       await exec
@@ -508,7 +531,7 @@ export async function updateDecision(
       label,
       state,
       transition: closing ? "closed" : reopening ? "reopened" : null,
-      consumed: { answers: 0, question: questionId !== null },
+      consumed: { answers: 0, questions: answered.length },
     };
 
   if (edits.length > 0) {
@@ -528,11 +551,11 @@ export async function updateDecision(
       })
       .where(eq(_decisions.id, row.id));
   }
-  if (questionId !== null)
+  for (const q of answered)
     await exec
       .update(_decisionExchanges)
-      .set({ agentText: input.reply!, agentAt: sql`now()` })
-      .where(eq(_decisionExchanges.id, decisionExchangeIdKind.key(questionId)));
+      .set({ agentText: q.text, agentAt: sql`now()` })
+      .where(eq(_decisionExchanges.id, decisionExchangeIdKind.key(q.id)));
   if (input.update !== undefined)
     await exec.insert(_decisionExchanges).values({
       id: decisionExchangeIdKind.mint(),
@@ -562,7 +585,7 @@ export async function updateDecision(
     label,
     state,
     transition: closing ? "closed" : reopening ? "reopened" : null,
-    consumed: { answers: consumed.length, question: questionId !== null },
+    consumed: { answers: consumed.length, questions: answered.length },
   };
 }
 

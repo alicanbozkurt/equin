@@ -37,6 +37,7 @@ import {
   type DecisionCaller,
   type OpenDecisionResult,
 } from "./repo";
+import { owedDecisions } from "./owing";
 import { _decisionExchanges, _decisions } from "./tables";
 
 async function task(tx: DbExecutor, title: string): Promise<TaskId> {
@@ -159,7 +160,7 @@ describe("decisions: the inbox tab", () => {
         decision: d.label,
         reply: "Because.",
       });
-      expect(r.ok && r.consumed).toEqual({ answers: 1, question: true });
+      expect(r.ok && r.consumed).toEqual({ answers: 1, questions: 1 });
       const after = await tabOf(tx, c, d.id);
       expect([after.tab, after.pendingQuestions]).toEqual(["needs", 0]);
       await exchange(tx, d.id, "answer");
@@ -385,11 +386,61 @@ describe("decisions: update rules", () => {
     });
   });
 
-  test("a closed decision takes notes and replies; other edits are refused unless the call reopens it", async () => {
+  test("a close answers every waiting note: the outcome is the answer, a reply fills the oldest", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      const d = await open(tx, c);
+      await exchange(tx, d.id, "question", {
+        userText: "push it anyway",
+        createdAt: new Date(1),
+      });
+      await exchange(tx, d.id, "question", {
+        userText: "and tell me when",
+        createdAt: new Date(2),
+      });
+      expect((await tabOf(tx, c, d.id)).tab).toBe("sent");
+      const closed = await updateDecision(tx, c, {
+        decision: d.label,
+        state: "closed",
+        outcome: "Push even with new changes on main",
+        reply: "Pushing now.",
+      });
+      expect(closed.ok && closed.consumed.questions).toBe(2);
+      expect((await tabOf(tx, c, d.id)).tab).toBe("closed");
+      const thread = await tx
+        .select()
+        .from(_decisionExchanges)
+        .where(eq(_decisionExchanges.decisionId, d.id));
+      expect(
+        Object.fromEntries(thread.map((x) => [x.userText, x.agentText])),
+      ).toEqual({
+        "push it anyway": "Pushing now.",
+        "and tell me when": "Closed: Push even with new changes on main",
+      });
+      // Nothing is owed any more: the stop gate lets the agent go.
+      expect(await owedDecisions(tx, c.taskId)).toEqual([]);
+    });
+  });
+
+  test("a reply alone hands the decision back to the user", async () => {
     await worktreeDbScenario(async (tx) => {
       const c = await caller(tx);
       const d = await open(tx, c);
       await exchange(tx, d.id, "question");
+      expect((await tabOf(tx, c, d.id)).tab).toBe("sent");
+      const reply = await updateDecision(tx, c, {
+        decision: d.label,
+        reply: "B means a nightly job.",
+      });
+      expect(reply.ok && reply.consumed.questions).toBe(1);
+      expect((await tabOf(tx, c, d.id)).tab).toBe("needs");
+    });
+  });
+
+  test("a closed decision takes notes and replies; other edits are refused unless the call reopens it", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      const d = await open(tx, c);
       const closed = await updateDecision(tx, c, {
         decision: d.label,
         state: "closed",
@@ -401,11 +452,12 @@ describe("decisions: update rules", () => {
         update: "Pushed a1b2c3",
       });
       expect(note.ok && note.state).toBe("closed");
+      await exchange(tx, d.id, "question");
       const reply = await updateDecision(tx, c, {
         decision: d.label,
         reply: "Because.",
       });
-      expect(reply.ok && reply.consumed.question).toBe(true);
+      expect(reply.ok && reply.consumed.questions).toBe(1);
       for (const edit of [
         { question: "changed?" },
         { options: [{ key: "C", text: "New." }] },

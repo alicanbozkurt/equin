@@ -92,11 +92,11 @@ export function owedMessage(
   const parts: string[] = [];
   if (reply.length > 0)
     parts.push(
-      `the user asked about ${named(reply)} and is waiting for your reply — answer with update_decision({ decision, reply })`,
+      `the user wrote on ${named(reply)} and is waiting for you — if their note settles it, close it (update_decision({ decision, state: "closed", outcome })); if it asks something, answer with update_decision({ decision, reply }), which hands it back to them`,
     );
   if (act.length > 0)
     parts.push(
-      `the user answered ${named(act)} and you have not acted on it — act on the answer, then close it (update_decision({ decision, state: "closed", outcome })) or update it`,
+      `the user answered ${named(act)} and you have not acted on it — close it with what was decided (update_decision({ decision, state: "closed", outcome }); closed means decided, the follow-through is your task's) or update it`,
     );
   return `Your decisions are not settled: ${parts.join("; ")}.`;
 }

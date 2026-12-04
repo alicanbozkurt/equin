@@ -97,8 +97,9 @@ export const decisionsEntityRef = entityRef("decisions", decisionFields);
  * What one exchange of a thread is:
  *
  * - `answer` — the user picked an option (`pick`), maybe with a note;
- * - `question` — the user wrote a note without a pick; the agent answers it
- *   with `update_decision({ reply })` (`agentText`);
+ * - `question` — the user wrote a note without a pick (an answer or a
+ *   question); the agent answers it with `update_decision({ reply })`, or a
+ *   close fills it with the outcome (`agentText`);
  * - `update` — a note of the agent's (`agentText`), open or closed;
  * - `recorded` — an answer kept but not delivered (its agent had finished).
  */

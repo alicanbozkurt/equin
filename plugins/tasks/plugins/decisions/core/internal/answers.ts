@@ -18,8 +18,9 @@ export const ANSWER_NOTE_MAX = 16_000;
  *
  * - `pick` (+ an optional `note`) — the user's choice: delivered to the agent,
  *   the decision Sent until the agent acts on it;
- * - `note` alone — a question: delivered, the decision stays the user's
- *   (Needs you) until the agent replies with `update_decision({ reply })`;
+ * - `note` alone — the user's answer or question: delivered, the decision
+ *   Sent until the agent closes it (the note decided it) or replies with
+ *   `update_decision({ reply })`, which hands it back (Needs you);
  * - `close` — settle it without telling the agent: "Got it" on an FYI, or a
  *   decision whose agent has finished (a note with it is kept on the record,
  *   not sent).

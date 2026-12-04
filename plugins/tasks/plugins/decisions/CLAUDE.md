@@ -177,8 +177,16 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   task and what it says, so a resent request records nothing twice.
   - A pick (+ note) → an `answer` exchange: the decision is **Sent** until
     the agent's next `update_decision` consumes it.
-  - A note alone → a `question`: the decision is **Sent** too until the
-    agent replies (`update_decision({ reply })`), then back in **Needs you**.
+  - A note alone → a `question` (the user's answer or question — the turn
+    says so and names both ways out): the decision is **Sent** until the
+    agent either closes it (the note decided it — a close fills every
+    waiting note, with `reply` or `Closed: <outcome>`) or replies
+    (`update_decision({ reply })`), which hands an open decision back to
+    **Needs you**.
+  - Closed means decided: the turn, the stop gate and the tools tell the
+    agent to close as soon as the user has decided, never to keep a decision
+    open while its follow-through (a push, a build) runs — an open decision
+    reads as waiting on the user.
   - **A finished agent** (latest agent conversation `done` — `decisions.agent`,
     the task's agent: that conversation's id and whether it finished, the
     reading delivery takes) is never
