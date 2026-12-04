@@ -116,6 +116,9 @@ signals the backend's whole process group (see
   unlocked and older than 15 minutes (newest of the dir's and its admin dir's
   mtime — an `unlock` touches the admin dir), and ready spares older than a day,
   taken by `unlock` first so a concurrent claim wins.
+  A spare the prune's listing named may be claimed (moved to its attempt's
+  path) or removed before it is read: its age read answers `"gone"` and the
+  prune passes it over — only ENOENT is that outcome, anything else throws.
 
 ## Every checkout is installed (`server/internal/install-checkout.ts`)
 

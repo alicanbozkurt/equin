@@ -749,6 +749,28 @@ describe("pruneSparesIn", () => {
     expect(await lockOf(ready)).toBeNull();
   });
 
+  test("passes over a spare claimed (moved away) after the listing, instead of failing", async () => {
+    // report-1796409804-ncyxxg: the prune's readdir named a spare that a
+    // launch's claim then unlocked and moved into its attempt's path, and the
+    // prune's stat of the old path threw ENOENT. Simulated here: while the
+    // prune removes one stale spare, the other is moved away.
+    const a = (await createSpareIn(repo, noGate, noInstall, noSteps)).path;
+    const b = (await createSpareIn(repo, noGate, noInstall, noSteps)).path;
+    await git(repo, "worktree", "unlock", a);
+    await git(repo, "worktree", "unlock", b);
+    const claimedAt = wtFor("att-claimed");
+    let claimed: string | null = null;
+    const remove = async (p: string): Promise<void> => {
+      if (claimed !== null) return;
+      claimed = p === a ? b : a;
+      await git(repo, "worktree", "move", claimed, claimedAt);
+    };
+    const removed = await pruneSparesIn(repo, Date.now() + 20 * 60_000, remove);
+    expect(claimed).not.toBeNull();
+    expect(removed).toEqual([claimed === a ? b : a]);
+    expect(existsSync(claimedAt)).toBe(true);
+  });
+
   test("reclaims a stale spare whose add was killed (git's own lock still on)", async () => {
     const killed = (await createSpareIn(repo, noGate, noInstall, noSteps)).path;
     await git(repo, "worktree", "unlock", killed);

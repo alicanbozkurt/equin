@@ -127,19 +127,42 @@ export async function createSpareWorktree(
   return { path, tree, depStore };
 }
 
-// The mtime of the spare's admin dir (`.git/worktrees/spare-…`), read through
-// its `.git` pointer file; null when there is none.
-async function adminDirMtime(path: string): Promise<number | null> {
+/**
+ * A spare's newest mtime — its checkout dir's and its admin dir's
+ * (`.git/worktrees/spare-…`, read through its `.git` pointer file) — or
+ * `"gone"` when the checkout dir no longer exists.
+ *
+ * Gone is an outcome, not a failure: the prune lists names with one `readdir`
+ * and reads each spare after, and a claim that `unlock`s a spare then renames
+ * it into its attempt's path (`checkoutAttempt`) — legitimately, at any
+ * instant between the two. So a spare the listing named may be someone
+ * else's by the time it is read (report-1796409804-ncyxxg: a launch's claim
+ * moved the spare 0.2 s before the refill's `stat`, failing the run). Only
+ * ENOENT is that outcome; every other error is thrown.
+ */
+async function spareMtime(path: string): Promise<number | "gone"> {
+  const dir = await mtimeOrGone(path);
+  if (dir === "gone") return "gone";
   let gitFile: string;
   try {
     gitFile = await readFile(join(path, ".git"), "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return dir;
     throw err;
   }
   const gitdir = /^gitdir: (.+)$/m.exec(gitFile)?.[1]?.trim();
-  if (!gitdir || !(await pathExists(gitdir))) return null;
-  return (await stat(gitdir)).mtimeMs;
+  if (!gitdir) return dir;
+  const admin = await mtimeOrGone(gitdir);
+  return admin === "gone" ? dir : Math.max(dir, admin);
+}
+
+async function mtimeOrGone(path: string): Promise<number | "gone"> {
+  try {
+    return (await stat(path)).mtimeMs;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return "gone";
+    throw err;
+  }
 }
 
 /**
@@ -178,10 +201,11 @@ export async function pruneSparesIn(
     } else if (entry?.locked != null && entry.locked !== ADD_IN_PROGRESS_LOCK) {
       continue;
     } else {
-      const mtimes = [(await stat(path)).mtimeMs];
-      const admin = await adminDirMtime(path);
-      if (admin !== null) mtimes.push(admin);
-      if (!(now - Math.max(...mtimes) > SPARE_DEBRIS_AGE_MS)) continue;
+      const mtime = await spareMtime(path);
+      // Claimed (moved to its attempt's path) or removed since the listing:
+      // not debris, and not ours.
+      if (mtime === "gone") continue;
+      if (!(now - mtime > SPARE_DEBRIS_AGE_MS)) continue;
     }
     await remove(path);
     removed.push(path);
