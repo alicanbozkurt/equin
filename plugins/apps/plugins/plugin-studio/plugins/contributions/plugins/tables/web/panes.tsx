@@ -17,7 +17,7 @@ export const tableDetailPane = Pane.define({
 function TableDetailBody() {
   const { tableName, pluginId } = tableDetailPane.useParams();
   return (
-    <PaneChrome pane={tableDetailPane}>
+    <PaneChrome pane={tableDetailPane} layout="flow">
       <TableDetail.Host tableName={tableName} pluginId={pluginId} />
     </PaneChrome>
   );

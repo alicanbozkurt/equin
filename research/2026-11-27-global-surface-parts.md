@@ -1015,6 +1015,81 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 Order by what this batch showed: first the apps whose panes are lists or section stacks with a 16px wrapper (Plugin Studio and Deploy: detail panes already drawn by `detail-sections`, so `flow` plus `inset: "none"`), then Settings' accounts list. Before prototypes, file-explorer and mail, the two-insets question (finding 4) needs the user's answer: it will block one pane in almost every app.
 
+## Rollout batch 2 (2026-12-04, task-1796417767-5cei4f)
+
+Decision D6 = A, second batch: Plugin Studio, Deploy, and Settings' accounts screens (the `auth` plugin). Surfaces only, as batch 1: each moved pane's body is `<PaneChrome layout>`, content inside is as it was written. Each app is its own push. Where this note and "Rollout batch 1" disagree about which apps are on the part, this note is what is on main.
+
+**In short.** Eleven panes moved, nine were left, no prop was added and no local part was declared. Nothing moved on screen. Plugin Studio went as batch 1 predicted (lists are `fill`, section stacks are `flow` plus `inset: "none"`). Deploy did not: batch 1 expected `detail-sections` panes at 16px, and five of its eight panes are page columns padded 24px or 12px under a 1180px max width (the sixth left only forwards to one of them), so only its list and its replay pane moved.
+
+### Panes
+
+| App | Pane | Before | Now |
+|---|---|---|---|
+| Plugin Studio | explorer, graph, compositions list, contributions | default body | `fill` |
+| Plugin Studio | composition detail, table detail, release run | default body, sections inset 16px by their stack | `flow`, sections `inset: "none"` |
+| Deploy | servers list | default body (a DataView) | `fill` |
+| Deploy | session replay | default body (a full-height player) | `fill` |
+| Settings (auth) | accounts list | a hand-written `rail-lg` wrapper | `flow`, the `rail-lg` gone |
+| Settings (auth) | privileged access | default body (a heading over a DataView) | `fill` |
+
+Left as written, with the measured value:
+
+| Pane | Body inset | Why it is left |
+|---|---|---|
+| Plugin Studio: Compare | `inset="document"`: 16px inline, 12px above and under | `flow` is 16px on every side: it would move 4px. The config-detail case of batch 1 |
+| Plugin Studio: plugin detail (`plugin-meta/plugin-view`, also hosted by the conversation side pane of `active-data/plugin-link`) | its own scroller; header `px-xl pt-xl` (24px) over a 16px section stack, under `max-w-3xl` | Two insets in one body under a max width: the theme-customizer case. Its failed and unavailable states are not centred like its loading one (seen, not changed) |
+| Deploy: sites index, site page, Feeds, Activity | `px-xl pb-2xl`: 24px inline, 0 above, 40px under, column `max-w-[1180px]` | 24px, and a measure neither `reading` nor `wide` is |
+| Deploy: the old deployment address | a bare `Loading` on the pane edge | It forwards to the site page and draws that page's loading state: it moves with the site page |
+| Deploy: server pane, a registered server | `px-md pb-2xl` (12px) around section stacks that add their own 16px: 28px to a card | 12px wrapper; a two-column split of one section slot |
+| Deploy: server pane, the add-server form (same pane) | `inset="document"` (16px / 12px) | As Compare |
+| Settings (auth): account detail | `p-xl`: 24px | The Backup case of batch 1 |
+
+All but the forwarding pane are the open two-insets decision (D9): none was moved.
+
+### The counts
+
+| Count | Value |
+|---|---|
+| Panes moved onto the part | 11 (7 `fill`, 4 `flow`): Plugin Studio 7, Deploy 2, auth 2 |
+| Panes left | 9: Plugin Studio 2, Deploy 6, auth 1 |
+| Props added to `Part.Pane` / `PaneChrome` | 0 / 0 |
+| Local parts declared | 0 |
+| `Part.StandIn` written | 0: no moved `flow` pane draws a state in place of its body (below) |
+| Spacing statements removed | 1 (`rail-lg` on the accounts list) plus 3 section-stack insets moved to the pane (`inset: "none"`) |
+| Debt entries, before | 3 whole-app entries (`.`): Plugin Studio, Deploy, auth |
+| Debt entries, after | the same 3, narrowed to files: Plugin Studio 6, Deploy 23, auth 3. `plugin-meta/plugin-view` keeps its whole-plugin entry (its pane is left) |
+| What is left in those files | Plugin Studio: strips above a list, the graph's floating controls, a chip, a log foot: content in a pane. Deploy: the unmigrated page bodies and their headers (9 files), then rows, banners, dialogs, the replay player's bars and two exhibit stages. auth: the unmigrated account pane, a caption's and a heading's `px-md`, a warning box |
+| Kept scroll offset | Kept (same kept name). Checked on the explorer: scrolled 500px, reloaded, same offset and same picture on both sides |
+
+The generated reasons said 6, 22 and 2 files; the lint finds 6, 23 and 3. The file lists are what the rule reports with the entry removed, not the generated counts.
+
+### What the batch showed
+
+1. **The prediction for Deploy was wrong, and D9 is why.** Deploy's pages are a centred column at 24px, a third measure beside `reading` and `wide`. Six of Deploy's eight panes wait on D9 or on a pane that does. An app designed as pages, not as panes of cards, does not move at all until the part can say its column.
+2. **`flow` replaces a hand-written `rail-lg` wrapper exactly.** The accounts list holds a caption, a warning box and a DataView in a `Stack`; with the wrapper gone and the pane on `flow`, no box moved, the DataView's bands included.
+3. **No state was found unwrapped.** The four `flow` panes were read for a state in place of the body: the three section panes draw states inside their cards, and the accounts list draws its failed read as a line above the list. The `fill` panes' states (`Center h-full`, a DataView's own skeleton) need no stand-in.
+4. **An entry narrowed to "files that state an inset" barely shrinks where the app pads rows by hand.** Deploy goes from one entry to 23 files; 14 of them are content, which no surface migration removes.
+
+### Visual result
+
+Main against the build, 1400x1000, dark, toasts and hints hidden: 26 states. Every moved pane loaded; loading and read-failed for the explorer, the compositions list, contributions, the servers list and the accounts list (by `surface-shots.ts`'s `force`); a missing composition and a missing visit; the explorer scrolled then reloaded; Compare and the plugin detail (left as written) as controls.
+
+By measurement: **no box moved in any pane in any state.** The differences are data (counts, a host's own extension path, health and notification chips in the app chrome, the replayed page's host name).
+
+By eye (independent agents, without the numbers, 25 pairs): "No pane moved". It flagged one thing: in the missing-composition pair, the "Serving" chip of one list row sat 4px further right on the build. That is not the change: captured eight times a side, it shows on 3 of 8 on the build, 0 of 8 on main, and on 2 of 8 and 3 of 8 on two other worktree builds that do not have this change. The row and its other cells do not move; the list's trailing column is measured before its chip has its final width on a freshly built host. A second independent agent looked at the two replay pairs: "no layout or styling change in the right pane in either pair".
+
+Pairs: ba-1796419243-rs8xz1 ba-1796419500-9h2nws ba-1796419501-upkx6p ba-1796419502-f5knz5 (explorer; loading; read failed; scrolled, reloaded), ba-1796419503-6wbyes (graph), ba-1796419504-b30atb ba-1796419505-78hab9 ba-1796419506-o2lzo0 (compositions list; loading; read failed), ba-1796419507-adf64s ba-1796419508-yrp1ym (composition detail; missing), ba-1796419509-57d0pw (Compare, left as written), ba-1796419510-2oofl2 ba-1796419511-nr0l8t ba-1796419512-fncy0m (contributions; loading; read failed), ba-1796419513-2xngdl (table detail), ba-1796419514-2tqnoo (release run), ba-1796419515-ejetj0 ba-1796419516-6bzwqs ba-1796419517-4lb5t2 (servers list; loading; read failed), ba-1796419522-zla8mt ba-1796419522-zjl744 (replay; missing visit), ba-1796419518-pyqd73 ba-1796419519-m52g64 ba-1796419520-mbe6ow (accounts list; auth state read failed; loading), ba-1796419521-v9og25 (privileged access). The plugin detail beside the explorer was captured and measured (no box moved) and not published.
+
+Not compared: the composition detail, table detail and release panes' own loading or failed states (their sections draw them inside cards; no forced read reached a pane-level one); a real loading state of the replay pane (its resolve guard answers first) and its "no app for this visit" state; privileged access with rows (both hosts list none); a pane scrolled then reloaded other than the explorer (the composition detail and accounts list are shorter than the window); phone width; light theme; a classic-scrollbar system.
+
+### Review
+
+An independent agent reviewed the diff against the merge base: no blocking finding. It confirmed by reading the code each layout choice, that no `flow` pane draws a state in place of its body, and that the three stacks set to `inset: "none"` are hosted only by their migrated pane. Applied: pane counts (the server page and the add-server form are one pane: nine left, not ten), the Deploy debt reason (it listed the form as a pane that pads its body), and one capture it asked for: the explorer scrolled past a full screen, to check that the list's toolbar still pins in a `fill` region (it does, same picture on both sides). Noted, not changed: `flow` pads by the part's token where the old wrappers used `--space-lg`; they are equal by default, and a theme that overrides the part token moves these panes, which is the part's design.
+
+### Next batch
+
+What is left splits on D9, not on app size. Movable now, as this batch: panes that are a list, a canvas or a 16px section stack (agent-manager's lists, Debug's remaining panes, Pages' side panes). Not movable until D9 is answered: Deploy's six panes, the account and Backup panes, config detail and Compare (`inset="document"`), the plugin detail, the theme customizer; and prototypes, file-explorer and mail were already held for it. If D9 gives the part a page column (24px under a max width) Deploy moves in one push.
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

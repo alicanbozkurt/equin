@@ -25,7 +25,7 @@ export const graphCanvasPane = Pane.define({
 function GraphBody() {
   const { focusId } = graphCanvasPane.useParams();
   return (
-    <PaneChrome pane={graphCanvasPane}>
+    <PaneChrome pane={graphCanvasPane} layout="fill">
       <Clip className="h-full">
         <GraphView paneFocusId={focusId as PluginId | undefined} />
       </Clip>

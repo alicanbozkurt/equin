@@ -185,7 +185,7 @@ Three ways through, in this order:
    the merge base with `main` did not exempt: an entry may be narrowed, moved
    into a child plugin's manifest or deleted, never added or widened. A
    migration narrows its app's entry to the files that still state an inset
-   and says what they are (Tasks and the first rollout batch), or
+   and says what they are (Tasks and the rollout batches), or
    deletes it when none is left (nothing reports a leftover one for the lint
    rule: remove it by hand).
 
@@ -395,7 +395,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/mail` (1 debt)
     - `apps/pages` (1 debt)
     - `apps/places` (0 debt)
-    - `apps/plugin-studio` (1 debt)
+    - `apps/plugin-studio` (6 debt)
     - `apps/prototypes` (1 debt)
     - `apps/sonata` (1 debt)
     - `apps/website` (1 debt)

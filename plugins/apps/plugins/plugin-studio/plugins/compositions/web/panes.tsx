@@ -71,7 +71,7 @@ export const comparePane = Pane.define({
 
 function CompositionsBody(): ReactElement {
   return (
-    <PaneChrome pane={compositionsPane}>
+    <PaneChrome pane={compositionsPane} layout="fill">
       <CompositionsList />
     </PaneChrome>
   );
@@ -82,7 +82,7 @@ function CompositionDetailBody(): ReactElement {
   useSeedActiveComposition(id);
 
   return (
-    <PaneChrome pane={compositionDetailPane}>
+    <PaneChrome pane={compositionDetailPane} layout="flow">
       <CompositionDetail.Host id={id} />
     </PaneChrome>
   );

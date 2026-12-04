@@ -10343,7 +10343,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places/places-map`
     - **`plugin-studio`** — Plugin inspection and visualization; home for the plugin graph and contribution tables.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/compositions/plugins/release/plugins/release-logs/web/components/release-log-section.tsx`, `plugins/compositions/web/components/compositions-list.tsx`, `plugins/compositions/web/components/diff-delta.tsx`, `plugins/contributions/web/components/contributions-view.tsx`, `plugins/explorer/web/components/explorer-view.tsx`, `plugins/graph/web/components/graph-view.tsx` (debt)
       - Plugins:
         - **`compositions`** — Compositions pane: list named compositions and open a composition's detail pane, whose sections (draft, closure, release) are contributed by sub-plugins.
           - Web:
@@ -57892,7 +57892,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail` (1 debt)
               - `apps/pages` (1 debt)
               - `apps/places` (0 debt)
-              - `apps/plugin-studio` (1 debt)
+              - `apps/plugin-studio` (6 debt)
               - `apps/prototypes` (1 debt)
               - `apps/sonata` (1 debt)
               - `apps/website` (1 debt)

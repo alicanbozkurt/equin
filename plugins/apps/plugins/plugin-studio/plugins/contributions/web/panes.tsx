@@ -15,7 +15,7 @@ export const contributionsPane = Pane.define({
 
 function ContributionsBody() {
   return (
-    <PaneChrome pane={contributionsPane}>
+    <PaneChrome pane={contributionsPane} layout="fill">
       <ContributionsView />
     </PaneChrome>
   );
