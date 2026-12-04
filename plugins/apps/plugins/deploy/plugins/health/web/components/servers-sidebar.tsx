@@ -7,7 +7,10 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { SidebarPaneSection } from "@plugins/primitives/plugins/app-shell/web";
+import {
+  SidebarPaneSection,
+  SidebarStatusMark,
+} from "@plugins/primitives/plugins/app-shell/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
   SidebarMenu,
@@ -24,14 +27,15 @@ import {
 } from "@plugins/apps/plugins/deploy/plugins/servers/web";
 import type { ServerHealthRow } from "../../shared";
 import { useServerHealthMap } from "../hooks";
-import { serverStatus, ServerStatusDot } from "./server-status-badge";
+import { serverStatus, serverStatusPresentation } from "./server-status-badge";
 
 const serversIcon = symbol("dns");
 const addIcon = symbol("add");
 
 /**
  * The Deploy sidebar's Servers section: every registered server with its
- * reachability dot, the open one marked; "+" opens the add-server page.
+ * reachability dot, the open one marked; "+" opens the add-server page. In the
+ * icon rail each server is its monogram wearing its dot (`SidebarStatusMark`).
  *
  * Contributed by `health`, not `servers`: the dot is this plugin's verdict, and
  * `servers` cannot import `health` (health imports servers — the reverse edge
@@ -105,7 +109,7 @@ function ServerRows({
   const openId = serverDetailPane.useRouteEntry()?.params.serverId;
   if (rows.length === 0) {
     return (
-      <Text as="p" variant="caption" tone="muted">
+      <Text as="p" variant="caption" tone="muted" className="rail:hidden">
         No servers yet.
       </Text>
     );
@@ -122,7 +126,10 @@ function ServerRows({
               { mode: "root" },
             )}
           >
-            <ServerStatusDot status={serverStatus(health.get(s.id))} />
+            <SidebarStatusMark
+              name={s.name}
+              {...serverStatusPresentation(serverStatus(health.get(s.id)))}
+            />
             <span>{s.name}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>

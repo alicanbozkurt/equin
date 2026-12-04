@@ -12,7 +12,10 @@ export type {
   AppShellToolbarAction,
   AppShellToolbarComponent,
 } from "./components/app-shell-layout";
-export { SidebarItem } from "./components/sidebar-nav-item";
+export {
+  SidebarItem,
+  SIDEBAR_NAV_ICON_CLASS,
+} from "./components/sidebar-nav-item";
 export { AppShellBrand } from "./components/app-shell-brand";
 export {
   useBrandDrawnOn,
@@ -20,6 +23,7 @@ export {
 } from "./internal/brand-presence";
 export { useSidebarDrawnOn } from "./internal/sidebar-presence";
 export { SidebarPaneSection } from "./components/sidebar-pane-section";
+export { SidebarStatusMark } from "./components/sidebar-status-mark";
 export { AppShell } from "./slots";
 export type {
   FramingContribution,

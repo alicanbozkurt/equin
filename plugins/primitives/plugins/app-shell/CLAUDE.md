@@ -67,9 +67,22 @@ not type-check:
 | a component | that component INSTEAD (the full one stays mounted, hidden, so the peek swaps them without a remount) |
 | `"icon"` | **the starting point**: the contribution's `icon` as a rail row whose click peeks the sidebar open. Honest, but a placeholder — replace it with a real design. |
 
-Regions still on `"icon"` (2026-12-04): Deploy (Sites, Servers), File explorer
-(Places, Storage), Pages (Search, Pages, New page, Trash), Agent manager
-(Conversations, Claude account). Find them with `rg 'rail: "icon"'`.
+Helpers for a region's rail form:
+
+- `SidebarPaneSection` draws its heading as a hairline in the rail (its words
+  and "+" are the peek's); its rows are the region's.
+- `SidebarStatusMark({ name, tone, label })` is the lead of a row for a record
+  with a status (a Deploy site or server): its status dot in the full sidebar,
+  its monogram wearing that dot in the rail — a bare dot would not say which
+  record it is.
+
+Examples: Deploy's Sites and Servers are `"self"` (the two helpers above);
+File explorer's Places draws a glyph column by group (`PlacesRail`) and its
+Storage meter a ring (meter's `RingMeter`).
+
+Regions still on `"icon"` (2026-12-04): Pages (Search, Pages, New page, Trash),
+Agent manager (Conversations, Claude account). Find them with
+`rg 'rail: "icon"'`.
 
 ## The brand: one `AppShell.Brand`, never a `header` prop
 
@@ -107,13 +120,15 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×15
+  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×18
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
-    - `primitives/css/spacing` ×2
+    - `primitives/css/spacing` ×3
+    - `primitives/css/status-dot` ×2
     - `primitives/slot-render` ×2
     - `ui/icons` ×2
+    - `primitives/avatar.Avatar`
     - `primitives/bar.Bar`
     - `primitives/css/clip.Clip`
     - `primitives/css/fill.fillClasses`
@@ -142,8 +157,10 @@ reads what is on screen rather than a per-app flag.
     - `AppShellBrand`
     - `AppShellLayout`
     - `opensPane`
+    - `SIDEBAR_NAV_ICON_CLASS`
     - `SidebarItem`
     - `SidebarPaneSection`
+    - `SidebarStatusMark`
     - `useBrandDrawnOn`
     - `useRecordBrandDrawn`
     - `useSidebarDrawnOn`
@@ -160,8 +177,8 @@ reads what is on screen rather than a per-app flag.
     - `ui/tokens/sidebar-palette --sidebar-accent`
     - `ui/tokens/sidebar-palette --sidebar-foreground`
     - `ui/tokens/sidebar-palette --sidebar-icon`
-  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×24
+  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×25
     - `tasks` ×4
     - `apps-core` ×2
     - `conversations` ×2

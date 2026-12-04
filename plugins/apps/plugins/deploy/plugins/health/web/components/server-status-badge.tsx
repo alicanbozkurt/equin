@@ -28,14 +28,12 @@ const styles: Record<ServerStatus, { tone: StatusTone; label: string }> = {
   unknown: { tone: "neutral", label: "Unknown" },
 };
 
-/** The status as a bare dot, labelled for assistive tech (a sidebar row). */
-export function ServerStatusDot({ status }: { status: ServerStatus }) {
-  const { tone, label } = styles[status];
-  return (
-    <span role="img" aria-label={label} title={label}>
-      <StatusDot tone={tone} />
-    </span>
-  );
+/** How a status reads: its tone and its words (a sidebar row's mark). */
+export function serverStatusPresentation(status: ServerStatus): {
+  tone: StatusTone;
+  label: string;
+} {
+  return styles[status];
 }
 
 export function ServerStatusBadge({ status }: { status: ServerStatus }) {

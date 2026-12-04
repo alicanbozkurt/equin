@@ -3068,7 +3068,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
               - `DeploymentItemActions` "deploy" → `DeployAction`
               - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-            - Uses: 86 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+            - Uses: 87 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
               - `primitives/css/ui-kit` ×14
               - `primitives/data-view` ×7
               - `network/live/live-state` ×6
@@ -3076,9 +3076,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/servers` ×5
               - `primitives/slot-render` ×4
               - `infra/endpoints` ×3
+              - `primitives/app-shell` ×3
               - `auth` ×2
               - `network/live` ×2
-              - `primitives/app-shell` ×2
               - `primitives/css/spacing` ×2
               - `primitives/kept-state` ×2
               - `primitives/link-gesture` ×2
@@ -3396,15 +3396,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ServerHeader.Meta` "platform" → `ServerHeaderPlatform`
               - `ServerHeader.Action` "check-now" → `CheckNowAction`
               - `Deploy.Sidebar` "Servers" → `ServersSidebarSection`
-            - Uses: 33 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/deploy/plugins/health/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/health/REFERENCE.md)
               - `apps/deploy/servers` ×6
               - `network/live/live-state` ×6
               - `network/live` ×4
               - `primitives/css/ui-kit` ×4
+              - `primitives/app-shell` ×2
               - `primitives/setup-steps` ×2
               - `apps/deploy/shell.Deploy`
               - `infra/endpoints.useEndpointMutation`
-              - `primitives/app-shell.SidebarPaneSection`
               - `primitives/css/spacing.Stack`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/text.Text`
@@ -6733,7 +6733,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 33 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×33
             - Exports (values): `filingChest`
-        - **`places`** — The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
+        - **`places`** — The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the places are their glyphs (by group, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
           - Web:
             - Slots: `row-actions`
             - Slot contributors: `row-actions` ← `apps.file-explorer.places`
@@ -6749,21 +6749,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "config"
               - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
               - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-            - Uses: 30 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
+            - Uses: 40 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
+              - `primitives/css/ui-kit` ×6
               - `primitives/data-view` ×6
               - `apps/file-explorer/browser` ×5
               - `apps/file-explorer/shell` ×4
               - `config_v2` ×3
-              - `primitives/css/ui-kit` ×2
+              - `primitives/css/meter` ×2
+              - `primitives/css/spacing` ×2
               - `infra/endpoints.EndpointError`
               - `infra/paths/file-systems.useFileSystems`
               - `network/live/live-state.foldResource`
               - `network/live.useLive`
-              - `primitives/css/meter.Meter`
+              - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
+              - `primitives/css/center.Center`
               - `primitives/css/scroll.Scroll`
-              - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
+              - `primitives/link-gesture.activationProps`
+              - `primitives/loading.Loading`
               - `ui/icons.Icon`
           - Server:
             - Contributes:
@@ -6775,11 +6779,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: `network/live.serveValue`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/density --space-lg`
               - `ui/tokens/density --space-sm`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/sidebar-metrics --sidebar-icon-gap`
+              - `ui/tokens/sidebar-metrics --sidebar-icon-size`
               - `ui/tokens/sidebar-metrics --sidebar-rail`
               - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
               - `ui/tokens/sidebar-palette --sidebar-accent`
@@ -55731,13 +55737,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 39 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `primitives/css/ui-kit` ×15
+        - Uses: 46 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `primitives/css/ui-kit` ×18
           - `primitives/pane` ×5
           - `primitives/collapsible` ×3
-          - `primitives/css/spacing` ×2
+          - `primitives/css/spacing` ×3
+          - `primitives/css/status-dot` ×2
           - `primitives/slot-render` ×2
           - `ui/icons` ×2
+          - `primitives/avatar.Avatar`
           - `primitives/bar.Bar`
           - `primitives/css/clip.Clip`
           - `primitives/css/fill.fillClasses`
@@ -55766,8 +55774,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AppShellBrand`
           - `AppShellLayout`
           - `opensPane`
+          - `SIDEBAR_NAV_ICON_CLASS`
           - `SidebarItem`
           - `SidebarPaneSection`
+          - `SidebarStatusMark`
           - `useBrandDrawnOn`
           - `useRecordBrandDrawn`
           - `useSidebarDrawnOn`
@@ -55784,8 +55794,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/sidebar-palette --sidebar-accent`
           - `ui/tokens/sidebar-palette --sidebar-foreground`
           - `ui/tokens/sidebar-palette --sidebar-icon`
-        - Imported by: 34 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `apps` ×24
+        - Imported by: 35 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `apps` ×25
           - `tasks` ×4
           - `apps-core` ×2
           - `conversations` ×2
@@ -55840,6 +55850,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/avatar/table`
           - `fields/person/table`
           - `page/place`
+          - `primitives/app-shell`
           - `primitives/data-view/gallery`
           - `primitives/data-view/icons`
       - Exemptions:
@@ -56344,8 +56355,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 155 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×51
+            - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×52
               - `primitives` ×31
               - `page` ×18
               - `conversations` ×12
@@ -56925,7 +56936,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane/pane-chip`
               - `primitives/text-editor/paste-images`
               - `primitives/ui-context/element-picker`
-        - **`meter`** — Linear meter / progress-bar primitive: <Meter value label tone size marker role> draws a fully-rounded track filling its container's width, filled to a 0..1 fraction (clamped) in a tone (default accent text colour, warning, destructive, muted) with a smooth width transition, plus an optional target/pace tick overhanging the bar. role meter (a measurement) or progressbar (a task's progress), with the aria value attributes.
+        - **`meter`** — Linear meter / progress-bar primitive: <Meter value label tone size marker role> draws a fully-rounded track filling its container's width, filled to a 0..1 fraction (clamped) in a tone (default accent text colour, warning, destructive, muted) with a smooth width transition, plus an optional target/pace tick overhanging the bar. <RingMeter value label tone valueText title> is the same reading as a glyph-sized ring (the translucent track as a circle, filled clockwise from 12 o'clock), for where there is no width for a bar (an icon rail). role meter (a measurement) or progressbar (a task's progress), with the aria value attributes.
           - Web:
             - Uses:
               - `primitives/css/coords.pct`
@@ -56936,7 +56947,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MeterRole`
               - `MeterSize`
               - `MeterTone`
-            - Exports (values): `Meter`
+              - `RingMeterProps`
+            - Exports (values):
+              - `Meter`
+              - `RingMeter`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --destructive`
@@ -57477,12 +57491,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
               - `conversations` ×11
               - `debug` ×9
               - `tasks` ×5
-              - `primitives` ×3
+              - `primitives` ×4
               - `shell` ×3
               - `active-data` ×2
               - `build` ×2
@@ -58073,6 +58087,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `usePortalThemeScope`
               - `useRegionForwardedAttrs`
               - `useSidebar`
+              - `useSidebarRailAtRest`
               - `useSidewaysScroll`
               - `useSingleLine`
               - `WithTooltip`
@@ -61709,10 +61724,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+        - Imported by: 92 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
           - `conversations` ×21
           - `primitives` ×20
-          - `apps` ×18
+          - `apps` ×19
           - `tasks` ×8
           - `page` ×4
           - `apps-core` ×3
@@ -61795,8 +61810,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 250 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×77
+        - Imported by: 251 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×78
           - `conversations` ×26
           - `ui` ×24
           - `primitives` ×21
@@ -74919,8 +74934,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 582 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
-              - `apps` ×132
+            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+              - `apps` ×133
               - `conversations` ×92
               - `primitives` ×88
               - `debug` ×43

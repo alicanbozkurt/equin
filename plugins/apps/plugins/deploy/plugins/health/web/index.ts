@@ -62,9 +62,9 @@ export default {
       title: "Servers",
       icon: symbol("dns"),
       component: ServersSidebarSection,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: its heading a hairline, each row its monogram
+      // wearing its status dot (SidebarStatusMark).
+      rail: "self",
     }),
   ],
 } satisfies PluginDefinition;

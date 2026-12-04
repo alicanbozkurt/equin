@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
+- Description: The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the places are their glyphs (by group, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
 - Web:
   - Slots: `row-actions`
   - Slot contributors: `row-actions` ← `apps.file-explorer.places`
@@ -20,21 +20,25 @@
     - `ConfigV2.WebRegister` "config"
     - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
     - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×6
     - `primitives/data-view` ×6
     - `apps/file-explorer/browser` ×5
     - `apps/file-explorer/shell` ×4
     - `config_v2` ×3
-    - `primitives/css/ui-kit` ×2
+    - `primitives/css/meter` ×2
+    - `primitives/css/spacing` ×2
     - `infra/endpoints.EndpointError`
     - `infra/paths/file-systems.useFileSystems`
     - `network/live/live-state.foldResource`
     - `network/live.useLive`
-    - `primitives/css/meter.Meter`
+    - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
+    - `primitives/css/center.Center`
     - `primitives/css/scroll.Scroll`
-    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
+    - `primitives/link-gesture.activationProps`
+    - `primitives/loading.Loading`
     - `ui/icons.Icon`
 - Server:
   - Contributes:
@@ -46,11 +50,13 @@
   - Uses: `network/live.serveValue`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/sidebar-metrics --sidebar-icon-gap`
+    - `ui/tokens/sidebar-metrics --sidebar-icon-size`
     - `ui/tokens/sidebar-metrics --sidebar-rail`
     - `ui/tokens/sidebar-metrics --sidebar-row-pad-x`
     - `ui/tokens/sidebar-palette --sidebar-accent`

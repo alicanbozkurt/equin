@@ -13,8 +13,8 @@
   - Exports (types): `ColorPaletteTokenValues`
   - Exports (values): `colorPaletteGroup`
 - Cross-plugin:
-  - Tokens used by: 582 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×132
+  - Tokens used by: 583 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×133
     - `conversations` ×92
     - `primitives` ×88
     - `debug` ×43

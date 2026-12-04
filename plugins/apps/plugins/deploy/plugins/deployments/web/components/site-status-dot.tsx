@@ -25,20 +25,6 @@ export const SITE_STATUS_OPTIONS = SITE_STATUSES.map((value) => ({
   label: SITE_STATUS_PRESENTATION[value].label,
 }));
 
-/** A filled dot painted for `status`, labelled for assistive tech. */
-export function SiteStatusMark({
-  status,
-}: {
-  status: SiteStatus;
-}): ReactElement {
-  const { tone, label } = SITE_STATUS_PRESENTATION[status];
-  return (
-    <span role="img" aria-label={label} title={label}>
-      <StatusDot tone={tone} />
-    </span>
-  );
-}
-
 /**
  * The status as a labelled pill — dot + words in the status's own tint — for a
  * row, card or header that names it. A deploy in flight pulses its dot.

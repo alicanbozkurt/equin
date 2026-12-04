@@ -454,7 +454,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
     - `DeploymentItemActions` "deploy" → `DeployAction`
     - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-  - Uses: 86 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 87 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×14
     - `primitives/data-view` ×7
     - `network/live/live-state` ×6
@@ -462,9 +462,9 @@ default, a left rail revealing each (`useRevealSection`).
     - `apps/deploy/servers` ×5
     - `primitives/slot-render` ×4
     - `infra/endpoints` ×3
+    - `primitives/app-shell` ×3
     - `auth` ×2
     - `network/live` ×2
-    - `primitives/app-shell` ×2
     - `primitives/css/spacing` ×2
     - `primitives/kept-state` ×2
     - `primitives/link-gesture` ×2

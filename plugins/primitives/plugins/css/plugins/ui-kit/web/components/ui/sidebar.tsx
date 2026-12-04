@@ -115,6 +115,21 @@ function useInSidebarPanel(): boolean {
   return React.useContext(InSidebarPanelContext);
 }
 
+/**
+ * Whether this is drawn in a sidebar panel resting as its icon rail (the
+ * form `rail`, not peeking) — false anywhere else, a host painting sidebar
+ * content outside a sidebar included. For BEHAVIOUR the rail changes (a
+ * folded section shows its rows there, its fold trigger being the peek's);
+ * the look is `rail:` CSS, from the first frame.
+ */
+function useSidebarRailAtRest(): boolean {
+  const inPanel = React.useContext(InSidebarPanelContext);
+  const sidebar = React.useContext(SidebarContext);
+  return (
+    inPanel && sidebar !== null && sidebar.form === "rail" && !sidebar.rail.open
+  );
+}
+
 function SidebarProvider({
   defaultOpen = true,
   open: openProp,
@@ -637,7 +652,13 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-sm", className)}
+      // In the icon rail the group adds no inline padding: its menu's own
+      // rail inset (`rail-follow`) already puts the glyphs on the rail's
+      // column, as a nav entry's (not in a group) are.
+      className={cn(
+        "relative flex w-full min-w-0 flex-col p-sm rail:px-none",
+        className,
+      )}
       {...props}
     />
   );
@@ -986,4 +1007,5 @@ export {
   SidebarTrigger,
   useSidebar,
   useInSidebarPanel,
+  useSidebarRailAtRest,
 };

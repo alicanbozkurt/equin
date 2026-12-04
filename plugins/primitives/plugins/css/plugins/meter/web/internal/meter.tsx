@@ -68,7 +68,8 @@ const MARKER_OVERHANG: Record<MeterSize, number> = {
   thin: 1.5,
 };
 
-function clamp01(v: number): number {
+/** A reading as a drawable fraction: 0..1, a non-number as 0. */
+export function clamp01(v: number): number {
   return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0;
 }
 

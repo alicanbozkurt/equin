@@ -176,6 +176,7 @@ color palette.
     - `fields/avatar/table`
     - `fields/person/table`
     - `page/place`
+    - `primitives/app-shell`
     - `primitives/data-view/gallery`
     - `primitives/data-view/icons`
 - Exemptions:

@@ -685,6 +685,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `usePortalThemeScope`
     - `useRegionForwardedAttrs`
     - `useSidebar`
+    - `useSidebarRailAtRest`
     - `useSidewaysScroll`
     - `useSingleLine`
     - `WithTooltip`

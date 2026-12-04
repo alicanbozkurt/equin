@@ -22,6 +22,15 @@ import type {
 } from "./app-shell-layout";
 
 /**
+ * A sidebar row's glyph inside a `SidebarMenuButton`: `--sidebar-icon` at
+ * rest, the row's text colour while hovered or active. The shell's nav rows
+ * wear it, and so does a region's own row of glyphs (File explorer's places
+ * rail), so the two cannot drift.
+ */
+export const SIDEBAR_NAV_ICON_CLASS =
+  "size-sidebar-icon text-sidebar-icon group-hover/menu-button:text-current group-data-active/menu-button:text-current";
+
+/**
  * Renders one sidebar-slot contribution: a nav entry through the shell's own
  * row, a custom region as its component. `AppShellLayout` renders its sidebar
  * slot through this, and so must any other host that paints a sidebar slot
@@ -142,8 +151,7 @@ function SidebarNavRow({
   > & {
     isActive: boolean;
   }) {
-  const iconClass =
-    "size-sidebar-icon text-sidebar-icon group-hover/menu-button:text-current group-data-active/menu-button:text-current";
+  const iconClass = SIDEBAR_NAV_ICON_CLASS;
   return (
     <SidebarMenu>
       <SidebarMenuItem>

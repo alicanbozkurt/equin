@@ -7,7 +7,10 @@ import {
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useOpenDialog } from "@plugins/primitives/plugins/overlay/plugins/imperative-dialog/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { SidebarPaneSection } from "@plugins/primitives/plugins/app-shell/web";
+import {
+  SidebarPaneSection,
+  SidebarStatusMark,
+} from "@plugins/primitives/plugins/app-shell/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
   SidebarMenu,
@@ -20,14 +23,15 @@ import { deployments, type Deployment } from "../../core";
 import { sitePane } from "../panes";
 import { AddDeploymentDialog } from "./add-deployment-dialog";
 import { useSiteStatuses, type SiteStatusOf } from "../internal/site-status";
-import { SiteStatusMark } from "./site-status-dot";
+import { SITE_STATUS_PRESENTATION } from "./site-status-dot";
 
 const sitesIcon = symbol("language");
 const addIcon = symbol("add");
 
 /**
  * The sidebar's Sites section: every site, its status dot, the open one
- * marked; "+" adds one (the add dialog, picking its server). The rows and
+ * marked; "+" adds one (the add dialog, picking its server). In the icon rail
+ * each site is its monogram wearing its status dot (`SidebarStatusMark`). The rows and
  * every status are read once and gated together (`useSiteStatuses`), never a
  * read per row.
  */
@@ -80,28 +84,34 @@ function SiteRows({
   const openId = sitePane.useRouteEntry()?.params.deploymentId;
   if (rows.length === 0) {
     return (
-      <Text as="p" variant="caption" tone="muted">
+      <Text as="p" variant="caption" tone="muted" className="rail:hidden">
         No sites yet.
       </Text>
     );
   }
   return (
     <SidebarMenu>
-      {rows.map((d) => (
-        <SidebarMenuItem key={d.id}>
-          <SidebarMenuButton
-            isActive={d.id === openId}
-            {...openPane.link(
-              sitePane,
-              { deploymentId: d.id },
-              { mode: "root" },
-            )}
-          >
-            <SiteStatusMark status={statusOf(d.id)} />
-            <span>{d.hostnames[0] ?? d.compositionId}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+      {rows.map((d) => {
+        const name = d.hostnames[0] ?? d.compositionId;
+        return (
+          <SidebarMenuItem key={d.id}>
+            <SidebarMenuButton
+              isActive={d.id === openId}
+              {...openPane.link(
+                sitePane,
+                { deploymentId: d.id },
+                { mode: "root" },
+              )}
+            >
+              <SidebarStatusMark
+                name={name}
+                {...SITE_STATUS_PRESENTATION[statusOf(d.id)]}
+              />
+              <span>{name}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
   );
 }

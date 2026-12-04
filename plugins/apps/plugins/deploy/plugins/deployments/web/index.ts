@@ -91,9 +91,9 @@ export default {
       title: "Sites",
       icon: symbol("language"),
       component: SitesSidebarSection,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: its heading a hairline, each row its monogram
+      // wearing its status dot (SidebarStatusMark).
+      rail: "self",
     }),
     // The site page's own tabs — Overview (a grid over SiteOverview.Card and
     // SiteCheck) and Settings (the DeploymentDetail sections) — contributed
