@@ -106,6 +106,24 @@ const ROWS = [
     rank: "a0",
     data: text("Checked the writer."),
   },
+  // A second page whose first block is an empty paragraph — a tag line
+  // (`<text/>`) right below the `# Title` banner's blank line.
+  {
+    id: "DESIGN",
+    parent: null,
+    page: null,
+    type: "page",
+    rank: "a1",
+    data: { title: "UI Design", icon: null },
+  },
+  {
+    id: "DESIGN-EMPTY",
+    parent: "DESIGN",
+    page: "DESIGN",
+    type: "text",
+    rank: "a0",
+    data: { text: [] },
+  },
 ];
 
 const caller = { conversationId: CONVERSATION };
@@ -209,6 +227,27 @@ describe.if(IN_CHILD)("pageTools on a portable host", () => {
     const [after] = (await pageTools.read({ block_id: "PAGE" }, caller))
       .content;
     expect(after.text).toContain("Took \\~5 s on snake\\_case\\_files.");
+  });
+
+  test("an edit quoting the title and a tag line below it is not a title change", async () => {
+    const [read] = (await pageTools.read({ block_id: "DESIGN" }, caller))
+      .content;
+    expect(read.text).toEndWith("# UI Design\n\n<text/>");
+    await pageTools.edit(
+      {
+        block_id: "DESIGN",
+        old_string: "# UI Design\n\n<text/>",
+        new_string:
+          "# UI Design\n\n<text/>\n\n<agent-inline>\nFindings.\n</agent-inline>",
+        replace_all: false,
+      },
+      caller,
+    );
+    const [after] = (await pageTools.read({ block_id: "DESIGN" }, caller))
+      .content;
+    expect(after.text).toMatch(
+      /# UI Design\n\n<text\/>\n<agent-inline id="[^"]+">\n {2}Findings\.\n<\/agent-inline>$/,
+    );
   });
 
   test("a miss names the line that is not on the page", async () => {

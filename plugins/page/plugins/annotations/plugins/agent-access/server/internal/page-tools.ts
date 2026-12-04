@@ -525,7 +525,7 @@ async function editPage(
         : old,
       agentWrittenText(
         withHeader ? newString : withoutPageMeta(newString),
-        oldString,
+        old,
       ),
     );
   };
@@ -782,12 +782,13 @@ async function editPage(
  * Text an agent WROTE, read the way it means it, before it is spliced and
  * parsed: a blank line beside a tag is spacing (`dropBlankLinesBesideTags`),
  * and a backticked bare id is the id's chip (`unwrapAgentCodeSpans`) — unless
- * the same span is already in `replaced`, the text this write replaces.
+ * it is already in `replaced`, the text this write replaces (a blank line: one
+ * of the lines `text` copied from it at its start or end).
  */
 function agentWrittenText(text: string, replaced: string): string {
   const { handles } = serverMarkdownContext();
   return unwrapAgentCodeSpans(
-    dropBlankLinesBesideTags(text, handles),
+    dropBlankLinesBesideTags(text, handles, replaced),
     handles,
     agentCodeSpanTokens(),
     replaced,

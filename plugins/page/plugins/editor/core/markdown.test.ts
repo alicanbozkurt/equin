@@ -2061,6 +2061,25 @@ describe("empty paragraphs", () => {
     expect(spaced("a\n\n<not-a-block>")).toBe("a\n\n<not-a-block>");
   });
 
+  test("a blank line copied from the replaced text is kept", () => {
+    // The page's `# Title` banner and its blank line, quoted with the tag line
+    // after it: dropping that blank line broke the banner.
+    const replaced = "# UI Design\n\n<text/>";
+    const md =
+      "# UI Design\n\n<text/>\n\n<agent-inline>\nNoted\n</agent-inline>";
+    expect(dropBlankLinesBesideTags(md, handles, replaced)).toBe(
+      "# UI Design\n\n<text/>\n<agent-inline>\nNoted\n</agent-inline>",
+    );
+    // Copied at the end too, and a blank line written between is still spacing.
+    expect(
+      dropBlankLinesBesideTags(
+        "<text/>\n\n<agent-inline>\nx\n</agent-inline>\n\n<text/>",
+        handles,
+        "\n<text/>",
+      ),
+    ).toBe("<text/>\n<agent-inline>\nx\n</agent-inline>\n\n<text/>");
+  });
+
   // -------------------------------------------------------------------------
   // A backticked bare id an AGENT writes is the id, so it lands as its chip
   // -------------------------------------------------------------------------

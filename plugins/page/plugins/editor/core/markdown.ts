@@ -2505,13 +2505,23 @@ export function serializeForestToMarkdown(
  * paragraph copied from a read, because the serializer never emits a blank line
  * beside a tag (the pin, {@link pinnedAt}): such a paragraph reads as `<text/>`.
  * Fence bodies (code) are left verbatim.
+ *
+ * `replaced` is the text the agent's text replaces (an `edit_page`
+ * `old_string`), when there is one. The lines `text` shares with it at its
+ * start and end were COPIED, not written, so none of them is dropped: the one
+ * blank line a read does put beside a tag is the one after the page's `# Title`
+ * banner (a reader-side prefix, not the serializer's), and an edit that
+ * quoted the banner followed by a tag line lost that blank line, which broke
+ * the banner and was refused as a title change.
  */
 export function dropBlankLinesBesideTags(
   text: string,
   handles: BlockHandle<unknown>[],
+  replaced?: string,
 ): string {
   const names = new Set(tagParsersOf(handles).keys());
   const lines = text.split("\n");
+  const copied = copiedLines(lines, replaced?.split("\n") ?? []);
   const fenced = fenceLines(lines, handles);
   // "tag" | "blank" | "other", per line; a fence's lines are all "other".
   const kinds = lines.map((line, i): "tag" | "blank" | "other" => {
@@ -2530,9 +2540,32 @@ export function dropBlankLinesBesideTags(
     .filter(
       (_, i) =>
         kinds[i] !== "blank" ||
+        copied[i] ||
         (nearest(i, -1) !== "tag" && nearest(i, 1) !== "tag"),
     )
     .join("\n");
+}
+
+/**
+ * Which of `lines` were copied from `from`: those of the longest run of
+ * identical leading lines, and of the longest run of identical trailing lines
+ * not already in it.
+ */
+function copiedLines(
+  lines: readonly string[],
+  from: readonly string[],
+): boolean[] {
+  const max = Math.min(lines.length, from.length);
+  let head = 0;
+  while (head < max && lines[head] === from[head]) head++;
+  let tail = 0;
+  while (
+    tail < max - head &&
+    lines[lines.length - 1 - tail] === from[from.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return lines.map((_, i) => i < head || i >= lines.length - tail);
 }
 
 /**
