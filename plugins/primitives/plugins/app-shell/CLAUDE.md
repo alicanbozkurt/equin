@@ -131,6 +131,9 @@ The primitives a region is built from carry its rail form:
     placeholder's `Placeholder tone="error"` or `ResourceErrorInline`
     (`block` and `inline`) is; a Placeholder's remedy is its `action`, never
     a `Button` beside it (the guard still files one that is).
+  - a loading state (the body's skeleton, the paging footer's "Loading…",
+    the not-known-rows tail's "Checking N rows…") is one rail cell, the
+    spinner: loading's `Loading` draws it for every list-shaped variant.
 
   The user's order, sections, filters and folds are the list's, by
   construction. Rows need a lead glyph (a `lead` field, an `icon`,

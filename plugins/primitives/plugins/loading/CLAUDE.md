@@ -29,6 +29,19 @@ this primitive (a hand-rolled skeleton is not marked). The agent browser's recor
 (`infra/mcp/browser`, `server/internal/record-call.ts`) before filming a call's
 result.
 
+## In an app sidebar's icon rail: one spinner cell
+
+In a sidebar resting as its icon rail (`rail:`, app-shell's "The icon rail")
+`text`, `spinner`, `rows` and `cards` are each ONE rail cell holding the
+spinner: the words stay for a screen reader (`rail:sr-only`), the skeleton is
+not drawn (`rail:hidden`). So a list loading in a folded sidebar (Mail's views
+and labels, a DataView's paging footer, the not-known-rows tail's "Checking N
+rows…") still reads as loading, never as words or bars past the rail — which
+the rail's guard would file as a `rail-cell-fault`. A caller writes nothing
+for it. `block` keeps its caller's shape: it is the atom standing in for one
+box (a cell's value, a released page's room) and draws no words. Exhibit:
+`loading/in-icon-rail`.
+
 ## In a static render: an error, never markup
 
 In a static render (`dom/render-mode`: the crawlable website's HTML, never
@@ -63,7 +76,7 @@ naming the pane, the path and the component path.
 
 ## Plugin reference
 
-- Description: Single entry point for the loading state: text / spinner / skeleton-rows / skeleton-cards / shimmer-block variants composing Placeholder and Spinner, with a built-in CSS delay-before-show (~120ms) so fast loads never flash.
+- Description: Single entry point for the loading state: text / spinner / skeleton-rows / skeleton-cards / shimmer-block variants composing Placeholder and Spinner, with a built-in CSS delay-before-show (~120ms) so fast loads never flash. In an app sidebar's icon rail every list-shaped variant (text, spinner, rows, cards) is one rail cell, the spinner — its words for a screen reader, its skeleton not drawn; block keeps its caller's shape.
 - Web:
   - Uses:
     - `primitives/css/grid.Grid`
@@ -73,6 +86,7 @@ naming the pane, the path and the component path.
     - `primitives/css/spacing.Stack`
     - `primitives/css/spinner.Spinner`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.railCellProps`
   - Exports (types):
     - `LoadingProps`
     - `LoadingVariant`

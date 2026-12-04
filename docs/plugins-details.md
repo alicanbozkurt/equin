@@ -62088,7 +62088,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints/help-menu`
               - `integrations/youtube`
               - `tasks/task-events`
-    - **`loading`** — Single entry point for the loading state: text / spinner / skeleton-rows / skeleton-cards / shimmer-block variants composing Placeholder and Spinner, with a built-in CSS delay-before-show (~120ms) so fast loads never flash.
+    - **`loading`** — Single entry point for the loading state: text / spinner / skeleton-rows / skeleton-cards / shimmer-block variants composing Placeholder and Spinner, with a built-in CSS delay-before-show (~120ms) so fast loads never flash. In an app sidebar's icon rail every list-shaped variant (text, spinner, rows, cards) is one rail cell, the spinner — its words for a screen reader, its skeleton not drawn; block keeps its caller's shape.
       - Web:
         - Uses:
           - `primitives/css/grid.Grid`
@@ -62098,6 +62098,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/spinner.Spinner`
           - `primitives/css/ui-kit.cn`
+          - `primitives/css/ui-kit.railCellProps`
         - Exports (types):
           - `LoadingProps`
           - `LoadingVariant`

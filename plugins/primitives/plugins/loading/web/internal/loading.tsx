@@ -1,4 +1,7 @@
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  cn,
+  railCellProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ReactNode } from "react";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -49,6 +52,26 @@ function Shimmer({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
 }
 
+const spinnerClass = cn("size-4", rigidClass());
+
+/**
+ * The loading mark, drawn in an app sidebar's icon rail only: one rail cell
+ * holding the spinner. In the full form it is no box at all (`hidden`; the
+ * rail's cell rule displays it as the cell, the way `SidebarRailRule` is
+ * drawn), so the skeleton or words beside it are the full form alone.
+ */
+function RailLoadingMark() {
+  return (
+    <span
+      aria-hidden
+      {...railCellProps}
+      className="hidden text-muted-foreground"
+    >
+      <Spinner className={spinnerClass} />
+    </span>
+  );
+}
+
 /**
  * The single entry point for the LOADING state. Orchestrates the existing
  * leaves — `text` delegates to `Placeholder`, `spinner` to `Spinner`, and the
@@ -65,6 +88,14 @@ function Shimmer({ className }: { className?: string }) {
  * holds an open view transition (`useTransitionHold` — a pane morph), so the
  * morph grows into the content once it lands, within the morph's budget,
  * rather than into a box that fills in after.
+ *
+ * In an app sidebar's icon rail (`rail:`, app-shell's "The icon rail") every
+ * list-shaped variant (`text`, `spinner`, `rows`, `cards`) is ONE rail cell,
+ * the spinner — its words kept for a screen reader, its skeleton not drawn —
+ * so a list loading in a folded sidebar still reads as loading, never as
+ * words or bars past the rail (which the rail's guard would file as a
+ * `rail-cell-fault`). `block` is the atom: a shimmer standing in for one box
+ * its caller sizes, it draws no words and keeps its caller's shape.
  *
  * In a static render it throws `StaticLoadingError`: a loading state there
  * would never be replaced.
@@ -85,7 +116,11 @@ export function Loading({
           aria-busy="true"
           className={cn("loading-delayed", className)}
         >
-          <Placeholder>{label ?? "Loading…"}</Placeholder>
+          <RailLoadingMark />
+          {/* A block: a caller's label may hold blocks. */}
+          <div className="rail:sr-only">
+            <Placeholder>{label ?? "Loading…"}</Placeholder>
+          </div>
         </div>
       );
     case "spinner":
@@ -96,13 +131,15 @@ export function Loading({
           align="center"
           role="status"
           aria-busy="true"
+          // The spinner is the glyph: in the rail the whole state is its cell.
+          {...railCellProps}
           className={cn(
             "loading-delayed rail-text-indent py-sm text-body text-muted-foreground",
             className,
           )}
         >
-          <Spinner className={cn("size-4", rigidClass())} />
-          {label}
+          <Spinner className={spinnerClass} />
+          {label !== undefined && <span className="rail:sr-only">{label}</span>}
         </Stack>
       );
     case "rows":
@@ -114,29 +151,35 @@ export function Loading({
           gap="sm"
           className={cn("loading-delayed rail-follow py-sm", className)}
         >
-          {label !== undefined && <Placeholder>{label}</Placeholder>}
+          <RailLoadingMark />
+          {label !== undefined && (
+            <div className="rail:sr-only">
+              <Placeholder>{label}</Placeholder>
+            </div>
+          )}
           {Array.from({ length: count ?? 6 }, (_, i) => (
-            <Shimmer key={i} className="h-8 w-full" />
+            <Shimmer key={i} className="h-8 w-full rail:hidden" />
           ))}
         </Stack>
       );
     case "cards":
       return (
-        <Grid
+        <div
           role="status"
           aria-busy="true"
           aria-label="Loading"
-          minCellWidth="200px"
-          gap="lg"
           className={cn("loading-delayed rail-follow py-sm", className)}
         >
-          {Array.from({ length: count ?? 8 }, (_, i) => (
-            <Stack key={i} gap="sm">
-              <Shimmer className="aspect-video w-full" />
-              <Shimmer className="h-4 w-3/5" />
-            </Stack>
-          ))}
-        </Grid>
+          <RailLoadingMark />
+          <Grid minCellWidth="200px" gap="lg" className="rail:hidden">
+            {Array.from({ length: count ?? 8 }, (_, i) => (
+              <Stack key={i} gap="sm">
+                <Shimmer className="aspect-video w-full" />
+                <Shimmer className="h-4 w-3/5" />
+              </Stack>
+            ))}
+          </Grid>
+        </div>
       );
     case "block":
       return (
