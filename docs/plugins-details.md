@@ -17930,7 +17930,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Pane.Register` "backup-run"
       - `DebugApp.Sidebar` "Backup"
       - `HealthReport.Row` "Backup"
-    - Uses: 26 symbols — full list in [`plugins/backup/REFERENCE.md`](../plugins/backup/REFERENCE.md)
+    - Uses: 27 symbols — full list in [`plugins/backup/REFERENCE.md`](../plugins/backup/REFERENCE.md)
       - `primitives/pane` ×5
       - `network/live` ×2
       - `primitives/css/spacing` ×2
@@ -17943,6 +17943,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `infra/endpoints.useEndpointMutation`
       - `primitives/css/rail.useRailGuard`
       - `primitives/css/rigid.rigidClass`
+      - `primitives/css/surface-parts.Part`
       - `primitives/css/text.Text`
       - `primitives/css/ui-kit.Button`
       - `primitives/detail-sections.defineDetailSections`
@@ -18046,7 +18047,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/assemble-archive.ts`, `server/internal/reconcile-backups.ts` (debt)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/runs-arm/web/components/backup-run-sections.tsx`, `web/components/backup-panel.tsx` (debt)
   - Shared:
     - Exports (values): `runBackup`
   - Plugins:
@@ -18442,7 +18443,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Exemptions:
     - Exempts itself from:
       - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `exhibits/internal/update-pill.tsx`, `plugins/build-logs/web/components/build-log-section.tsx`, `plugins/deployment/web/internal/deployment-chain.tsx`, `web/components/build-button.tsx`, `web/components/build-popover-content.tsx` (debt)
   - Plugins:
     - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
       - Web:
@@ -57856,6 +57857,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --measure-reading`
             - Imported by:
               - `apps/places/places-map`
+              - `backup`
               - `primitives/pane`
               - `primitives/section-card`
               - `tasks/automations`
@@ -57883,8 +57885,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata` (1 debt)
               - `apps/website` (1 debt)
               - `auth` (1 debt)
-              - `backup` (1 debt)
-              - `build` (1 debt)
+              - `backup` (2 debt)
+              - `build` (5 debt)
               - `code-explorer` (1 debt)
               - `companions/menu-bar` (1 debt)
               - `companions/panel` (1 debt)

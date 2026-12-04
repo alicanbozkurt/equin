@@ -372,6 +372,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/type-scale --measure-reading`
   - Imported by:
     - `apps/places/places-map`
+    - `backup`
     - `primitives/pane`
     - `primitives/section-card`
     - `tasks/automations`
@@ -399,8 +400,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/sonata` (1 debt)
     - `apps/website` (1 debt)
     - `auth` (1 debt)
-    - `backup` (1 debt)
-    - `build` (1 debt)
+    - `backup` (2 debt)
+    - `build` (5 debt)
     - `code-explorer` (1 debt)
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)

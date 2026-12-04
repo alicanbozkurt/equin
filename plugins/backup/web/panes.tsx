@@ -8,6 +8,7 @@ import {
   PaneMessage,
 } from "@plugins/primitives/plugins/pane/web";
 import { debugApp } from "@plugins/apps/plugins/debug/plugins/shell/core";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { useRun } from "@plugins/runs/web";
 import { BACKUP_RUN_KIND, backupRoute, backupRunRoute } from "../core";
@@ -68,15 +69,17 @@ function BackupRunBody(): ReactElement {
   const run = rowOrStale(useRun({ kind: BACKUP_RUN_KIND, id: runId }));
   if (run === undefined) {
     return (
-      <PaneChrome pane={backupRunPane}>
-        <PaneMessage>
-          <Loading />
-        </PaneMessage>
+      <PaneChrome pane={backupRunPane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
   return (
-    <PaneChrome pane={backupRunPane}>
+    <PaneChrome pane={backupRunPane} layout="flow">
       <BackupRunDetail.Host run={run} />
     </PaneChrome>
   );

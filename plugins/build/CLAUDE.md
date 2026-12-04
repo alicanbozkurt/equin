@@ -536,7 +536,7 @@ the common case.
 - Exemptions:
   - Exempts itself from:
     - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
-    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts/no-spacing-in-feature` — `exhibits/internal/update-pill.tsx`, `plugins/build-logs/web/components/build-log-section.tsx`, `plugins/deployment/web/internal/deployment-chain.tsx`, `web/components/build-button.tsx`, `web/components/build-popover-content.tsx` (debt)
 - Sub-plugins:
   - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
   - **`build-fix`** — Launch-agent button in the build detail pane for failed builds, and the same launch as a Build failed notification's Fix (the fix-build notification action).

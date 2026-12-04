@@ -10,4 +10,8 @@ import type { RunRow } from "@plugins/runs/core";
  * handled in exactly one place and no section can paint an empty-looking body
  * while the read is still in flight.
  */
-export const BackupRunDetail = defineDetailSections<{ run: RunRow }>();
+export const BackupRunDetail = defineDetailSections<{ run: RunRow }>({
+  // The pane's body is on the pane part (`layout="flow"`), which owns the
+  // inset around the stack of sections.
+  inset: "none",
+});
