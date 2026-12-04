@@ -18,7 +18,10 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import type { DataViewFoldGroup } from "@plugins/primitives/plugins/data-view/core";
-import type { MailThreadRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
+import type {
+  MailFoldSummary,
+  MailThreadRow,
+} from "@plugins/apps/plugins/mail/plugins/cache/core";
 import {
   labelIsBundled,
   labelOfBundle,
@@ -31,8 +34,7 @@ import {
   shortName,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
 import { bundleViewId, labelViewId } from "../../core";
-import { useDoneAll, useMailActions } from "../internal/actions";
-import { doneAllTarget } from "../internal/done-all";
+import { useMailActions } from "../internal/actions";
 import type { MailboxesState } from "../internal/mailboxes";
 import { MailRowGrid } from "./thread-row";
 
@@ -51,11 +53,31 @@ const threadsOf = (group: BundleGroup): MailThreadRow[] =>
   group.rows as MailThreadRow[];
 
 /**
+ * The bundle's head — its newest processed thread, the one row the Inbox
+ * read answers for the bundle — and what it stands for (`foldSummary`):
+ * every processed thread of the bundle, never the rows the list loaded.
+ */
+export function bundleHeadOf(group: BundleGroup): {
+  head: MailThreadRow;
+  summary: MailFoldSummary;
+} {
+  const head = threadsOf(group)[0];
+  if (head === undefined || head.foldSummary === null) {
+    throw new Error(
+      `mail threads: bundle row "${group.valueKey}" has no head row with a fold summary (the Inbox read folds by fold / foldHead)`,
+    );
+  }
+  return { head, summary: head.foldSummary };
+}
+
+/**
  * A bundle's row (DataView's `foldBy.renderRow`): the thread row's own grid
  * (`MailRowGrid`), so it lines up with the mail around it — its name and
- * count where a sender is, how many of its loaded conversations are unread
- * and who wrote them (first names, at most four) where a subject is, a faint
- * chevron among the marks, its newest mail's time where a time is.
+ * count where a sender is ("+" while Mail has not processed the whole Inbox
+ * yet), how many of its conversations are unread and who wrote them (first
+ * names, at most four) where a subject is, a faint chevron among the marks,
+ * its newest mail's time where a time is. All of it is the whole bundle's
+ * (`foldSummary`), however far the list has paged.
  */
 export function BundleRow({
   group,
@@ -67,18 +89,10 @@ export function BundleRow({
   now: Date;
 }): ReactNode {
   const fmt = useDateFormatter();
-  const threads = threadsOf(group);
-  const unread = threads.filter((t) => t.unread).length;
-  const names = [
-    ...new Set(
-      threads.flatMap((t) =>
-        t.participants.length === 0 ? [] : [shortName(t.participants[0]!)],
-      ),
-    ),
-  ]
-    .slice(0, 4)
-    .join(", ");
-  const newest = threads[0];
+  const { head, summary } = bundleHeadOf(group);
+  const unread = summary.unread;
+  const names = [...new Set(summary.senders.map(shortName))].join(", ");
+  const count = `${summary.count}${summary.more ? "+" : ""}`;
   return (
     <MailRowGrid
       who={
@@ -90,9 +104,9 @@ export function BundleRow({
             variant="caption"
             tone="faint"
             className={cn("tabular-nums", rigidClass())}
-            aria-label={`${group.count} conversations`}
+            aria-label={`${count} conversations`}
           >
-            {group.count}
+            {count}
           </Text>
         </>
       }
@@ -121,11 +135,9 @@ export function BundleRow({
         />
       }
       time={
-        newest === undefined ? null : (
-          <Text variant="caption" tone="faint" className="tabular-nums">
-            {listTime(newest.date, now, fmt)}
-          </Text>
-        )
+        <Text variant="caption" tone="faint" className="tabular-nums">
+          {listTime(head.date, now, fmt)}
+        </Text>
       }
     />
   );
@@ -144,10 +156,10 @@ export function BundleGlyph({ group }: { group: BundleGroup }): ReactNode {
 /**
  * A bundle row's own actions (its hover cluster, the prototype's): ⋯ —
  * Show as a bundle (a label's), Mark all as read, Open as a view (a label:
- * Open label) — and Done all, with Undo. Both act on the row's members as
- * the list has loaded them — exactly what the row counts, open or closed —
- * never older mail of the bundle the list has not loaded (`doneAllTarget`,
- * the rule a day's Done all shares).
+ * Open label) — and Done all, with Undo. Both act on the WHOLE bundle as its
+ * row counts it: every processed thread of it in the Inbox, up to the row's
+ * date as drawn (mail arriving meanwhile is left), whether or not the list
+ * has loaded it (`runFold`). Locked threads are never in a bundle.
  */
 export function BundleActions({
   group,
@@ -158,12 +170,17 @@ export function BundleActions({
   mailboxes: MailboxesState;
   openView: (viewId: string) => void;
 }): ReactNode {
-  const { run } = useMailActions();
-  const doneAll = useDoneAll();
-  const threads = threadsOf(group);
+  const { runFold } = useMailActions();
+  const { head, summary } = bundleHeadOf(group);
   const value = group.valueKey;
-  const target = doneAllTarget(threads);
-  const unread = threads.filter((t) => t.unread).map((t) => t.id);
+  const target = {
+    fold: value,
+    through: head.date,
+    count: summary.count,
+    // The rows the views hold of it, drawn done at once: its head, and its
+    // members while it is open.
+    predict: threadsOf(group).map((t) => t.id),
+  };
   const label = labelOfBundle(value);
   return (
     <>
@@ -181,8 +198,19 @@ export function BundleActions({
             </>
           ) : null}
           <DropdownMenuItem
-            disabled={unread.length === 0}
-            onClick={() => run(unread, { kind: "read", unread: false })}
+            disabled={summary.unread === 0}
+            onClick={() =>
+              runFold(
+                {
+                  ...target,
+                  count: summary.unread,
+                  predict: threadsOf(group)
+                    .filter((t) => t.unread)
+                    .map((t) => t.id),
+                },
+                { kind: "read", unread: false },
+              )
+            }
           >
             <Icon icon={readIcon} />
             Mark all as read
@@ -201,14 +229,12 @@ export function BundleActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {target !== null ? (
-        <IconButton
-          icon={doneAllIcon}
-          label="Done all"
-          tooltip={`Done all: the ${target.ids.length} conversation${target.ids.length === 1 ? "" : "s"} in ${group.label}`}
-          onClick={() => doneAll(target)}
-        />
-      ) : null}
+      <IconButton
+        icon={doneAllIcon}
+        label="Done all"
+        tooltip={`Done all: the ${summary.count} conversation${summary.count === 1 ? "" : "s"} in ${group.label}${summary.more ? " Mail has read so far" : ""}`}
+        onClick={() => runFold(target, { kind: "archive" })}
+      />
     </>
   );
 }

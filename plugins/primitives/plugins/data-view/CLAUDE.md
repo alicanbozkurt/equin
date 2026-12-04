@@ -1131,6 +1131,17 @@ fold line.
   `isTailFolded` gate does not apply — sparse folded pages grow the window
   while the sentinel is in view.
 - **Search suspends it** (`effectiveFold`), like every fold.
+- **A headed fold** (`FoldByHeadRule`: `{ by, head }`, no `keep`; a live
+  source only): the SOURCE folds. While the fold is in effect the live read
+  asks `where ∧ (by isEmpty ∨ head = true)` — the rows with no value plus one
+  head row per value — so a fold row stands for its whole value however far
+  the list paged: its `count` / `more` come from the head row
+  (`DataViewFoldByConfig.headSummary`, required — missing, the sections
+  throw), and opened, it reads the value's rows on its own (`where ∧ by =
+  value`, the view's order: `FlatSourceView.foldMembers` →
+  `DataViewRenderProps.foldMembers` → `useFoldMembersRead`, mounted inside
+  the open group's fold; a "Show more" row while it can grow). Mail's Inbox
+  bundles.
 - **Only a view declaring `foldsBy`** (the list) gets it: elsewhere the host
   drops the rule (its `keep` alone would fold the rest behind a line) and
   withholds `DataViewProps.foldBy`.
@@ -2958,8 +2969,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 168 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live` ×24
+  - Uses: 169 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live` ×25
     - `primitives/css/ui-kit` ×17
     - `primitives/data-view/view-core` ×11
     - `primitives/slot-render` ×8
@@ -3048,6 +3059,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewFoldByConfig`
     - `DataViewFoldGroup`
     - `DataViewFoldLines`
+    - `DataViewFoldMembersSource`
     - `DataViewId`
     - `DataViewLoadedFrameProps`
     - `DataViewLoadedWindow`
@@ -3094,6 +3106,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FilterPreset`
     - `FilterRule`
     - `FilterValueInputProps`
+    - `FoldByHeadRule`
     - `FoldByRule`
     - `FoldRule`
     - `GlobalRowOrderContribution`
@@ -3236,6 +3249,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `useFilterClock`
     - `useFilterController`
     - `useFlatRows`
+    - `useFoldMembersRead`
     - `useGridPhase`
     - `useGroupByController`
     - `useGroupingClock`
@@ -3304,6 +3318,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewFoldedRows`
     - `DataViewFoldGroup`
     - `DataViewFoldLines`
+    - `DataViewFoldMembersSource`
     - `DataViewId`
     - `DataViewInMemoryOrigin`
     - `DataViewLiveOrigin`
@@ -3361,6 +3376,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `FilterScope`
     - `FilterScopeAccessors`
     - `FilterValueInputProps`
+    - `FoldByHeadRule`
     - `FoldByRule`
     - `FoldLimit`
     - `FoldRule`

@@ -134,6 +134,12 @@ export function foldByValue<TRow>(
     bucketOf: (row: TRow) => FoldBucket | null;
     canGrow: boolean;
     /**
+     * A headed fold (`FoldByHeadRule`): the read answered one head row per
+     * value, which says what the whole value holds — the fold row's count
+     * and `more` are its, not the loaded rows'.
+     */
+    headSummary?: (row: TRow) => { count: number; more: boolean };
+    /**
      * The values whose fold row is in the read's released pages above the
      * loaded rows (`releasedFolds`): their loaded entries are stood for by
      * that row, which is not drawn — never re-placed at the next loaded one.
@@ -184,6 +190,7 @@ export function foldByValue<TRow>(
   if (groups.size === 0 && !dropped) return sections;
   for (const { bucket, section, slot, entries } of groups.values()) {
     const rows = entries.flatMap(rowsOf);
+    const head = opts.headSummary?.(entries[0]!.row);
     outs[section]![slot] = {
       row: entries[0]!.row,
       key: foldGroupKey(opts.fieldId, bucket.key),
@@ -193,8 +200,8 @@ export function foldByValue<TRow>(
         valueKey: bucket.key,
         label: bucket.label,
         ...(bucket.identity === undefined ? {} : { identity: bucket.identity }),
-        count: rows.length,
-        more: opts.canGrow,
+        count: head?.count ?? rows.length,
+        more: head?.more ?? opts.canGrow,
         rows,
       },
     };

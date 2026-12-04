@@ -253,6 +253,8 @@ export function ThreadsSource({
         // Drawn by the row itself (a quiet lock / pin by the time).
         locked: { visible: false, groupable: false },
         pinned: { visible: false, groupable: false },
+        // The fold's head mark: what the Inbox read folds by, never a column.
+        foldHead: { visible: false, filterable: false, groupable: false },
         ...sortFields,
       }),
     [labelOptions, run, sortFields],
@@ -302,6 +304,17 @@ export function ThreadsSource({
             renderLeading: (group: DataViewFoldGroup<unknown>) => (
               <BundleGlyph group={group} />
             ),
+            // What a bundle row stands for: its head's summary of the
+            // whole bundle (the cache's), not the rows the list loaded.
+            headSummary: (row: unknown) => {
+              const summary = (row as MailThreadRow).foldSummary;
+              if (summary === null) {
+                throw new Error(
+                  "mail threads: a bundle head row without its fold summary",
+                );
+              }
+              return { count: summary.count, more: summary.more };
+            },
             renderActions: (group: DataViewFoldGroup<unknown>) => (
               <BundleActions
                 group={group}

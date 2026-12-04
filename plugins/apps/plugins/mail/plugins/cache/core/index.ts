@@ -6,6 +6,7 @@ export {
   MAIL_THREADS_REFUSALS,
   mailThreads,
   type MailDerivedRow,
+  type MailFoldSummary,
   type MailRowAttachment,
   type MailThreadRow,
   type MailThreadsRefusal,
@@ -48,6 +49,7 @@ export {
   type MailThreadOp,
 } from "./internal/ops";
 export {
+  applyMailFoldOp,
   applyMailThreadOp,
   createMailLabel,
   deleteMailLabel,

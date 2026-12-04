@@ -67,6 +67,7 @@ export type {
   GroupByRule,
 } from "../core";
 export { DataViewSlots } from "./slots";
+export { useFoldMembersRead } from "./internal/fold-members-read";
 export type {
   DataViewContribution,
   DataViewSettingContribution,
@@ -258,8 +259,10 @@ export type {
   ViewState,
   FoldRule,
   FoldByRule,
+  FoldByHeadRule,
   DataViewFoldGroup,
   DataViewFoldByConfig,
+  DataViewFoldMembersSource,
   DataViewFoldLines,
   DataViewSection,
   DataViewRowEntry,

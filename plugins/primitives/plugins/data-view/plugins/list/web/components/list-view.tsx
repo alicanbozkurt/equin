@@ -480,6 +480,9 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
         (n, p) => n + p.rows,
         0,
       ),
+      ...(foldBy?.headSummary !== undefined
+        ? { foldHeadSummary: foldBy.headSummary }
+        : {}),
     },
   );
   // A cross-section drop whose write is in flight is drawn in its
@@ -1062,6 +1065,8 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
           query={foldQuery}
           listedElsewhere={listedRows}
           renderMember={(member) => renderEntry(member, group, true)}
+          membersSource={props.foldMembers ?? null}
+          rowKey={rowKeyOf}
         />
       );
     }

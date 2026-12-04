@@ -8,17 +8,19 @@ import {
 } from "@plugins/apps/plugins/mail/plugins/cache/core";
 
 /**
- * The threads drawn by entries: each row, attached rows beneath it, and
- * every member a bundle (fold) row counts — the rows the list has LOADED,
- * nothing more.
+ * The threads drawn as rows of their own by entries: each row and the rows
+ * attached beneath it — never a bundle (fold) row nor anything in it: a
+ * bundle is cleared by its own Done all, which stands for the whole bundle
+ * (the user's rule: a day's Done all never touches mail inside a bundle).
  */
 export function drawnThreads(
   entries: readonly DataViewRowEntry<unknown>[],
 ): MailThreadRow[] {
-  return entries.flatMap((e) => [
-    ...(e.foldGroup === undefined ? [e.row as MailThreadRow] : []),
-    ...drawnThreads(e.children ?? []),
-  ]);
+  return entries.flatMap((e) =>
+    e.foldGroup !== undefined
+      ? []
+      : [e.row as MailThreadRow, ...drawnThreads(e.children ?? [])],
+  );
 }
 
 /** What a Done all marks, and the locked threads it leaves (its toast says how many). */
@@ -28,12 +30,11 @@ export interface DoneAllTarget {
 }
 
 /**
- * What a Done all marks — THE rule for a day's and a bundle's alike: the
- * threads drawn under it (`drawnThreads` of a day section's entries, or a
- * bundle row's members, exactly what its count counts) whose action is
- * Done, locked ones left out (`lockedKept`): a lock turns Done off. Never a thread the list has not
- * loaded: no older or unseen mail, nothing past what is on screen. `null`
- * when it has nothing to mark (no Done all is offered).
+ * What a day's Done all marks: the threads drawn as rows of their own under
+ * it (`drawnThreads`) whose action is Done, locked ones left out
+ * (`lockedKept`): a lock turns Done off. Never a thread the list has not
+ * loaded, and never mail inside a bundle row. `null` when it has nothing to
+ * mark (no Done all is offered).
  */
 export function doneAllTarget(
   threads: readonly MailThreadRow[],
@@ -48,8 +49,8 @@ export function doneAllTarget(
 
 /**
  * What a day section's Done all marks: every conversation drawn in the
- * section — its rows and the bundle rows in it, whole — but the locked ones.
- * `null` offers none (plain, so `headerActions` answers `null`).
+ * section as a row of its own — not the bundle rows in it — but the locked
+ * ones. `null` offers none (plain, so `headerActions` answers `null`).
  */
 export function sectionDoneAll(
   section: DataViewSection<unknown>,

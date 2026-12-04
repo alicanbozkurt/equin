@@ -90,6 +90,15 @@ export const mailCache = createMailCache({
   prefetch: { perRun: () => getConfig(mailCacheConfig).prefetchPerRun },
   enrichers: () => MailEnrichers.Enricher.getContributions(),
   derivers: () => MailRowDerivers.Deriver.getContributions(),
+  foldRule: () => {
+    const rules = MailRowDerivers.Fold.getContributions();
+    if (rules.length > 1) {
+      throw new Error(
+        `mail cache: ${rules.length} fold rules registered (${rules.map((r) => r.id).join(", ")}); the Inbox folds by one`,
+      );
+    }
+    return rules[0] ?? null;
+  },
   notifyEnrichment: (ids) => {
     for (const threadId of ids) mailThreadEnrichmentServed.notify({ threadId });
   },

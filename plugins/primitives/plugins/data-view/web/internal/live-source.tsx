@@ -9,6 +9,8 @@ import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/we
 import { useDeferredLoadComplete } from "@plugins/framework/plugins/web-sdk/core";
 import {
   and,
+  clause,
+  or,
   canonicalizeFilter,
   filterColumns,
   FilterError,
@@ -30,6 +32,7 @@ import type {
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type {
   DataViewDeclaredSection,
+  DataViewFoldMembersSource,
   DataViewPaging,
   FieldDef,
   FieldGrouping,
@@ -126,6 +129,8 @@ export interface FlatSourceView<TRow> extends SourceViewBase<TRow> {
   /** How the read pages; `complete` once every row of the query is loaded. */
   paging: DataViewPaging<TRow>;
   sectionOrder: "bucket" | "appearance";
+  /** A headed fold in effect: how an open fold row reads its value's rows. */
+  foldMembers: DataViewFoldMembersSource | null;
 }
 
 /**
@@ -205,6 +210,12 @@ export function useLiveSource<TRow>(args: {
    * ancestors (`FlatSourceView.ancestors`).
    */
   tree?: { orderTail: string; include?: "ancestors" };
+  /**
+   * A headed fold IN EFFECT (`FoldByHeadRule`, the list, no search): the read
+   * asks for the rows with no `by` value plus the heads, and each value's
+   * own rows are read when its fold row opens (`FlatSourceView.foldMembers`).
+   */
+  foldHead?: { by: string; head: string };
 }): SourceView<TRow> | null {
   const {
     source,
@@ -217,6 +228,7 @@ export function useLiveSource<TRow>(args: {
     now,
     collapsedSections,
     tree,
+    foldHead,
   } = args;
   const orderTail = tree?.orderTail;
   const include = tree?.include;
@@ -239,6 +251,11 @@ export function useLiveSource<TRow>(args: {
     | {
         kind: "ok";
         where: Filter | undefined;
+        /** A headed fold's members read: the view's where for one value. */
+        foldMembers: {
+          by: string;
+          where: (value: string) => Filter;
+        } | null;
         /** The query minus search — a change of it starts the read over. */
         resetKey: string;
         orderBy: LiveOrderBy<string> | undefined;
@@ -357,7 +374,26 @@ export function useLiveSource<TRow>(args: {
     const search = lowerSearch(query, source.searchable, declared);
     const scope =
       source.scope.kind === "where" ? source.scope.filter : undefined;
-    const base = [scope, renamed].filter((f): f is Filter => f !== undefined);
+    const unfolded = [scope, renamed].filter(
+      (f): f is Filter => f !== undefined,
+    );
+    // A headed fold: the rows holding no value, and one head per value.
+    const fold =
+      foldHead === undefined
+        ? null
+        : { by: columnOf(foldHead.by), head: columnOf(foldHead.head) };
+    if (fold !== null && (fold.by === undefined || fold.head === undefined)) {
+      throw new Error(
+        `[data-view] fold.head: "${foldHead!.by}" / "${foldHead!.head}" is no column of this live source`,
+      );
+    }
+    const base =
+      fold === null
+        ? unfolded
+        : [
+            ...unfolded,
+            or(clause(fold.by, "isEmpty"), clause(fold.head, "eq", true)),
+          ];
     const parts = search === undefined ? base : [...base, search];
     let where: Filter | undefined;
     try {
@@ -365,6 +401,25 @@ export function useLiveSource<TRow>(args: {
         parts.length === 0
           ? undefined
           : canonicalizeFilter(and(...parts), declared);
+      // A fold's own rows: the view's rows of one value (`by = value`).
+      const foldMembers =
+        fold === null
+          ? null
+          : {
+              by: fold.by,
+              where: (value: string): Filter => {
+                const members = canonicalizeFilter(
+                  and(...unfolded, clause(fold.by, "eq", value)),
+                  declared,
+                );
+                if (members === undefined) {
+                  throw new Error(
+                    `[data-view] the fold members filter on "${fold.by}" canonicalized to no filter`,
+                  );
+                }
+                return members;
+              },
+            };
       // The reset key's filter, without the search: canonicalized the same way.
       const resetWhere =
         base.length === 0
@@ -400,6 +455,7 @@ export function useLiveSource<TRow>(args: {
       return {
         kind: "ok",
         where,
+        foldMembers,
         orderBy: order,
         columns,
         declared,
@@ -430,6 +486,7 @@ export function useLiveSource<TRow>(args: {
     deferredComplete,
     resolveGrouping,
     orderTail,
+    foldHead,
   ]);
 
   const pagesQuery = useMemo(
@@ -559,6 +616,7 @@ export function useLiveSource<TRow>(args: {
             waiting: null,
             paging: NOT_PAGING as DataViewPaging<TRow>,
             sectionOrder: "bucket",
+            foldMembers: null,
           },
     [loweringError],
   );
@@ -569,6 +627,29 @@ export function useLiveSource<TRow>(args: {
     lowering.kind === "ok" && lowering.grouped.kind === "rows"
       ? lowering.grouped.sectionOrder
       : "bucket";
+  const loweredMembers =
+    lowering.kind === "ok" && lowering.grouped.kind === "rows"
+      ? lowering.foldMembers
+      : null;
+  const orderBy = lowering.kind === "ok" ? lowering.orderBy : undefined;
+  const columns = lowering.kind === "ok" ? lowering.columns : undefined;
+  const foldMembers = useMemo(
+    (): DataViewFoldMembersSource | null =>
+      loweredMembers === null || surfaceCollection === null
+        ? null
+        : {
+            collection:
+              surfaceCollection as DataViewFoldMembersSource["collection"],
+            query: (value: string) => ({
+              where: loweredMembers.where(value),
+              ...(orderBy !== undefined ? { orderBy } : {}),
+              ...(columns !== undefined && columns.length > 0
+                ? { columns }
+                : {}),
+            }),
+          },
+    [loweredMembers, surfaceCollection, orderBy, columns],
+  );
   const flatView = useMemo(
     (): FlatSourceView<TRow> => ({
       kind: "flat",
@@ -581,8 +662,10 @@ export function useLiveSource<TRow>(args: {
       waiting,
       paging: paging as DataViewPaging<TRow>,
       sectionOrder,
+      foldMembers,
     }),
     [
+      foldMembers,
       rows,
       ancestors,
       ancestorsPending,

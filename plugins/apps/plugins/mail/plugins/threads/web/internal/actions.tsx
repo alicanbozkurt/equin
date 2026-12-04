@@ -19,9 +19,13 @@ import {
   setMailPin,
   type MailMark,
 } from "@plugins/apps/plugins/mail/plugins/pins/core";
+import { encodeFilter } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
+  applyMailFoldOp,
   applyMailOp,
   applyMailThreadOp,
+  mailInboxView,
+  type MailOpApplied,
   inMailTrash,
   mailOpColumns,
   mailThreads,
@@ -88,17 +92,35 @@ function sentence(op: MailThreadOp, n: number): string {
  */
 export function useMailActions(): {
   run: (ids: readonly string[], op: MailThreadOp, opts?: RunOptions) => void;
+  runFold: (target: FoldTarget, op: MailThreadOp) => void;
   mark: (id: string, mark: MailMark, on: boolean) => void;
 } {
   const fetchEndpoint = useFetchEndpoint();
   const toast = useToast();
+  // One apply takes 1,000 threads at most: more (a whole bundle's Undo) go
+  // in batches, answered as one.
+  const applyIds = async (
+    ids: readonly string[],
+    op: MailThreadOp,
+  ): Promise<MailOpApplied> => {
+    const out: MailOpApplied = { undo: [], locked: [] };
+    for (let i = 0; i < ids.length; i += APPLY_BATCH_MAX) {
+      const r = await fetchEndpoint(
+        applyMailThreadOp,
+        {},
+        { body: { ids: ids.slice(i, i + APPLY_BATCH_MAX), op } },
+      );
+      out.undo.push(...r.undo);
+      out.locked.push(...r.locked);
+    }
+    return out;
+  };
   const send = (ids: readonly string[], op: MailThreadOp) =>
     writeRows(mailThreads, {
       ids,
       columns: mailOpColumns(op),
       apply: (row) => applyMailOp(row, op),
-      send: () =>
-        fetchEndpoint(applyMailThreadOp, {}, { body: { ids: [...ids], op } }),
+      send: () => applyIds(ids, op),
     });
   const failed = (err: unknown) =>
     toast({
@@ -117,6 +139,42 @@ export function useMailActions(): {
     const sent = send(ids, op);
     sent.catch(failed);
     if (opts.toast === false) return;
+    report(sent, op, ids.length, opts.lockedKept ?? 0);
+  };
+  /**
+   * One op on a whole fold (a bundle row's Done all): the server acts on
+   * every processed thread of it up to `through`; the rows the views hold of
+   * it (`predict`) are drawn done at once.
+   */
+  const runFold = (target: FoldTarget, op: MailThreadOp) => {
+    const sent = writeRows(mailThreads, {
+      ids: target.predict,
+      columns: mailOpColumns(op),
+      apply: (row) => applyMailOp(row, op),
+      send: () =>
+        fetchEndpoint(
+          applyMailFoldOp,
+          {},
+          {
+            body: {
+              where: encodeFilter(mailInboxView.where, mailThreads.filterable)!,
+              fold: target.fold,
+              through: target.through.getTime(),
+              op,
+            },
+          },
+        ),
+    });
+    sent.catch(failed);
+    report(sent, op, target.count, 0);
+  };
+  /** The op's toast (with Undo), said again once the server names locked threads. */
+  const report = (
+    sent: Promise<MailOpApplied>,
+    op: MailThreadOp,
+    n: number,
+    lockedKept: number,
+  ) => {
     const say = (taken: number, kept: number) =>
       toast({
         type: "mail-op",
@@ -146,14 +204,13 @@ export function useMailActions(): {
               },
             }),
       });
-    const kept = opts.lockedKept ?? 0;
-    say(ids.length, kept);
+    say(n, lockedKept);
     // The server leaves a locked thread out of a Done whatever sent it (the
     // selection bar's ids carry no lock): said once it answers which.
     sent.then(
       ({ locked }) => {
         if (locked.length > 0)
-          say(ids.length - locked.length, kept + locked.length);
+          say(n - locked.length, lockedKept + locked.length);
       },
       () => {},
     );
@@ -168,7 +225,22 @@ export function useMailActions(): {
         fetchEndpoint(setMailPin, {}, { body: { threadId: id, mark, on } }),
     }).catch(failed);
   };
-  return { run, mark };
+  return { run, runFold, mark };
+}
+
+/** Threads one apply call takes at most (`applyMailThreadOp`'s bound). */
+const APPLY_BATCH_MAX = 1_000;
+
+/**
+ * A fold's op target (`runFold`): the Inbox's processed threads of `fold`
+ * dated at or before `through` (the bundle row's date as drawn), `count` of
+ * them as its row says, and the rows the views hold of it, drawn at once.
+ */
+export interface FoldTarget {
+  fold: string;
+  through: Date;
+  count: number;
+  predict: readonly string[];
 }
 
 /** How `run` reports an op. */

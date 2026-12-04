@@ -7,6 +7,7 @@ export {
   type MailBundle,
   type MailBundleId,
 } from "./internal/bundles";
+export { mailInboxFoldOf } from "./internal/fold";
 export {
   listIdOf,
   MAIL_FACT_KINDS,

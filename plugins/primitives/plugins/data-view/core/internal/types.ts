@@ -10,6 +10,8 @@ import type {
   LiveArms,
   LiveCollection,
   LiveColumnRef,
+  LiveColumnsDeclaration,
+  LiveOrderBy,
   LivePlainValue,
   LiveRowsCollection,
   LiveValueOrigin,
@@ -1155,8 +1157,8 @@ export interface ViewState {
  * `keep` nor a `limit` — has no spelling.
  */
 export type FoldRule =
-  | { keep: FilterGroup; limit?: FoldLimit; by?: undefined }
-  | { keep?: undefined; limit: FoldLimit; by?: undefined }
+  | { keep: FilterGroup; limit?: FoldLimit; by?: undefined; head?: undefined }
+  | { keep?: undefined; limit: FoldLimit; by?: undefined; head?: undefined }
   | FoldByRule;
 
 /**
@@ -1168,9 +1170,26 @@ export type FoldRule =
  * line and there is no `limit`. Drawn by a view type declaring `foldsBy` (the
  * list); elsewhere the rule does not apply.
  */
-export interface FoldByRule {
+export type FoldByRule =
+  | { by: string; keep?: FilterGroup; head?: undefined; limit?: undefined }
+  | FoldByHeadRule;
+
+/**
+ * A fold by a field whose SOURCE folds (a live source only): the read answers
+ * the rows holding no value of `by` plus ONE row per value — the one whose
+ * boolean field `head` is true — and that row stands for the whole value,
+ * however much of it is loaded: its count and `more` come from the row
+ * (`DataViewFoldByConfig.headSummary`), and opened, the value's rows are read
+ * on their own (`where ∧ by = value`, newest first, paged in the open
+ * group). So a fold row never depends on how far the list has paged — no
+ * "+", no rows trickling into it as later pages load. Which rows keep a row
+ * of their own is the source's to decide (it answers `by` null for them),
+ * so there is no `keep`.
+ */
+export interface FoldByHeadRule {
   by: string;
-  keep?: FilterGroup;
+  head: string;
+  keep?: undefined;
   limit?: undefined;
 }
 
@@ -1391,6 +1410,22 @@ export interface DataViewFoldGroup<TRow = unknown> {
   rows: readonly TRow[];
 }
 
+/**
+ * How an open headed fold row (`FoldByHeadRule`) reads its value's rows: the
+ * view's live collection and its window query for one value (the view's
+ * where ∧ `by = value`, its order) — read by the list with
+ * `useFoldMembersRead`. Set by a live source while a headed fold is in
+ * effect, null otherwise.
+ */
+export interface DataViewFoldMembersSource {
+  collection: LiveDataSource<unknown>["collection"];
+  query: (value: string) => {
+    where: Filter;
+    orderBy?: LiveOrderBy<string>;
+    columns?: readonly LiveColumnsDeclaration[];
+  };
+}
+
 /** The entry key of a fold row: prefixed with a control char, so it never
  *  collides with a row's key. */
 export function foldGroupKey(fieldId: string, valueKey: string): string {
@@ -1460,6 +1495,14 @@ export interface DataViewFoldByConfig<TRow> {
     group: DataViewFoldGroup<TRow>,
     state: { open: boolean },
   ) => ReactNode;
+  /**
+   * What a headed fold row (`FoldByRule.head`) stands for, read off its head
+   * row: how many rows the value holds, and whether the source may still
+   * have more of them it has not reached. Required under a headed rule (a
+   * headed fold row without it throws): the loaded rows say nothing about
+   * the value.
+   */
+  headSummary?: (row: TRow) => { count: number; more: boolean };
   /**
    * The fold row's glyph in the rows' leading form (the list's
    * `renderLeading`: Mail's bundle icon in the avatar's box), drawn where a
@@ -1833,6 +1876,12 @@ export interface DataViewRenderProps<TRow> {
    * through `useDataViewSections`; this only says what more they draw.
    */
   foldBy?: DataViewFoldByConfig<TRow>;
+  /**
+   * A headed fold in effect (`FoldByHeadRule`): how an open fold row reads
+   * its value's rows (`useFoldMembersRead`). Absent otherwise — a fold row
+   * then opens onto the rows it gathered.
+   */
+  foldMembers?: DataViewFoldMembersSource;
   /** Present → the view enables checkbox multi-select (the nested table and
    *  the list). */
   selection?: ViewSelection;

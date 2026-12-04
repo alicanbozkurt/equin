@@ -765,6 +765,11 @@ export function useDataViewSections<TRow>(
      * fold row whose first row was released up there (`nextReleasedFolds`).
      */
     releasedAbove?: number;
+    /**
+     * A headed fold's summary of a head row (`DataViewFoldByConfig.headSummary`):
+     * required while the fold in effect names a `head`.
+     */
+    foldHeadSummary?: (row: TRow) => { count: number; more: boolean };
   },
 ): DataViewSection<TRow>[] {
   const manualRank = opts.manualRank;
@@ -793,6 +798,12 @@ export function useDataViewSections<TRow>(
     sectioning,
   } = opts;
   const fold = state.fold;
+  const headSummary = opts.foldHeadSummary;
+  if (fold?.head !== undefined && headSummary === undefined) {
+    throw new Error(
+      `[data-view] fold.head "${fold.head}": a headed fold row says what its value holds through foldBy.headSummary, which this surface does not give`,
+    );
+  }
   // The fold rule's `keep` tree, lowered once per (tree, clock) like the filter.
   const matchesKeep = bodyRowMatcher(
     useRowFilter(fold?.keep ?? null, fields, resolveOperatorSet),
@@ -903,6 +914,7 @@ export function useDataViewSections<TRow>(
           bucketOf,
           canGrow: rowsComplete !== true,
           above,
+          ...(headSummary !== undefined ? { headSummary } : {}),
         });
       }
     } else if (fold) {
@@ -942,6 +954,7 @@ export function useDataViewSections<TRow>(
     byField,
     bucketOf,
     above,
+    headSummary,
   ]);
 }
 

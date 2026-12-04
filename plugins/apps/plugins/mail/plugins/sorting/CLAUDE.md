@@ -346,14 +346,15 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ConfigV2.Register` "mail-bundles"
     - `ConfigV2.Register` "mail-sorting"
     - `mail.row-deriver` "Sorting"
+    - `mail.fold-rule` "Inbox bundles"
     - `resource.declare` "mail-sorting.pending-count"
     - `resource.declare` "mail-sorting.status"
     - `resource.declare` "mail-sorting.thread"
     - `resource.declare` "mail.upcoming"
     - `resource.declare` "mail.upcoming:rows"
     - `mail.enricher` "Sorting"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/mail/cache` ×11
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/mail/cache` ×12
     - `config_v2` ×3
     - `database/derived-updated-at` ×2
     - `database/sql-column` ×2
@@ -482,6 +483,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailFactSchema`
     - `MailFactTimeError`
     - `MailGivenFactSchema`
+    - `mailInboxFoldOf`
     - `mailPendingCount`
     - `MailPendingCountSchema`
     - `mailSortCorrectionIdKind`

@@ -62,12 +62,31 @@ const HIDDEN: FieldOverride<MailThreadRow> = {
  */
 export function useSortFieldOverrides(
   mailboxes: MailboxesState,
-): Record<"bundle" | "needsYou" | "sortState", FieldOverride<MailThreadRow>> {
+): Record<
+  "bundle" | "fold" | "needsYou" | "sortState",
+  FieldOverride<MailThreadRow>
+> {
   const { enabled } = useConfig(mailSortingConfig);
   return useMemo(() => {
     if (!enabled)
-      return { bundle: HIDDEN, needsYou: HIDDEN, sortState: HIDDEN };
+      return {
+        bundle: HIDDEN,
+        fold: HIDDEN,
+        needsYou: HIDDEN,
+        sortState: HIDDEN,
+      };
     return {
+      // The Inbox's fold by bundle (`MAIL_INBOX_FOLD`): named as the bundle
+      // rows are, never offered as a rule of its own.
+      fold: {
+        label: "Folds under",
+        visible: false,
+        filterable: false,
+        groupable: false,
+        cell: (row) =>
+          row.fold === null ? null : bundleName(row.fold, mailboxes),
+        optionsResult: { status: "ready", options: bundleOptions(mailboxes) },
+      },
       bundle: {
         label: "Bundle",
         visible: false,

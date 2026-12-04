@@ -82,12 +82,36 @@ export function defineMailRowDeriver(d: MailRowDeriver): MailRowDeriver {
 }
 
 /**
+ * The Inbox's fold rule: which bundle a thread folds under there (`fold`),
+ * from its derived columns as every deriver answered them — null when it
+ * keeps a row of its own. One function, not a deriver: the columns it reads
+ * come from several (sorting's bundle and needs-you, pins' locked and
+ * pinned), so it runs after all of them (`derivedOf`).
+ */
+export type MailFoldRule = {
+  id: string;
+  label: string;
+  foldOf: (
+    row: Omit<MailDerivedRow, "fold" | "foldHead" | "foldSummary">,
+  ) => string | null;
+};
+
+export function defineMailFoldRule(r: MailFoldRule): MailFoldRule {
+  return r;
+}
+
+/**
  * The open set of row derivers: a plugin contributes
  * `MailRowDerivers.Deriver(deriver)`; the cache calls every registered one.
  * Two answering the same column of one thread throws: one owner per column.
+ * `MailRowDerivers.Fold(rule)`: the one fold rule (Mail sorting's); a second
+ * throws at the first read.
  */
 export const MailRowDerivers = {
   Deriver: defineServerContribution<MailRowDeriver>("mail.row-deriver", {
     docLabel: (d) => d.label,
+  }),
+  Fold: defineServerContribution<MailFoldRule>("mail.fold-rule", {
+    docLabel: (r) => r.label,
   }),
 };

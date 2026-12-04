@@ -858,12 +858,23 @@ function DataViewBodyInner<TRow>(
         : activeState,
     [liveSource, activeState],
   );
+  // A headed fold in effect: the live read folds (`FoldByHeadRule`).
+  const foldHeadBy = fold?.head !== undefined ? fold.by : undefined;
+  const foldHeadField = fold?.head;
+  const liveFoldHead = useMemo(
+    () =>
+      foldHeadBy !== undefined && foldHeadField !== undefined
+        ? { by: foldHeadBy, head: foldHeadField }
+        : undefined,
+    [foldHeadBy, foldHeadField],
+  );
   const live = useLiveSource({
     source: flatLiveSource,
     collection: liveSource?.collection ?? null,
     plan: livePlan,
     fields,
     state: liveState,
+    ...(liveFoldHead !== undefined ? { foldHead: liveFoldHead } : {}),
     resolveOperatorSet,
     resolveGrouping: groupingRegistry.resolve,
     now,
@@ -1887,6 +1898,11 @@ function DataViewBodyInner<TRow>(
           reportExpandAll:
             treeView?.mode === "expand" ? undefined : reportExpandAll,
           reportFoldedRows,
+          ...(activeInstance.viewType.foldsBy === true &&
+          origin?.kind === "flat" &&
+          origin.foldMembers !== null
+            ? { foldMembers: origin.foldMembers }
+            : {}),
           now,
           groupOrder,
           // In memory without paging the rows are the whole set; a paged read

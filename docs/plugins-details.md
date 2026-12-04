@@ -7597,6 +7597,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailCache`
               - `MailEnricher`
               - `MailEnricherResult`
+              - `MailFoldRule`
               - `MailRowDeriver`
               - `MailSender`
               - `MailThreadRead`
@@ -7611,6 +7612,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `_mailThreads`
               - `CACHE_TABLES`
               - `defineMailEnricher`
+              - `defineMailFoldRule`
               - `defineMailRowDeriver`
               - `loadSummary`
               - `mailCache`
@@ -7635,6 +7637,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.threads:rows` (keyed, point)
             - Routes:
               - `POST /api/mail/threads/apply`
+              - `POST /api/mail/threads/apply-fold`
               - `POST /api/mail/labels`
               - `PATCH /api/mail/labels/:id`
               - `DELETE /api/mail/labels/:id`
@@ -7658,6 +7661,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types):
               - `MailAccountStatus`
               - `MailDerivedRow`
+              - `MailFoldSummary`
               - `MailLabelChange`
               - `MailMailboxRow`
               - `MailOpApplied`
@@ -7671,6 +7675,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailThreadRow`
               - `MailThreadsRefusal`
             - Exports (values):
+              - `applyMailFoldOp`
               - `applyMailOp`
               - `applyMailThreadOp`
               - `createMailLabel`
@@ -8518,14 +8523,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.Register` "mail-bundles"
               - `ConfigV2.Register` "mail-sorting"
               - `mail.row-deriver` "Sorting"
+              - `mail.fold-rule` "Inbox bundles"
               - `resource.declare` "mail-sorting.pending-count"
               - `resource.declare` "mail-sorting.status"
               - `resource.declare` "mail-sorting.thread"
               - `resource.declare` "mail.upcoming"
               - `resource.declare` "mail.upcoming:rows"
               - `mail.enricher` "Sorting"
-            - Uses: 30 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
-              - `apps/mail/cache` ×11
+            - Uses: 31 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+              - `apps/mail/cache` ×12
               - `config_v2` ×3
               - `database/derived-updated-at` ×2
               - `database/sql-column` ×2
@@ -8654,6 +8660,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailFactSchema`
               - `MailFactTimeError`
               - `MailGivenFactSchema`
+              - `mailInboxFoldOf`
               - `mailPendingCount`
               - `MailPendingCountSchema`
               - `mailSortCorrectionIdKind`
@@ -48558,8 +48565,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `ChangeFeedLayerOptions`, `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
-              - `apps` ×9
+            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+              - `apps` ×10
               - `fields` ×7
               - `infra/jobs`
               - `network/live`
@@ -58418,8 +58425,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 168 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `network/live` ×24
+        - Uses: 169 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `network/live` ×25
           - `primitives/css/ui-kit` ×17
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
@@ -58508,6 +58515,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewFoldByConfig`
           - `DataViewFoldGroup`
           - `DataViewFoldLines`
+          - `DataViewFoldMembersSource`
           - `DataViewId`
           - `DataViewLoadedFrameProps`
           - `DataViewLoadedWindow`
@@ -58554,6 +58562,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FilterPreset`
           - `FilterRule`
           - `FilterValueInputProps`
+          - `FoldByHeadRule`
           - `FoldByRule`
           - `FoldRule`
           - `GlobalRowOrderContribution`
@@ -58696,6 +58705,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useFilterClock`
           - `useFilterController`
           - `useFlatRows`
+          - `useFoldMembersRead`
           - `useGridPhase`
           - `useGroupByController`
           - `useGroupingClock`
@@ -58764,6 +58774,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewFoldedRows`
           - `DataViewFoldGroup`
           - `DataViewFoldLines`
+          - `DataViewFoldMembersSource`
           - `DataViewId`
           - `DataViewInMemoryOrigin`
           - `DataViewLiveOrigin`
@@ -58821,6 +58832,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FilterScope`
           - `FilterScopeAccessors`
           - `FilterValueInputProps`
+          - `FoldByHeadRule`
           - `FoldByRule`
           - `FoldLimit`
           - `FoldRule`
@@ -59225,8 +59237,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 106 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
-              - `primitives/data-view` ×55
+            - Uses: 108 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `primitives/data-view` ×57
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×7
               - `primitives/shortcuts` ×5
@@ -59266,8 +59278,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineListStepper`
               - `useListStepper`
           - Cross-plugin:
-            - Uses tokens: 21 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
-              - `ui/tokens/color-palette` ×8
+            - Uses tokens: 22 vars — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+              - `ui/tokens/color-palette` ×9
               - `ui/tokens/density` ×6
               - `ui/tokens/data-view` ×3
               - `ui/tokens/shape` ×2

@@ -40,34 +40,18 @@ function bundle(members: MailThreadRow[]): DataViewRowEntry<unknown> {
   };
 }
 
-describe("Done all marks only the mail drawn", () => {
-  it("a bundle's: exactly the members its row counts", () => {
-    const members = [thread("b1"), thread("b2"), thread("b3")];
-    const group = bundle(members).foldGroup!;
-    const target = doneAllTarget(group.rows as MailThreadRow[]);
-    expect(target).toEqual({ ids: ["b1", "b2", "b3"], lockedKept: 0 });
-    expect(target!.ids.length).toBe(group.count);
-  });
-
-  it("a day's: its rows, attached rows and the bundle rows in it, nothing else", () => {
+describe("a day's Done all marks only the rows drawn on their own", () => {
+  it("a day's: its rows and the rows attached beneath them, never a bundle row nor its members", () => {
     const entries: DataViewRowEntry<unknown>[] = [
       row(thread("t1")),
       { ...row(thread("t2")), children: [row(thread("t2a"))] },
       bundle([thread("b1"), thread("b2")]),
     ];
-    expect(drawnThreads(entries).map((t) => t.id)).toEqual([
-      "t1",
-      "t2",
-      "t2a",
-      "b1",
-      "b2",
-    ]);
+    expect(drawnThreads(entries).map((t) => t.id)).toEqual(["t1", "t2", "t2a"]);
     expect(doneAllTarget(drawnThreads(entries))?.ids).toEqual([
       "t1",
       "t2",
       "t2a",
-      "b1",
-      "b2",
     ]);
   });
 

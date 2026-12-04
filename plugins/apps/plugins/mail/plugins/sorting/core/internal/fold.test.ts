@@ -1,0 +1,31 @@
+import { describe, expect, test } from "bun:test";
+import { mailInboxFoldOf } from "./fold";
+
+const row = (over: Partial<Parameters<typeof mailInboxFoldOf>[0]> = {}) => ({
+  bundle: "going-out",
+  needsYou: false,
+  sortState: "sorted" as const,
+  pinned: null,
+  locked: null,
+  ...over,
+});
+
+describe("mailInboxFoldOf", () => {
+  test("a sorted thread folds under its bundle, a bundled label too", () => {
+    expect(mailInboxFoldOf(row())).toBe("going-out");
+    expect(mailInboxFoldOf(row({ bundle: "l:Label_1" }))).toBe("l:Label_1");
+  });
+
+  test("needs you, pinned, locked and unsorted mail keep their own row", () => {
+    expect(mailInboxFoldOf(row({ needsYou: true }))).toBeNull();
+    expect(mailInboxFoldOf(row({ pinned: true }))).toBeNull();
+    expect(mailInboxFoldOf(row({ locked: true }))).toBeNull();
+    expect(mailInboxFoldOf(row({ sortState: "sorting" }))).toBeNull();
+    expect(mailInboxFoldOf(row({ sortState: "failed" }))).toBeNull();
+  });
+
+  test("Direct does not fold; no bundle (sorting off) neither", () => {
+    expect(mailInboxFoldOf(row({ bundle: "direct" }))).toBeNull();
+    expect(mailInboxFoldOf(row({ bundle: null }))).toBeNull();
+  });
+});

@@ -139,6 +139,22 @@ const MAIL_THREAD_FIELDS = {
    * Null: no pins deriver registered.
    */
   pinned: nullable(boolField({ label: "Pinned" })),
+  /**
+   * The bundle the thread folds under in the Inbox: its `bundle`, unless it
+   * keeps a row of its own there (it needs you, is pinned or locked, is
+   * still sorting or could not be sorted, or its bundle does not fold —
+   * Direct). Decided by the one registered `MailRowDerivers.Fold` (Mail
+   * sorting), answered by the cache after every deriver. Null: its own row.
+   */
+  fold: nullable(textField({ label: "Folds under" })),
+  /**
+   * The thread is its fold's HEAD in this window's query: the newest of the
+   * query's processed members folding under that value, the one row a
+   * folded read answers for the whole value (`foldSummary` on it). Relative
+   * to the read's query: null on a read by id, and on a thread with no
+   * `fold`.
+   */
+  foldHead: nullable(boolField({ label: "Fold head" })),
 };
 
 /**
@@ -156,6 +172,8 @@ export const MAIL_DERIVED_COLUMNS = {
   when: liveInstant(),
   locked: liveBoolean(),
   pinned: liveBoolean(),
+  fold: liveText(),
+  foldHead: liveBoolean(),
 } as const satisfies Filterable;
 
 /** The ops each derived column offers (beside `MAIL_QUERY_OPS`). */
@@ -168,6 +186,8 @@ export const MAIL_DERIVED_OPS = {
   when: ["lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
   locked: ["eq", "ne"],
   pinned: ["eq", "ne"],
+  fold: ["eq", "ne", "in", "notIn", "isEmpty", "isNotEmpty"],
+  foldHead: ["eq", "ne"],
 } as const satisfies Record<
   keyof typeof MAIL_DERIVED_COLUMNS,
   readonly FilterOpId[]
@@ -189,6 +209,18 @@ export type MailDerivedRow = {
   locked: boolean | null;
   pinned: boolean | null;
   /**
+   * The bundle the thread folds under in the Inbox (`MailRowDerivers.Fold`,
+   * composed by the cache after every deriver — a deriver never answers it).
+   */
+  fold: string | null;
+  /**
+   * Its fold's head in the window's query, and what the head stands for
+   * (`MailFoldSummary`): set by the cache while answering a folded window
+   * (one naming `foldHead`), null everywhere else.
+   */
+  foldHead: boolean | null;
+  foldSummary: MailFoldSummary | null;
+  /**
    * How the thread's sender can be left (Mail's `unsubscribe`'s
    * `MailUnsubscribeOffer`, parsed by its owner — the cache only carries
    * it). A carried field: not filterable.
@@ -203,6 +235,26 @@ export type MailDerivedRow = {
    */
   held: boolean;
 };
+
+const MailFoldSummarySchema = z.object({
+  /** Its fold's threads among the query's processed members (held ones left out). */
+  count: z.number().int(),
+  /** How many of them are unread. */
+  unread: z.number().int(),
+  /**
+   * The query has mail the cache has not processed yet (its coverage does not
+   * reach the provider's end): older threads of this fold may still come.
+   */
+  more: z.boolean(),
+  /** Who wrote them: each thread's first participant, newest first, at most four, one per address. */
+  senders: cappedList(ParticipantSchema, { max: 4 }),
+});
+/**
+ * What a fold head stands for: every processed thread of its value in the
+ * read's query — the bundle row's count, unread mark and senders — never the
+ * rows a list happens to hold.
+ */
+export type MailFoldSummary = z.infer<typeof MailFoldSummarySchema>;
 
 const MAIL_THREAD_CARRIED = {
   id: textField(),
@@ -245,6 +297,8 @@ const MAIL_THREAD_CARRIED = {
   unsubscribe: nullable(
     jsonField({ schema: cappedRecord(z.unknown(), { max: 16 }) }),
   ),
+  /** On a fold head (`foldHead`), its whole fold ({@link MailFoldSummary}); null on every other row. */
+  foldSummary: nullable(jsonField({ schema: MailFoldSummarySchema })),
   /**
    * Every enricher that wants this thread has a result for its current
    * messages (the cache's thread enrichment). False: a full read of it is

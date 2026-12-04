@@ -1,7 +1,10 @@
 import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-core/core";
 import { ConfigV2 } from "@plugins/config_v2/server";
-import { MailRowDerivers } from "@plugins/apps/plugins/mail/plugins/cache/server";
-import { mailBundlesConfig, mailSortingConfig } from "../core";
+import {
+  defineMailFoldRule,
+  MailRowDerivers,
+} from "@plugins/apps/plugins/mail/plugins/cache/server";
+import { mailBundlesConfig, mailInboxFoldOf, mailSortingConfig } from "../core";
 import { sortingDeriver } from "./internal/deriver";
 import { watchSortingSettings } from "./internal/watch";
 import { mailUpcomingServed } from "./internal/upcoming";
@@ -51,6 +54,14 @@ export default {
     ConfigV2.Register({ descriptor: mailSortingConfig }),
     ConfigV2.Register({ descriptor: mailBundlesConfig }),
     MailRowDerivers.Deriver(sortingDeriver),
+    // The Inbox's fold: the bundle a thread folds under, or its own row.
+    MailRowDerivers.Fold(
+      defineMailFoldRule({
+        id: "sorting",
+        label: "Inbox bundles",
+        foldOf: mailInboxFoldOf,
+      }),
+    ),
     ...mailUpcomingServed.declare,
     ...mailThreadSortServed.declare,
     ...mailPendingCountServed.declare,

@@ -128,53 +128,17 @@ function roleView(
 
 /**
  * The Inbox's fold while Mail sorting is on (Mail v2 design §3, the user's
- * prototype `proto-1795656296-rtsmk5`): mail that needs you, mail still being
- * sorted or that could not be, and a person's own mail (Direct: "no
- * bundle") keep their own rows, and so does a thread the user pinned
- * (`mail/pins`); everything else gathers into ONE
- * row per bundle, at its newest mail's place (DataView's fold by a field). A
- * mail is in the Inbox OR its bundle, never both: one row set, folded or not.
- * A bundled label wins over a built-in bundle (the thread's `bundle` field),
- * but mail that needs you keeps its own row under it.
+ * prototype `proto-1795656296-rtsmk5`): ONE row per bundle, at its newest
+ * mail's place, standing for the WHOLE bundle — every thread of it Mail has
+ * processed, however far the list has paged. The cache folds (a headed fold,
+ * DataView's `FoldByHeadRule`): it answers the threads with no `fold` (mail
+ * that needs you, is pinned or locked, still sorting or not sortable,
+ * Direct — Mail sorting's `mailInboxFoldOf`) plus each bundle's head
+ * (`foldHead`), whose `foldSummary` says what the bundle holds. A mail is
+ * in the Inbox OR its bundle, never both. Opened, a bundle reads its own
+ * threads (`fold = <bundle>`).
  */
-export const MAIL_INBOX_FOLD: FoldByRule = {
-  by: "bundle",
-  keep: {
-    kind: "group",
-    id: "inbox-keep",
-    conjunction: "or",
-    children: [
-      {
-        kind: "rule",
-        id: "keep-needs-you",
-        fieldId: "needsYou",
-        operatorId: "is",
-        value: true,
-      },
-      {
-        kind: "rule",
-        id: "keep-pinned",
-        fieldId: "pinned",
-        operatorId: "is",
-        value: true,
-      },
-      {
-        kind: "rule",
-        id: "keep-unsorted",
-        fieldId: "sortState",
-        operatorId: "is-any-of",
-        value: ["sorting", "failed"],
-      },
-      ...MAIL_BUNDLES.filter((b) => !b.folds).map((b): FilterRule => ({
-        kind: "rule",
-        id: `keep-${b.id}`,
-        fieldId: "bundle",
-        operatorId: "is",
-        value: b.id,
-      })),
-    ],
-  },
-};
+export const MAIL_INBOX_FOLD: FoldByRule = { by: "fold", head: "foldHead" };
 
 /** The Inbox view: {@link MAIL_INBOX_MAILBOXES}, and nothing else. */
 export const MAIL_INBOX_VIEW: MailBuiltInView = builtIn(

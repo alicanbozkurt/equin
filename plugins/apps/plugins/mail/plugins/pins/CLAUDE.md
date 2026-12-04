@@ -3,12 +3,13 @@
 A thread's two marks in the Inbox, both the user's own:
 
 - **Lock** (`locked`): Done is off for it — its row's and the reader's Done,
-  `e`, and every **Done all** (a day section's or a bundle's) leave it — so
-  it cannot be dropped by accident. Delete still works. Enforced by the
+  `e`, and every **Done all** leave it — so it cannot be dropped by
+  accident. It keeps its own row in the Inbox (no `fold`), so a bundle's
+  Done all can always clear the whole bundle. Delete still works. Enforced by the
   cache's triage endpoint too (`mailOpLocked`), so a Done sent by ids alone
   (the selection bar) leaves it.
 - **Pin** (`pinned`): it keeps its own row in the Inbox, out of its bundle
-  (the threads list's `MAIL_INBOX_FOLD`, `keep-pinned`).
+  (Mail sorting's fold rule `mailInboxFoldOf`: its `fold` is null).
 
 Until 2026-12 a "pin" was what a lock is now (kept through Done all, never
 moved); the rows written then read as locks (the `locked` column's default).

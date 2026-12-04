@@ -426,6 +426,21 @@ message processed once by an AI model").
   `reads` declares the tables `rows` reads (in `mailCacheReads`, notified).
   Two derivers answering one column of a thread throws. Registered:
   `mail/sorting`, `mail/pins`.
+- **Folds** (`fold`, `foldHead`, `foldSummary`): `fold` is composed by the
+  cache after every deriver, by the one `MailRowDerivers.Fold` rule (Mail
+  sorting's `mailInboxFoldOf`; a second registered throws). A window whose
+  residual names `foldHead` is FOLDED: `foldsOf(query)` scans the base
+  query's processed members (its coverage, held ones out) into one entry per
+  value — members newest first, unread count, first senders — memoized per
+  query by the notify generation and the coverage it read; the value's
+  newest member is its head (`foldHead` true, `foldSummary` = count, unread,
+  `more` while the query is not exhausted, senders). A fold residual is never
+  answered from candidates; every change re-reads a folded window
+  (`touched`), and a fill of a query with a fold table notifies (a head on
+  another page counts more). `fold = X` alone (an open bundle) is answered
+  from coverage, never filled. `applyFold({ where, fold, through }, op)`
+  (`POST /api/mail/threads/apply-fold`) runs `apply` over the fold's members
+  dated ≤ `through`, 1,000 at a time, one answer.
 - **The columns** (`core`, `MAIL_DERIVED_COLUMNS`): `bundle`, `needsYou`,
   `sortState`, `kind`, `when` (`mail/sorting`), `locked` and `pinned` (`mail/pins`) — per
   THREAD, null when no deriver answers;
@@ -643,6 +658,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailCache`
     - `MailEnricher`
     - `MailEnricherResult`
+    - `MailFoldRule`
     - `MailRowDeriver`
     - `MailSender`
     - `MailThreadRead`
@@ -657,6 +673,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `_mailThreads`
     - `CACHE_TABLES`
     - `defineMailEnricher`
+    - `defineMailFoldRule`
     - `defineMailRowDeriver`
     - `loadSummary`
     - `mailCache`
@@ -681,6 +698,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mail.threads:rows` (keyed, point)
   - Routes:
     - `POST /api/mail/threads/apply`
+    - `POST /api/mail/threads/apply-fold`
     - `POST /api/mail/labels`
     - `PATCH /api/mail/labels/:id`
     - `DELETE /api/mail/labels/:id`
@@ -704,6 +722,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
   - Exports (types):
     - `MailAccountStatus`
     - `MailDerivedRow`
+    - `MailFoldSummary`
     - `MailLabelChange`
     - `MailMailboxRow`
     - `MailOpApplied`
@@ -717,6 +736,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `MailThreadRow`
     - `MailThreadsRefusal`
   - Exports (values):
+    - `applyMailFoldOp`
     - `applyMailOp`
     - `applyMailThreadOp`
     - `createMailLabel`

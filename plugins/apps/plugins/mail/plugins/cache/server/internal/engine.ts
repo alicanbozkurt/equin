@@ -70,7 +70,7 @@ import {
   type MailThreadRow,
   type MailThreadsRefusal,
 } from "../../core";
-import type { MailLearnedBy, MailRowDeriver } from "./derivers";
+import type { MailFoldRule, MailLearnedBy, MailRowDeriver } from "./derivers";
 import {
   _mailAccounts,
   _mailMailboxes,
@@ -283,6 +283,11 @@ export type MailCacheDeps = {
    */
   derivers?: () => readonly MailRowDeriver[];
   /**
+   * The Inbox's fold rule (`MailRowDerivers.Fold`), read per use: the `fold`
+   * column of every derived row. Absent or null: none — `fold` reads null.
+   */
+  foldRule?: () => MailFoldRule | null;
+  /**
    * `mail.thread-enrichment` re-reads these threads' tuples: where each
    * stands in the enrichment queue moved (picked, read, dropped).
    */
@@ -329,6 +334,16 @@ type Account = {
 };
 
 type QueryRow = typeof _mailQueries.$inferSelect;
+
+/** One fold value of a query (`foldsOf`): its members newest first (the head is the first), unread count and first senders. */
+type FoldEntry = {
+  members: { id: string; at: Date }[];
+  unread: number;
+  senders: ThreadSummary["participants"][number][];
+};
+
+/** A query's fold table (`foldsOf`). */
+type QueryFolds = { byValue: Map<string, FoldEntry>; more: boolean };
 
 /** Postgres' foreign_key_violation (23503), on the error or its cause (drizzle wraps). */
 function isForeignKeyViolation(err: unknown): boolean {
@@ -487,9 +502,43 @@ const NOT_DERIVED: MailDerivedRow = {
   fact: null,
   locked: null,
   pinned: null,
+  fold: null,
+  foldHead: null,
+  foldSummary: null,
   unsubscribe: null,
   held: false,
 };
+
+/** The derived columns the cache answers itself — never a deriver. */
+const CACHE_DERIVED: ReadonlySet<string> = new Set([
+  "fold",
+  "foldHead",
+  "foldSummary",
+]);
+
+/** Whether a filter names `column`. */
+function namesColumn(f: Filter | undefined, column: string): boolean {
+  return f !== undefined && clausesOf(f).some((c) => c.column === column);
+}
+
+/**
+ * Whether a residual is a fold's: it names `fold` or `foldHead`, which hold
+ * over the base query's processed members (`foldsOf`) — never answered from
+ * a deriver's candidates (which can sit below the query's coverage), and a
+ * change to any member may move its fold's head (`touched`: reached).
+ */
+function namesFold(residual: Filter | undefined): boolean {
+  return namesColumn(residual, "fold") || namesColumn(residual, "foldHead");
+}
+
+/**
+ * Threads a fold table reads per statement (`foldsOf`): the query's members,
+ * newest first, in chunks.
+ */
+const FOLD_SCAN_CHUNK = 500;
+
+/** Threads one `apply` takes at most (`applyMailThreadOp`'s own bound): a fold's op runs in batches of it. */
+const APPLY_BATCH_MAX = 1_000;
 
 /** Every column the cache answers itself: the provider's query columns and the derived ones. */
 const MAIL_THREAD_COLUMNS = { ...MAIL_QUERY_COLUMNS, ...MAIL_DERIVED_COLUMNS };
@@ -563,6 +612,7 @@ function candidateAnswerable(split: {
 }): boolean {
   return (
     split.residual !== undefined &&
+    !namesFold(split.residual) &&
     providerOnlyColumns(split.provider).length === 0
   );
 }
@@ -657,6 +707,9 @@ function rowOf(
     fact: d.fact,
     locked: d.locked,
     pinned: d.pinned,
+    fold: d.fold,
+    foldHead: d.foldHead,
+    foldSummary: d.foldSummary,
     unsubscribe: d.unsubscribe,
   } as MailThreadRow;
 }
@@ -704,6 +757,21 @@ export function createMailCache(deps: MailCacheDeps) {
   const bg: MailCallOptions = { priority: "background" };
   /** Prefetch: below upkeep, so a sync step never waits behind a body nobody may open. */
   const speculative: MailCallOptions = { priority: "speculative" };
+  /**
+   * Bumped by every thread notify (`notifyThreads`): a query's fold table
+   * read before it is stale (`foldsOf`).
+   */
+  let foldGeneration = 0;
+  const foldMemo = new Map<
+    number,
+    { key: string; value: Promise<QueryFolds> }
+  >();
+  /** Every open window re-reads; the fold tables read before are dropped first. */
+  const notifyThreads = (ids?: readonly string[]): void => {
+    foldGeneration += 1;
+    foldMemo.clear();
+    deps.notifyThreads(ids);
+  };
 
   /** The provider's failures as the window's typed refusals; anything else as is. */
   function refused(err: unknown, what: string): Error {
@@ -885,7 +953,7 @@ export function createMailCache(deps: MailCacheDeps) {
             })
             .returning();
           if (others.length > 0) {
-            deps.notifyThreads();
+            notifyThreads();
             deps.notifyMailboxes();
             deps.notifyStatus();
           }
@@ -1214,6 +1282,12 @@ export function createMailCache(deps: MailCacheDeps) {
       const picked = await pick(qr.accountId, qr, w, residual);
       const short = Math.max(0, w.limit - picked.length);
       if (short === 0 || residual === undefined) return short;
+      // One fold's members (`fold = X`, an open bundle): exactly what its
+      // head counts — the query's processed members — so never a fill.
+      // Processing more of the query is the folded window's (the Inbox
+      // list's) to do, as its reader scrolls.
+      if (namesColumn(residual, "fold") && !namesColumn(residual, "foldHead"))
+        return 0;
       // Short of rows passing the residual: reading on down the provider
       // only helps while a thread that can pass it may still be below.
       return (await candidateBelowFloor(qr, residual)) ? short : 0;
@@ -1513,6 +1587,11 @@ export function createMailCache(deps: MailCacheDeps) {
     residual: Filter | undefined,
   ): Promise<{ member: Member; derived: MailDerivedRow }[]> {
     const out: { member: Member; derived: MailDerivedRow }[] = [];
+    // A folded window (its residual names `foldHead`): each member's place
+    // in its fold, from the query's fold table.
+    const folds = namesColumn(residual, "foldHead")
+      ? await foldsOf(accountId, qr)
+      : null;
     const chunk =
       residual === undefined
         ? w.limit
@@ -1525,7 +1604,9 @@ export function createMailCache(deps: MailCacheDeps) {
         members.map((x) => x.summary),
       );
       for (const member of members) {
-        const d = derived.get(member.threadId) ?? NOT_DERIVED;
+        const plain = derived.get(member.threadId) ?? NOT_DERIVED;
+        const d =
+          folds === null ? plain : withFold(plain, member.threadId, folds);
         // Held back by its deriver (new mail being sorted): not a row yet.
         if (d.held) continue;
         if (
@@ -1623,6 +1704,11 @@ export function createMailCache(deps: MailCacheDeps) {
         const seen = answered.get(id) ?? new Map<string, string>();
         answered.set(id, seen);
         for (const k of Object.keys(cols)) {
+          if (CACHE_DERIVED.has(k)) {
+            throw new Error(
+              `mail cache: row deriver "${d.id}" answers "${k}", which the cache composes itself (the fold rule, a folded window)`,
+            );
+          }
           const other = seen.get(k);
           if (other !== undefined) {
             throw new Error(
@@ -1634,7 +1720,105 @@ export function createMailCache(deps: MailCacheDeps) {
         out.set(id, { ...(out.get(id) ?? NOT_DERIVED), ...cols });
       }
     }
+    // The fold, from every deriver's columns at once (pins' lock and pin,
+    // sorting's bundle): one rule, after all of them.
+    const rule = deps.foldRule?.() ?? null;
+    if (rule !== null) {
+      for (const [id, d] of out) out.set(id, { ...d, fold: rule.foldOf(d) });
+    }
     return out;
+  }
+
+  // ── folds (a folded window: one head row per value) ────────────────────
+
+  /**
+   * What a query's processed members fold into: per `fold` value, its head
+   * (the newest member) and every member (id, date — newest first), how many
+   * are unread and who wrote them; `more` while the query's coverage does
+   * not reach the provider's end. Over the query's MEMBERS (its coverage),
+   * held threads left out — exactly the rows its windows can answer, so a
+   * head's count and the members its fold opens onto agree. Read once per
+   * change: memoized per query by the change generation (`foldGeneration`,
+   * bumped by every thread notify) and the coverage it read (a fill moves
+   * the floor without a notify).
+   */
+  async function foldsOf(accountId: string, qr: QueryRow): Promise<QueryFolds> {
+    const key = `${foldGeneration}|${qr.floorAt?.getTime() ?? "none"}|${qr.exhausted}`;
+    const memo = foldMemo.get(qr.queryId);
+    if (memo !== undefined && memo.key === key) return memo.value;
+    const value = scanFolds(accountId, qr);
+    foldMemo.set(qr.queryId, { key, value });
+    // A failed scan is not kept: the next read scans again (and fails loudly).
+    value.catch(() => {
+      if (foldMemo.get(qr.queryId)?.value === value) {
+        foldMemo.delete(qr.queryId);
+      }
+    });
+    return value;
+  }
+
+  async function scanFolds(
+    accountId: string,
+    qr: QueryRow,
+  ): Promise<QueryFolds> {
+    const byValue = new Map<string, FoldEntry>();
+    let range: MailWindowQuery = { limit: FOLD_SCAN_CHUNK, where: undefined };
+    for (;;) {
+      const members = await membersOf(qr, range, FOLD_SCAN_CHUNK);
+      const derived = await derivedOf(
+        accountId,
+        members.map((x) => x.summary),
+      );
+      for (const m of members) {
+        const d = derived.get(m.threadId) ?? NOT_DERIVED;
+        if (d.held || d.fold === null) continue;
+        let e = byValue.get(d.fold);
+        if (e === undefined) {
+          e = { members: [], unread: 0, senders: [] };
+          byValue.set(d.fold, e);
+        }
+        e.members.push({ id: m.threadId, at: m.at });
+        if (m.summary.unread) e.unread += 1;
+        const first = m.summary.participants[0];
+        if (
+          first !== undefined &&
+          e.senders.length < 4 &&
+          !e.senders.some((p) => p.address === first.address)
+        ) {
+          e.senders.push(first);
+        }
+      }
+      const last = members[members.length - 1];
+      if (members.length < FOLD_SCAN_CHUNK || !last) break;
+      range = {
+        ...range,
+        after: [last.at.toISOString(), last.threadId] as LiveCutKey,
+      };
+    }
+    return { byValue, more: !qr.exhausted };
+  }
+
+  /** `d` as a folded window answers it: whether it is its fold's head, and the head's summary. */
+  function withFold(
+    d: MailDerivedRow,
+    threadId: string,
+    folds: QueryFolds,
+  ): MailDerivedRow {
+    if (d.fold === null) return d;
+    const e = folds.byValue.get(d.fold);
+    const head = e !== undefined && e.members[0]?.id === threadId;
+    return {
+      ...d,
+      foldHead: head,
+      foldSummary: head
+        ? {
+            count: e.members.length,
+            unread: e.unread,
+            more: folds.more,
+            senders: e.senders,
+          }
+        : null,
+    };
   }
 
   // ── thread enrichment (enrichment.ts) ──────────────────────────────────
@@ -1981,7 +2165,7 @@ export function createMailCache(deps: MailCacheDeps) {
       if (isForeignKeyViolation(err)) return;
       throw err;
     }
-    deps.notifyThreads([summary.id]);
+    notifyThreads([summary.id]);
   }
 
   /**
@@ -2083,7 +2267,7 @@ export function createMailCache(deps: MailCacheDeps) {
         const s = fresh.get(next);
         if (s === undefined) return;
         summary = s;
-        deps.notifyThreads([next]);
+        notifyThreads([next]);
       }
       const e = (await enrichmentsOf(a.id, [summary], required)).get(
         summary.id,
@@ -2255,7 +2439,7 @@ export function createMailCache(deps: MailCacheDeps) {
     }
     // A deriver whose columns of OTHER threads moved with these summaries
     // (unsubscribe's per-sender counts): any open window may show one.
-    if (othersMoved) deps.notifyThreads();
+    if (othersMoved) notifyThreads();
   }
 
   async function deleteThreads(accountId: string, ids: readonly string[]) {
@@ -2964,7 +3148,7 @@ export function createMailCache(deps: MailCacheDeps) {
           })
           .where(eq(_mailQueries.queryId, queryId)),
       ]);
-      if (moved) deps.notifyThreads();
+      if (moved) notifyThreads();
     });
   }
 
@@ -3012,7 +3196,7 @@ export function createMailCache(deps: MailCacheDeps) {
               .where(eq(_mailAccounts.id, a.id)),
           ]);
           moved.clear();
-          deps.notifyThreads();
+          notifyThreads();
           // Counts may have moved in the history lost: relisted now.
           await relistMailboxes(a, bg);
           return true;
@@ -3062,7 +3246,7 @@ export function createMailCache(deps: MailCacheDeps) {
       }
     } finally {
       if (moved.size > 0) {
-        deps.notifyThreads([...moved]);
+        notifyThreads([...moved]);
         prefetches.trigger(a.id);
       }
     }
@@ -3458,7 +3642,7 @@ export function createMailCache(deps: MailCacheDeps) {
         summary = fresh.get(id) ?? null;
         if (summary === null) return null;
         // The list showed the thread as it was: it re-reads it.
-        deps.notifyThreads([id]);
+        notifyThreads([id]);
       }
       const now = new Date();
       try {
@@ -4042,6 +4226,9 @@ export function createMailCache(deps: MailCacheDeps) {
           waiting,
         }),
       );
+      // The fill processed more of the query: a fold head drawn on another
+      // page (a folded window over it was read) now stands for more mail.
+      if (foldMemo.has(queryId)) notifyThreads();
       if (!uncovered) return;
       // Listed from the head just now: the provider's answer as of (at least)
       // the cursor its summaries are current at.
@@ -4136,8 +4323,10 @@ export function createMailCache(deps: MailCacheDeps) {
     const queryOf = windows.map((w): string | null | "nothing" => {
       const split = splitWindowWhere(w.q);
       if (split.kind === "mixed") return null;
-      // Answered from candidates, not members: reached (re-read).
-      if (candidateAnswerable(split)) return null;
+      // Answered from candidates, not members: reached (re-read). A fold's
+      // too: a change to any member of a value may move its head, or its
+      // count on the head's row, wherever that row is.
+      if (candidateAnswerable(split) || namesFold(split.residual)) return null;
       const compiled = definition.compileQuery(split.provider as MailQuery, {
         mailboxes,
       });
@@ -4322,6 +4511,52 @@ export function createMailCache(deps: MailCacheDeps) {
     });
   }
 
+  /**
+   * One op on a whole fold: every processed member of `fold` in the query
+   * `where` reads (the base query a folded window folds, the Inbox) whose
+   * date is at or before `through` — the head's date the user saw, so mail
+   * arriving meanwhile is left — exactly what that head counts
+   * (`foldsOf`). Through `apply` 1,000 threads at a time (locked ones
+   * kept, answered in `locked`), the undos of every batch as one.
+   */
+  async function applyFold(
+    target: { where: Filter | undefined; fold: string; through: Date },
+    op: MailThreadOp,
+  ): Promise<MailOpApplied> {
+    const a = await account();
+    const mailboxes = await mailboxesOf(a);
+    const split = splitWindowWhere({ limit: 0, where: target.where });
+    if (split.kind === "mixed" || split.residual !== undefined) {
+      throw deps.refuse(
+        "filter-refused",
+        "A fold's op names the base query it folds (the provider's own columns only), not a residual.",
+      );
+    }
+    const compiled = a.definition.compileQuery(split.provider as MailQuery, {
+      mailboxes,
+    });
+    if (compiled.kind === "refused") {
+      const r = compiled.refusal;
+      throw deps.refuse(
+        "filter-refused",
+        `${r.message} (rule: ${r.column} ${r.op}, ${r.reason})`,
+      );
+    }
+    if (compiled.kind === "nothing") return { undo: [], locked: [] };
+    const qr = await queryRow(a, compiled.providerQuery, split.provider);
+    const entry = (await foldsOf(a.id, qr)).byValue.get(target.fold);
+    const ids = (entry?.members ?? [])
+      .filter((m) => m.at.getTime() <= target.through.getTime())
+      .map((m) => m.id);
+    const out: MailOpApplied = { undo: [], locked: [] };
+    for (let i = 0; i < ids.length; i += APPLY_BATCH_MAX) {
+      const r = await apply(ids.slice(i, i + APPLY_BATCH_MAX), op);
+      out.undo.push(...r.undo);
+      out.locked.push(...r.locked);
+    }
+    return out;
+  }
+
   async function applyHeld(
     a: Account,
     ids: readonly string[],
@@ -4458,7 +4693,7 @@ export function createMailCache(deps: MailCacheDeps) {
         })),
       });
       await recheckMembership(a, after);
-      deps.notifyThreads(after.map((s) => s.id));
+      notifyThreads(after.map((s) => s.id));
       return undoMailOp(
         op,
         before.map((s) => ({
@@ -4688,7 +4923,7 @@ export function createMailCache(deps: MailCacheDeps) {
       .update(_mailQueries)
       .set({ verifiedCursor: null })
       .where(eq(_mailQueries.accountId, job.accountId));
-    deps.notifyThreads(ids);
+    notifyThreads(ids);
   }
 
   // ── labels (mailboxes the user makes) ──────────────────────────────────
@@ -4833,6 +5068,7 @@ export function createMailCache(deps: MailCacheDeps) {
     accountId: async (): Promise<string> => (await account()).id,
     sender,
     apply,
+    applyFold,
     applyAtProvider,
     restoreThreads,
     createLabel,
@@ -4857,7 +5093,7 @@ export function createMailCache(deps: MailCacheDeps) {
      * A deriver's answers moved outside a summary write (a setting it reads
      * changed): every open window re-reads (`ids`: only these threads).
      */
-    derivedChanged: (ids?: readonly string[]) => deps.notifyThreads(ids),
+    derivedChanged: (ids?: readonly string[]) => notifyThreads(ids),
     /** Test seams: run a catch-up / settle the background work. */
     catchUp: async () => catchUps.run((await account()).id),
     settled: async () => {
