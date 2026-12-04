@@ -28,8 +28,8 @@ export const taskDerivedLayer: DerivedLayer = {
   views: [
     { view: attempts },
     { view: conversations },
-    { view: taskBlocking, dependsOn: ["attempts_v"] },
-    { view: tasks, dependsOn: ["task_blocking_v"] },
+    { view: taskBlocking },
+    { view: tasks },
   ],
 };
 

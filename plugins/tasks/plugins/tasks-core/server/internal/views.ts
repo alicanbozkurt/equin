@@ -1,5 +1,5 @@
 import { eq, getTableColumns, sql, type SQL } from "drizzle-orm";
-import { boolean, pgView, text } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, pgView, text } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import {
   nullable,
@@ -7,13 +7,14 @@ import {
 } from "@plugins/database/plugins/sql-projection/server";
 import { AttemptStatusSchema, TaskStatusSchema } from "../../core";
 import { _attempts, _conversations, _taskDependencies, _tasks } from "./tables";
-import { _attemptConvAgg, _attemptPushAgg } from "./rollup-table";
 import {
-  attemptDerived,
-  depIsBlocking,
-  taskAttemptAggregates,
-  taskDerived,
-} from "./derived";
+  _attemptConvAgg,
+  _attemptPushAgg,
+  _taskAttemptFacts,
+  _taskBlocking,
+  _taskDependencyList,
+} from "./rollup-table";
+import { attemptDerived, depIsBlocking, taskDerived } from "./derived";
 
 // Derived (plain, non-materialized) views. These live in `views.ts` — NOT
 // `schema.ts`/`tables.ts` — so the drizzle codegen glob never sees them: they
@@ -38,11 +39,12 @@ import {
 // CTEs grouping ALL conversations + ALL pushes: a flat LEFT JOIN over two small
 // pre-rolled tables. A missing rollup row reads as NULL via the LEFT JOIN,
 // exactly as a missing CTE group did (preserving the pending / closed / active
-// semantics for attempts with no conversations / pushes). tasks_v groups the
-// same rollups per task, so neither view reads `conversations` or `pushes`.
+// semantics for attempts with no conversations / pushes). tasks_v reads the
+// per-task rollups built on them, so neither view reads `conversations` or
+// `pushes`.
 // See plugins/database/plugins/derived-tables/CLAUDE.md.
 
-// One attempt's two rollup rows, as `attempts_v` and `tasks_v` LEFT JOIN them.
+// One attempt's two rollup rows, as `attempts_v` LEFT JOINs them.
 const rollupFacts = {
   hasConv: _attemptConvAgg.hasConv,
   hasLiveConv: _attemptConvAgg.hasLiveConv,
@@ -165,116 +167,73 @@ export const directDepIsBlocking = (dependsOnTaskId: SQL): SQL =>
     hasActive: hasActiveAttempt(dependsOnTaskId),
   });
 
-// Transitive dependency-blocking, computed once as a shared derived view so the
-// auto-start gate (hasBlockingDep) and the UI status badge (tasks_v) read the
-// SAME definition instead of mirroring two single-hop queries. A task is blocked
-// iff ANY task in its transitive dependency closure is unresolved — neither
-// dropped nor backed by a completed attempt.
+// Transitive dependency-blocking, read by the auto-start gate
+// (`hasBlockingDep`): a task is blocked iff ANY task in its transitive
+// dependency closure is unresolved — neither dropped nor backed by a completed
+// attempt (`depIsBlocking`, ./derived.ts; the SQL twin of `isSettled` /
+// `TaskGraph.activeBlockers`, core/task-graph.ts). Walking *through* a settled
+// ancestor is what closes the `drop` hole (A → B → C: dropping B must not
+// unblock C while A is pending).
 //
-// Single-hop was only ever correct because completion propagates bottom-up: a
-// task can't complete until its own deps resolved, so "direct dep done" implied
-// "its ancestors done". `drop` breaks that invariant — it makes a node
-// non-blocking WITHOUT resolving the node's own deps, punching a hole that a
-// single JOIN can't see (A → B → C: dropping B unblocked C even with A pending).
-// The recursive walk over depends_on edges closes the hole; UNION dedupes so
-// cycles (already barred on insert by taskDependsOn) still terminate. Tasks with
-// no dependencies produce no row — consumers COALESCE the absence to "not
+// The closure is STORED, not walked here: `task_prerequisite_blocking`
+// (`taskBlocking` in ./task-rows.ts, a closure rollup maintained by triggers
+// in the writing statement itself) holds it per task. This view used to walk
+// it with a `WITH RECURSIVE` over every edge of `task_dependencies` — and
+// Postgres cannot push a task id into a recursive CTE, so a read of ONE task
+// paid the whole closure (3,123 edges → 18,215 rows, ~50 ms on main,
+// 2026-12-04). Reading the stored row, a point read costs that row. A task
+// with no prerequisite has no row: consumers COALESCE the absence to "not
 // blocked".
-//
-// This recursive CTE is the SQL embodiment of `isSettled` / `TaskGraph.
-// activeBlockers` (core/task-graph.ts): it walks *through* settled ancestors and
-// blocks on ANY non-settled one — the same rule, in both directions. The
-// per-ancestor test is `depIsBlocking` (./derived.ts), the shared definition the
-// `tasks` collection's blocking closure reads too.
 export const taskBlocking = pgView("task_blocking_v", {
   taskId: text("task_id").notNull(),
   hasBlockingDep: boolean("has_blocking_dep").notNull(),
 }).as(
   sql`
-    WITH RECURSIVE ancestors AS (
-      SELECT td.task_id AS task_id, td.depends_on_task_id AS ancestor_id
-        FROM ${_taskDependencies} td
-      UNION
-      SELECT a.task_id, td.depends_on_task_id
-        FROM ancestors a
-        JOIN ${_taskDependencies} td ON td.task_id = a.ancestor_id
-    )
-    SELECT a.task_id AS task_id,
-           bool_or(${depIsBlocking({
-             droppedAt: sql`dep.dropped_at`,
-             heldAt: sql`dep.held_at`,
-             hasCompleted: hasCompletedAttempt(sql`dep.id`),
-             hasActive: hasActiveAttempt(sql`dep.id`),
-           })}) AS has_blocking_dep
-      FROM ancestors a
-      JOIN ${_tasks} dep ON dep.id = a.ancestor_id
-     GROUP BY a.task_id
+    SELECT b.host_id AS task_id, b.has AS has_blocking_dep
+      FROM ${_taskBlocking} b
   `,
 );
 
-// Per-task facts, set-at-a-time: grouped scans hash-joined to tasks.
-// `task_attempt_agg` aggregates each task's attempts — their rollup rows,
-// through `taskAttemptAggregates` (./derived.ts), the same aggregates the
-// `tasks` collection's children join reads — and transitive
-// dependency-blocking is read from the shared task_blocking_v view. The status
-// / active / finished_at CASEs are `taskDerived`.
+// A task with its derived fields: every column of `tasks` (but the
+// server-only `mandateRef`) plus `status` / `active` / `finished_at`
+// (`taskDerived`, ./derived.ts) and `dependencies`.
 //
-// It reads NO `conversations` and NO `pushes` (P8 v3 step 19): "waiting" is
-// the conversation rollup's `has_waiting_conv` and the first push is the push
-// rollup's `min_push_at`, so `view_table_usage` lists only `tasks`,
-// `attempts`, the two rollups, `task_blocking_v` and `task_dependencies`.
+// Every derived input is a STORED per-task row, the same three the `tasks`
+// live collection joins (./task-rows.ts: `task_attempt_facts`,
+// `task_prerequisite_blocking`, `task_dependency_list` — rollups on the change
+// feed, maintained by triggers in the writing statement, so a read inside a
+// write's transaction sees them current). Each is keyed by the task id, so a
+// read of N tasks costs N rows of each, whatever the size of the graph. The
+// view used to re-derive all three: a grouped scan of every attempt with its
+// rollups, an `array_agg` of every edge and the recursive blocking closure
+// over every edge, none of which Postgres can restrict to the ids asked for —
+// ~50 ms per point read on main (2026-12-04), ~185 ms for the whole set.
+//
+// A task with no row in a side table has none of what it aggregates (no
+// attempt, no prerequisite), so each absence reads as the aggregate's own
+// "none": false, NULL, an empty list. `all-parity.test.ts` holds this view
+// equal to the shipped collection, and its drift scan holds the stored rows
+// equal to a from-scratch recompute.
+//
+// It reads NO `attempts`, `conversations` or `pushes`: a reader of `tasks_v`
+// is reached through the stored rows' own feed changes, which fire only when
+// a task's aggregate actually moved.
 export const tasks = pgView("tasks_v").as((qb) => {
-  const agg = taskAttemptAggregates({
-    ...rollupFacts,
-    hasWaitingConv: _attemptConvAgg.hasWaitingConv,
-  });
-  const attemptAgg = qb.$with("task_attempt_agg").as(
-    qb
-      .select({
-        taskId: _attempts.taskId,
-        hasAttempt: agg.hasAttempt.mapWith(Boolean).as("has_attempt"),
-        hasCompleted: agg.hasCompleted.mapWith(Boolean).as("has_completed"),
-        hasActive: agg.hasActive.mapWith(Boolean).as("has_active"),
-        hasWaiting: agg.hasWaiting.mapWith(Boolean).as("has_waiting"),
-        minPushAt: agg.minPushAt
-          .mapWith(nullable(_attemptPushAgg.minPushAt))
-          .as("min_push_at"),
-      })
-      .from(_attempts)
-      .leftJoin(_attemptConvAgg, eq(_attemptConvAgg.attemptId, _attempts.id))
-      .leftJoin(_attemptPushAgg, eq(_attemptPushAgg.attemptId, _attempts.id))
-      .groupBy(_attempts.taskId),
-  );
-
-  const deps = qb.$with("task_deps").as(
-    qb
-      .select({
-        taskId: _taskDependencies.taskId,
-        dependencies:
-          sql`array_agg(${_taskDependencies.dependsOnTaskId} ORDER BY ${_taskDependencies.createdAt})`
-            .mapWith(parsed(z.array(z.string()), "task_deps.dependencies"))
-            .as("dependencies"),
-      })
-      .from(_taskDependencies)
-      .groupBy(_taskDependencies.taskId),
-  );
-
-  const flag = (col: SQL.Aliased) => sql`COALESCE(${col}, false)`;
+  const flag = (col: SQL | AnyPgColumn) => sql`COALESCE(${col}, false)`;
   const t = taskDerived({
     heldAt: _tasks.heldAt,
     droppedAt: _tasks.droppedAt,
-    hasAttempt: flag(attemptAgg.hasAttempt),
-    hasCompleted: flag(attemptAgg.hasCompleted),
-    hasActive: flag(attemptAgg.hasActive),
-    hasWaiting: flag(attemptAgg.hasWaiting),
-    hasBlockingDep: sql`COALESCE(${taskBlocking.hasBlockingDep}, false)`,
-    minPushAt: attemptAgg.minPushAt,
+    hasAttempt: flag(_taskAttemptFacts.hasAttempt),
+    hasCompleted: flag(_taskAttemptFacts.hasCompleted),
+    hasActive: flag(_taskAttemptFacts.hasActive),
+    hasWaiting: flag(_taskAttemptFacts.hasWaiting),
+    hasBlockingDep: flag(_taskBlocking.has),
+    minPushAt: _taskAttemptFacts.minPushAt,
   });
 
   // `mandateRef` is a server-only column: off the view, as it is off the wire.
   const { mandateRef: _mandateRef, ...taskColumns } = getTableColumns(_tasks);
   return qb
-    .with(attemptAgg, deps)
     .select({
       ...taskColumns,
       status: t.status
@@ -287,14 +246,14 @@ export const tasks = pgView("tasks_v").as((qb) => {
       finishedAt: t.finishedAt
         .mapWith(nullable(_attemptPushAgg.minPushAt))
         .as("finished_at"),
-      dependencies: sql`COALESCE(${deps.dependencies}, ARRAY[]::text[])`
+      dependencies: sql`COALESCE(${_taskDependencyList.list}, ARRAY[]::text[])`
         .mapWith(parsed(z.array(z.string()), "tasks_v.dependencies"))
         .as("dependencies"),
     })
     .from(_tasks)
-    .leftJoin(attemptAgg, eq(attemptAgg.taskId, _tasks.id))
-    .leftJoin(taskBlocking, eq(taskBlocking.taskId, _tasks.id))
-    .leftJoin(deps, eq(deps.taskId, _tasks.id));
+    .leftJoin(_taskAttemptFacts, eq(_taskAttemptFacts.hostId, _tasks.id))
+    .leftJoin(_taskBlocking, eq(_taskBlocking.hostId, _tasks.id))
+    .leftJoin(_taskDependencyList, eq(_taskDependencyList.hostId, _tasks.id));
 });
 
 // Conversation view adds derived fields from the attempt and task joins.
@@ -320,6 +279,6 @@ export const conversations = pgView("conversations_v").as((qb) =>
 );
 
 // These view objects are declared as derived views via the `View` server
-// contribution in this plugin's server barrel (server/index.ts). tasks_v
-// declares `dependsOn: ["task_blocking_v"]` there (task_blocking_v in turn
-// reads attempts_v); conversations_v is independent.
+// contribution in this plugin's server barrel (server/index.ts). None reads
+// another: tasks_v and task_blocking_v read the stored per-task rollups, which
+// the schema layer creates before any view.

@@ -39,7 +39,7 @@ import { sql } from "drizzle-orm";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import { FALLBACK_MODEL } from "@plugins/conversations/plugins/model-provider/core";
-import { attemptConvAgg, attemptPushAgg } from "./rollup-spec";
+import { TASK_ROLLUPS } from "./task-rollups";
 import { finishedRunTriggers } from "./finished-run-triggers";
 import { eq } from "drizzle-orm";
 import { attempts, taskBlocking, tasks } from "./views";
@@ -61,13 +61,9 @@ beforeAll(async () => {
   t = await createMigratedTestDb({
     prefix: "tv_test",
     derived: {
-      derivedTables: [attemptConvAgg, attemptPushAgg],
+      derivedTables: TASK_ROLLUPS,
       triggers: [finishedRunTriggers],
-      views: [
-        { view: attempts },
-        { view: taskBlocking, dependsOn: ["attempts_v"] },
-        { view: tasks, dependsOn: ["task_blocking_v"] },
-      ],
+      views: [{ view: attempts }, { view: taskBlocking }, { view: tasks }],
     },
   });
 });

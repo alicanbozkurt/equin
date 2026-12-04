@@ -109,10 +109,9 @@ export { workspaceOfAttemptLookup } from "./internal/workspace-lookups";
 export { runtimeOfConversationLookup } from "./internal/runtime-lookups";
 // The derived `tasks_v` relation. A task's `status` is COMPUTED there and exists
 // as no column of `tasks`, so a consumer that needs the status of a SET of tasks
-// in one query has nowhere else to read it — and a `tasks_v` read costs the same
-// whether it asks for one id or fifty, so per-id reads turn a page read into one
-// full-graph round trip per linked task. Built on the same derivations as the
-// live task rows (./internal/derived.ts), which reads the base tables instead.
+// in one query has nowhere else to read it. It reads the same stored per-task
+// rollups as the live task rows (./internal/task-rows.ts), keyed by task id, so
+// a read of N tasks costs N rows, whatever the size of the dependency graph.
 // Today's consumers are `page/annotations/todo/task-link`'s markdown provider
 // and `tasks/automations`' open-task lookup (read by the `automations.catalog`
 // live value). A legacy live reader of `tasks_v` is reached through the view's
@@ -384,8 +383,12 @@ export default {
     DbTrigger(finishedRunTriggers),
     View({ view: attempts }),
     View({ view: conversations }),
-    View({ view: taskBlocking, dependsOn: ["attempts_v"] }),
-    View({ view: tasks, dependsOn: ["task_blocking_v"] }),
+    // Both read only stored rollups (no view). Kept in this order: the
+    // rebuild drops in reverse declaration order, and a database still
+    // holding the old layer (tasks_v reading task_blocking_v, which read
+    // attempts_v) must drop tasks_v first.
+    View({ view: taskBlocking }),
+    View({ view: tasks }),
     // Every task's effective mandate, folded into every list whose rows
     // reach a task (`mandate`).
     LiveColumns.Expose(tasksMandate),

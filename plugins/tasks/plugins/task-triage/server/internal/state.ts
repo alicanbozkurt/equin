@@ -26,8 +26,7 @@ export interface TriagedTask {
 
 /**
  * The task's current text, or `null` for a task that does not exist. Read
- * from the table, not `tasks_v`: the view derives `status` from the whole
- * dependency closure (~50 ms per point read on main), and none of it is text.
+ * from the table: none of `tasks_v`'s derived columns is text.
  */
 export async function readTriagedTask(
   taskId: string,

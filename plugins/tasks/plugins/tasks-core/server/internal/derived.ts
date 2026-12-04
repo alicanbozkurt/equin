@@ -13,7 +13,8 @@ import type {
 // Two readers interpolate them, and they must never disagree:
 //
 //  - the derived views (`views.ts`: `attempts_v`, `task_blocking_v`,
-//    `tasks_v`), over drizzle columns and CTE columns; and
+//    `tasks_v`), over drizzle columns of the base tables and the stored
+//    rollups; and
 //  - the `tasks` live collection (`task-rows.ts`), over the `all` compiler's
 //    refs — a nested rollup's columns, a children / closure join's aggregates.
 //

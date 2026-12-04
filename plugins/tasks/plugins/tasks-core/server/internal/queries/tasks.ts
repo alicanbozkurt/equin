@@ -76,10 +76,9 @@ export async function getTask(id: string): Promise<Task | null> {
 
 // True iff any task in `taskId`'s TRANSITIVE dependency closure is unresolved —
 // neither dropped nor backed by a completed attempt (held deps still block).
-// Reads the shared `task_blocking_v` view (see views.ts) so the auto-start gate
-// and the UI status badge derive blocking from one definition rather than two
-// hand-mirrored single-hop queries. A task with no row in the view has no
-// dependencies → not blocked.
+// Reads `task_blocking_v` (see views.ts): the stored closure the UI status
+// badge reads too, so the auto-start gate and the badge derive blocking from
+// one definition. A task with no row has no dependencies → not blocked.
 //
 // `exec` is REQUIRED — see the note on `listBlockingDepIds` below.
 export async function hasBlockingDep(
@@ -243,10 +242,8 @@ export interface TaskStatusRow {
 // not exist are simply absent from the map — the caller distinguishes "gone"
 // from "unchanged" itself.
 //
-// Batching is not an optimization here, it is the whole reason a status scope is
-// affordable: a `tasks_v` status read is O(the whole dependency graph) no matter
-// how many ids it asks for, because `task_blocking_v`'s recursive ancestors CTE
-// takes no predicate pushdown. N single-id reads therefore cost N × O(graph).
+// One round trip for the whole scope: `tasks_v` reads each task's stored
+// rollup rows by id, so the read costs the ids asked for, not the graph.
 //
 // `folderId` rides along because `tasks_v` carries every base column, which is
 // why the emit path needs no separate folder read.

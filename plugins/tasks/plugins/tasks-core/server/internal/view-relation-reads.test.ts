@@ -2,10 +2,12 @@
  * Readers of the task-tree VIEWS through the real feed (C30, D2): a value
  * whose reach plan reads a view whole (`relations: tasks_v` / `attempts_v`) is
  * reached through the view's relation bases — the tables the view reads,
- * transitively, with each rollup replaced by its sources. `tasks_v` and
- * `attempts_v` read `conversations` and `pushes` only through the feed-exempt
- * rollups, so without relation bases a conversation or push write would reach
- * no reader of them at all (the `automations.catalog` silent-stale case).
+ * transitively, with each feed-exempt rollup replaced by its sources.
+ * `attempts_v` reads `conversations` and `pushes` only through the feed-exempt
+ * attempt rollups, and `tasks_v` only through the per-task rollups on the feed
+ * (`task_attempt_facts`, …), so without relation bases a conversation or push
+ * write would reach no reader of them at all (the `automations.catalog`
+ * silent-stale case).
  *
  * One throwaway database with the migration chain and this plugin's derived
  * layer (rollups and views), the feed's triggers, its LISTEN consumer and its
