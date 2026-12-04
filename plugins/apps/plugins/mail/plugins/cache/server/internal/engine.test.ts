@@ -7,6 +7,7 @@ import {
   test,
 } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { readdirSync, readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import {
   installAsyncContextRuntime,
@@ -890,6 +891,82 @@ describe("mail cache: re-list", () => {
     expect(all.length).toBe(81);
     await settle(h);
   });
+});
+
+describe("mail cache: the one-time repair of the date-floor bug's gaps", () => {
+  /** The data migration main applies (D50 → A): every locally maintained query unverified. */
+  function repairSql(): string {
+    const dir = new URL(
+      "../../../../../../../database/plugins/migrations/data/",
+      import.meta.url,
+    );
+    const name = readdirSync(dir).find((f) =>
+      f.endsWith("__mail_cache_relist_locally_maintained.sql"),
+    );
+    if (!name) throw new Error(`the repair migration is missing from ${dir}`);
+    return readFileSync(new URL(name, dir), "utf8");
+  }
+
+  // Exhausted (re-listed whole), and covered only down to a floor (re-listed
+  // down to it): the gap sits above the floor either way.
+  for (const { exhausted, limit, gap } of [
+    { exhausted: true, limit: 20, gap: ["t4", "t7"] },
+    { exhausted: false, limit: 5, gap: ["t7", "t9"] },
+  ])
+    test(`a member the old date floor skipped is found again (${exhausted ? "exhausted" : "covered to a floor"}): the read answers what it holds, then a background re-list brings it`, async () => {
+      const h = harness({ threads: inboxThreads(10) });
+      const inboxView = win({ where: inbox, limit });
+      const whole = ids(await h.cache.window(inboxView));
+      expect(whole).toHaveLength(Math.min(limit, 10));
+      await settle(h);
+      expect(
+        (
+          (await t.db.execute(sql`select exhausted from mail_queries`))
+            .rows[0] as { exhausted: boolean }
+        ).exhausted,
+      ).toBe(exhausted);
+      // The state the date-floor bug left on main: a thread inside the covered
+      // range that no fill ever listed, so it is no member — and coverage says
+      // the range is whole, so nothing reads the provider for it again.
+      await t.db.execute(
+        sql`delete from mail_query_members where thread_id in (${gap[0]}, ${gap[1]})`,
+      );
+      const { query_id } = (
+        await t.db.execute(
+          sql`select query_id from mail_queries where locally_maintained`,
+        )
+      ).rows[0] as { query_id: number };
+      await h.cache.relistSettled(query_id);
+      h.resetCalls();
+      const gapped = ids(await h.cache.window(inboxView));
+      for (const id of gap) expect(gapped).not.toContain(id);
+      await h.cache.relistSettled(query_id);
+      // Verified: no re-list. (Covered to a floor, the window short of rows
+      // fills below the floor at foreground — never back over the gap.)
+      expect(
+        h.f.calls.filter(
+          (c) => c.method === "listMessages" && c.priority === "background",
+        ),
+      ).toHaveLength(0);
+
+      await t.db.execute(sql.raw(repairSql()));
+
+      // The next read answers the members it holds — never empty while the
+      // re-list runs — and starts the re-list at background priority.
+      h.resetCalls();
+      expect(ids(await h.cache.window(inboxView))).toEqual(gapped);
+      await h.cache.relistSettled(query_id);
+      const lists = h.f.calls.filter((c) => c.method === "listMessages");
+      expect(lists.length).toBeGreaterThan(0);
+      expect(lists.every((c) => c.priority === "background")).toBe(true);
+      expect(ids(await h.cache.window(inboxView))).toEqual(whole);
+      // Verified again: the repair re-lists once, not on every read.
+      h.resetCalls();
+      await h.cache.window(inboxView);
+      await h.cache.relistSettled(query_id);
+      expect(h.count("listMessages")).toBe(0);
+      await settle(h);
+    });
 });
 
 describe("mail cache: re-list and foreground reads", () => {
