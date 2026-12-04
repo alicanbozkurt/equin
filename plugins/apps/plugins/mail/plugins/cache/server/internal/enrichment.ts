@@ -47,6 +47,11 @@ export type MailEnricherResult<T> = {
  *   `settlesColumns`, because the view it is shown in requires a column it
  *   settles. A thread no enricher wants is never read in full for enrichment.
  * - `derive(content, { accountId, summary })` — the result; may be async.
+ *   Run as its own `mail-cache:enricher` entry nested in its caller's: an
+ *   open awaits it inside `mail.thread`'s loader, and only a loader entry's
+ *   queries count as its reads — what an enricher reads is its own
+ *   business, only its stored result reaches a row, so its reads need no
+ *   declaring. Its lane stays its caller's.
  *   Thrown: the thread stays pending, and the failure is reported. Slow work
  *   (a model call) is better queued from here than awaited: the run reads one
  *   thread at a time, so a wait here holds every other enricher's rows.

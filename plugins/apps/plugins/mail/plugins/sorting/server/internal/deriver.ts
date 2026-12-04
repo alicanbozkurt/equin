@@ -35,6 +35,7 @@ import {
   _mailGivenSorts,
   _mailMessageSorts,
   _mailSenderMemo,
+  _mailInvites,
   _mailSenderRules,
 } from "./tables";
 import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
@@ -331,9 +332,12 @@ export const sortingDeriver = defineMailRowDeriver({
       _mailSenderMemo,
       _mailSenderRules,
       _mailGivenSorts,
+      // Stage 1 reads it (applyInvites): a sort written again gets back its
+      // message's invite (report-1796411329-w7w2hd).
+      _mailInvites,
     ],
     reason:
-      "a sort, memo or rule moves only through stage 1 (inside the summary write the cache notifies), stage 2's answers and corrections, which notify the threads they moved (mailCache.derivedChanged)",
+      "a sort, memo or rule moves only through stage 1 (inside the summary write the cache notifies), stage 2's answers and corrections, which notify the threads they moved (mailCache.derivedChanged); an invite is stored only by the invites job, which notifies the threads whose fact it moved (mailCache.derivedChanged)",
   },
   summarized: sortNew,
   rows: rowsOf,

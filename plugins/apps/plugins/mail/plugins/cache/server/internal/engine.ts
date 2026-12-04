@@ -36,7 +36,10 @@ import { ResourceRefusal } from "@plugins/network/plugins/live/plugins/resource-
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
 import { createKeyedCoalescer } from "@plugins/packages/plugins/coalesce/core";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
-import { beginWait } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  beginWait,
+  runTracked,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   changeCursor,
   MAIL_QUERY_COLUMNS,
@@ -2126,7 +2129,19 @@ export function createMailCache(deps: MailCacheDeps) {
     const now = new Date();
     const values = [];
     for (const e of todo) {
-      const r = await e.derive(content, { accountId, summary });
+      // Its own entry, never the caller's: an open awaits this from inside
+      // `mail.thread`'s loader, and only a loader entry's queries count as
+      // its reads — an enricher's own (Mail sorting's invites checking
+      // mail_invites) counted there were a route drift for a table the
+      // reader never reads (report-1796411329-w7w2hd). What an enricher
+      // derives reaches the row through the result stored below, which the
+      // cache announces itself. Nested, so its lane stays the caller's (an
+      // open's interactive, the run's background) and its time is named.
+      const r = await runTracked(
+        "mail-cache:enricher",
+        () => e.derive(content, { accountId, summary }),
+        { variant: e.id },
+      );
       values.push({
         accountId,
         threadId: summary.id as string,

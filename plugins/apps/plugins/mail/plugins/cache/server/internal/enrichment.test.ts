@@ -7,8 +7,17 @@ import {
   expect,
   test,
 } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import {
+  currentCallerKind,
+  currentOriginClass,
+  installAsyncContextRuntime,
+  installSpanContextRuntime,
+  recordEntrySpan,
+  type EntryContext,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
@@ -360,6 +369,56 @@ describe("mail cache: thread enrichment", () => {
     expect((await h.cache.window(win(inbox))).every((r) => r.enriched)).toBe(
       true,
     );
+  });
+
+  describe("an enricher's work is its own entry, never the opener's", () => {
+    // What runtime-profiler/server installs at boot: entries in an ALS. Only
+    // a `loader` entry's queries count as its reads: an enricher's read
+    // counted there was a route drift (mail.thread read mail_invites,
+    // report-1796411329-w7w2hd).
+    const als = new AsyncLocalStorage<EntryContext>();
+    beforeAll(() => {
+      installSpanContextRuntime({
+        run: (ctx, fn) => als.run(ctx, fn),
+        current: () => als.getStore(),
+      });
+      installAsyncContextRuntime({
+        root: (fn) => als.exit(fn),
+        capture: () => AsyncLocalStorage.snapshot(),
+      });
+    });
+    afterAll(() => {
+      installSpanContextRuntime({
+        run: (_ctx, fn) => fn(),
+        current: () => undefined,
+      });
+      installAsyncContextRuntime({
+        root: (fn) => fn(),
+        capture: () => (fn) => fn(),
+      });
+    });
+
+    test("an open runs each enricher's derive in its own entry, on the opener's lane", async () => {
+      const seen: string[] = [];
+      const at = () => `${currentCallerKind()} ${currentOriginClass()}`;
+      const probe = defineMailEnricher<{ n: number }>({
+        id: "test-context",
+        label: "Context",
+        wants: () => true,
+        derive: async (c) => {
+          seen.push(at());
+          await t.db.execute(sql`select 1`);
+          seen.push(at());
+          return { data: { n: c.messages.length } };
+        },
+        schema: z.object({ n: z.number() }),
+      });
+      const h = harness({}, { list: [probe] });
+      await recordEntrySpan("loader", "mail.thread", () =>
+        h.cache.thread("t3"),
+      );
+      expect(seen).toEqual(["bg interactive", "bg interactive"]);
+    });
   });
 
   describe("the rows on screen first", () => {

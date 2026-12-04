@@ -341,7 +341,11 @@ message processed once by an AI model").
   it (Mail sorting's stage 2: `sortState` still `sorting`); `derive` may be
   async — slow work (a model call) is queued from it, not awaited, since the
   run reads one thread at a time; `schema` parses the stored `data` on every
-  read.
+  read. `derive` runs as its own `mail-cache:enricher` entry nested in its
+  caller's (lane kept): an open awaits it inside `mail.thread`'s loader, so
+  its own reads (Mail sorting's invites checking `mail_invites`) would
+  otherwise count as that loader's — a route drift
+  (report-1796411329-w7w2hd). Only its stored result reaches a row.
 - **A stale summary, or one stored by an older schema** (`isStale`), is
   re-read (one metadata read, at speculative priority) before the run reads
   its thread in full — never left for its next listing: an Inbox kept
