@@ -1875,7 +1875,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chord-palette --chord-outside`
               - `ui/tokens/font-family --font-serif`
           - Exemptions:
-            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/trainer.css` (debt)
+            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/trainer.css` (sanctioned)
         - **`video-availability`** — Chord video availability: the chord_videos evidence ledger (oEmbed's answer and the player's, each in its own columns), the chord_video_status_v view that resolves them, the on-demand oEmbed check a loop query runs over the videos it is about to offer, and the player's playback-report endpoint.
           - Server:
             - Contributes:
@@ -2609,7 +2609,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Exemptions:
                 - Exempts itself from:
                   - `ui-kit/no-outside-ring` — `web/components/journey-bar.tsx` (sanctioned)
-                  - `ui-kit/no-outside-ring` — `web/components/replay-player.tsx` (debt)
+                  - `ui-kit/no-outside-ring` — `web/components/replay-player.tsx` (sanctioned)
         - **`box-access`** — Each server's inspect key (the agents' tier-1 credential, a machine-scoped secret): readInspectKey(serverId) answers set or missing; ensureInspectPublicKey(serverId) mints the pair on first use and answers its authorized_keys line — converge's call, the only writer.
           - Server:
             - Uses:
@@ -5390,7 +5390,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from:
               - `ui-kit/no-outside-ring` — `web/components/shelf.tsx` (sanctioned)
-              - `ui-kit/no-outside-ring` — `web/components/pager.tsx`, `web/components/desktop-preview.tsx`, `web/components/peek-thumbs.tsx` (debt)
+              - `ui-kit/no-outside-ring` — `web/components/pager.tsx`, `web/components/desktop-preview.tsx`, `web/components/peek-thumbs.tsx` (sanctioned)
         - **`shell`** — App shell for the Desktop: its identity, its entry in the app launchers (which switches the surface to the desktop mode instead of opening a tab) its own theme, which the desktop app selects, and the desktop's global shelf config (the apps kept in the dock). Desktop shell, server side: registers the desktop's global shelf config (the apps kept in the dock).
           - Web:
             - Contributes:
@@ -13466,7 +13466,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/sonata/progress/loop`
                   - `apps/sonata/progress/sections`
               - Exemptions:
-                - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/progress-bar.tsx` (debt)
+                - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/progress-bar.tsx` (sanctioned)
             - **`sections`** — Sonata progress sections: the song's 'section' annotations as the progression bar's chapters (rail segments), as labels in its label lane (coloured dot + name, current one strong, click to seek, hover to loop the section) and as the '● name' line of its hover preview.
               - Web:
                 - Contributes:
@@ -13931,7 +13931,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/shape --spacing`
                 - Imported by: `apps/sonata/rich/accompaniment`
               - Exemptions:
-                - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/hand-block.tsx` (debt)
+                - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/hand-block.tsx` (sanctioned)
             - **`swing`** — Per-song swing feel: persists the song's swing override (straight, or a chosen 8ths/16ths feel) and registers it with the song document's score pipeline (SonataDocument.SongSetting, settled by a headless observer). Sonata Section: Feel — the feel playing and an on/off switch in the header (shown collapsed too), a picture of the swung beats, the unit, the ratio and where the feel comes from. Sonata Hud: a swing chip while the song plays swung. Library.SongLink `swing`: the override in a song's share link (`8x2`, `straight.8x2`), previewed and applied on Add to library; a previewed link's feel is edited in memory. usePerformedScore: the score the falling-note views draw — swung like the audio unless the user turns off "Swing the falling notes" (a per-user config, toggled in the Feel section); notation stays straight. Owns the sonata_songs_ext_swing side-table: a song's swing override (straight, or a chosen 8ths/16ths feel; no row = the song's own). Serves it as a per-song lookup collection. Server registration of the swing display config (swing the falling notes).
               - Web:
                 - Contributes:
@@ -15017,7 +15017,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata/rich/chord-mode`
               - `apps/sonata/rich/rhythm-controls`
           - Exemptions:
-            - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/track-mixer-panel.tsx` (debt)
+            - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/track-mixer-panel.tsx` (sanctioned)
         - **`transcription`** — Sonata transcription in the library: a 'Transcribe…' entry in the + menu (a video/post link, or page images and PDFs) that creates the song and starts the transcribing agent; a transcribed song shows its agent run as an embedded agent thread — the steps, the agent's summary and a reply box — in the player until the score is in (Retry when it failed), then in the player's Transcription section, where a reply asks for a correction and the resubmitted score replaces the song's; and a Transcribing / Failed badge and cover on its card. Owns the sonata_songs_ext_transcription side-table: a transcribed song's run state (status, input, task, latest conversation, error). POST transcribe creates the song (MusicXML source), a Sonata task and a transcribing agent in a `sonata.transcription` scratch workspace (CLAUDE.md = the instructions, ./bin/st = the toolkit); its sonata_submit_transcription MCP tool imports the agent's MusicXML into the song. Exposes its status, latest conversation and error to every list of songs (LiveColumns.Expose); a conversation closed before submitting marks the song failed (retry relaunches).
           - Web:
             - Contributes:
@@ -15122,7 +15122,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/shape --spacing`
           - Exemptions:
-            - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/play-button.tsx` (debt)
+            - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/play-button.tsx` (sanctioned)
         - **`transpose`** — Per-song global transpose offset: persists a semitone shift, registers it with the song document's score pipeline as a per-song setting (SonataDocument.SongSetting) settled by a headless observer, and exposes a toolbar transpose popover (stepper, key line, Play-in grid). Library.SongLink `transpose`: the offset in a song's share link, previewed and applied on Add to library; a previewed link's offset is edited in memory. Owns the sonata_songs_ext_transpose side-table: per-song global transpose offset (semitones). Serves it as a per-song lookup collection.
           - Web:
             - Contributes:
@@ -15549,7 +15549,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/shape --spacing`
                   - `ui/tokens/type-scale --font-weight-semibold`
               - Exemptions:
-                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/layers-section.css` (debt)
+                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/layers-section.css` (sanctioned)
             - **`screenshot`** — Landing demo band: equin itself, live, where the desktop picture was — a frame claimed for the site's live demo (live-demo's DemoTarget: its server is the site's resident, so it outlives the page), entered through Enter equin on every visit (a first visit downloads nothing before it; a browser already holding the data starts the host behind it). Entering grows the frame in place for good, nearly as wide and tall as the window; once it runs, Maximize (the demo page /about/demo, as a view transition) and Reset demo sit under it. The homepage's URL never names the demo: the framed demo's place is kept in memory, and coming back from the demo page shows the frame grown at that place, scrolled to.
               - Web:
                 - Contributes: `Website.Section` "Demo" → `LiveDemoSection`
@@ -15705,7 +15705,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/website/pages/download`
               - `companions/browser-extension/equin-site`
           - Exemptions:
-            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/demo-site-bar.css` (debt)
+            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/demo-site-bar.css` (sanctioned)
         - **`media`** — The website's media (the showcase film and its poster), kept out of git: assets of the website-media GitHub release, pinned by sha256 and served same-origin through the asset mirror and bundled into a release by prewarm. showcasePosterPreload() is the head tag that starts the poster downloading at t0, for the page that shows it.
           - Server:
             - Uses:
@@ -15796,7 +15796,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/website/landing/layers`
                   - `apps/website/readme`
               - Exemptions:
-                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/apps-gallery.css` (debt)
+                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/apps-gallery.css` (sanctioned)
             - **`download`** — The download page of the equin website: the /about/download pane with the one install command (or, for an agent, a prompt with deep links into Claude Code and the Claude app), what to do once it runs, then two closing cards: Learn the tricks (the tips page) and Try it in your browser first (the live demo full screen, agents off there), its two header items: Download (a page link to this page) and ▶ Demo (the live demo, an outlined pill beside Wish), and Download in the demo page's site bar (LiveDemo.BarLink). The download page of the equin website on the server: its sitemap entry (WebsitePages.Page).
               - Web:
                 - Contributes:
@@ -15891,7 +15891,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/shape --spacing`
                 - Imported by: `apps/website/landing/layers`
               - Exemptions:
-                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/iceberg.css` (debt)
+                - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/iceberg.css` (sanctioned)
             - **`guide`** — The getting-started guide of the equin website: the /about/guide pane on the first tasks, agents and changes once equin is installed (a placeholder heading for now), its Guide nav link, and the WebsiteGuide.Section slot the guide is written into. The getting-started guide of the equin website on the server: its sitemap entry (WebsitePages.Page), listed only once the guide is written (GUIDE_READY).
               - Web:
                 - Slots: `WebsiteGuide.Section`
@@ -16070,7 +16070,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `ui/tokens/font-family --font-sans`
                     - Imported by: `apps/website/pages/story/essay`
                   - Exemptions:
-                    - Exempts itself from: `ui-kit/no-outside-ring` — `web/internal/styles.ts` (debt)
+                    - Exempts itself from: `ui-kit/no-outside-ring` — `web/internal/styles.ts` (sanctioned)
                 - **`essay`** — The story essay on the story page (WebsiteStory.Section): first contact with agents and the skills that taught them to think more like us (the skills graph, the update skill in full), the friction loop that built the agent manager (Me → Friction → My job, a new friction landing on the line, a head full of agents, and the clickable friction chain that unwinds), a world without friction (the backlog that never fills, the review desk), the restart after Google (two screenshots, opened in the image viewer) and the data view as one primitive reused everywhere (a Notion-like reading list, Claude's two surfaces before, and rebuilt on one data view after).
                   - Web:
                     - Contributes: `WebsiteStory.Section` "Story essay" → `LazyBoundary`
@@ -16100,7 +16100,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `ui/tokens/color-palette --primary`
                       - `ui/tokens/font-family --font-mono`
                   - Exemptions:
-                    - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/story-essay.css` (debt)
+                    - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/components/story-essay.css` (sanctioned)
                 - **`heads`** — The story's two head figures, drawn around one line-profile head with the same little robots: <MindOverload> (agents crowd in from every side, each pushing its conversation into the head, where the phrases jostle until an answer travels back out — the head is never clear) and <ReviewDesk> (ideas leave the head as agents working in the background, come back to wait in a line on the desk, and are reviewed one at a time — closed, or sent back to work). Each runs only while on screen; reduced motion gets a still.
                   - Web:
                     - Uses:
@@ -19702,7 +19702,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --line-height-body`
           - Exemptions:
-            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/internal/record.css` (debt)
+            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/internal/record.css` (sanctioned)
         - **`wish`** — The browser extension's Wish section (BrowserExtension.Section 'wish'): wish's WishField under a 'Wish' title — the task composer with its own ↑, filing one task under Wishes and confirming inline — about the tab the popup was opened on (DraftPage: that tab's URL filed with the task, no element picker).
           - Web:
             - Contributes: `BrowserExtension.Section` "Wish" → `ExtensionWishSection`
@@ -52360,7 +52360,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sql-writes:fit:hand-written` — `server/internal/page-id.ts` (sanctioned)
           - `source-read-safety/no-text-source-read` — `check/no-token-identity-outside-owner.ts` (debt)
           - `react-compiler:no-silent-skips` — `web/block-editor-context.tsx`, `web/components/block-editor.tsx`, `web/components/block-menu-plugin.tsx`, `web/components/block-type-list.tsx`, `web/composite-block-store.tsx` (debt)
-          - `ui-kit/no-outside-ring` — `web/components/void-caret.tsx` (debt)
+          - `ui-kit/no-outside-ring` — `web/components/void-caret.tsx` (sanctioned)
         - Exempted by: `page/editor` (0 debt)
       - Test helpers:
         - Web: `@plugins/page/plugins/editor/web/testing`
@@ -58446,23 +58446,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `kept-state/no-raw-text-input` — `web/components/ui/textarea.tsx` (sanctioned)
               - `ui-kit/no-outside-ring` — `web/theme/surface.ts` (sanctioned)
             - Exempted by:
-              - `apps/deploy/analytics/sessions` (1 debt)
-              - `apps/desktop/shelf` (3 debt)
+              - `apps/deploy/analytics/sessions` (0 debt)
+              - `apps/desktop/shelf` (0 debt)
               - `apps/desktop/windows` (0 debt)
               - `apps/plugin-studio/graph` (0 debt)
-              - `apps/sonata/progress/scrubber` (1 debt)
-              - `apps/sonata/rich/rhythm-controls` (1 debt)
-              - `apps/sonata/track-mixer` (1 debt)
-              - `apps/sonata/transport-bar` (1 debt)
-              - `apps/website/pages/story/data-views` (1 debt)
+              - `apps/sonata/progress/scrubber` (0 debt)
+              - `apps/sonata/rich/rhythm-controls` (0 debt)
+              - `apps/sonata/track-mixer` (0 debt)
+              - `apps/sonata/transport-bar` (0 debt)
+              - `apps/website/pages/story/data-views` (0 debt)
               - `companions/browser-extension` (0 debt)
-              - `page/editor` (1 debt)
+              - `page/editor` (0 debt)
               - `primitives/avatar` (0 debt)
               - `primitives/css/ui-kit` (0 debt)
               - `primitives/data-view` (0 debt)
               - `primitives/diff-view/swipe-compare` (0 debt)
               - `primitives/overlay/image-viewer` (0 debt)
-              - `screenshot` (1 debt)
+              - `screenshot` (0 debt)
               - `shell/health-report` (0 debt)
               - `tasks/task-graph` (0 debt)
           - Core:
@@ -60244,17 +60244,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `COPY_SOURCE_ATTR`
               - `installCopySourceText`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/color-palette --background`
-              - `ui/tokens/color-palette --ring`
+            - Uses tokens: `ui/tokens/color-palette --ring`
             - Imported by:
               - `active-data`
               - `active-data/go`
               - `primitives/css/badge`
               - `primitives/markdown`
               - `primitives/text-editor/inline-chip`
-          - Exemptions:
-            - Exempts itself from: `ui-kit:no-outside-ring-css` — `web/internal/selection-units.css` (debt)
         - **`device-sizes`** — The device screens equin is designed and checked at (DEVICE_SIZES: Phone 390×844, Phone landscape, Tablet, Laptop, Desktop, Wide — each a real device's screen in CSS pixels) and deviceSize(name). One list read by the prototype canvas, Compare and the browser extension's Mobile view.
           - Cross-plugin:
             - Imported by:
@@ -68265,7 +68261,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
-      - `ui-kit/no-outside-ring` — `web/components/crop-overlay.tsx` (debt)
+      - `ui-kit/no-outside-ring` — `web/components/crop-overlay.tsx` (sanctioned)
   - Shared:
     - Exports (values): `saveScreenshotFile`
   - Plugins:

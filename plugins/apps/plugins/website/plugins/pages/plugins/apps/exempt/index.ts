@@ -4,9 +4,8 @@ export default [
   {
     rule: "ui-kit:no-outside-ring-css",
     paths: ["web/components/apps-gallery.css"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "A deep-linked app card's arrival halo (3px): the grid's gaps and the band's margins hold it; nothing clips it (measured in the app at 1400 and 390 wide).",
   },
 ] satisfies Exemptions;

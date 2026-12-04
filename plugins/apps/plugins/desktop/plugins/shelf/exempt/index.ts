@@ -15,9 +15,8 @@ export default [
       "web/components/desktop-preview.tsx",
       "web/components/peek-thumbs.tsx",
     ],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The pager's active mini-desktop ring, the desktop preview's edge and the focused peek thumbnail's ring: the pager row, the preview popover and the peek strip have room around each box and none scrolls or clips (measured in the app). A window rect's 0.5px separator inside a mini-desktop is cut only where the window meets the desktop's edge, where there is no neighbour to separate it from.",
   },
 ] satisfies Exemptions;

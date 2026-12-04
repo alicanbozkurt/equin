@@ -4,9 +4,8 @@ export default [
   {
     rule: "ui-kit:no-outside-ring-css",
     paths: ["web/components/trainer.css"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The chord pads' picking ring (2px): the pad row sits in its card's padding and nothing between clips it (measured in the app at 1400 and 390 wide).",
   },
 ] satisfies Exemptions;

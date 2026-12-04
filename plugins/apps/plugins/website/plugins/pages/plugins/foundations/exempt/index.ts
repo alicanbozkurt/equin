@@ -4,9 +4,8 @@ export default [
   {
     rule: "ui-kit:no-outside-ring-css",
     paths: ["web/components/iceberg.css"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The Expand-all pill's hover glow: the pill is fixed 20px from the viewport's corner, where nothing clips it.",
   },
 ] satisfies Exemptions;

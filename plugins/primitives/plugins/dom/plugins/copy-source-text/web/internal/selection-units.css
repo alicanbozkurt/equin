@@ -4,8 +4,7 @@
  *
  * Its letters take no per-character highlight — `selection-units.ts` marks the
  * whole element instead, and the ring below is the only thing a selection
- * paints on it. It matches the ring the prompt editor draws on a selected chip
- * decorator (`ring-2 ring-ring ring-offset-1 ring-offset-background`).
+ * paints on it: a 2px `--ring` line drawn inside the chip's border.
  *
  * The highlight is made transparent rather than the letters unselectable: a
  * `user-select: none` chip offers no caret position, so a drag starting on it
@@ -26,8 +25,9 @@
   background: transparent;
 }
 
+/* Inside the chip: a chip opening a line sits flush against the box that
+ * holds the text (a clamped message, a table cell), which cuts a ring drawn
+ * past the chip's border. */
 [data-copy-text-selected] > * {
-  box-shadow:
-    0 0 0 1px var(--background),
-    0 0 0 3px var(--ring);
+  box-shadow: inset 0 0 0 2px var(--ring);
 }

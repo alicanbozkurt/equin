@@ -4,9 +4,8 @@ export default [
   {
     rule: "ui-kit:no-outside-ring-css",
     paths: ["web/components/story-essay.css"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The pulse on the essay's next-step buttons (6px): the step row pads 10px above and 8px below and the buttons sit inside the text column (measured in the app at 1400 and 390 wide).",
   },
 ] satisfies Exemptions;

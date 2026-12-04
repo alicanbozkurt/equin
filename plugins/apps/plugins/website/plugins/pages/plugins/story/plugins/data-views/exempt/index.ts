@@ -4,9 +4,8 @@ export default [
   {
     rule: "ui-kit/no-outside-ring",
     paths: ["web/internal/styles.ts"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The Claude window picture's hairline edges and its fields' focus halos: the frame sits in the page column, the cards in the grid's gaps, the halos in padded toolbars, menus and sidebar rows (measured in the app).",
   },
 ] satisfies Exemptions;

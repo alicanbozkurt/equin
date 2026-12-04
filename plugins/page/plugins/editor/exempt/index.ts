@@ -138,9 +138,8 @@ export default [
   {
     rule: "ui-kit/no-outside-ring",
     paths: ["web/components/void-caret.tsx"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The caret cue claimed by a table (ring-3): the table's host sits inside the editor column's padding, and the cue is on the host, outside the table's own horizontal scroller (measured in the app at 1400 and 800 wide).",
   },
 ] satisfies Exemptions;

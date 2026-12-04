@@ -11,9 +11,8 @@ export default [
   {
     rule: "ui-kit/no-outside-ring",
     paths: ["web/components/replay-player.tsx"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The replay frame's 1px edge: the stage sizes the frame to leave STAGE_PAD_PX of room on every side and does not clip (measured in the app).",
   },
 ] satisfies Exemptions;

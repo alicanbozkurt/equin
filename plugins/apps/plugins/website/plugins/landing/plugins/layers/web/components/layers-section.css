@@ -145,10 +145,16 @@
 }
 
 .website-shelf-try:focus-visible,
-.website-shelf-chip:focus-visible,
-.website-shelf-all:focus-visible {
+.website-shelf-chip:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
+}
+
+/* The All-apps button is filled in --primary, so a --primary line inside it
+ * vanishes: its focus line is the fill's ink, inset past a rim of the fill. */
+.website-shelf-all:focus-visible {
+  outline: 2px solid var(--primary-foreground);
+  outline-offset: -4px;
 }
 
 .website-shelf-shot {

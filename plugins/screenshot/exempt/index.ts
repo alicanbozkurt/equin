@@ -23,9 +23,8 @@ export default [
   {
     rule: "ui-kit/no-outside-ring",
     paths: ["web/components/crop-overlay.tsx"],
-    kind: "debt",
-    task: "task-1796418639-1cntsz",
+    kind: "sanctioned",
     reason:
-      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+      "The crop selection's 1px dark edge: the selection stays inside the image, which the editor centres with --space-lg of padding around it, and the overlay does not clip.",
   },
 ] satisfies Exemptions;
