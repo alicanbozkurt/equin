@@ -44,6 +44,10 @@ import {
   EDGE_DOCUMENT_MAX_AGE_SEC,
   EDGE_DOCUMENT_STALE_SEC,
   edgeDocumentCacheTag,
+  INVALID_WATCH,
+  INVALID_WATCH_REMOVE_SH,
+  INVALID_WATCH_SH,
+  INVALID_WATCH_TABLE,
 } from "./converge-script";
 import type { DeploymentEdge } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
 
@@ -241,6 +245,92 @@ describe("the edge in the converge script", () => {
     expect(result.stdout).toBe(
       "{\n\tservers {\n\t\ttrusted_proxies static 173.245.48.0/20 2400:cb00::/32\n\t\tclient_ip_headers CF-Connecting-IP\n\t}\n}\n",
     );
+  });
+});
+
+describe("the invalid-packet watch (temporary measurement)", () => {
+  /** Runs INVALID_WATCH_SH with put / nft stubbed; returns the staged ruleset and the nft calls. */
+  async function runWatch(opts: { changed: boolean; tablePresent: boolean }) {
+    const dir = mkdtempSync(join(tmp, "watch-"));
+    const result = await bash(
+      `set -euo pipefail
+CF_RANGES='173.245.48.0/20 103.21.244.0/22 2400:cb00::/32'
+staged() { printf '%s/staged' "${dir}"; }
+put() { ${opts.changed ? "return 0" : "return 1"}; }
+mkdir() { :; }
+nft() {
+  echo "$*" >> "${dir}/nft.log"
+  if [ "$1" = list ]; then ${opts.tablePresent ? "return 0" : "return 1"}; fi
+}
+${INVALID_WATCH_SH}`,
+    );
+    const read = (name: string) =>
+      existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : "";
+    return { result, ruleset: read("staged"), nftCalls: read("nft.log") };
+  }
+
+  test("follows the flag on a cloudflare edge, after the restart gate, and is removed otherwise", () => {
+    const cloudflare = script(["equin.ai"], "cloudflare");
+    const step = INVALID_WATCH ? INVALID_WATCH_SH : INVALID_WATCH_REMOVE_SH;
+    expect(cloudflare).toContain(step);
+    expect(cloudflare.indexOf(step)).toBeGreaterThan(
+      cloudflare.indexOf(RESTART_GATE_SH),
+    );
+    const direct = script(["equin.ai"], "direct");
+    expect(direct).not.toContain(INVALID_WATCH_SH);
+    expect(direct).toContain(INVALID_WATCH_REMOVE_SH);
+  });
+
+  test("counts and logs, and drops nothing", async () => {
+    const { result, ruleset } = await runWatch({
+      changed: true,
+      tablePresent: false,
+    });
+    expect(result.code).toBe(0);
+    expect(ruleset).toContain("policy accept;");
+    expect(ruleset).not.toMatch(/\b(drop|reject)\b/);
+    expect(ruleset).toContain(
+      "elements = { 173.245.48.0/20, 103.21.244.0/22 }",
+    );
+    expect(ruleset).toContain("elements = { 2400:cb00::/32 }");
+    expect(ruleset).toContain('log prefix "equin-invalid cf: "');
+  });
+
+  test("loads when the ruleset changed or the table is missing, never otherwise", async () => {
+    const changed = await runWatch({ changed: true, tablePresent: true });
+    expect(changed.nftCalls).toContain("-f /etc/equin/invalid-watch.nft");
+    const missing = await runWatch({ changed: false, tablePresent: false });
+    expect(missing.nftCalls).toContain("-f /etc/equin/invalid-watch.nft");
+    const same = await runWatch({ changed: false, tablePresent: true });
+    expect(same.nftCalls).not.toContain("-f ");
+    expect(same.result.stderr + same.result.stdout).toContain(
+      `[=] invalid-packet watch: ${INVALID_WATCH_TABLE}`,
+    );
+  });
+
+  test("removal deletes the table and its file when present, and is quiet when not", async () => {
+    const dir = mkdtempSync(join(tmp, "unwatch-"));
+    const file = "/etc/equin/invalid-watch.nft";
+    const run = (tablePresent: boolean) =>
+      bash(
+        `set -euo pipefail
+nft() {
+  echo "$*" >> "${dir}/nft.log"
+  if [ "$1" = list ]; then ${tablePresent ? "return 0" : "return 1"}; fi
+}
+${INVALID_WATCH_REMOVE_SH.replaceAll(file, `${dir}/watch.nft`)}`,
+      );
+    writeFileSync(join(dir, "watch.nft"), "x");
+    const present = await run(true);
+    expect(present.code).toBe(0);
+    expect(readFileSync(join(dir, "nft.log"), "utf8")).toContain(
+      `delete table ${INVALID_WATCH_TABLE}`,
+    );
+    expect(existsSync(join(dir, "watch.nft"))).toBe(false);
+    rmSync(join(dir, "nft.log"));
+    const absent = await run(false);
+    expect(absent.code).toBe(0);
+    expect(readFileSync(join(dir, "nft.log"), "utf8")).not.toContain("delete");
   });
 });
 

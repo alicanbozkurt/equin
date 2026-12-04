@@ -119,6 +119,17 @@ means the hostnames' DNS records are proxied by Cloudflare:
 - Both settings are server-wide, so converge refuses a server whose sites
   disagree on `edge`.
 
+**Temporary: the invalid-packet watch** (`INVALID_WATCH` in
+`converge-script.ts`, step 9). ufw drops every packet conntrack marks invalid
+and, at `LOGLEVEL=low`, logs none of them, so whether Cloudflare's own traffic
+is among them (and behind the rare 520/522/525) could not be read. On a
+`cloudflare` edge, converge installs its own nftables table
+(`inet equin_invalid_watch`) that counts and logs them by source (Cloudflare or
+not) and drops nothing; with the flag off, converge removes it. Read it with
+`nft list counters table inet equin_invalid_watch` and
+`journalctl -k --grep equin-invalid`. Once the question is answered: flip the
+flag to `false`, converge, then delete the flag and both scripts.
+
 What converge cannot do — the Cloudflare zone — is a checklist, in order:
 
 1. Add the zone and switch the registrar's nameservers to Cloudflare's, with
