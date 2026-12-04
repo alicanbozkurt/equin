@@ -219,8 +219,8 @@ export function PlaceCard({
           <ScrollTopOnMount />
           {/* In a sheet the name comes first — what its peek shows — and
               the photos under it; elsewhere the hero leads. */}
-          {frame.kind === "sheet" ? null : hero}
           <PlaceCardHead
+            standsOn={frame.kind === "sheet" ? null : hero}
             drop={<PlaceDropHead visual={visual} />}
             trailing={
               frame.kind === "sheet" ? (
