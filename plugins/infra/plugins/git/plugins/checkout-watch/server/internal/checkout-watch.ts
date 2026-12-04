@@ -1,4 +1,8 @@
-import { readFile, stat } from "@plugins/packages/plugins/timed-fs/core";
+import {
+  readFile,
+  readdir,
+  stat,
+} from "@plugins/packages/plugins/timed-fs/core";
 import { resolve } from "node:path";
 import { acquireDirWatch } from "@plugins/infra/plugins/file-watcher/server";
 import {
@@ -12,6 +16,7 @@ import {
   type CheckoutLocation,
   type CheckoutWatchRelease,
   type CheckoutWatchRequest,
+  type GitWriteProbe,
 } from "./hub";
 import { ignoredPaths } from "./ignored-paths";
 import { refreshIndexIfRacy } from "@plugins/infra/plugins/git/plugins/index-refresh/server";
@@ -115,6 +120,37 @@ async function readConfig(path: string): Promise<string> {
   }
 }
 
+/** The dirs a multi-step git command keeps in the git dir while it runs. */
+const SEQUENCE_DIRS = ["rebase-merge", "rebase-apply", "sequencer"];
+
+/**
+ * Whether git is writing the checkout: one listing of its git dir, and the
+ * index lock's identity when there is one. A git dir gone (the checkout
+ * reaped) is no write: its readers hear the removal.
+ */
+async function probeGitWrite(gitDir: string): Promise<GitWriteProbe> {
+  let entries: string[];
+  try {
+    entries = await readdir(gitDir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return { lock: null, sequence: false };
+    }
+    throw err;
+  }
+  const sequence = entries.some((e) => SEQUENCE_DIRS.includes(e));
+  if (!entries.includes("index.lock")) return { lock: null, sequence };
+  try {
+    const lock = await stat(`${gitDir}/index.lock`);
+    return { lock: `${lock.ino}:${lock.birthtimeMs}`, sequence };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return { lock: null, sequence };
+    }
+    throw err;
+  }
+}
+
 const hub = createCheckoutWatchHub({
   locate,
   readBranch,
@@ -122,6 +158,7 @@ const hub = createCheckoutWatchHub({
   acquireDirWatch,
   refreshIndex,
   readConfig,
+  probeGitWrite,
 });
 
 /**

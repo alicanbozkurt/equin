@@ -49,6 +49,17 @@ creation is heard; edits inside it are not until the watch reopens).
   work's promise, and one call runs at a time for that reader while the batches
   landing meanwhile fold into one trailing call. A slow reader holds only its own
   later batches.
+- **Held while git writes the checkout.** A rebase, checkout or reset writes
+  the tree for seconds; readers re-run on each batch read states nobody needs.
+  Before a batch goes out, `probeGitWrite` reads the git dir: while
+  `index.lock` is held, or a `rebase-merge/` / `rebase-apply/` / `sequencer/`
+  sequence keeps writing the own git dir (within `GIT_SEQUENCE_QUIET_MS` —
+  the gap between picks), changes wait and land as one batch. Never stale for
+  long: at most `GIT_WRITE_HOLD_MAX_MS` from the first change held; a lock
+  still there then (same inode + birth time) is a dead git's and holds nothing
+  after; a rebase stopped on a conflict writes nothing more, so it lands after
+  the quiet gap, and hand edits resolving it are not held. A failed probe
+  delivers what waits and throws.
 - **Lost events are `onResync`.** When a native watch under the checkout errors
   (FSEvents / inotify dropped events — `file-watcher`'s `onLost`), every reader's
   optional `onResync()` runs: anything may have moved unheard, so re-read the

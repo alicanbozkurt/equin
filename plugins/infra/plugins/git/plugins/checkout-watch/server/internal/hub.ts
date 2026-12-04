@@ -103,6 +103,93 @@ export interface CheckoutWatchDeps {
   refreshIndex: (root: string, indexFile: string) => Promise<void>;
   /** The text of the repo's `config` file (`<commonDir>/config`), read now. */
   readConfig: (path: string) => Promise<string>;
+  /** Whether git is writing the checkout now, read from its git dir. */
+  probeGitWrite: (gitDir: string) => Promise<GitWriteProbe>;
+  /** The clock the hold is timed by; the real one when absent (tests pass theirs). */
+  clock?: HoldClock;
+}
+
+/**
+ * What a checkout's git dir says of a git command writing it, read now.
+ */
+export interface GitWriteProbe {
+  /**
+   * The `index.lock` there, by identity (inode and birth time), or null.
+   * Held by a checkout, reset, merge or a rebase's pick while it writes the
+   * tree and the index — and also, briefly, by a `git status` / `git add`, and
+   * by `git commit -a` through its hooks and editor (held then too, within
+   * the bound). Edits made outside git never take it.
+   */
+  lock: string | null;
+  /**
+   * A multi-step command is under way: `rebase-merge/`, `rebase-apply/` or
+   * `sequencer/` exists. Between two picks the lock is free for a moment;
+   * a rebase stopped on a conflict keeps the dir, but writes nothing more.
+   */
+  sequence: boolean;
+}
+
+export interface HoldClock {
+  now: () => number;
+  /** Run `fn` after `ms`; the returned function cancels it. */
+  after: (ms: number, fn: () => void) => () => void;
+}
+
+const REAL_CLOCK: HoldClock = {
+  now: () => performance.now(),
+  after: (ms, fn) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
+/**
+ * The longest a checkout's changes are held while git writes it, from the
+ * first change held: a git command's write is never a reason to leave a
+ * reader stale longer. A lock still there at this bound — the same file, by
+ * identity — is taken as left by a git that died (git itself refuses to write
+ * while it stays) and holds nothing after. A real write that outlasts it costs
+ * its readers one extra pass, as with no hold at all.
+ *
+ * Measured: one rebase rewriting 15k files took 6.1 s (darwinbg-throttled).
+ */
+export const GIT_WRITE_HOLD_MAX_MS = 30_000;
+
+/**
+ * How long after git's last write in the git dir a multi-step command
+ * (`GitWriteProbe.sequence`) with the lock free still holds: the gap between
+ * two picks is milliseconds, while a rebase stopped on a conflict writes
+ * nothing more — its readers get it this long after it stopped.
+ */
+export const GIT_SEQUENCE_QUIET_MS = 1_000;
+
+/**
+ * The entries of a checkout's own git dir that a git command writing the
+ * checkout touches as it goes: each write is that command's progress, so a
+ * multi-step one is not taken as stopped while they keep coming. Other
+ * entries (another worktree's dir under a main checkout's `worktrees/`, the
+ * shared `objects/`) move with other checkouts' commands.
+ */
+const GIT_WRITE_ENTRIES = new Set([
+  "HEAD",
+  "HEAD.lock",
+  "index",
+  "index.lock",
+  "ORIG_HEAD",
+  "AUTO_MERGE",
+  "REBASE_HEAD",
+  "MERGE_HEAD",
+  "CHERRY_PICK_HEAD",
+  "REVERT_HEAD",
+  "rebase-merge",
+  "rebase-apply",
+  "sequencer",
+]);
+
+/** Whether `path` is a git command's progress in the checkout's git dir. */
+export function isGitWriteProgress(gitDir: string, path: string): boolean {
+  const rel = relativeTo(gitDir, path);
+  return rel !== null && GIT_WRITE_ENTRIES.has(rel.split("/", 1)[0]!);
 }
 
 /** `abs` relative to `dir`, or null when it is not inside it. */
@@ -376,8 +463,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
         const movesHead = changes.some((c) => c.path === headFile);
         const movesConfig = changes.some((c) => c.path === configFile);
         // Synchronous when there is nothing to read: a git-dir-only batch
-        // reaches the readers in the same turn, and never waits behind a
-        // microtask.
+        // reaches the readers as soon as the hold lets it go.
         if (treePaths.size === 0 && !movesHead && !movesConfig) {
           emit({ kind: "changes", changes, branch });
           return undefined;
@@ -451,21 +537,98 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
         );
       }
     }
-    const forward = (changes: (CheckoutChange | null)[]): void => {
-      const kept: CheckoutChange[] = [];
-      for (const c of changes) {
+    // Held while git itself writes the checkout. A rebase, checkout or reset
+    // rewrites the tree file by file for seconds, and a reader re-run on each
+    // batch it heard read states nobody needs: on main (2026-12-04, ~26
+    // checkouts rebasing at once) ~13 passes per checkout in 5 min, ~350
+    // `git diff` (436 s) and ~340 `git status` (285 s); one rebase of 15k files
+    // cost a reader 5 passes where the one after it would do. So while git
+    // holds the index lock, or a rebase / cherry-pick sequence advances (its
+    // git-dir writes keep coming), the changes wait here, and land as one
+    // batch once it is done. Never longer than `GIT_WRITE_HOLD_MAX_MS`: a lock
+    // a dead git left is taken as stale at that bound and holds nothing after,
+    // and a sequence stopped on a conflict writes nothing more, so it is
+    // delivered `GIT_SEQUENCE_QUIET_MS` after its last write. The timer is a
+    // bound, not a poll: the release is heard (the lock's rename onto the
+    // index, a pick's writes, the sequence dir's removal).
+    const clock = deps.clock ?? REAL_CLOCK;
+    let pending: CheckoutChange[] = [];
+    let holdSince: number | null = null;
+    let lastGitWrite = Number.NEGATIVE_INFINITY;
+    let staleLock: string | null = null;
+    let cancelWake: (() => void) | null = null;
+    let closed = false;
+    const flush = (): void => {
+      holdSince = null;
+      cancelWake?.();
+      cancelWake = null;
+      const batch = pending;
+      pending = [];
+      if (batch.length === 0) return;
+      deliver.trigger(batch);
+      if (batch.some((c) => c.path === indexFile)) refresh.trigger();
+    };
+    const hold = createCoalescer<void>({
+      name: "checkout-watch.git-write-hold",
+      run: async () => {
+        if (pending.length === 0 || closed) return;
+        let probe: GitWriteProbe;
+        try {
+          probe = await deps.probeGitWrite(gitDir);
+        } catch (err) {
+          // Unknown whether git writes: deliver what waits, then fail loudly.
+          if (!closed) flush();
+          throw err;
+        }
+        if (closed) return;
+        const now = clock.now();
+        holdSince ??= now;
+        const deadline = holdSince + GIT_WRITE_HOLD_MAX_MS;
+        const locked = probe.lock !== null && probe.lock !== staleLock;
+        let wakeAt: number | null = null;
+        if (now < deadline) {
+          if (locked) wakeAt = deadline;
+          else if (probe.sequence && now < lastGitWrite + GIT_SEQUENCE_QUIET_MS)
+            wakeAt = Math.min(lastGitWrite + GIT_SEQUENCE_QUIET_MS, deadline);
+        } else if (locked) {
+          // Held through a whole hold: a dead git's, until a new lock is taken.
+          staleLock = probe.lock;
+        }
+        if (wakeAt === null) {
+          flush();
+          return;
+        }
+        cancelWake?.();
+        cancelWake = clock.after(wakeAt - now, () => {
+          cancelWake = null;
+          hold.trigger();
+        });
+      },
+    });
+    const forward = (
+      events: readonly FileChangeEvent[],
+      classify: (event: FileChangeEvent) => CheckoutChange | null,
+    ): void => {
+      let progressed = false;
+      for (const e of events) {
+        if (isGitWriteProgress(gitDir, e.path)) progressed = true;
+        const c = classify(e);
         if (c === null) continue;
         const ref = c.area === "git" ? refAt(commonDir, c.path) : undefined;
-        kept.push(ref === undefined ? c : { ...c, ref });
+        pending.push(ref === undefined ? c : { ...c, ref });
       }
-      if (kept.length > 0) deliver.trigger(kept);
-      if (kept.some((c) => c.path === indexFile)) refresh.trigger();
+      if (progressed) lastGitWrite = clock.now();
+      // Every batch re-asks while changes wait: a git-dir write alone (the
+      // lock dropped, nothing kept) can end a hold.
+      if (pending.length > 0) hold.trigger();
     };
     // A loss skips the batch queue: a resync re-reads everything, so it need
     // not wait behind (or be filtered with) the batches still being read.
     const lost = (): void => emit({ kind: "lost" });
     const releases: DirWatchRelease[] = [];
     const releaseAll = (): void => {
+      closed = true;
+      cancelWake?.();
       for (const release of releases) release();
     };
     try {
@@ -474,7 +637,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
           dir: root,
           scope: "subtree",
           onChange: (events) =>
-            forward(events.map((e) => classifyRootEvent(root, e))),
+            forward(events, (e) => classifyRootEvent(root, e)),
           onLost: lost,
         }),
       );
@@ -483,7 +646,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
           await deps.acquireDirWatch({
             dir,
             scope,
-            onChange: (events) => forward(events.map((e) => classify(dir, e))),
+            onChange: (events) => forward(events, (e) => classify(dir, e)),
             onLost: lost,
           }),
         );

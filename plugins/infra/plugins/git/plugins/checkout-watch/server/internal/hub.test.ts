@@ -10,10 +10,15 @@ import {
   classifyStateDirEvent,
   configAsRead,
   createCheckoutWatchHub,
+  GIT_SEQUENCE_QUIET_MS,
+  GIT_WRITE_HOLD_MAX_MS,
+  isGitWriteProgress,
   refAt,
   type CheckoutBranch,
   type CheckoutChange,
   type CheckoutRefs,
+  type GitWriteProbe,
+  type HoldClock,
 } from "./hub";
 
 const ev = (path: string): FileChangeEvent => ({ type: "update", path });
@@ -220,6 +225,12 @@ const LINKED = {
 const ALSO_NONE: CheckoutRefs = { also: [] };
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
+/** Git is writing nothing. */
+const NO_WRITE = async (): Promise<GitWriteProbe> => ({
+  lock: null,
+  sequence: false,
+});
+
 /** No path is ignored. */
 const IGNORES_NONE = async () => new Set<string>();
 
@@ -236,7 +247,13 @@ function linkedHub(
   const refreshes: string[] = [];
   const refreshedIndexFiles: string[] = [];
   const config = { text: "" };
+  const git: { probe: GitWriteProbe } = {
+    probe: { lock: null, sequence: false },
+  };
+  const clock = fakeClock();
   const hub = createCheckoutWatchHub({
+    probeGitWrite: async () => git.probe,
+    clock: clock.clock,
     acquireDirWatch: dirs.acquireDirWatch,
     locate: async () => {
       probes++;
@@ -261,6 +278,36 @@ function linkedHub(
     refreshes,
     refreshedIndexFiles,
     config,
+    git,
+    clock,
+  };
+}
+
+/** A clock the test moves by hand; its timers fire as it passes them. */
+function fakeClock() {
+  let t = 0;
+  const timers = new Set<{ at: number; fn: () => void }>();
+  const clock: HoldClock = {
+    now: () => t,
+    after: (ms, fn) => {
+      const timer = { at: t + ms, fn };
+      timers.add(timer);
+      return () => void timers.delete(timer);
+    },
+  };
+  return {
+    clock,
+    /** Move time to `t + ms`, firing each timer passed. */
+    advance(ms: number): void {
+      t += ms;
+      for (const timer of [...timers]) {
+        if (timer.at <= t) {
+          timers.delete(timer);
+          timer.fn();
+        }
+      }
+    },
+    pendingTimers: () => timers.size,
   };
 }
 
@@ -433,6 +480,7 @@ describe("createCheckoutWatchHub", () => {
       "/main/.git/refs/heads/other-wt.lock",
       "/main/.git/refs/remotes/origin/other-wt",
     );
+    await tick();
     expect(plain).toEqual([]);
     expect(withUpstream).toEqual([]);
 
@@ -442,6 +490,7 @@ describe("createCheckoutWatchHub", () => {
       "/main/.git/refs/heads/main",
       "/main/.git/refs/remotes/origin/wt-branch",
     );
+    await tick();
     expect(plain).toEqual(["refs/heads/wt-branch", "refs/heads/main"]);
     expect(withUpstream).toEqual([
       "refs/heads/wt-branch",
@@ -481,7 +530,9 @@ describe("createCheckoutWatchHub", () => {
         running -= 1;
       },
     });
-    for (let i = 0; i < 500; i++) dirs.emit("/wt", `/wt/f${i}.ts`);
+    dirs.emit("/wt", "/wt/f0.ts");
+    await tick();
+    for (let i = 1; i < 500; i++) dirs.emit("/wt", `/wt/f${i}.ts`);
     await tick();
     expect(runs).toEqual([1]);
     gates.shift()!();
@@ -532,6 +583,7 @@ describe("createCheckoutWatchHub", () => {
       ignored: IGNORES_NONE,
       refreshIndex: async () => {},
       readConfig: async () => "",
+      probeGitWrite: NO_WRITE,
     });
     const rejected = hub.acquire("/wt", {
       refs: ALSO_NONE,
@@ -603,6 +655,7 @@ describe("createCheckoutWatchHub", () => {
     dirs.emit("/main/.git", "/main/.git/config", "/main/.git/packed-refs");
     await tick();
     dirs.emit("/main/.git/info", "/main/.git/info/exclude");
+    await tick();
     expect(heard).toEqual([
       ["/main/.git/config", undefined],
       ["/main/.git/packed-refs", undefined],
@@ -661,6 +714,7 @@ describe("createCheckoutWatchHub", () => {
       ignored: IGNORES_NONE,
       refreshIndex: async () => {},
       readConfig: async () => "",
+      probeGitWrite: NO_WRITE,
     });
     await hub.acquire("/wt", { refs: ALSO_NONE, onChange: () => {} });
     expect(dirs.acquired).toEqual([
@@ -689,6 +743,7 @@ describe("createCheckoutWatchHub", () => {
     });
 
     dirs.emit("/wt", "/wt");
+    await tick();
     expect(heard).toEqual(["/wt"]);
     expect(ignoreCalls).toEqual([]);
 
@@ -698,7 +753,7 @@ describe("createCheckoutWatchHub", () => {
     expect(ignoreCalls).toEqual([["dist/a.js", "src/a.ts"]]);
   });
 
-  test("a git-dir-only batch asks nothing and is delivered in the same turn", async () => {
+  test("a git-dir-only batch asks nothing", async () => {
     const { dirs, hub, ignoreCalls } = linkedHub();
     const heard: string[] = [];
     await hub.acquire("/wt", {
@@ -706,6 +761,7 @@ describe("createCheckoutWatchHub", () => {
       onChange: (c) => void heard.push(...c.map((x) => x.path)),
     });
     dirs.emit("/main/.git/worktrees/wt", "/main/.git/worktrees/wt/index");
+    await tick();
     expect(heard).toEqual(["/main/.git/worktrees/wt/index"]);
     expect(ignoreCalls).toEqual([]);
   });
@@ -727,5 +783,193 @@ describe("createCheckoutWatchHub", () => {
     expect(ignoreCalls.length).toBe(1);
     expect(a).toEqual(["/wt/src/a.ts"]);
     expect(b).toEqual(["/wt/src/a.ts"]);
+  });
+});
+
+describe("held while git writes the checkout", () => {
+  const GD = LINKED.gitDir;
+  async function reader() {
+    const h = linkedHub();
+    const runs: string[][] = [];
+    await h.hub.acquire("/wt", {
+      refs: ALSO_NONE,
+      onChange: (c) => void runs.push(c.map((x) => x.path)),
+    });
+    await tick();
+    return { ...h, runs };
+  }
+
+  test("a checkout under the index lock lands as one batch once the lock goes", async () => {
+    const { dirs, git, runs, refreshes, clock } = await reader();
+    git.probe = { lock: "1:1", sequence: false };
+    dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    dirs.emit("/wt", "/wt/b.ts");
+    dirs.emit(GD, `${GD}/index.lock`);
+    await tick();
+    expect(runs).toEqual([]);
+    // The lock renamed onto the index: the write landed.
+    git.probe = { lock: null, sequence: false };
+    clock.advance(500);
+    dirs.emit(GD, `${GD}/index`, `${GD}/index.lock`);
+    await tick();
+    expect(runs).toEqual([["/wt/a.ts", "/wt/b.ts", `${GD}/index`]]);
+    // The index's trust is checked after the write, not on each batch in it.
+    expect(refreshes).toEqual(["/wt", "/wt"]);
+    expect(clock.pendingTimers()).toBe(0);
+  });
+
+  test("a lock dropped without landing (git aborted) ends the hold too", async () => {
+    const { dirs, git, runs } = await reader();
+    git.probe = { lock: "1:1", sequence: false };
+    dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    git.probe = { lock: null, sequence: false };
+    dirs.emit(GD, `${GD}/index.lock`);
+    await tick();
+    expect(runs).toEqual([["/wt/a.ts"]]);
+  });
+
+  test("a rebase: held across the gap between two picks, delivered when its dir goes", async () => {
+    const { dirs, git, runs, clock } = await reader();
+    git.probe = { lock: "1:1", sequence: true };
+    dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    // Between picks: lock free, the pick's writes just heard.
+    git.probe = { lock: null, sequence: true };
+    clock.advance(200);
+    dirs.emit(GD, `${GD}/HEAD`, `${GD}/rebase-merge/done`);
+    await tick();
+    expect(runs).toEqual([]);
+    git.probe = { lock: "2:2", sequence: true };
+    clock.advance(200);
+    dirs.emit("/wt", "/wt/b.ts");
+    await tick();
+    expect(runs).toEqual([]);
+    git.probe = { lock: null, sequence: false };
+    clock.advance(200);
+    dirs.emit(GD, `${GD}/HEAD`, `${GD}/rebase-merge`);
+    await tick();
+    expect(runs).toEqual([
+      ["/wt/a.ts", `${GD}/HEAD`, "/wt/b.ts", `${GD}/HEAD`],
+    ]);
+  });
+
+  test("a rebase stopped on a conflict is delivered once git stops writing, and edits after it are not held", async () => {
+    const { dirs, git, runs, clock } = await reader();
+    git.probe = { lock: null, sequence: true };
+    dirs.emit(GD, `${GD}/rebase-merge/stopped-sha`, `${GD}/index`);
+    await tick();
+    expect(runs).toEqual([]);
+    clock.advance(GIT_SEQUENCE_QUIET_MS);
+    await tick();
+    expect(runs).toEqual([[`${GD}/index`]]);
+    // Resolving the conflict by hand: git writes nothing, nothing is held.
+    clock.advance(5_000);
+    dirs.emit("/wt", "/wt/conflicted.ts");
+    await tick();
+    expect(runs).toEqual([[`${GD}/index`], ["/wt/conflicted.ts"]]);
+  });
+
+  test("a lock a dead git left holds once, at most the bound, then never again", async () => {
+    const { dirs, git, runs, clock } = await reader();
+    git.probe = { lock: "9:9", sequence: false };
+    dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    clock.advance(GIT_WRITE_HOLD_MAX_MS - 1);
+    await tick();
+    expect(runs).toEqual([]);
+    clock.advance(1);
+    await tick();
+    expect(runs).toEqual([["/wt/a.ts"]]);
+    dirs.emit("/wt", "/wt/b.ts");
+    await tick();
+    expect(runs).toEqual([["/wt/a.ts"], ["/wt/b.ts"]]);
+    // A new lock (a git running again) holds again.
+    git.probe = { lock: "10:10", sequence: false };
+    dirs.emit("/wt", "/wt/c.ts");
+    await tick();
+    expect(runs.length).toBe(2);
+  });
+
+  test("a write that never ends is still delivered every bound", async () => {
+    const { dirs, git, runs, clock } = await reader();
+    git.probe = { lock: null, sequence: true };
+    // A pick's write every 150 ms for ~60 s: never quiet for long enough.
+    for (let i = 0; i < 399; i++) {
+      dirs.emit(GD, `${GD}/HEAD`);
+      await tick();
+      clock.advance(150);
+      await tick();
+    }
+    // One delivery at the bound, not 399, not none.
+    expect(runs.length).toBe(1);
+    clock.advance(GIT_SEQUENCE_QUIET_MS);
+    await tick();
+    expect(runs.length).toBe(2);
+  });
+
+  test("a watch released while a probe is in flight delivers nothing", async () => {
+    const dirs = fakeDirs();
+    let answer!: (p: GitWriteProbe) => void;
+    const hub = createCheckoutWatchHub({
+      acquireDirWatch: dirs.acquireDirWatch,
+      locate: async () => LINKED,
+      readBranch: async () => OWN,
+      ignored: IGNORES_NONE,
+      refreshIndex: async () => {},
+      readConfig: async () => "",
+      probeGitWrite: () => new Promise((r) => (answer = r)),
+    });
+    const runs: number[] = [];
+    const release = await hub.acquire("/wt", {
+      refs: ALSO_NONE,
+      onChange: (c) => void runs.push(c.length),
+    });
+    dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    release();
+    answer({ lock: null, sequence: false });
+    await tick();
+    expect(runs).toEqual([]);
+  });
+
+  test("a watch released mid-hold leaves no timer and delivers nothing", async () => {
+    const h = linkedHub();
+    const runs: number[] = [];
+    const release = await h.hub.acquire("/wt", {
+      refs: ALSO_NONE,
+      onChange: (c) => void runs.push(c.length),
+    });
+    h.git.probe = { lock: "1:1", sequence: false };
+    h.dirs.emit("/wt", "/wt/a.ts");
+    await tick();
+    expect(h.clock.pendingTimers()).toBe(1);
+    release();
+    expect(h.clock.pendingTimers()).toBe(0);
+    h.clock.advance(GIT_WRITE_HOLD_MAX_MS);
+    await tick();
+    expect(runs).toEqual([]);
+  });
+});
+
+describe("isGitWriteProgress", () => {
+  test("a git command's writes in the own git dir, not other worktrees' or shared objects", () => {
+    const gd = "/r/.git";
+    for (const p of [
+      "index.lock",
+      "HEAD",
+      "rebase-merge/done",
+      "sequencer/todo",
+    ])
+      expect(isGitWriteProgress(gd, `${gd}/${p}`)).toBe(true);
+    for (const p of [
+      "worktrees/x/index",
+      "objects/ab/cd",
+      "refs/heads/x",
+      "FETCH_HEAD",
+    ])
+      expect(isGitWriteProgress(gd, `${gd}/${p}`)).toBe(false);
+    expect(isGitWriteProgress(gd, "/r/src/a.ts")).toBe(false);
   });
 });

@@ -34,6 +34,7 @@ export function fakeCheckoutWatch() {
     },
     refreshIndex: async () => {},
     readConfig: async () => "",
+    probeGitWrite: async () => ({ lock: null, sequence: false }),
   });
   const watch = (dir: string): DirWatchRequest => {
     const req = live.get(dir);
@@ -45,13 +46,18 @@ export function fakeCheckoutWatch() {
     root: "/wt",
     acquire: (request: CheckoutWatchRequest): Promise<CheckoutWatchRelease> =>
       hub.acquire("/wt", request),
-    /** A write of one shared ref, alone (`refs/heads/main` advancing). */
-    moveRef(ref: string): void {
+    /**
+     * A write of one shared ref, alone (`refs/heads/main` advancing).
+     * Resolves once the hub has delivered it (no git is writing here, so
+     * nothing holds it).
+     */
+    async moveRef(ref: string): Promise<void> {
       const event: FileChangeEvent = {
         type: "update",
         path: `/main/.git/${ref}`,
       };
       void watch("/main/.git/refs").onChange([event]);
+      await new Promise<void>((r) => setTimeout(r, 0));
     },
     /** The working tree's native watch dropped events. */
     loseEvents(): void {
