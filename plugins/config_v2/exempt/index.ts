@@ -18,11 +18,19 @@ export default [
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
-    paths: ["."],
+    paths: [
+      "plugins/auto-merge/web/components/auto-merge-banner.tsx",
+      "plugins/auto-merge/web/components/auto-merge-nav.tsx",
+      "plugins/config-link/web/components/config-popover-header.tsx",
+      "plugins/settings/exhibits/internal/field-gallery.tsx",
+      "plugins/settings/web/components/config-detail.tsx",
+      "plugins/settings/web/components/conflict-diff.tsx",
+      "plugins/settings/web/components/invalid-diff.tsx",
+    ],
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Not migrated to surface parts yet: 7 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+      'Content that still states its own insets (padding classes, rail-*): the conflict banners, diffs and raw view of the config detail pane, the auto-merge notices, the config popover header, an exhibit stage. The config list pane is on the pane part; the detail pane is not (it keeps `inset="document"`: 12px above and under its body, where the part has 16px). The rest of the app is linted.',
   },
   {
     rule: "surface-parts:no-spacing-in-feature-css",

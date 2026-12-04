@@ -42,7 +42,7 @@ export const configDetailPane = Pane.define({
 
 function ConfigNavBody() {
   return (
-    <PaneChrome pane={configNavPane}>
+    <PaneChrome pane={configNavPane} layout="fill">
       <Column
         fill
         className="h-full"

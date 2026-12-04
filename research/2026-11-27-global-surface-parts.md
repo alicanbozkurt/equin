@@ -945,6 +945,76 @@ Not compared: a "missing" state drawn by a pane's own body (the resolve guard an
 
 An independent agent reviewed the diff against the merge base. Applied: the four type-error tests proved nothing (each element lacked `children`, so it failed for that) and now have children; the props union broke a forwarded-props spread, now two signatures; the stand-in's guard missed a stand-in beside content (now thrown) and was labelled as no flaw (it compensates for states paying their own edge); `PaneChrome`'s `overlay` with `layout` was accepted and would have spanned the part's bars (now a type error); a hand-written `Part.Pane` was called harmless in the doc without a measurement (now a lint error); two doc bullets that contradicted each other and one stale comment. Not applied: a `standIn` prop or a context registration in place of the marker (above).
 
+## Rollout batch 1 (2026-12-04, task-1796407547-40hxik)
+
+Decision D6 = A: the pane part goes to the apps, small ones first, surfaces only. This batch is Backup, Build, Events, Review and Settings' config panes. Each pane's body is `<PaneChrome layout>`; content inside is as it was written. Where this note and the sections above disagree about which apps are on the part, this note is what is on main.
+
+**Status when this note landed:** each app is its own push. Events is the last one: its one visible change (below) waits for the user's go, so until then its panes are as on main.
+
+**In short.** Twelve panes moved, two were left, no prop was added and no local part was declared. A pane whose body was a list or a full-bleed surface became `layout="fill"` with a one-word change. A pane whose body was a stack of section cards became `layout="flow"`, and its sections' own 16px wrapper went (`defineDetailSections({ inset: "none" })`). One screen state changed: the Events run pane's loading skeleton, which main insets twice.
+
+### Panes
+
+| App | Pane | Before | Now |
+|---|---|---|---|
+| Events | landing, events list, sources list | default body | `fill` |
+| Events | source detail | default body, sections inset 16px by their stack | `flow`, sections `inset: "none"`, error and missing states in a `Part.StandIn` |
+| Events | run | an `<Inset x="lg" t="lg">` around the summary, then the sections' own inset | `flow`, summary and sections in one `Stack gap="lg"`, the `<Inset>` gone |
+| Review | conversation review | default body (its own tab strip and scroller inside) | `fill` |
+| Settings | config index, config list | default body | `fill` |
+| Build (Debug) | builds list | default body | `fill` |
+| Build (Debug) | build run | sections inset by their stack | `flow`, `inset: "none"` |
+| Backup (Debug) | backup run | sections inset by their stack | `flow`, `inset: "none"`, loading state in a `Part.StandIn` |
+
+Left as written, with the reason:
+
+| Pane | Why |
+|---|---|
+| Backup (Debug): the Backup pane | Its body pads 24px (`py-xl rail-x-xl`) under a max width. The part's `flow` is 16px, and its two width layouts are other widths. A token cannot say it: the app's other pane is 16px (finding 2 of the Tasks pilot, "two panes of one app want two insets") |
+| Settings: config detail | `inset="document"`: 16px inline, 12px above and under. `flow` is 16px on every side, so it would move 4px. The same case as Tasks' decisions tray |
+
+Not in this batch, though they are Settings screens (their plugins were not named): the accounts list (a hand-written `rail-lg` wrapper, a `flow` candidate with no change expected), the account detail (`p-xl`, 24px: the Backup case) and the theme customizer (a `px-xl pt-lg` header over a 16px section stack: two insets in one body).
+
+### The counts
+
+| Count | Value |
+|---|---|
+| Panes moved onto the part | 12 (8 `fill`, 4 `flow`) |
+| Panes left | 2, plus 3 Settings panes of other plugins not attempted |
+| Props added to `Part.Pane` / `PaneChrome` | 0 / 0 |
+| Local parts declared | 0 |
+| `Part.StandIn` written | 3 (source detail error and missing, backup run loading) |
+| Spacing statements removed | 1 (`<Inset>` in the run pane) plus 4 section-stack insets moved to the pane (`inset: "none"`) |
+| Debt entries | 5 narrowed from a whole app to files: Events 2 files, Backup 2, Build 5, Review 6, Config 7 (its stylesheet entry is unchanged). Settings' own plugin had none |
+| What is left in those files | Content inside a pane or a card (a row's or a banner's own padding, a nested list's indent, `rail-follow` strips above a list), one unmigrated pane body (Backup), two exhibit stages. None is a migrated pane's body inset |
+| Kept scroll offset | Kept: a pane body has the same kept name on the part as under `PaneScroll` (the pairing fix), so no reader's place was reset. Checked on the events list, a source detail and the config index (scrolled, reloaded: same offset on both sides) |
+
+### What the batch showed
+
+1. **`fill` is the common case and costs one word.** Eight of twelve panes hold a DataView or a full-height body of their own. Nothing in them changes: no rail is published and `--pane-inset` stays the floor.
+2. **A sections pane is `flow` plus `inset: "none"`.** Four panes. The stack's inset option now has two users per value; once every host of `detail-sections` is a pane on the part the option can go.
+3. **A hand-padded wrapper around a `rail-follow` child was a double inset.** The run pane wrapped its summary in an `<Inset>`, which pads without publishing a rail, so the loading skeleton inside paid the pane edge again (32px). In a `flow` region it pays nothing. This is the one visible change of the batch and it is the kind the parts exist to remove. Expect it wherever a body pads by hand around a `Loading`.
+4. **Two insets in one app is the recurring blocker.** Backup pane, config detail, account detail, theme customizer header, and from the pilot the decisions tray and the attempt pane: six panes that want 24px, 12px or 8px where their app's other panes want 16px. Either they join 16px (a visible change, the user's call, pane by pane) or the part needs a closed density. This batch adds four cases to the two the pilot found.
+5. **No state was found unwrapped.** Every pane was read for a state drawn in place of a `flow` body. Sections draw their own states inside their cards, which is not a stand-in.
+
+### Visual result
+
+Main against the build, 1400x1000, dark, toasts and hints hidden: 29 states (every moved pane loaded; scrolled then reloaded for the events list, a source detail, the config index and the review pane; loading and error for the sources list, a source detail, the run pane, the config list and the review pane; a missing source). Loading and error states by `surface-shots.ts`'s `force`.
+
+By measurement: no box moved in a pane body in any state but one. Pixel by pixel, 0 pixels differ in the forced error states, the missing state, the landing pane, the config list and the two reloaded Settings and source-detail states; the other pairs differ only in poster images, skeleton shimmer, relative times and the conversation column beside the review pane. **The one change: the Events run pane while its run is loading.** The six skeleton rows of the summary are 16px wider on each side (32px from the pane edge on main, 16px on the build, level with the cards under them); nothing under them moves.
+
+By eye (an independent agent, without the numbers, all 29 pairs): the same single change, and nothing else in a pane body. It also flagged a small spinner at the bottom right corner of four review pairs on the build only: the page's sync indicator, shown after the capture script unfolds a card on a host that accepts the write (main refuses agents' writes). It is not in the pane.
+
+Not compared: the run pane's error arm (the pane keeps the run as last seen, so a forced error draws the loaded pane on both sides) and the arm where its read answers with no row (16px less above the sections on the build; the resolve guard closes the pane first); a real loading state of the config list (no forced read reached one); Debug's build run pane with one run on both sides (each host has its own runs: the cards stand at the same positions); phone width; light theme; a classic-scrollbar system.
+
+### Review
+
+An independent agent reviewed the diff against the merge base: no blocking finding. It confirmed by reading the code the one visible change above and found the unreachable no-row arm; two debt reasons that misdescribed their files and two doc lines were corrected.
+
+### Next batch
+
+Order by what this batch showed: first the apps whose panes are lists or section stacks with a 16px wrapper (Plugin Studio and Deploy: detail panes already drawn by `detail-sections`, so `flow` plus `inset: "none"`), then Settings' accounts list. Before prototypes, file-explorer and mail, the two-insets question (finding 4) needs the user's answer: it will block one pane in almost every app.
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

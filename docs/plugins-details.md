@@ -20152,7 +20152,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `check-thread-safety/no-blocking-check-work` — `check/overrides-authored.ts` (debt)
       - `relocate:moved-plugins-unnamed` — `core/internal/merge/merge-corpus.json` (sanctioned)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/auto-merge/web/components/auto-merge-banner.tsx`, `plugins/auto-merge/web/components/auto-merge-nav.tsx`, `plugins/config-link/web/components/config-popover-header.tsx`, `plugins/settings/exhibits/internal/field-gallery.tsx`, `plugins/settings/web/components/config-detail.tsx`, `plugins/settings/web/components/conflict-diff.tsx`, `plugins/settings/web/components/invalid-diff.tsx` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
   - Test helpers:
     - Server: `@plugins/config_v2/server/testing`
@@ -57840,7 +57840,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `code-explorer` (1 debt)
               - `companions/menu-bar` (1 debt)
               - `companions/panel` (1 debt)
-              - `config_v2` (1 debt)
+              - `config_v2` (7 debt)
               - `conversations` (1 debt)
               - `debug` (1 debt)
               - `fields/date` (1 debt)

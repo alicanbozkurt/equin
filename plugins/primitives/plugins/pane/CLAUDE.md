@@ -570,7 +570,8 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   `<Part.Pane>` in a pane. A state in place of the whole body (loading,
   failed, missing) is a `<Part.StandIn>` as the body's direct child: it gets a
   `fill` body whatever `layout` says, so the pane states its content's layout
-  once. Tasks' panes only, for now (the second surface-parts pilot). Excludes
+  once. Tasks' panes and the first rollout batch of small apps ("Rollout
+  batch 1" in the design doc); the other apps follow. Excludes
   `inset`, `floatingHeader`, `header="card"` and `overlay` (type errors): the
   layout is how the body meets the edge, a `Part.Pane` does not hold the
   header, and `PaneChrome`'s overlay would span the part's bars.

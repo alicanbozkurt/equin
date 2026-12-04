@@ -184,8 +184,10 @@ Three ways through, in this order:
    refuses a `debt` or `sanctioned` entry for these rules that covers anything
    the merge base with `main` did not exempt: an entry may be narrowed, moved
    into a child plugin's manifest or deleted, never added or widened. A
-   migration deletes its app's entry (nothing reports a leftover one for the
-   lint rule: remove it by hand).
+   migration narrows its app's entry to the files that still state an inset
+   and says what they are (Tasks and the first rollout batch), or
+   deletes it when none is left (nothing reports a leftover one for the lint
+   rule: remove it by hand).
 
 So a **new** app or top-level plugin has no debt entry and is linted from its
 first file.
@@ -251,8 +253,9 @@ is counted nowhere: do not use one, declare a local part.
   the part without its scroller. The pane's kept scroll offset (under the
   name every pane body has, `pane`, so a pane moving onto the part keeps its
   reader's place), a DataView's pinned toolbar and windowed rows all hang on
-  the part's own `Scroll` (Tasks' panes; the other apps' panes are
-  untouched). `layout` excludes `inset`, `floatingHeader`, `header="card"` and
+  the part's own `Scroll` (Tasks' panes and the first rollout batch; the
+  other apps' panes are untouched). `layout` excludes `inset`,
+  `floatingHeader`, `header="card"` and
   `PaneChrome`'s `overlay` (type errors). A `<Part.Pane>` written by hand is
   a lint error (`surface-parts/no-part-pane-in-feature`): in a pane's body it
   is a second scroller inside the pane's own. Only `PaneChrome` and a stage
@@ -401,7 +404,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `code-explorer` (1 debt)
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)
-    - `config_v2` (1 debt)
+    - `config_v2` (7 debt)
     - `conversations` (1 debt)
     - `debug` (1 debt)
     - `fields/date` (1 debt)
