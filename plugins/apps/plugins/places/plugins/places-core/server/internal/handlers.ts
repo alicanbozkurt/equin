@@ -1,5 +1,15 @@
 import { implement } from "@plugins/infra/plugins/endpoints/server";
-import { createCustomPlace, deletePlace, updatePlace } from "../../core";
+import {
+  createCustomPlace,
+  deletePlace,
+  deletePlaceSearch,
+  recordPlaceSearch,
+  updatePlace,
+} from "../../core";
+import {
+  deletePlaceSearch as removeSearch,
+  recordPlaceSearch as recordSearch,
+} from "./search-history-repo";
 import {
   createCustomPlace as dropCustomPlace,
   deletePlace as removePlace,
@@ -19,3 +29,13 @@ export const handleUpdatePlace = implement(
 export const handleDeletePlace = implement(deletePlace, async ({ params }) => {
   await removePlace(params.id);
 });
+
+export const handleRecordPlaceSearch = implement(
+  recordPlaceSearch,
+  async ({ body }) => recordSearch(body),
+);
+
+export const handleDeletePlaceSearch = implement(
+  deletePlaceSearch,
+  async ({ params }) => removeSearch(params.id),
+);

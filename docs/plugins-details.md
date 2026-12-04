@@ -9898,10 +9898,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placeThumbnailAsset`
           - Cross-plugin:
             - Imported by: `apps/places/places-map`
-        - **`places-core`** — Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
+        - **`places-core`** — Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, the search history (read, record, remove), and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the search history (the Google places opened from a search, newest first, at most 50 — one row per place, carrying the query that found it), the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
           - Web:
             - Contributes:
               - `IdKinds.Kind` "place"
+              - `IdKinds.Kind` "psh"
               - `IdKinds.Kind` "ptag"
             - Uses:
               - `ids.IdKinds`
@@ -9912,20 +9913,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `useCreateCustomPlace`
               - `useDeletePlace`
+              - `useDeletePlaceSearch`
               - `usePlaceRow`
               - `usePlaces`
               - `usePlaceSearch`
+              - `usePlaceSearchHistory`
               - `usePlaceTags`
+              - `useRecordPlaceSearch`
               - `useRegeneratePlaceIcon`
               - `useSavePlace`
               - `useUpdatePlace`
           - Server:
             - Contributes:
               - `ids.kind` "place"
+              - `ids.kind` "psh"
               - `ids.kind` "ptag"
               - `resource.declare` "places.places.all"
               - `resource.declare` "places.places.all:rows"
               - `resource.declare` "places.search"
+              - `resource.declare` "places.search-history"
+              - `resource.declare` "places.search-history:groups"
+              - `resource.declare` "places.search-history:rows"
               - `resource.declare` "places.tags.all"
               - `resource.declare` "places.tags.all:rows"
               - `tag-tree.tree` "places"
@@ -9933,6 +9941,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `database.db`
               - `database.DbExecutor`
+              - `database.writeAtomically`
               - `ids.IdKinds`
               - `infra/endpoints.HttpError`
               - `infra/endpoints.implement`
@@ -9966,12 +9975,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `places.places.all` (keyed)
               - `places.places.all:rows` (keyed, point)
               - `places.search` (invalidate, fixed, capped: PLACES_SEARCH_MAX_SUGGESTIONS, capped: PLACES_SEARCH_MAX_RESULTS)
+              - `places.search-history` (keyed, window)
+              - `places.search-history:groups` (push)
+              - `places.search-history:rows` (keyed, point)
               - `places.tags.all` (keyed)
               - `places.tags.all:rows` (keyed, point)
             - Routes:
               - `POST /api/places/custom-places`
               - `PATCH /api/places/places/:id`
               - `DELETE /api/places/places/:id`
+              - `POST /api/places/search-history`
+              - `DELETE /api/places/search-history/:id`
           - Machine:
             - Uses:
               - `conversations/runtime-sdk.heldAtClaudeLimit`
@@ -9987,14 +10001,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `POST /api/places/places`
               - `POST /api/places/places/:id/icon`
           - Core:
-            - Uses: 35 symbols — full list in [`plugins/apps/plugins/places/plugins/places-core/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-core/REFERENCE.md)
+            - Uses: 36 symbols — full list in [`plugins/apps/plugins/places/plugins/places-core/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-core/REFERENCE.md)
               - `tag-tree/engine` ×7
               - `fields` ×4
               - `integrations/google-maps/places-api` ×4
               - `fields/text/config` ×3
               - `ids` ×3
+              - `network/live` ×3
               - `integrations/google-maps/usage` ×2
-              - `network/live` ×2
               - `packages/list-bound` ×2
               - `ui/icons/saved-names` ×2
               - `fields/date/config.dateField`
@@ -10009,11 +10023,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaceBounds`
               - `PlaceId`
               - `PlacePosition`
+              - `PlaceSearchHistoryEntry`
+              - `PlaceSearchHistoryId`
               - `PlaceSearchQuery`
               - `PlaceSearchResult`
               - `PlaceTag`
               - `PlaceTagId`
               - `PlaceTagNode`
+              - `RecordPlaceSearchBody`
               - `RegeneratePlaceIconResult`
               - `SavePlaceBody`
               - `SavePlaceResult`
@@ -10025,11 +10042,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `createCustomPlace`
               - `CreateCustomPlaceBodySchema`
               - `deletePlace`
+              - `deletePlaceSearch`
               - `isCustomPlace`
               - `isRoleTag`
               - `mainColor`
               - `MapsNotConfiguredSchema`
               - `NEUTRAL_PLACE_COLOR`
+              - `PLACE_SEARCH_HISTORY_KEPT`
               - `PlaceBoundsSchema`
               - `placeFields`
               - `placeFlags`
@@ -10042,6 +10061,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placesByGoogleId`
               - `PlaceSchema`
               - `placeSearch`
+              - `placeSearchHistory`
+              - `placeSearchHistoryEntityRef`
+              - `placeSearchHistoryFields`
+              - `placeSearchHistoryIdKind`
               - `PlaceSearchQuerySchema`
               - `PlaceSearchResultSchema`
               - `placesEntityRef`
@@ -10050,6 +10073,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PlaceTagSchema`
               - `placeTagsEntityRef`
               - `placeTagTree`
+              - `recordPlaceSearch`
+              - `RecordPlaceSearchBodySchema`
               - `regeneratePlaceIcon`
               - `RegeneratePlaceIconResultSchema`
               - `ringColors`
@@ -10083,7 +10108,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Server:
                 - Contributes: `host-service:places.icon-picker` "places.icon-picker"
                 - Uses: `apps/places/places-core.PlaceIconPicker`
-        - **`places-map`** — The Places app's index pane (/places): every saved place on one full-bleed map whose views are filter presets (All places, then the user's own — edits are drafts until saved, ⌥1–9 switch), with its chrome floating on the map — the tag sidebar (the presets with their counts and dirty dots, the tag filter as AND-ed rows of OR-ed tags with the preset's Reset / Save as new / Update, the tag tree with faceted counts; folded, the header alone, titled by a dropdown of the presets), the side panel (the preset's places in view or all, as a list or a gallery, hover-linked with their pins, a selected place's card drilled into it), the "Search or add places" bar (your places filtered live, Google's hits around the map's view as cards to save and as ghost pins hover-linked with them, the camera never moving; Ask Sonnet hands a question to a background run shown as a thread in a card docked on the right — the newest picks as Google cards with photos, why they fit, what makes them special and their sources, earlier answers folded, as numbered pins — its progress as a pill in the bar that shows and hides the card, and the recent questions in the panel to reopen), the selected place's card or a Google place's detail card — plus the saved-place pin (a drop near, a round badge far out with each spot's size beside it), the Google result's ghost pin, Sonnet's numbered pick pin, the thread's step labels for the Ask Sonnet tools, and the transcript row of places_show_picks (the numbered picks beside a mini map, hover-linked). Its ;page param, /places;page=<pageId>, lays one page's places over the same map, read live (page-overlay): the page's saved places numbered, the rest dimmed, the page's places not saved yet as numbered ghost pins, the camera framed on the page, the map never remounted — and a panel in the side panel's spot listing them in page order (hover-linked with their pins, each place's card drilled in, Save and Save all with one Undo, × back to the plain map). Registers the Places place-cards setting (the opening hours on the side panel's cards).
+        - **`places-map`** — The Places app's index pane (/places): every saved place on one full-bleed map whose views are filter presets (All places, then the user's own — edits are drafts until saved, ⌥1–9 switch), with its chrome floating on the map — the tag sidebar (the presets with their counts and dirty dots, the tag filter as AND-ed rows of OR-ed tags with the preset's Reset / Save as new / Update, the tag tree with faceted counts; folded, the header alone, titled by a dropdown of the presets), the side panel (the preset's places in view or all, as a list or a gallery, hover-linked with their pins, a selected place's card drilled into it), the "Search or add places" bar (your places filtered live, Google's hits around the map's view as cards to save and as ghost pins hover-linked with them, the camera never moving; Ask Sonnet hands a question to a background run shown as a thread in a card docked on the right — the newest picks as Google cards with photos, why they fit, what makes them special and their sources, earlier answers folded, as numbered pins — its progress as a pill in the bar that shows and hides the card, and Recent in the panel — the questions asked and the Google places opened from a search, with the query that found them — to reopen), the selected place's card or a Google place's detail card — plus the saved-place pin (a drop near, a round badge far out with each spot's size beside it), the Google result's ghost pin, Sonnet's numbered pick pin, the thread's step labels for the Ask Sonnet tools, and the transcript row of places_show_picks (the numbered picks beside a mini map, hover-linked). Its ;page param, /places;page=<pageId>, lays one page's places over the same map, read live (page-overlay): the page's saved places numbered, the rest dimmed, the page's places not saved yet as numbered ghost pins, the camera framed on the page, the map never remounted — and a panel in the side panel's spot listing them in page order (hover-linked with their pins, each place's card drilled in, Save and Save all with one Undo, × back to the plain map). Registers the Places place-cards setting (the opening hours on the side panel's cards).
           - Web:
             - Slots:
               - `places-map.actions`
@@ -10103,12 +10128,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
               - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
               - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-            - Uses: 156 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
+            - Uses: 160 symbols — full list in [`plugins/apps/plugins/places/plugins/places-map/REFERENCE.md`](../plugins/apps/plugins/places/plugins/places-map/REFERENCE.md)
               - `primitives/data-view` ×15
-              - `apps/places/places-core` ×8
+              - `apps/places/places-core` ×11
+              - `primitives/css/ui-kit` ×9
               - `conversations/agent-thread` ×8
               - `map` ×8
-              - `primitives/css/ui-kit` ×8
               - `network/live/live-state` ×7
               - `primitives/collapsible` ×6
               - `network/live` ×5

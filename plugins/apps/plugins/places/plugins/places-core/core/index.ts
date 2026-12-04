@@ -63,3 +63,16 @@ export {
   mainColor,
   autoTagsFor,
 } from "./internal/tag-tree";
+export {
+  placeSearchHistoryIdKind,
+  type PlaceSearchHistoryId,
+  PLACE_SEARCH_HISTORY_KEPT,
+  placeSearchHistoryFields,
+  placeSearchHistoryEntityRef,
+  placeSearchHistory,
+  type PlaceSearchHistoryEntry,
+  RecordPlaceSearchBodySchema,
+  type RecordPlaceSearchBody,
+  recordPlaceSearch,
+  deletePlaceSearch,
+} from "./internal/search-history";

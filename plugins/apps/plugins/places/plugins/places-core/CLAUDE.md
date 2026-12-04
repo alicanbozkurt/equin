@@ -60,10 +60,11 @@ its own.
 
 ## Plugin reference
 
-- Description: Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
+- Description: Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, the search history (read, record, remove), and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the search history (the Google places opened from a search, newest first, at most 50 — one row per place, carrying the query that found it), the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
 - Web:
   - Contributes:
     - `IdKinds.Kind` "place"
+    - `IdKinds.Kind` "psh"
     - `IdKinds.Kind` "ptag"
   - Uses:
     - `ids.IdKinds`
@@ -74,20 +75,27 @@ its own.
   - Exports (values):
     - `useCreateCustomPlace`
     - `useDeletePlace`
+    - `useDeletePlaceSearch`
     - `usePlaceRow`
     - `usePlaces`
     - `usePlaceSearch`
+    - `usePlaceSearchHistory`
     - `usePlaceTags`
+    - `useRecordPlaceSearch`
     - `useRegeneratePlaceIcon`
     - `useSavePlace`
     - `useUpdatePlace`
 - Server:
   - Contributes:
     - `ids.kind` "place"
+    - `ids.kind` "psh"
     - `ids.kind` "ptag"
     - `resource.declare` "places.places.all"
     - `resource.declare` "places.places.all:rows"
     - `resource.declare` "places.search"
+    - `resource.declare` "places.search-history"
+    - `resource.declare` "places.search-history:groups"
+    - `resource.declare` "places.search-history:rows"
     - `resource.declare` "places.tags.all"
     - `resource.declare` "places.tags.all:rows"
     - `tag-tree.tree` "places"
@@ -95,6 +103,7 @@ its own.
   - Uses:
     - `database.db`
     - `database.DbExecutor`
+    - `database.writeAtomically`
     - `ids.IdKinds`
     - `infra/endpoints.HttpError`
     - `infra/endpoints.implement`
@@ -128,12 +137,17 @@ its own.
     - `places.places.all` (keyed)
     - `places.places.all:rows` (keyed, point)
     - `places.search` (invalidate, fixed, capped: PLACES_SEARCH_MAX_SUGGESTIONS, capped: PLACES_SEARCH_MAX_RESULTS)
+    - `places.search-history` (keyed, window)
+    - `places.search-history:groups` (push)
+    - `places.search-history:rows` (keyed, point)
     - `places.tags.all` (keyed)
     - `places.tags.all:rows` (keyed, point)
   - Routes:
     - `POST /api/places/custom-places`
     - `PATCH /api/places/places/:id`
     - `DELETE /api/places/places/:id`
+    - `POST /api/places/search-history`
+    - `DELETE /api/places/search-history/:id`
 - Machine:
   - Uses:
     - `conversations/runtime-sdk.heldAtClaudeLimit`
@@ -149,14 +163,14 @@ its own.
     - `POST /api/places/places`
     - `POST /api/places/places/:id/icon`
 - Core:
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tag-tree/engine` ×7
     - `fields` ×4
     - `integrations/google-maps/places-api` ×4
     - `fields/text/config` ×3
     - `ids` ×3
+    - `network/live` ×3
     - `integrations/google-maps/usage` ×2
-    - `network/live` ×2
     - `packages/list-bound` ×2
     - `ui/icons/saved-names` ×2
     - `fields/date/config.dateField`
@@ -171,11 +185,14 @@ its own.
     - `PlaceBounds`
     - `PlaceId`
     - `PlacePosition`
+    - `PlaceSearchHistoryEntry`
+    - `PlaceSearchHistoryId`
     - `PlaceSearchQuery`
     - `PlaceSearchResult`
     - `PlaceTag`
     - `PlaceTagId`
     - `PlaceTagNode`
+    - `RecordPlaceSearchBody`
     - `RegeneratePlaceIconResult`
     - `SavePlaceBody`
     - `SavePlaceResult`
@@ -187,11 +204,13 @@ its own.
     - `createCustomPlace`
     - `CreateCustomPlaceBodySchema`
     - `deletePlace`
+    - `deletePlaceSearch`
     - `isCustomPlace`
     - `isRoleTag`
     - `mainColor`
     - `MapsNotConfiguredSchema`
     - `NEUTRAL_PLACE_COLOR`
+    - `PLACE_SEARCH_HISTORY_KEPT`
     - `PlaceBoundsSchema`
     - `placeFields`
     - `placeFlags`
@@ -204,6 +223,10 @@ its own.
     - `placesByGoogleId`
     - `PlaceSchema`
     - `placeSearch`
+    - `placeSearchHistory`
+    - `placeSearchHistoryEntityRef`
+    - `placeSearchHistoryFields`
+    - `placeSearchHistoryIdKind`
     - `PlaceSearchQuerySchema`
     - `PlaceSearchResultSchema`
     - `placesEntityRef`
@@ -212,6 +235,8 @@ its own.
     - `PlaceTagSchema`
     - `placeTagsEntityRef`
     - `placeTagTree`
+    - `recordPlaceSearch`
+    - `RecordPlaceSearchBodySchema`
     - `regeneratePlaceIcon`
     - `RegeneratePlaceIconResultSchema`
     - `ringColors`

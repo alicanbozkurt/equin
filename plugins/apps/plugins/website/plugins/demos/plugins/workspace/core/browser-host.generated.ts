@@ -1201,6 +1201,7 @@ export const hostReads: readonly {
   { key: "places.details", needsMachine: true },
   { key: "places.places.all", needsMachine: false },
   { key: "places.search", needsMachine: true },
+  { key: "places.search-history", needsMachine: false },
   { key: "places.tags.all", needsMachine: false },
   { key: "plugin-view.facets-tree", needsMachine: true },
   { key: "plugin-view.tree", needsMachine: true },

@@ -1,11 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, uniqueIndex } from "drizzle-orm/pg-core";
 import {
   defineEntity,
   defaultNow,
 } from "@plugins/infra/plugins/entities/server";
 import { defineTagTreeTable } from "@plugins/tag-tree/plugins/engine/server";
-import { placesEntityRef, placeTagsEntityRef } from "../../core";
+import {
+  placesEntityRef,
+  placeSearchHistoryEntityRef,
+  placeTagsEntityRef,
+} from "../../core";
 
 // Physical tables for the Places app, derived from the field records in
 // `core/internal/fields.ts`. A load-order leaf (no other plugin's tables, no
@@ -80,3 +84,16 @@ const placeTags = defineTagTreeTable(placeTagsEntityRef, {
 // drizzle-kit schema-glob discovery.
 export const _places = places.table;
 export const _placeTags = placeTags.table;
+
+// The search history (`core/internal/search-history.ts`): one row per Google
+// place opened from a search; the record's ON CONFLICT targets the unique
+// Google id, and `opened_at` orders the window.
+const placeSearchHistory = defineEntity(placeSearchHistoryEntityRef, {
+  primaryKey: "id",
+  columns: { openedAt: { default: defaultNow() } },
+  indexes: (t) => [
+    uniqueIndex("place_search_history_google_place_id_idx").on(t.googlePlaceId),
+    index("place_search_history_opened_at_idx").on(t.openedAt),
+  ],
+});
+export const _placeSearchHistory = placeSearchHistory.table;

@@ -24,6 +24,7 @@ import {
   placeFlags,
   placeName,
   type Place,
+  type PlaceSearchHistoryEntry,
   type PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import { Kbd } from "@plugins/primitives/plugins/overlay/plugins/tooltip/web";
@@ -37,7 +38,7 @@ import { placeVisual } from "../internal/place-visual";
 import type { GoogleSearchState } from "../internal/use-google-search";
 import { GoogleResultCard, type GoogleHit } from "./google-result-card";
 import { PlaceGlyph } from "./place-glyph";
-import { AskHistory } from "./ask-history";
+import { RecentHistory } from "./recent-history";
 
 const customPinIcon = symbol("push-pin");
 const sonnetIcon = symbol("auto-awesome");
@@ -75,8 +76,10 @@ export interface UniversalSearchPanelProps {
   /** The linked Google-result hover, by place id (cards and ghost pins). */
   googleHover: LinkedHover;
   onOpenPlace: (place: Place) => void;
-  /** Open a hit's detail card (one with a position). */
+  /** Open a hit's detail card (one with a position); a hit not saved joins Recent. */
   onOpenHit: (hit: GoogleHit) => void;
+  /** Open a Recent entry's place again (it moves to the top). */
+  onOpenRecent: (entry: PlaceSearchHistoryEntry) => void;
   onSave: (hit: GoogleHit) => Promise<void>;
   /** A save said Google Maps is not set up. */
   saveNotConfigured: boolean;
@@ -96,7 +99,16 @@ export interface UniversalSearchPanelProps {
  * ghost pin. Its last row drops a custom pin, for a place Google does not know.
  */
 export function UniversalSearchPanel(props: UniversalSearchPanelProps) {
-  const { query, onDropCustom, onAsk, askBlocked, onOpenRun } = props;
+  const {
+    query,
+    tags,
+    savedByGoogleId,
+    onDropCustom,
+    onAsk,
+    askBlocked,
+    onOpenRun,
+    onOpenRecent,
+  } = props;
   // A phone draws this panel as a full-screen page (data-view's search):
   // with nothing typed, it has room for your newest places too.
   const phone = useIsPhone();
@@ -134,7 +146,12 @@ export function UniversalSearchPanel(props: UniversalSearchPanelProps) {
               </ControlPanel.Row>
             ))}
           </ControlPanel.Section>
-          <AskHistory onOpenRun={onOpenRun} />
+          <RecentHistory
+            tags={tags}
+            savedByGoogleId={savedByGoogleId}
+            onOpenRun={onOpenRun}
+            onOpenRecent={onOpenRecent}
+          />
         </>
       ) : (
         <>

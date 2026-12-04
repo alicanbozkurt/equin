@@ -37,6 +37,7 @@ import {
   places as placesCollection,
   placesByGoogleId,
   type Place,
+  type PlaceSearchHistoryEntry,
   type PlaceTag,
 } from "@plugins/apps/plugins/places/plugins/places-core/core";
 import type { PageOverlayItem } from "@plugins/apps/plugins/places/plugins/page-overlay/core";
@@ -50,6 +51,7 @@ import {
   useDeletePlace,
   usePlaces,
   usePlaceTags,
+  useRecordPlaceSearch,
   useSavePlace,
   useUpdatePlace,
 } from "@plugins/apps/plugins/places/plugins/places-core/web";
@@ -80,6 +82,7 @@ import {
   pageItemPinId,
 } from "../internal/page-item";
 import {
+  candidateHit,
   GOOGLE_RESULT_PIN_TYPE,
   googlePinId,
   googlePlaceIdOfPin,
@@ -321,6 +324,7 @@ function PlacesSurface({
   const { mutateAsync: updatePlace } = useUpdatePlace();
   const saveMutation = useSavePlace();
   const { mutateAsync: deletePlace } = useDeletePlace();
+  const { mutateAsync: recordPlaceSearch } = useRecordPlaceSearch();
 
   // The search bar: one query for both halves — the view's own search (your
   // places, and their pins) and Google's hits around the map's view.
@@ -787,6 +791,25 @@ function PlacesSurface({
     setDetail({ hit: detailed, pick: note, pageItem: null });
   }
 
+  /**
+   * A Google place opened from a search (its card in the panel, its ghost
+   * pin, a Recent entry): its card — and, while it is not one of yours, its
+   * Recent entry with the query that found it (created, or moved to the top).
+   * A saved place is not recorded: it is on the map, two letters away.
+   */
+  function openSearchedHit(hit: GoogleHit, searched: string) {
+    if (
+      hit.result !== undefined &&
+      searched !== "" &&
+      !savedByGoogleId.has(hit.placeId)
+    ) {
+      void recordPlaceSearch({
+        body: { query: searched, candidate: hit.result },
+      });
+    }
+    openHit(hit, null);
+  }
+
   /** A page's place: its place card once it is yours, else its Google card with the page's note. */
   function openPageItem(item: PageOverlayItem) {
     if (item.saved !== null) {
@@ -820,7 +843,7 @@ function PlacesSurface({
       return;
     }
     const hit = googleHits.find((h) => h.placeId === placeId);
-    if (hit !== undefined) openHit(hit, null);
+    if (hit !== undefined) openSearchedHit(hit, query.trim());
   });
 
   const viewOptions = useMemo(
@@ -1139,7 +1162,10 @@ function PlacesSurface({
       savedByGoogleId={savedByGoogleId}
       googleHover={googleHover}
       onOpenPlace={openPlace}
-      onOpenHit={(hit) => openHit(hit, null)}
+      onOpenHit={(hit) => openSearchedHit(hit, query.trim())}
+      onOpenRecent={(entry: PlaceSearchHistoryEntry) =>
+        openSearchedHit(candidateHit(entry.candidate, null, tags), entry.query)
+      }
       onSave={saveCard}
       saveNotConfigured={saveNotConfigured}
       onDropCustom={(name) => {

@@ -11,6 +11,9 @@ import {
   savePlace,
   placeSearch,
   updatePlace,
+  placeSearchHistory,
+  recordPlaceSearch,
+  deletePlaceSearch,
   type Place,
   type PlaceTag,
   type PlaceSearchQuery,
@@ -77,4 +80,22 @@ export function useDeletePlace() {
 /** Re-pick the place's icon with Haiku now (pending for the call's lifetime). */
 export function useRegeneratePlaceIcon() {
   return useEndpointMutation(regeneratePlaceIcon);
+}
+
+/**
+ * The latest `limit` entries of the search history, live, newest first: the
+ * Google places opened from a search, each with the query that found it.
+ */
+export function usePlaceSearchHistory(limit: number) {
+  return useLive(placeSearchHistory, { limit });
+}
+
+/** Record a Google place opened from a search (created, or moved to the top). */
+export function useRecordPlaceSearch() {
+  return useEndpointMutation(recordPlaceSearch);
+}
+
+/** Remove one search history entry. */
+export function useDeletePlaceSearch() {
+  return useEndpointMutation(deletePlaceSearch);
 }

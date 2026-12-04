@@ -498,12 +498,23 @@ starts a background run (`useStartThread`, the `places.ask` profile — see
   cards; the unfolded set is screen state per run, so the map shows the
   current result's pins plus every unfolded one's (`mapPicksOf`, tested: a
   place picked twice is one pin, its newest pick).
-- **History.** With nothing typed, the search panel lists "Recent questions"
-  (`AskHistory`: `useThreadRuns(PLACES_ASK_PROFILE, { limit: 5 })`, the
-  question from the run's title, its state — working / N picks / closed —
-  and age). Panel rows, not a DataView: a short picker in a popover, like
-  "Your places". Picking one shows it in the card; a closed run can be
-  replied to (the composer resumes it).
+- **Recent.** With nothing typed, the search panel lists "Recent"
+  (`RecentHistory`, `web/components/recent-history.tsx`): the latest Ask runs
+  (`useThreadRuns(PLACES_ASK_PROFILE, { limit: 5 })` — the question from the
+  run's title, its state — working / N picks / closed — and age) and the
+  Google places opened from a search (`usePlaceSearchHistory(5)`, places-core's
+  `places.search-history`), merged newest first, 5 rows (`recentOf`,
+  `web/internal/recent.ts`, tested). The rule that keeps it quiet: **what
+  you opened, never what you typed.** Opening a Google hit not saved yet (its
+  card in the panel, its ghost pin) records it with the query that found it
+  (`openSearchedHit` → `recordPlaceSearch`: one row per Google place, moved to
+  the top when opened again); a query you opened nothing from leaves no trace,
+  and a saved place opened from search is not recorded (it is on the map). An
+  entry shows the place's name, "from “query”", its age — or Saved once it
+  is — and × (removes it); picking it opens its card again (your place's, once
+  saved). Picking a question shows it in the card; a closed run can be
+  replied to (the composer resumes it). Panel rows, not a DataView: a short
+  picker in a popover, like "Your places".
 - **Restore.** Once per load the newest run is taken back, HIDDEN, when it is
   still working or said something unseen — the pill (with its dot) without
   the card covering the map.
@@ -527,7 +538,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
 
 ## Plugin reference
 
-- Description: The Places app's index pane (/places): every saved place on one full-bleed map whose views are filter presets (All places, then the user's own — edits are drafts until saved, ⌥1–9 switch), with its chrome floating on the map — the tag sidebar (the presets with their counts and dirty dots, the tag filter as AND-ed rows of OR-ed tags with the preset's Reset / Save as new / Update, the tag tree with faceted counts; folded, the header alone, titled by a dropdown of the presets), the side panel (the preset's places in view or all, as a list or a gallery, hover-linked with their pins, a selected place's card drilled into it), the "Search or add places" bar (your places filtered live, Google's hits around the map's view as cards to save and as ghost pins hover-linked with them, the camera never moving; Ask Sonnet hands a question to a background run shown as a thread in a card docked on the right — the newest picks as Google cards with photos, why they fit, what makes them special and their sources, earlier answers folded, as numbered pins — its progress as a pill in the bar that shows and hides the card, and the recent questions in the panel to reopen), the selected place's card or a Google place's detail card — plus the saved-place pin (a drop near, a round badge far out with each spot's size beside it), the Google result's ghost pin, Sonnet's numbered pick pin, the thread's step labels for the Ask Sonnet tools, and the transcript row of places_show_picks (the numbered picks beside a mini map, hover-linked). Its ;page param, /places;page=<pageId>, lays one page's places over the same map, read live (page-overlay): the page's saved places numbered, the rest dimmed, the page's places not saved yet as numbered ghost pins, the camera framed on the page, the map never remounted — and a panel in the side panel's spot listing them in page order (hover-linked with their pins, each place's card drilled in, Save and Save all with one Undo, × back to the plain map). Registers the Places place-cards setting (the opening hours on the side panel's cards).
+- Description: The Places app's index pane (/places): every saved place on one full-bleed map whose views are filter presets (All places, then the user's own — edits are drafts until saved, ⌥1–9 switch), with its chrome floating on the map — the tag sidebar (the presets with their counts and dirty dots, the tag filter as AND-ed rows of OR-ed tags with the preset's Reset / Save as new / Update, the tag tree with faceted counts; folded, the header alone, titled by a dropdown of the presets), the side panel (the preset's places in view or all, as a list or a gallery, hover-linked with their pins, a selected place's card drilled into it), the "Search or add places" bar (your places filtered live, Google's hits around the map's view as cards to save and as ghost pins hover-linked with them, the camera never moving; Ask Sonnet hands a question to a background run shown as a thread in a card docked on the right — the newest picks as Google cards with photos, why they fit, what makes them special and their sources, earlier answers folded, as numbered pins — its progress as a pill in the bar that shows and hides the card, and Recent in the panel — the questions asked and the Google places opened from a search, with the query that found them — to reopen), the selected place's card or a Google place's detail card — plus the saved-place pin (a drop near, a round badge far out with each spot's size beside it), the Google result's ghost pin, Sonnet's numbered pick pin, the thread's step labels for the Ask Sonnet tools, and the transcript row of places_show_picks (the numbered picks beside a mini map, hover-linked). Its ;page param, /places;page=<pageId>, lays one page's places over the same map, read live (page-overlay): the page's saved places numbered, the rest dimmed, the page's places not saved yet as numbered ghost pins, the camera framed on the page, the map never remounted — and a panel in the side panel's spot listing them in page order (hover-linked with their pins, each place's card drilled in, Save and Save all with one Undo, × back to the plain map). Registers the Places place-cards setting (the opening hours on the side panel's cards).
 - Web:
   - Slots:
     - `places-map.actions`
@@ -547,12 +558,12 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `AgentThreadSlots.StepLabel` "places_search_text" → `SearchStepLabel`
     - `AgentThreadSlots.StepLabel` "places_show_picks" → `PicksStepLabel`
     - `renderer` "mcp__equin__places_show_picks" → `ParsedToolView`
-  - Uses: 156 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 160 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×15
-    - `apps/places/places-core` ×8
+    - `apps/places/places-core` ×11
+    - `primitives/css/ui-kit` ×9
     - `conversations/agent-thread` ×8
     - `map` ×8
-    - `primitives/css/ui-kit` ×8
     - `network/live/live-state` ×7
     - `primitives/collapsible` ×6
     - `network/live` ×5
