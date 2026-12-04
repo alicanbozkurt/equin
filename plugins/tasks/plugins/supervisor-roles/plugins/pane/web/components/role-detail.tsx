@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { useState, type ReactElement } from "react";
 import { useFetchEndpoint } from "@plugins/infra/plugins/endpoints/web";
 import { useConfig } from "@plugins/config_v2/web";
@@ -63,19 +64,34 @@ export function RoleDetail({
 }): ReactElement {
   const roles = useRoles();
   return foldResource(roles, {
-    loading: () => <Loading variant="rows" />,
-    error: (err) => <Placeholder tone="error">{err.message}</Placeholder>,
+    // A state stands in for the body in a `fill` pane: it keeps its own edge.
+    loading: () => (
+      <Part.Pane layout="fill">
+        <Loading variant="rows" />
+      </Part.Pane>
+    ),
+    error: (err) => (
+      <Part.Pane layout="fill">
+        <Placeholder tone="error">{err.message}</Placeholder>
+      </Part.Pane>
+    ),
     ready: (rs) => {
       const role = rs.find((r) => r.id === roleId);
       return role ? (
-        <RoleDetailBody
-          key={role.id}
-          role={role}
-          justCreated={isUnsetUp(role)}
-          linkToShared={linkToShared}
-        />
+        <Part.Pane layout="flow">
+          <RoleDetailBody
+            key={role.id}
+            role={role}
+            justCreated={isUnsetUp(role)}
+            linkToShared={linkToShared}
+          />
+        </Part.Pane>
       ) : (
-        <Placeholder>This background supervisor no longer exists.</Placeholder>
+        <Part.Pane layout="fill">
+          <Placeholder>
+            This background supervisor no longer exists.
+          </Placeholder>
+        </Part.Pane>
       );
     },
   });
@@ -111,7 +127,7 @@ function RoleDetailBody({
   const backlogRows = backlog.status === "ready" ? backlog.data : NO_TASKS;
   const oldest = backlogRows[0];
   return (
-    <Stack gap="xl" className="rail-lg">
+    <Stack gap="xl">
       <Stack direction="row" gap="md" align="center">
         <IconPick role={role} onPick={(icon) => save({ icon })} />
         <Fill>

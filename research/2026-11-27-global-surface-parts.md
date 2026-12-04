@@ -778,6 +778,99 @@ The pilot was written against step 1's list and rebased onto the recut; it uses 
 
 An independent agent reviewed the diff. Acted on: the shared scroll site (above); the card head padded by `space-md` while the body under it is on `--pad-card` (now the same token); a `min-h-15` standing in for the 2px it replaced (removed; the 2px is in the `ResultRow` local part); the photos header not spanning its bar; the exhibit asserting less than its comment. Not acted on, and still true: the pick bar is a scroller; the head of a place card lives in the panel's `media` with its text, which bends that slot; `TintedNote`, `FoldLine`, `MediaPill` and `MenuNote` are thin.
 
+## As implemented: Tasks pilot (2026-12-04, task-1796392034-nbkyoz)
+
+The second pilot, surfaces only (decision D2 = A, "The Tasks pilot under B" in [`2026-12-01-global-surface-parts-keep-or-cut.md`](2026-12-01-global-surface-parts-keep-or-cut.md)). Tasks' panes are `Part.Pane`s, and `section-card` (so `detail-sections`, so the detail panes of about nine apps) draws a `Part.Card`. Content inside panes and cards is as it was written; the content parts are frozen (D1). Where this section and the sections above disagree, this one is what was measured.
+
+**In short.** Both surfaces carry real screens now and no screen moved. That took making the Card's look the section card's look (its own had no user) and moving every distance, height, radius and fill of the two surfaces into a token group an app theme can override (D3). `Part.Pane` replaces the pane's scroller without loss. What the pilot did not buy is clean feature code: the surfaces took 9 of Tasks' 46 spacing statements; the other 37 are content, which waits on the frozen parts.
+
+### What was built
+
+| Piece | Before | Now |
+|---|---|---|
+| Token group `ui/tokens/surface-parts` (new) | A pane's and a card's distances were written in `parts.css` from density tokens | 21 tokens (`--part-pane-*`, `--part-card-*`): insets, gaps, bar heights, the card's head height, head rule, radius, fill, well fill, border, border width, shadow. Defaults are what real screens drew. Editable in the theme customizer ("Surface parts") |
+| `Part.Card` | Its own head (36px bar, 12px inset, a hairline under the head); used by no screen | The head is the app's `SectionHeaderRow` (the row the section card always had: hover fill, focus ring, lead chevron, warm-up of the body on hover). Defaults: 16px inset, 44px head, no head rule, 16px under the body |
+| `section-card`, `card` variant | `Card` chrome + `SectionHeaderRow` + `CollapsibleContent`, with `py-sm px-lg`, `rail-x-lg pb-lg` written in the file | A `Part.Card`. The file holds the fold state (kept per title) and states no spacing. `className` prop removed (no caller used it) |
+| `section-card`, `inspector` variant (Sonata) | Same file, same header expression | Unchanged, and not a card (below) |
+| `PaneChrome` | `inset`: `chrome` \| `content` \| `document`; always one `PaneScroll` | A fourth value, `inset="part"`: no `PaneScroll`, the child `Part.Pane` is the body's scroller. A type error with `floatingHeader` or `header="card"` |
+| Tasks' panes: task list, task detail, automations list and detail, decisions inbox list and detail, supervisors list, role, all supervisors, spend (10 panes) | Default `PaneChrome` and a hand-written `rail-lg` wrapper around each body (9 of them) | `<PaneChrome inset="part">` + `<Part.Pane layout="flow">` for content, `layout="fill"` for a list and for a loading / error / missing state. The 9 wrappers are gone |
+| Not switched | The decisions tray pane beside a conversation (`inset="document"`) and the attempt pane (`rail-sm rail-rows`) | As they were (below: "What a token could not express") |
+
+### The counts
+
+| Count | Value | Reads as |
+|---|---|---|
+| Props added to `Part.Pane` | **0** | Passes (limit 1). One new value on `PaneChrome`'s existing `inset` prop |
+| Props added to `Part.Card` | **1**: `ref` (the outer element, for `detail-sections`' scroll-into-view) | Passes (limit 1) |
+| Local parts declared | 0 | Nothing was moved into an exempt file |
+| Spacing statements in Tasks (lint messages with the debt entry removed) | 46 before, **37 left**, in 14 files; plus 7 declarations in one stylesheet (`spend.css`), untouched | The surfaces removed the 9 body wrappers and nothing else. No bar strip existed to remove: Tasks' panes have no toolbar or footer of their own (the decisions inbox's submit bar is a floating overlay inside its DataView) |
+| The 37 left | All content inside a pane or a card: a row's or a note's own padding, a nested list's indent. None restates the pane's or the card's inset | A narrower rule ("no surface distances in feature code") would pass all 37 |
+| Exemptions left in Tasks | 2 `debt` entries, narrowed from the whole app to those 14 files and the one stylesheet. The rest of the app (about 200 web files) is now linted | Not clean, so the entry is narrowed, not removed |
+| `Part.Full` uses | 0 | A list pane is `layout="fill"` |
+| `rail-*` / `<Inset>` in the migrated pane files | 0 | |
+| Spellings the lint does not see, left in Tasks | 5 `<Card padding>` (3 files), 1 popover `padding`, 1 `<PaneChrome inset="document">` (tray), 10 `<PaneChrome inset="part">` (not a distance), `defineDetailSections({ inset: "none" })` (task detail: the pane pays the inset now) | |
+| Other apps' pane scrollers | Untouched | `inset="part"` is used by Tasks only |
+| Review rounds | 1 code review, 1 visual check of the pairs, each by an independent agent | |
+
+### What a token could not express
+
+The main finding for the next design step. Each is a difference between two real screens that is not a number or a fill:
+
+1. **The inspector chrome is not a card.** Sonata's sections put the chevron at the far end of the row, show open or shut by the title's tone, have no frame and no gap. That is another anatomy. It stays `section-card`'s `inspector` variant, in the same file, sharing nothing with `Part.Card` but the header row.
+2. **Two panes of one app want two insets.** Every Tasks pane is 16px on all sides, except the decisions tray (16 inline, 12 block: `inset="document"`) and the attempt pane (8px, rows on the edge). One `--part-pane-*` set per theme scope cannot hold both, and a pane is not a theme scope. Left as written. Either the two join the 16px look (a visible change, the user's call), or a pane needs a closed `density` (not a free inset).
+3. **A state pays its own edge.** `Loading`, `Placeholder`, the error block and `PaneMessage` follow the rail and pad themselves, so in a `flow` pane they would be inset twice. Each pane therefore renders `layout="fill"` around a state and `layout="flow"` around content: structure, written as 12 `fill` panes beside 9 `flow` ones. With `Part.State` frozen this is the honest spelling; a pane that owned its states would remove it.
+4. **A card's body rhythm.** `Part.Card` spaces its direct children by the card gap; a section's body is arbitrary content with its own rhythm. `section-card` wraps the body in one box, so the token `partCardGap` does nothing there. A gap token only means something once content is parts.
+5. **Type.** The Card's title is the row's (body, semibold). The type-scale rule forbids a per-component type token, so an app that wants another title picks another row variant, which `Part.Card` does not offer. No app asked.
+6. **A floating or card header over a `Part.Pane`.** Not built: the part does not hold the pane's header. No Tasks pane has one; the website and the prototype viewer do.
+7. **A nested section card is a well.** `Part.Card` draws a card in a card with the muted fill and no shadow. The old section card drew two raised cards. No screen nests them today.
+
+Expressed by a token and worth knowing: the Card's old look (12px, 36px head, hairline) is one theme fragment away (`partCardPadX`, `partCardHeadMinH`, `partCardHeadRule`), which is what the `recipe-*` exhibits would need to look as they did; they now show the section-card look.
+
+### Evidence on the open questions
+
+1. **Should `Part.Pane` replace `PaneScroll`. Yes, and nothing broke.** Under `inset="part"` the part's `Scroll` is the only scroller. Checked on the build against main: a scrolled task list, task detail and supervisor role come back at the same offset after a reload; the DataView's toolbar stays pinned while its rows scroll; windowed rows fill the viewport (they find the part's scroller as their scroll parent); `overlay` and `ground` still wrap the body. One cost: the kept offset is now keyed by the `Part.Pane` call site, not by "pane", so each Tasks pane opened at its top once after the change. Not built: `floatingHeader` and `header="card"` (finding 6). Not solved: the pairing is by convention. A branch under `inset="part"` that forgets its `Part.Pane` has no scroller, and a `Part.Pane` under another inset is a double scroller; nothing checks either. The clean fix is for `PaneChrome` to take the part's props itself (`<PaneChrome layout toolbar footer>`), so the pane has one spelling; a context assert is the guard version.
+2. **Which part pins.** None used. The DataView pins its own toolbar inside a `fill` pane.
+3. **Header, bar and Card cuts.** The Card's head had to become the existing row, and its body `layout` and level were enough. No pane bar was exercised (no Tasks pane has one).
+4. **Rhythm.** Not exercised: a `flow` pane's body here is one child (a stack written by the feature), so `partPaneGap` never applies; see finding 4 for the card.
+5. **A Row under a padder.** None: no `Part.Row`.
+6. **The reset's holes.** None hit: the DataViews in section cards and in `fill` panes keep the gutter they had (measured, 0px).
+7. **Classic scrollbars.** Decided for panes: a pane reserves no gutter (`scrollbar-gutter: auto`), as every pane body before it. Reserving one would have moved every Tasks pane for users with classic scrollbars. Panels still reserve.
+8. **`Part.*` as the spelling.** No cost this time.
+
+"Open for the Tasks pilot" (Revision 2026-11-30): 1 done; 2 answered above; 3 not shown (the rhythm values apply to nothing in Tasks); 4 the title stays the row's type, and an action line was not needed; 5 Card has twelve props with `ref`.
+
+### Visual result
+
+Main against the build, 1400x1700, dark, toasts and hints hidden, every scroller at its top (or at a stated offset): 31 screens and 6 scrolled or reloaded states. Capture and diff: `surface-parts/e2e/surface-shots.ts` and `surface-diff.ts` (element boxes), then a pixel comparison of the changed pane, then an independent agent looking at the pairs without the numbers.
+
+**Nothing moved in any main app.** By measurement: outside the sidebar and the top bar, every box that changed position is in a list whose rows differ between main's database and the build's fork (one more conversation row, an unread dot, a plugin that now depends on `surface-parts`), never a surface. The changed pane compared pixel by pixel: task detail scrolled 500px, and the same after a reload, 0 pixels differ; conversation review, page detail, events source detail and run, theme customizer, attempt: 0. Elsewhere what differs is live content (amounts, relative times, status chips, live dots) plus, on some cards, one to three anti-alias pixels at a rounded corner that differ by 1 or 2 levels out of 255 (not visible; cause not traced).
+
+By eye (an independent agent, without the numbers, 38 pairs, with magnified crops of card heads, corners, pane corners and card bottoms on eight apps): "no layout or look change in any of the 38 pairs". It disagreed with the measurement on nothing, and caught three things the numbers had hidden: the spend pane had been captured on a route that does not exist (both sides showed the not-found page, so "0 moved" meant nothing); two scroll tests had scrolled the neighbouring list column, not the migrated pane; and the Debug build detail's bodies and the release detail's Artifact card held different data on the two sides and could not be compared. The first two were recaptured (the capture script now scrolls the scroller under a given point) and are in the list below; the third is not compared.
+
+| Screen | Pair | Result |
+|---|---|---|
+| Tasks: task list; scrolled then reloaded | ba-1796397396-5mrnf4, ba-1796397397-ogw6kp | Same; toolbar pinned, rows windowed on both |
+| Tasks: task detail (long, new, with an attachment) | ba-1796397399-8p357s, ba-1796397400-lgsu7b, ba-1796397402-1myefc | Same |
+| Tasks: task detail pane scrolled 500px then reloaded | ba-1796397438-ph9itd | Same pixels in the pane |
+| Tasks: automations list and detail | ba-1796397404-h8vo4c, ba-1796397405-6jwxie | Same; "Run now" is disabled on the build (its data) |
+| Tasks: decisions inbox; scrolled then reloaded; a decision open and closed | ba-1796397407-inihoh, ba-1796397440-j75j3z, ba-1796397408-0u1w17, ba-1796397410-rtveca | Same; rows with an unread dot are 3px taller on both sides and the dots differ |
+| Tasks: supervisors list, a background supervisor, all supervisors, spend | ba-1796397411-9lyt97, ba-1796397413-4bp54v, ba-1796397414-4acvtw, ba-1796397436-8rt6fd | Same; figures differ |
+| Deploy: site settings, server detail | ba-1796397416-9fcv1b, ba-1796397418-osqs2i | Same |
+| Events: source detail, source run | ba-1796397419-c8pi0j, ba-1796397421-aatux8 | Same |
+| Plugin Studio: composition, release, table, plugin view | ba-1796397422-x705k1, ba-1796397424-clnk0q, ba-1796397425-d8eg7c, ba-1796397427-i9d59x | Same frames and heads; the release's Artifact card not compared |
+| Settings: account detail, theme customizer | ba-1796397428-yeizl8, ba-1796397430-mxs3kd | Same |
+| Agent manager: conversation review | ba-1796397432-oeykgc | Same |
+| Sonata: player inspector | ba-1796397433-jeheig | Same (code path not touched) |
+| Pages: page detail | ba-1796397435-p05ky6 | Same (no section card drawn) |
+
+Not captured: the Debug app's three screens are captured but not published as pairs (the rule excludes Debug); a section card's fold was checked by script on the build (the Task card folds to its 44px head and back, the head's hover fill, radius and padding read the same values as on main), not as a pair; a supervisor role taller than the window (the role captured fits, so its kept scroll was not exercised); loading, error and missing states of the Tasks panes (not reachable on main without a write); phone width; light theme; a classic-scrollbar system.
+
+The 17 files that import `section-card` or `detail-sections`, and the screen each draws: Deploy site settings and server detail; Events source detail and source run; Pages page detail (no section is contributed today, so no card is drawn); Plugin Studio composition detail, release detail, table detail and plugin view; Sonata player (inspector chrome, a code path this change does not touch); Settings account detail and theme customizer; the conversation review pane; Tasks task detail; and, in the Debug app, backup run, build detail and MCP tool detail.
+
+### Review of the implementation
+
+An independent agent reviewed the diff against the merge base. Acted on: the `inset="part"` guard was a runtime throw labelled as no flaw (now a type error: the props union has no spelling for it with a floating or card header); a one-line section card claimed a kept fold key it never used (split into its own component); three stale comments and two false doc lines; history in the exemption manifest. Recorded, not changed: the pane/part pairing by convention (question 1); a nested section card drawn as a well (finding 7); `.part-surface { min-height: 0 }` now applies to section cards, which could let one shrink under its content in a height-bound flex column (no host does that: the stacks sit in scrollers). Refused by the lint: hoisting the head's `actions` expression out of the two rows (`row-actions/no-raw-actions-slot` follows `actions` only into an `actions` attribute).
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

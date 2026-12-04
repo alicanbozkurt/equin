@@ -996,6 +996,8 @@ export const browserHost = {
     "ui.tokens.sidebar-palette.customizer",
     "ui.tokens.spend-palette",
     "ui.tokens.spend-palette.customizer",
+    "ui.tokens.surface-parts",
+    "ui.tokens.surface-parts.customizer",
     "ui.tokens.type-scale",
     "ui.tokens.type-scale.customizer",
     "ui.tree-disclosure",

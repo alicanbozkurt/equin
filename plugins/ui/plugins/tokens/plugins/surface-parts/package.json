@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-ui-tokens-surface-parts",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Surface parts token group: the distances, heights, radius and fills of Part.Pane and Part.Card; every default is today's look."
+}

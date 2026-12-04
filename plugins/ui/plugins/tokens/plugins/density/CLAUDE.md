@@ -71,11 +71,11 @@ value.
     - `apps` ×80
     - `primitives` ×75
     - `conversations` ×50
+    - `ui` ×30
     - `debug` ×29
-    - `ui` ×28
     - `page` ×21
     - `plugin-meta` ×13
-    - `tasks` ×13
+    - `tasks` ×11
     - `fields` ×9
     - `infra` ×5
     - `reorder` ×5

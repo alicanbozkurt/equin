@@ -825,7 +825,11 @@ const railOnEdge = isolatedExhibit({
 // and keep to a reading pane's column; a band pinned inside a bounded card;
 // a card's body layouts and nesting; the two rhythm steps; the overlay layer.
 
-const CARD_TEXT = PANE_TEXT + 1 + 12;
+// A card's text edge: its border, then the card inset (`partCardPadX`, 16).
+const CARD_PAD = 16;
+const CARD_TEXT = PANE_TEXT + 1 + CARD_PAD;
+// A card's head: an `sm` control (28) under the head's block padding (8 + 8).
+const CARD_HEAD = 44;
 
 // A head is a title line over a `meta` block, both on `text`: scrolling in
 // the body, fixed as a toolbar bar (a bar of several lines), and as a card's
@@ -944,7 +948,7 @@ const bars = isolatedExhibit({
       // (16px in a narrow pane, the centred column in a wide one).
       at("footer-card", 0, "prose-probe"),
       at("footer-input", 0, "prose-probe"),
-      at("footer-card-text", 1 + 12, "prose-probe"),
+      at("footer-card-text", 1 + CARD_PAD, "prose-probe"),
       // The card takes a line of the bar; the composer is on the next.
       below("footer-input", 4, "footer-card"),
       { kind: "noClip" },
@@ -999,19 +1003,19 @@ const cardBody = isolatedExhibit({
     invariants: [
       at("fill-child", PANE_TEXT + 1),
       at("fill-follower", CARD_TEXT),
-      // 12 (the body's step) + 1 + 36 (the title bar) + 192 (the bound) + 1
-      // + 12: the card is no taller than its bars and its bound.
+      // 12 (the body's step) + 1 + 44 (the head) + 192 (the bound) + 1 + 12:
+      // the card is no taller than its head and its bound.
       {
         kind: "topPack",
         after: "before-bounded",
         slot: "after-bounded",
-        gap: 12 + 1 + BAR + 192 + 1 + 12,
+        gap: 12 + 1 + CARD_HEAD + 192 + 1 + 12,
       },
       // The band masks from the card's edge to its edge, its text on `text`.
       at("card-pinned", PANE_TEXT + 1),
       at("card-pinned-text", CARD_TEXT),
       at("well", CARD_TEXT),
-      at("well-text", CARD_TEXT + 1 + 12),
+      at("well-text", CARD_TEXT + 1 + CARD_PAD),
       at("bare", PANE_TEXT),
       { kind: "noClip" },
     ],

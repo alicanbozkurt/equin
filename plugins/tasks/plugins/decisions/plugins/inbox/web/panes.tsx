@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { useRef, useState, type ReactElement } from "react";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import {
@@ -78,16 +79,18 @@ function DecisionsBody(): ReactElement {
   // layout — the pane lays out its children as before).
   const region = useRef<HTMLDivElement | null>(null);
   return (
-    <PaneChrome pane={decisionsPane}>
-      <div ref={region} className="contents">
-        <DecisionsView
-          selectedId={selectedId}
-          linkTo={(decisionId) =>
-            openPane.to(decisionDetailPane, { decisionId }, { mode: "push" })
-          }
-        />
-        <SubmitBar region={region} />
-      </div>
+    <PaneChrome pane={decisionsPane} inset="part">
+      <Part.Pane layout="fill">
+        <div ref={region} className="contents">
+          <DecisionsView
+            selectedId={selectedId}
+            linkTo={(decisionId) =>
+              openPane.to(decisionDetailPane, { decisionId }, { mode: "push" })
+            }
+          />
+          <SubmitBar region={region} />
+        </div>
+      </Part.Pane>
     </PaneChrome>
   );
 }
@@ -104,25 +107,34 @@ function DecisionDetailBody(): ReactElement {
     stepper?.step(1);
   };
   return (
-    <PaneChrome pane={decisionDetailPane}>
-      {decision.status === "loading" ? (
-        <Loading />
-      ) : decision.status === "error" ? (
-        <ResourceErrorInline
-          variant="block"
-          subject="the decision"
-          error={decision.error}
-          refetch={decision.refetch}
-        />
-      ) : decision.found ? (
-        <DecisionDetail
-          key={decisionId}
-          decision={decision.row}
-          onAnswered={onAnswered}
-        />
+    <PaneChrome pane={decisionDetailPane} inset="part">
+      {decision.status !== "loading" &&
+      decision.status !== "error" &&
+      decision.found ? (
+        <Part.Pane layout="flow">
+          <DecisionDetail
+            key={decisionId}
+            decision={decision.row}
+            onAnswered={onAnswered}
+          />
+        </Part.Pane>
       ) : (
-        // The guard said it exists; it can still go under a mounted pane (its task deleted).
-        <Text tone="muted">This decision no longer exists.</Text>
+        // A state stands in for the body in a `fill` pane: it keeps its own edge.
+        <Part.Pane layout="fill">
+          {decision.status === "loading" ? (
+            <Loading />
+          ) : decision.status === "error" ? (
+            <ResourceErrorInline
+              variant="block"
+              subject="the decision"
+              error={decision.error}
+              refetch={decision.refetch}
+            />
+          ) : (
+            // The guard said it exists; it can still go under a mounted pane (its task deleted).
+            <Text tone="muted">This decision no longer exists.</Text>
+          )}
+        </Part.Pane>
       )}
     </PaneChrome>
   );
@@ -168,7 +180,7 @@ function DecisionDetail({
     })),
   );
   return (
-    <Stack gap="md" className="rail-lg">
+    <Stack gap="md">
       <AgentLink
         taskId={decision.taskId}
         title={decision.taskTitle}

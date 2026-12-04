@@ -55,16 +55,24 @@
                         the blocks of a Section or a Group, a head's lines
 
    No part states another vertical distance, and none takes one as a prop: a
-   screen's rhythm is its surface's skin. Bar and row heights and the lead cell's width are fixed
-   here (2.25rem, 1.75rem, 1rem): they become tokens when a pilot needs one
-   to differ. */
+   screen's rhythm is its surface's skin.
+
+   A pane's and a card's values are THEME TOKENS (the `surface-parts` token
+   group, `ui/tokens/surface-parts`): an app that wants another look sets them
+   in its theme, and the defaults are what real screens drew before the parts
+   reached them (a pane: the `rail-lg` body wrapper; a card: `section-card`).
+   A panel's are still fixed here, as are row heights and the lead cell's
+   width (1.75rem, 1rem): they become tokens when a pilot needs one to
+   differ. */
 .part-pane {
   --part-fill: 0px;
-  --part-row-pad: var(--document-pad-x);
-  --part-block-start: var(--document-pad-top, var(--space-md));
-  --part-block-end: var(--document-pad-bottom, var(--space-md));
-  --part-gap: var(--space-md);
+  --part-row-pad: var(--part-pane-pad-x);
+  --part-block-start: var(--part-pane-pad-top);
+  --part-block-end: var(--part-pane-pad-bottom);
+  --part-gap: var(--part-pane-gap);
   --part-gap-tight: var(--space-xs);
+  --part-bar-min-h: var(--part-pane-bar-min-h);
+  --part-bar-pad-y: var(--part-pane-bar-pad-y);
 }
 .part-panel {
   --part-fill: var(--panel-pad, var(--space-xs));
@@ -73,6 +81,8 @@
   --part-block-end: var(--panel-pad, var(--space-xs));
   --part-gap: 0px;
   --part-gap-tight: var(--space-xs);
+  --part-bar-min-h: 2.25rem;
+  --part-bar-pad-y: var(--space-xs);
 }
 /* A floating detail card: the card's distances on a panel. */
 .part-panel[data-skin="card"] {
@@ -82,12 +92,19 @@
   --part-block-end: var(--pad-card);
 }
 .part-card {
-  --part-fill: max(0px, calc(var(--pad-card) - var(--pad-row-x)));
-  --part-row-pad: min(var(--pad-card), var(--pad-row-x));
-  --part-block-start: var(--pad-card);
-  --part-block-end: var(--pad-card);
-  --part-gap: var(--space-sm);
+  --part-fill: max(0px, calc(var(--part-card-pad-x) - var(--pad-row-x)));
+  --part-row-pad: min(var(--part-card-pad-x), var(--pad-row-x));
+  --part-block-start: var(--part-card-body-pad-top);
+  --part-block-end: var(--part-card-body-pad-bottom);
+  --part-gap: var(--part-card-gap);
   --part-gap-tight: var(--space-xs);
+  --part-bar-min-h: var(--part-card-bar-min-h);
+  --part-bar-pad-y: var(--part-card-bar-pad-y);
+}
+/* Nothing over the body (no head, no toolbar, no media): the body keeps the
+   same distance from the card's top as from its bottom. */
+.part-card[data-headless] {
+  --part-block-start: var(--part-card-body-pad-bottom);
 }
 
 /* Every hairline states its width and style apart from its colour: a colour
@@ -111,22 +128,29 @@
   max-height: 100%;
 }
 .part-card {
-  border-width: 1px;
+  border-width: var(--part-card-border-width);
   border-style: solid;
-  border-color: var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  color: var(--card-foreground);
-  /* What a `Pinned` band inside the card masks with. */
-  --chrome-mask: var(--card);
+  border-color: var(--part-card-border);
+  border-radius: var(--part-card-radius);
+  background: var(--part-card-fill);
+  box-shadow: var(--part-card-shadow);
+  /* What a `Pinned` band inside the card masks with, and what a hovered row,
+     a selected row and a field inside it are filled with: the `raised`
+     surface role's own (ui-kit `SURFACE_LEVELS`). */
+  --chrome-mask: var(--part-card-fill);
+  --hover-fill: var(--muted);
+  --selected-fill: var(--selected);
+  --field-fill: var(--field);
+  --field-outline: var(--input);
   /* Not `overflow: hidden`: a popover or a focus ring inside a card must not
      be cut. A card's bars paint nothing, so its rounded corners stay clean. */
 }
 /* A card inside a card is a WELL: the level is the nesting, never a prop.
    Wells and cards alternate, so a third level reads as a card again. */
 .part-card[data-well] {
-  background: var(--muted);
-  --chrome-mask: var(--muted);
+  background: var(--part-card-well-fill);
+  box-shadow: none;
+  --chrome-mask: var(--part-card-well-fill);
 }
 /* A body that runs to the card's edge (`fill`) or scrolls inside it
    (`maxHeight`) is cut on the card's rounded corners. */
@@ -204,8 +228,8 @@
   align-items: center;
   gap: var(--space-xs) var(--space-sm);
   min-width: 0;
-  min-height: 2.25rem;
-  padding-block: var(--space-xs);
+  min-height: var(--part-bar-min-h);
+  padding-block: var(--part-bar-pad-y);
   padding-inline: calc(var(--part-fill) + var(--part-row-pad));
   /* A bar is not a region: nothing inside it steps out. */
   --part-out-fill: 0px;
@@ -257,6 +281,35 @@
   min-height: 0;
   padding: var(--space-2xs);
 }
+/* A card's HEAD: the title line is a `SectionHeaderRow` (the row every
+   collapsible section header in the app is), so its chevron, hover fill,
+   focus ring and action cluster are that primitive's; the bar around it adds
+   nothing. The row's inset, block padding, floor and corners are the card's
+   tokens (this stylesheet is unlayered, so it wins over the row's own
+   padding and radius utilities). The `meta` lines sit under the row, on the
+   card's text edge. */
+.part-bar.part-card-head {
+  display: block;
+  min-height: 0;
+  padding: 0;
+}
+.part-bars[data-edge="top"] > .part-bar.part-card-head {
+  border-bottom-width: var(--part-card-head-rule);
+}
+/* Nothing under the head (a folded card): no rule to draw. */
+.part-card[data-folded] > .part-bars > .part-bar.part-card-head {
+  border-bottom-width: 0;
+}
+.part-card-head-row {
+  min-height: var(--part-card-head-min-h);
+  padding-block: var(--part-card-head-pad-y);
+  padding-inline: var(--part-card-pad-x);
+  border-radius: var(--part-card-radius);
+}
+.part-card-head > .part-head-meta {
+  padding-inline: var(--part-card-pad-x);
+  padding-block-end: var(--part-card-head-pad-y);
+}
 .part-bar-title {
   flex: 1 1 0;
   min-width: 0;
@@ -280,16 +333,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-}
-/* A card's title bar as a fold trigger: the whole bar is the button. */
-.part-bar-trigger {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  text-align: start;
-  cursor: default;
 }
 
 /* A card's or a panel's media: one block edge to edge, above the body. */
@@ -389,8 +432,7 @@
    The region is EXACTLY the scroller's height, so a child's `h-full` (a
    canvas, an editor that scrolls itself) is the visible body; a child taller
    than that (a DataView) overflows the region and the scroller scrolls it.
-   No gutter is reserved, in the body or the bars: a canvas never scrolls, and
-   a pane today reserves none. */
+   No gutter is reserved (below). */
 .part-pane[data-layout="fill"] > .part-body > .part-scroll > .part-region,
 .part-panel[data-layout="fill"] > .part-scroll > .part-region,
 .part-region[data-surface="card"][data-layout="fill"] {
@@ -411,8 +453,13 @@
   min-height: 0;
   padding: 0;
 }
-.part-pane[data-layout="fill"] > .part-body > .part-scroll,
-.part-pane[data-layout="fill"] > .part-bars {
+/* A pane reserves no gutter in any layout, in the body or the bars: a pane
+   today reserves none (`PaneScroll`), and neither does its header. With a
+   classic scrollbar a scrolling pane's bars therefore run one scrollbar past
+   its body's edge, as its header does. A panel and a bounded card reserve
+   theirs. */
+.part-pane > .part-body > .part-scroll,
+.part-pane > .part-bars {
   scrollbar-gutter: auto;
 }
 /* Card and panel `fill`: the same state one surface down. What a

@@ -26,10 +26,10 @@
   - Tokens used by: 437 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×94
     - `apps` ×87
-    - `primitives` ×67
+    - `primitives` ×66
     - `page` ×36
     - `debug` ×27
-    - `ui` ×25
+    - `ui` ×26
     - `tasks` ×16
     - `fields` ×14
     - `plugin-meta` ×8

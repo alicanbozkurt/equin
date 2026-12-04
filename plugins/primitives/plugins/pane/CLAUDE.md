@@ -446,7 +446,8 @@ the target in the route —
 **Every pane wraps its body in `<PaneChrome pane={…}>`** — no opt-out.
 
 - It always renders a header `Bar` (or the same row as a card,
-  `header="card"`) plus exactly one body scroll (`PaneScroll`).
+  `header="card"`) plus exactly one body scroll: `PaneScroll`, or under
+  `inset="part"` the `Part.Pane` it is given.
 - The header is ONE overflow-collapsing slot (`pane.Actions`), then promote and
   × close (only at `depth > 0`).
 - A rich header is just more items in that slot.
@@ -560,6 +561,15 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   pane-relative edge from the theme (below). Default `"chrome"`.
 - **`inset="document"`** — the pane owns its body's inset (below): for a
   detail / form / report body. Content inside declares no padding.
+- **`inset="part"`** — the body is one `Part.Pane`
+  ([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)), which is then
+  the pane's scroller: `PaneChrome` renders no `PaneScroll`, and the part owns
+  the body's bars, inset and kept scroll offset. Tasks' panes only, for now
+  (the second surface-parts pilot). Excludes `floatingHeader` and
+  `header="card"` (type error): a `Part.Pane` does not hold the header.
+  Every branch of the body must be a `Part.Pane` (a state in a
+  `layout="fill"` one): nothing checks it, and a branch without one has no
+  scroller.
 - **`header="card"`** — same header row as a floating card (below). Excludes
   `floatingHeader` / `headerTheme` / `headerGlass` (type error).
 - **`titleOnly`** — only the title cell; the host paints its actions in its

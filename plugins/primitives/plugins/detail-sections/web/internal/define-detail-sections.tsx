@@ -269,7 +269,7 @@ const REVEAL_TTL_MS = 30_000;
  *
  * ## A collapsed body is genuinely UNMOUNTED
  *
- * `SectionCard`'s body is a `CollapsibleContent`, which renders `null` while
+ * `SectionCard`'s body is not rendered while
  * collapsed — a heavy panel costs nothing until opened. The corollary is a trap:
  * anything that must keep running regardless of the panel's state (debounced
  * persistence, a subscription that outlives the panel, a sync observer) does NOT

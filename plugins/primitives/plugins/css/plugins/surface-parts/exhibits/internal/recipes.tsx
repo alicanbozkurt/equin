@@ -327,11 +327,11 @@ const cardGrid = isolatedExhibit({
     invariants: [
       at("card", PANE_TEXT),
       // Inside the card: 1px border, then media and rule on the card's edge,
-      // a row's fill 4px in, text 12px in.
+      // a row's fill 8px in, text 16px in (the card inset).
       at("card-media", PANE_TEXT + 1),
       at("card-rule", PANE_TEXT + 1),
-      at("card-row", PANE_TEXT + 1 + 4),
-      at("card-text", PANE_TEXT + 1 + 12),
+      at("card-row", PANE_TEXT + 1 + 8),
+      at("card-text", PANE_TEXT + 1 + 16),
       { kind: "noClip" },
     ],
   },

@@ -1,10 +1,22 @@
-import { Children, createContext, useContext, type ReactNode } from "react";
+import {
+  Children,
+  createContext,
+  useContext,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   CollapsibleChevron,
   FoldMotion,
   useCollapsible,
 } from "@plugins/primitives/plugins/collapsible/web";
 import { RowActions } from "@plugins/primitives/plugins/row-actions/web";
+import { SectionHeaderRow } from "@plugins/primitives/plugins/css/plugins/row/web";
+import { selectScopeProps } from "@plugins/primitives/plugins/select-scope/web";
+import {
+  ControlSizeProvider,
+  SidewaysScrollProvider,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   Scroll,
   type ScrollKeep,
@@ -103,12 +115,6 @@ function HeadEnd({ hint, actions }: Pick<HeadLine, "hint" | "actions">) {
   );
 }
 
-function HeadIcon({ icon }: Pick<HeadLine, "icon">) {
-  return icon === undefined ? null : (
-    <span className="part-row-lead">{icon}</span>
-  );
-}
-
 // ── Surfaces ────────────────────────────────────────────────────────
 
 /**
@@ -155,10 +161,10 @@ export interface PartPaneProps {
 }
 
 /**
- * The body of a pane, as the child of its `PaneChrome` (left at its default
- * inset, which declares nothing). The pane's header stays `PaneChrome`'s: its
- * title and actions come from `Pane.define`. The body scrolls in a scroller
- * of its own between the bars, so a sticky child pins directly under them.
+ * The body of a pane: the one child of a `<PaneChrome inset="part">`, which
+ * then renders no scroller of its own. The pane's header stays `PaneChrome`'s:
+ * its title and actions come from `Pane.define`. The body scrolls in this
+ * part's scroller between the bars, so a sticky child pins directly under them.
  */
 function PartPane({
   toolbar,
@@ -324,11 +330,32 @@ interface PartCardBase extends Measured, HeadLine {
   maxHeight?: CardMaxHeight;
   /** The body. Without one the card is its header alone (a one-line card). */
   children?: ReactNode;
+  /**
+   * The card's outer element, for a host that scrolls a card into view
+   * (`detail-sections`' reveal). Never needed to style or size it.
+   */
+  ref?: Ref<HTMLElement>;
 }
 
 export type PartCardProps = PartCardBase & PartCardHead;
 
-/** A boxed surface inside another surface's body. */
+/**
+ * A boxed surface inside another surface's body.
+ *
+ * Its head is the row every collapsible section header in the app is
+ * (`SectionHeaderRow`, in the `title` treatment): a leading chevron when the
+ * card folds, the icon, the title, and `hint` and `actions` at the line's
+ * end, drawn at `sm` control density. A one-line card (no body) keeps the
+ * chevron's box without its ink, so its title stands on the same column as
+ * the folding cards it is stacked with.
+ *
+ * A folded body is unmounted (`FoldMotion`), and mounted again, hidden, while
+ * the pointer rests on the head: anything that must keep running while the
+ * card is shut does not belong in the body.
+ *
+ * The card is a select scope, as every raised surface is: a click into it and
+ * Ctrl+A selects the card's content only.
+ */
 function PartCard({
   title,
   icon,
@@ -342,39 +369,17 @@ function PartCard({
   layout = "flow",
   maxHeight,
   children,
+  ref,
   "data-geo": geo,
 }: PartCardProps) {
   const depth = useContext(CardDepthContext);
-  const { open, triggerProps, contentProps } = useCollapsible(
+  const { open, toggle, triggerControlProps, contentProps } = useCollapsible(
     typeof collapsible === "object"
       ? collapsible
       : { defaultOpen: collapsible !== "closed" },
   );
   // The header is the trigger: with no title there is nothing to fold with.
   const folds = collapsible !== undefined && title !== undefined;
-  const header =
-    title === undefined &&
-    actions === undefined &&
-    hint === undefined ? undefined : (
-      <div className="part-bar">
-        {folds ? (
-          <button className="part-bar-trigger" {...triggerProps}>
-            <CollapsibleChevron open={open} />
-            <HeadIcon icon={icon} />
-            <Text variant="label">{title}</Text>
-          </button>
-        ) : (
-          <div className="part-bar-title">
-            <HeadIcon icon={icon} />
-            <Text variant="label">{title}</Text>
-          </div>
-        )}
-        <HeadEnd hint={hint} actions={actions} />
-        {meta === undefined ? null : (
-          <div className="part-head-meta">{meta}</div>
-        )}
-      </div>
-    );
   const region =
     // Nothing to show (no children, or a condition that rendered none): the
     // card is its header alone.
@@ -383,6 +388,69 @@ function PartCard({
         {children}
       </div>
     );
+  const hasHead =
+    title !== undefined || actions !== undefined || hint !== undefined;
+  const header = !hasHead ? undefined : (
+    <div className="part-bar part-card-head">
+      {folds ? (
+        <SectionHeaderRow
+          variant="title"
+          className="part-card-head-row"
+          open={open}
+          onClick={toggle}
+          // Written at both rows, not hoisted: the row-actions lint follows
+          // `actions` only into an `actions` attribute.
+          actions={
+            hint === undefined && actions === undefined ? undefined : (
+              <ControlSizeProvider size="sm">
+                {hint === undefined ? null : (
+                  <Text variant="caption">{hint}</Text>
+                )}
+                {actions}
+              </ControlSizeProvider>
+            )
+          }
+          // What makes the row this card's trigger, beside its click: the
+          // region it controls, and the warm-up of that region while the
+          // pointer rests on the head.
+          aria-controls={triggerControlProps["aria-controls"]}
+          onPointerEnter={triggerControlProps.onPointerEnter}
+          onPointerLeave={triggerControlProps.onPointerLeave}
+          onFocus={triggerControlProps.onFocus}
+          onBlur={triggerControlProps.onBlur}
+        >
+          {icon}
+          {title}
+        </SectionHeaderRow>
+      ) : (
+        <SectionHeaderRow
+          variant="title"
+          className="part-card-head-row"
+          collapsible={false}
+          // A one-line card keeps the chevron's box (not its ink), so its
+          // title is on the column of the folding cards beside it; a card
+          // with a body that does not fold reserves nothing.
+          disclosure={region === null ? "lead" : "none"}
+          // Written at both rows, not hoisted: the row-actions lint follows
+          // `actions` only into an `actions` attribute.
+          actions={
+            hint === undefined && actions === undefined ? undefined : (
+              <ControlSizeProvider size="sm">
+                {hint === undefined ? null : (
+                  <Text variant="caption">{hint}</Text>
+                )}
+                {actions}
+              </ControlSizeProvider>
+            )
+          }
+        >
+          {icon}
+          {title}
+        </SectionHeaderRow>
+      )}
+      {meta === undefined ? null : <div className="part-head-meta">{meta}</div>}
+    </div>
+  );
   // A bounded card scrolls its body like a pane does: the bars stay, and they
   // reserve the body's scrollbar gutter.
   const bounded = maxHeight !== undefined && region !== null;
@@ -408,25 +476,40 @@ function PartCard({
   return (
     <CardDepthContext.Provider value={depth + 1}>
       <div
+        ref={(el) => {
+          if (typeof ref === "function") ref(el);
+          else if (ref) ref.current = el;
+        }}
+        {...selectScopeProps}
         className="part-surface part-card part-block"
         data-well={depth % 2 === 1 ? "" : undefined}
         data-clip={bounded || layout === "fill" ? "" : undefined}
         data-bare={bare ? "" : undefined}
+        data-folded={folds && !open ? "" : undefined}
+        data-headless={
+          !hasHead && media === undefined && barList(toolbar).length === 0
+            ? ""
+            : undefined
+        }
         data-geo={geo}
       >
-        <Bars
-          edge="top"
-          surface={barSurface}
-          lead={header}
-          bars={folds && !open ? [] : toolbar}
-        />
-        {folds ? (
-          <FoldMotion {...contentProps}>
-            <div className="part-fold">{body}</div>
-          </FoldMotion>
-        ) : (
-          body
-        )}
+        {/* A drawn box ends the sideways-scroll region, as every raised
+            surface does: a wide table inside squeezes into the card. */}
+        <SidewaysScrollProvider value={false}>
+          <Bars
+            edge="top"
+            surface={barSurface}
+            lead={header}
+            bars={folds && !open ? [] : toolbar}
+          />
+          {folds ? (
+            <FoldMotion {...contentProps}>
+              <div className="part-fold">{body}</div>
+            </FoldMotion>
+          ) : (
+            body
+          )}
+        </SidewaysScrollProvider>
       </div>
     </CardDepthContext.Provider>
   );

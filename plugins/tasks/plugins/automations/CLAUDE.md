@@ -184,7 +184,7 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
     - `Shell.Sidebar` "Automations"
     - `FieldPresentation.Register` "exposure:tasks_ext_origin"
     - `Notifications.Action` "review-automation"
-  - Uses: 57 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 58 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×8
     - `network/live/live-state` ×6
     - `primitives/pane` ×6
@@ -204,6 +204,7 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/editable-field.useEditableField`
     - `primitives/loading.Loading`
@@ -328,7 +329,6 @@ A trigger on `tasks.statusChanged` (`automations.task-status`):
   - Uses tokens:
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --input`
-    - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-sm`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/font-family --font-mono`

@@ -16,7 +16,7 @@
     - `Pane.Register` "supervisors-spend"
     - `SupervisorsList.Head` "Spent this week" → `SpendGlance`
     - `row-actions` "open" → `OpenConversationAction`
-  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×7
     - `network/live/live-state` ×3
     - `primitives/breadcrumb` ×3
@@ -27,6 +27,7 @@
     - `network/live.useLive`
     - `primitives/css/coords.Placed`
     - `primitives/css/placeholder.Placeholder`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/viewport-overlay.ViewportOverlay`
@@ -83,7 +84,6 @@
     - `ui/tokens/color-palette --muted-foreground`
     - `ui/tokens/color-palette --strong-foreground`
     - `ui/tokens/color-palette --success`
-    - `ui/tokens/density --space-lg`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-scale`

@@ -60,7 +60,7 @@ an agent opened (`tasks/decisions`). Design:
     - `sources` "Closed" → `DecisionsSource`
     - `IdKinds.Presenter` "dec"
     - `InlineChip.Tag` "dec" → `GenericIdChip`
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 51 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/decisions` ×9
     - `primitives/pane` ×7
     - `primitives/data-view` ×6
@@ -74,6 +74,7 @@ an agent opened (`tasks/decisions`). Design:
     - `conversations/conversation-view.conversationPane`
     - `primitives/app-shell.opensPane`
     - `primitives/css/line.Line`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`
@@ -99,9 +100,7 @@ an agent opened (`tasks/decisions`). Design:
     - `decisionDetailRoute`
     - `decisionsRoute`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/density --space-lg`
-    - `ui/tokens/density --space-xs`
+  - Uses tokens: `ui/tokens/density --space-xs`
   - Imported by:
     - `tasks/decisions/page-block`
     - `tasks/decisions/tray`

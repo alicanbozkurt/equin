@@ -4,7 +4,24 @@ The closed list of surfaces and content parts
 ([`research/2026-11-27-global-surface-parts.md`](../../../../../../research/2026-11-27-global-surface-parts.md)).
 Step 1 built them ("As implemented: step 1"); the list was recut on
 2026-11-30 after twenty real panes were read against it ("Revision:
-2026-11-30"). Places is the first pilot, Tasks the second.
+2026-11-30"). Places is the first pilot ("As implemented: Places pilot"),
+Tasks the second, surfaces only ("As implemented: Tasks pilot").
+
+## What is in use, and what is frozen
+
+Decided on 2026-12-01
+([`research/2026-12-01-global-surface-parts-keep-or-cut.md`](../../../../../../research/2026-12-01-global-surface-parts-keep-or-cut.md)):
+
+- **In use**: the three surfaces (`Part.Pane`, `Part.Panel`, `Part.Card`),
+  `Part.Full` and a plain `Part.State`. Real screens are built from them.
+- **Frozen**: every other content part (`Head` on its own, `Section`,
+  `Group`, `Pinned`, `Rows` / `Row`, `Disclosure`, `Facts`, `Rule`, `Strip`,
+  `Callout`, `Option`, `Timeline`) and the options no real screen uses
+  (`Pane overlay`, `Pane layout="wide"`, `Card maxHeight`, `Card media`,
+  `State tone`, `State centred`). **A screen that happens to fit may use a
+  frozen part; no app migrates onto them; nothing is added; nothing is
+  deleted.** Content inside a surface stays as it is written until the user
+  decides to revive or delete them.
 
 ## What it is
 
@@ -18,9 +35,9 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 
 | Surface | Slots (props) |
 | --- | --- |
-| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. The child of a `PaneChrome` left at its default inset; the pane header stays `PaneChrome`'s |
+| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. The one child of a `<PaneChrome inset="part">`, whose body it scrolls; the pane header stays `PaneChrome`'s |
 | `Part.Panel` | `header`, `toolbar` (0..n), `media`, `footer` (0..n), `skin`: `menu` \| `card`, `layout`: `flow` \| `fill`. Popover, menu, dialog, sheet, sidebar, floating card: the host floats and sizes it |
-| `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`. No children: a one-line card. A card in a card is drawn as a well |
+| `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`, `ref`. No children: a one-line card. A card in a card is drawn as a well. What `section-card` and `detail-sections` draw |
 
 **The head anatomy** is one shape wherever there is a title: a lead `icon`, the
 title, a muted `hint` and `actions` at the end of the line, then `meta`:
@@ -119,9 +136,24 @@ What does **not** reset, so a part below it steps out of the wrong box: padding
 written in raw CSS (a plugin's own `.css`, a `style` object, a primitive's
 internal class), an inline margin, a `max-width` column, a side border.
 
-The two distances are the surface's skin (tokens that exist today): a panel is
-`space-xs` + `padRowX`, a pane 0 + `documentPadX`, a card `padCard` less the row
-pad + the row pad.
+The two distances are the surface's skin: a panel is `space-xs` + `padRowX`
+(density tokens); a pane and a card read the surface-parts token group (below).
+
+## The look comes from the app: the token group
+
+`Part.Pane` and `Part.Card` take every distance, height, radius and fill from
+[`ui/tokens/surface-parts`](../../../../../ui/plugins/tokens/plugins/surface-parts/CLAUDE.md)
+(`--part-pane-*`, `--part-card-*`), which an app's theme overrides. Each default
+is what real screens drew before the parts (the section card; Tasks' panes), so
+adopting a part changes no pixel, and an app that looks different keeps its
+look through its theme, never through a prop or a fork of the part. A
+difference a token cannot carry (a different anatomy, not a different number)
+is not a skin: it stays its own component (`section-card`'s `inspector`
+chrome).
+
+Type is not in the group: the Card's title is the app's `SectionHeaderRow`
+title (body, semibold), and the type-scale rule forbids a per-component type
+token.
 
 ## Feature code writes no spacing: the lint
 
@@ -166,9 +198,24 @@ is counted nowhere: do not use one, declare a local part.
 
 - **A pane and a panel scroll their body, not themselves.** The bars are fixed
   around a `Scroll`; the region is a box inside it. So a `<Sticky>` child of a
-  body pins directly under the bars, and the bars reserve the body's scrollbar
-  gutter (`scrollbar-gutter: stable`): with a classic scrollbar, bars and body
-  end on one edge.
+  body pins directly under the bars. A panel's bars reserve the body's
+  scrollbar gutter (`scrollbar-gutter: stable`): with a classic scrollbar, bars
+  and body end on one edge. **A pane reserves none** (`auto`), as every pane
+  body before it: a classic scrollbar takes its width only while the body
+  scrolls.
+- **A Card's head is the app's section header row** (`SectionHeaderRow`,
+  `variant="title"`): the whole head line is the fold trigger, with the row's
+  hover fill, focus ring and lead chevron; a card that does not fold keeps the
+  chevron's box when it has no body (a one-line card) so stacked titles line
+  up. `hint` and `actions` sit at the end of that row at control size `sm`.
+- **A Card's body is a column with the card's gap between its children.** A
+  host that takes arbitrary content (`section-card`) wraps it in one box so the
+  content's own rhythm is the only one.
+- **A state that stands in for a pane's body goes in a `fill` pane.** `Loading`,
+  a `Placeholder`, an error block pay the pane edge themselves (they follow
+  the rail); in a `flow` pane they would be inset twice. So a pane that has
+  both writes `<Part.Pane layout="fill">` around the state and
+  `<Part.Pane layout="flow">` around the content.
 - **A panel's `skin` is its surface kind, not a spacing knob.** `menu` (the
   default) keeps the panel pad around the body; `card` is a floating detail
   card (a record's card over a canvas: the Places place card) and keeps the
@@ -186,9 +233,15 @@ is counted nowhere: do not use one, declare a local part.
   surface is written.** The build stamps `keep` on every `<Part.Pane>` and
   `<Part.Panel>` (scroll's `vite/` stamp), as it does on a `<Scroll>`: two
   panels on one screen are two kept scrollers, not one shared site.
-- **`Part.Pane` is a second scroller inside `PaneChrome`'s `PaneScroll`**, which
-  then never scrolls. Whether it should replace `PaneScroll` is a pilot
-  decision.
+- **`Part.Pane` is the pane's scroller under `<PaneChrome inset="part">`**:
+  `PaneChrome` then renders no `PaneScroll`, and the pane's kept scroll offset,
+  a DataView's pinned toolbar and windowed rows all hang on the part's own
+  `Scroll` (Tasks' panes; the other apps' panes are untouched). Under any
+  other `inset` a `Part.Pane` is a second scroller inside `PaneScroll`, which
+  then never scrolls: do not write that. `inset="part"` excludes
+  `floatingHeader` and `header="card"` (type error: not built). The pairing of
+  `inset="part"` with a `Part.Pane` child is by convention: nothing checks
+  either direction yet.
 - **A `Full` is the pane-edge floor again.** Inside it no rail is published and
   `--pane-inset` is the distance it stepped out by, so an unmigrated DataView or
   `Loading` skeleton on `edge` keeps the surface's gutter, exactly as in a pane
@@ -252,11 +305,15 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `primitives/collapsible.CollapsibleChevron`
     - `primitives/collapsible.FoldMotion`
     - `primitives/collapsible.useCollapsible`
+    - `primitives/css/row.SectionHeaderRow`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/scroll.ScrollKeep`
     - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
+    - `primitives/css/ui-kit.ControlSizeProvider`
+    - `primitives/css/ui-kit.SidewaysScrollProvider`
     - `primitives/row-actions.RowActions`
+    - `primitives/select-scope.selectScopeProps`
   - Exports (types):
     - `CardLayout`
     - `CardMaxHeight`
@@ -286,12 +343,20 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartTimelineProps`
   - Exports (values): `Part`
 - Cross-plugin:
-  - Uses tokens: 25 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/density` ×12
-    - `ui/tokens/color-palette` ×11
+  - Uses tokens: 44 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/surface-parts` ×21
+    - `ui/tokens/color-palette` ×12
+    - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: `apps/places/places-map`
+  - Imported by:
+    - `apps/places/places-map`
+    - `primitives/section-card`
+    - `tasks/automations`
+    - `tasks/decisions/inbox`
+    - `tasks/supervisor-roles/pane`
+    - `tasks/supervisor-roles/spend`
+    - `tasks/task-detail`
 - Exemptions:
   - Exempted by:
     - `active-data` (1 debt)
@@ -353,7 +418,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `shell` (1 debt)
     - `stats` (1 debt)
     - `tag-tree` (1 debt)
-    - `tasks` (1 debt)
+    - `tasks` (14 debt)
     - `ui` (0 debt)
     - `wish` (1 debt)
 

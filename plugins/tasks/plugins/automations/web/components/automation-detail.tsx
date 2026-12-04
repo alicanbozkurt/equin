@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement, ReactNode } from "react";
 import type { ConfigDescriptor } from "@plugins/config_v2/core";
 import { useConfigResult } from "@plugins/config_v2/web";
@@ -44,16 +45,20 @@ export function AutomationDetail({
   automationId: string;
 }): ReactElement {
   const result = useAutomation(automationId);
-  // A state stands in for the body: a PaneMessage, on the pane header's edge.
+  // A state stands in for the body: a PaneMessage, on the pane header's edge,
+  // in a `fill` pane (the message pays the pane's inset itself).
   switch (result.status) {
     case "loading":
       return (
+        <Part.Pane layout="fill">
         <PaneMessage>
           <Loading variant="rows" />
         </PaneMessage>
+        </Part.Pane>
       );
     case "error":
       return (
+        <Part.Pane layout="fill">
         <PaneMessage>
           <ResourceErrorInline
             variant="block"
@@ -62,27 +67,36 @@ export function AutomationDetail({
             refetch={result.refetch}
           />
         </PaneMessage>
+        </Part.Pane>
       );
     case "unavailable":
       // The catalog is the machine half's: an in-browser server has none.
       return (
+        <Part.Pane layout="fill">
         <PaneMessage>
           <Placeholder>{result.message}</Placeholder>
         </PaneMessage>
+        </Part.Pane>
       );
     case "ready":
       break;
   }
   if (result.data === null) {
     return (
+      <Part.Pane layout="fill">
       <PaneMessage>
         <Placeholder tone="error">
           No automation named {automationId} is installed any more.
         </Placeholder>
       </PaneMessage>
+      </Part.Pane>
     );
   }
-  return <AutomationDetailBody entry={result.data} />;
+  return (
+    <Part.Pane layout="flow">
+      <AutomationDetailBody entry={result.data} />
+    </Part.Pane>
+  );
 }
 
 function AutomationDetailBody({
@@ -93,7 +107,7 @@ function AutomationDetailBody({
   const job = useAutomationJob(entry.trigger);
   const descriptor = useAutomationConfigDescriptor(entry.id);
   return (
-    <Stack gap="xl" className="rail-lg">
+    <Stack gap="xl">
       <Stack gap="sm">
         <Stack direction="row" gap="sm" align="center">
           <Icon icon={entry.icon} className={`size-5 ${rigidClass()}`} />

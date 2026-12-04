@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-ui-tokens-surface-parts-customizer",
+  "description": "Customizer section for the surface parts token group.",
+  "private": true,
+  "version": "0.0.1"
+}

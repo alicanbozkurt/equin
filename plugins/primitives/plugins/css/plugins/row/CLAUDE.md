@@ -250,11 +250,11 @@ genuine transient-chrome list escapes with
     - `ui/tokens/density` ×4
     - `ui/tokens/sidebar-metrics` ×4
     - `ui/tokens/shape` ×2
-  - Imported by: 79 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 81 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×17
-    - `ui` ×14
+    - `ui` ×15
     - `page` ×11
-    - `primitives` ×9
+    - `primitives` ×10
     - `conversations` ×7
     - `tasks` ×6
     - `companions` ×4

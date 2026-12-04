@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import {
   useEffect,
   useLayoutEffect,
@@ -226,29 +227,42 @@ export function SpendDetail({
   const read = useSpend();
   const catalog = useLive(automationsCatalog);
   const combined = combineResources({ spend: read, catalog });
+  // A state stands in for the body in a `fill` pane: it keeps its own edge.
   if (combined.status === "loading")
-    return <Loading variant="rows" count={5} />;
+    return (
+      <Part.Pane layout="fill">
+        <Loading variant="rows" count={5} />
+      </Part.Pane>
+    );
   if (combined.status === "unavailable")
-    return <Placeholder>{combined.message}</Placeholder>;
+    return (
+      <Part.Pane layout="fill">
+        <Placeholder>{combined.message}</Placeholder>
+      </Part.Pane>
+    );
   if (combined.status === "error")
     return (
-      <ResourceErrorInline
-        error={combined.error}
-        refetch={combined.refetch}
-        variant="block"
-        subject="this week's spend"
-      />
+      <Part.Pane layout="fill">
+        <ResourceErrorInline
+          error={combined.error}
+          refetch={combined.refetch}
+          variant="block"
+          subject="this week's spend"
+        />
+      </Part.Pane>
     );
   const labels = new Map(combined.data.catalog.map((a) => [a.id, a.label]));
   const nameOf = (n: SpendNode): string =>
     n.kind === "automation" ? (labels.get(n.id) ?? n.name) : n.name;
   return (
-    <SpendLevels
-      requested={pathOf(pathParamValue)}
-      read={combined.data.spend}
-      nameOf={nameOf}
-      linkTo={linkTo}
-    />
+    <Part.Pane layout="flow">
+      <SpendLevels
+        requested={pathOf(pathParamValue)}
+        read={combined.data.spend}
+        nameOf={nameOf}
+        linkTo={linkTo}
+      />
+    </Part.Pane>
   );
 }
 
@@ -422,7 +436,7 @@ function SpendLevels({
   const segments = segmentsOf(nodes, nameOf, linkTo);
 
   return (
-    <div ref={rootRef} className="sp-page rail-lg">
+    <div ref={rootRef} className="sp-page">
       <div className="sp-title">
         {/* The title is the path: the shared trail, drilled one level at a
             time, so its crumbs wipe in and out as the levels change. */}

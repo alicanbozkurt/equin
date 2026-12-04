@@ -14,6 +14,7 @@
     - `conversations/conversation-view/user-message`
     - `page/editor`
     - `primitives/css/surface`
+    - `primitives/css/surface-parts`
     - `primitives/css/ui-kit`
     - `primitives/file-viewer`
     - `primitives/pane`

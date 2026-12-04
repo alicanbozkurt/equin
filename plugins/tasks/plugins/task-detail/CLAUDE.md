@@ -27,25 +27,19 @@
     - `Pane.Register` "task-detail"
     - `Pane.Register` "tasks-root"
     - `Shell.Sidebar` "Tasks"
-  - Uses:
-    - `network/live.rowOrStale`
-    - `network/live.useLive`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×5
+    - `primitives/css/text` ×3
+    - `network/live` ×2
     - `primitives/app-shell.opensPane`
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.Rigid`
-    - `primitives/css/text.Text`
-    - `primitives/css/text.TextTone`
-    - `primitives/css/text.TextVariant`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/yield.yieldClass`
     - `primitives/detail-sections.defineDetailSections`
     - `primitives/file-links.FileLinksWorkspaceProvider`
-    - `primitives/pane.Pane`
-    - `primitives/pane.PaneChrome`
-    - `primitives/pane.ResolveResult`
-    - `primitives/pane.resolveRow`
-    - `primitives/pane.useOpenPane`
     - `shell.Shell`
     - `tasks/task-list.TasksListView`
   - Exports (values):
@@ -57,9 +51,7 @@
     - `useFlushAll`
     - `useRegisterFlush`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/color-palette --foreground`
-    - `ui/tokens/density --space-lg`
+  - Uses tokens: `ui/tokens/color-palette --foreground`
   - Imported by:
     - `active-data/task`
     - `active-data/task-link`

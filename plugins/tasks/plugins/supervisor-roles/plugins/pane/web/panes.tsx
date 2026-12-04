@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -68,8 +69,8 @@ function SupervisorsBody(): ReactElement {
   const roleId = supervisorRolePane.useRouteEntry()?.params.roleId;
   const shared = supervisorsSharedPane.useRouteEntry() !== null;
   return (
-    <PaneChrome pane={supervisorsPane}>
-      <div className="rail-lg">
+    <PaneChrome pane={supervisorsPane} inset="part">
+      <Part.Pane layout="flow">
         <SupervisorsList
           selected={shared ? "all" : roleId}
           linkToRole={(id) =>
@@ -84,7 +85,7 @@ function SupervisorsBody(): ReactElement {
               .open(PLAIN_GESTURE)
           }
         />
-      </div>
+      </Part.Pane>
     </PaneChrome>
   );
 }
@@ -93,7 +94,7 @@ function SupervisorRoleBody(): ReactElement {
   const { roleId } = supervisorRolePane.useParams();
   const openPane = useOpenPane();
   return (
-    <PaneChrome pane={supervisorRolePane}>
+    <PaneChrome pane={supervisorRolePane} inset="part">
       <RoleDetail
         roleId={roleId}
         linkToShared={() =>
@@ -106,8 +107,10 @@ function SupervisorRoleBody(): ReactElement {
 
 function SupervisorsSharedBody(): ReactElement {
   return (
-    <PaneChrome pane={supervisorsSharedPane}>
-      <SharedDetail />
+    <PaneChrome pane={supervisorsSharedPane} inset="part">
+      <Part.Pane layout="flow">
+        <SharedDetail />
+      </Part.Pane>
     </PaneChrome>
   );
 }

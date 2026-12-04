@@ -1,0 +1,62 @@
+import { defineTokenGroup } from "@plugins/ui/plugins/theme-engine/core";
+
+/**
+ * The skin of the surface parts (`primitives/css/surface-parts`): what a
+ * `Part.Pane` and a `Part.Card` take their distances, heights, radius and
+ * fills from. A part states none of them and takes none as a prop, so an app
+ * that wants another look sets these in its theme
+ * (`surfacePartsGroup.fragment(…)`) and its structure stays every app's.
+ *
+ * **Every default is what real screens drew before the parts reached them**:
+ * the pane values are the `rail-lg` body wrapper Tasks' panes wrote by hand,
+ * the card values are `section-card`'s. A theme that leaves the group out
+ * changes nothing.
+ */
+export const surfacePartsGroup = defineTokenGroup("surface-parts", {
+  // ── Pane ───────────────────────────────────────────────────────────────
+  // The body's text edge. Default the pane edge, where the header's title
+  // stands.
+  partPanePadX: {
+    default: "var(--document-pad-x)",
+    label: "Pane body inset X",
+  },
+  partPanePadTop: { default: "var(--space-lg)", label: "Pane body inset top" },
+  partPanePadBottom: {
+    default: "var(--space-lg)",
+    label: "Pane body inset bottom",
+  },
+  // Between the blocks of a pane's body.
+  partPaneGap: { default: "var(--space-md)", label: "Pane body gap" },
+  partPaneBarMinH: { default: "2.25rem", label: "Pane bar min height" },
+  partPaneBarPadY: { default: "var(--space-xs)", label: "Pane bar padding Y" },
+  // ── Card ───────────────────────────────────────────────────────────────
+  // The card's text edge: its head, its bars and its body all stand on it.
+  partCardPadX: { default: "var(--space-lg)", label: "Card inset X" },
+  partCardHeadPadY: {
+    default: "var(--space-sm)",
+    label: "Card head padding Y",
+  },
+  // A title-only head is as tall as one holding an `sm` control.
+  partCardHeadMinH: {
+    default: "calc(var(--control-height-sm) + 2 * var(--space-sm))",
+    label: "Card head min height",
+  },
+  // The hairline under the head, over an open body (0: none).
+  partCardHeadRule: { default: "0px", label: "Card head rule" },
+  partCardBodyPadTop: { default: "0px", label: "Card body inset top" },
+  partCardBodyPadBottom: {
+    default: "var(--space-lg)",
+    label: "Card body inset bottom",
+  },
+  // Between the blocks of a card's body.
+  partCardGap: { default: "var(--space-sm)", label: "Card body gap" },
+  partCardBarMinH: { default: "2.25rem", label: "Card bar min height" },
+  partCardBarPadY: { default: "var(--space-xs)", label: "Card bar padding Y" },
+  partCardRadius: { default: "var(--radius)", label: "Card radius" },
+  partCardFill: { default: "var(--card)", label: "Card fill" },
+  // A card inside a card.
+  partCardWellFill: { default: "var(--muted)", label: "Card well fill" },
+  partCardBorder: { default: "var(--border)", label: "Card border" },
+  partCardBorderWidth: { default: "1px", label: "Card border width" },
+  partCardShadow: { default: "var(--shadow-sm)", label: "Card shadow" },
+});

@@ -148,8 +148,17 @@ type HeaderPresentation =
  *   DataView / DataTable pane (its rows are `rail-follow` bands with
  *   full-bleed fills — keep `"chrome"`, which puts them on the same edge),
  *   nor a full-bleed canvas, editor or frame.
+ * - `"part"`: the body is a `Part.Pane` (`primitives/css/surface-parts`),
+ *   which then IS the pane's body: `PaneChrome` renders no `PaneScroll`, the
+ *   part's scroller is the pane's one scroll (kept across a reload in the
+ *   pane's keep scope, under where the `Part.Pane` is written), and the
+ *   part's `layout` and skin tokens say how the body meets the pane edge.
+ *   The children are exactly one `<Part.Pane>` (it may be rendered by a
+ *   component of the pane's, so its `layout` can follow the pane's state).
+ *   Not with `floatingHeader` (the header would have to sit in the part's
+ *   scroller, which is not built: it throws) nor `header="card"`.
  */
-export type PaneInset = "chrome" | "content" | "document";
+export type PaneInset = "chrome" | "content" | "document" | "part";
 
 /**
  * Every pane root's floor for the `rail-follow` bands in its body: the pane
@@ -183,12 +192,29 @@ const DOCUMENT_REGION = "rail-document";
  */
 const DOCUMENT_REGION_FILL = "min-h-full grid grid-cols-[minmax(0,1fr)]";
 
-type PaneChromeProps = HeaderPresentation & {
-  /**
-   * How the body meets the pane edge — see {@link PaneInset}. Default
-   * `"chrome"`.
-   */
-  inset?: PaneInset;
+/**
+ * `inset="part"` goes with the plain header bar only: a `Part.Pane` does not
+ * hold the pane's header in its own scroller, so a floating header or a card
+ * header over one has no spelling.
+ */
+type BodyInset =
+  | (HeaderPresentation & {
+      /**
+       * How the body meets the pane edge — see {@link PaneInset}. Default
+       * `"chrome"`.
+       */
+      inset?: Exclude<PaneInset, "part">;
+    })
+  | {
+      inset: "part";
+      header?: "bar";
+      floatingHeader?: never;
+      headerTheme?: never;
+      headerGlass?: never;
+      headerOverflow?: "more" | "menu";
+    };
+
+type PaneChromeProps = BodyInset & {
   /**
    * The pane this chrome is for. Its header title comes from HERE — the
    * pane's `Pane.define({ title })` — and nowhere else: `PaneChrome` accepts no
@@ -399,6 +425,7 @@ export function PaneChrome({
 }: PaneChromeProps) {
   const contentInset = inset === "content";
   const documentRegion = inset === "document" ? DOCUMENT_REGION : undefined;
+  const partBody = inset === "part";
   const entry = usePaneEntry(pane._internal);
   const layoutCtx = useContext(PaneLayoutContext);
   // Only the header's own double-click maximizes: not one bubbled through React
@@ -556,6 +583,10 @@ export function PaneChrome({
         <div className={documentRegion}>{content}</div>
       )}
     </FloatingHeaderScroll>
+  ) : partBody ? (
+    // The body is a `Part.Pane`: its scroller is the pane's one scroll, kept
+    // in the pane's keep scope (`PaneBox` opens it).
+    content
   ) : (
     <PaneScroll>{documentBody}</PaneScroll>
   );

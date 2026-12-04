@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -72,8 +73,8 @@ function AutomationsBody(): ReactElement {
   const openPane = useOpenPane();
   const selectedId = automationDetailPane.useRouteEntry()?.params.automationId;
   return (
-    <PaneChrome pane={automationsPane}>
-      <div className="rail-lg">
+    <PaneChrome pane={automationsPane} inset="part">
+      <Part.Pane layout="flow">
         <AutomationsView
           selectedId={selectedId}
           linkTo={(automationId) =>
@@ -84,7 +85,7 @@ function AutomationsBody(): ReactElement {
             )
           }
         />
-      </div>
+      </Part.Pane>
     </PaneChrome>
   );
 }
@@ -92,7 +93,7 @@ function AutomationsBody(): ReactElement {
 function AutomationDetailBody(): ReactElement {
   const { automationId } = automationDetailPane.useParams();
   return (
-    <PaneChrome pane={automationDetailPane}>
+    <PaneChrome pane={automationDetailPane} inset="part">
       <AutomationDetail automationId={automationId} />
     </PaneChrome>
   );

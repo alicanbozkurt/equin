@@ -7,12 +7,19 @@ presence, never declared, so a chevron over nothing is unrepresentable.
 
 ## Two chromes: `variant`
 
-`variant="card"` (default) is a bordered `Card` with a leading chevron.
+`variant="card"` (default) is a surface-parts `Part.Card`
+([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)): the part draws the
+frame, the head row with its leading chevron and the body's inset, all from the
+surface-parts token group (defaults: 16px inline, a 44px head, 16px under the
+body), so an app's theme owns the look and this file states no spacing for it.
+The fold state is held here (`useCollapsible`, kept under the title) and handed
+to the part; the body is wrapped in one box, because a Card's body spaces its
+direct children. It takes no `className`.
 `variant="inspector"` is a flat `<section>` closed by a bottom rule, its header a
-full-width hover row with **no chevron** (`SectionHeaderRow disclosure="none"`:
-the collapsed title is muted instead, and the row is still the
-`aria-expanded` control). Both share the one header expression and the one
-`rail-x-lg pb-lg` body, so only the frame differs. An inspector stack has no
+full-width hover row with a quiet chevron at its far end
+(`SectionHeaderRow disclosure="end"`; the collapsed title is muted, and the row
+is the `aria-expanded` control) over a `rail-x-lg pb-lg` body. It is a different anatomy, not a different
+number, so it is not a `Part.Card` skin. An inspector stack has no
 gap and no inset — use `detail-sections`' `SectionStack`, which owns that rhythm
 for the pane's declared `chrome`. Exhibits: `section-card/region`,
 `section-card/inspector-region`.
@@ -21,13 +28,14 @@ for the pane's declared `chrome`. Exhibits: `section-card/region`,
 
 ## Plugin reference
 
-- Description: Titled collapsible card primitive: Card chrome + a SectionHeaderRow trigger (chevron, icon, title, sibling header actions) + an unmounted-while-collapsed body. The sanctioned home for the 'card whose title expands it' shape, so a stack of such cards is uniform by construction.
+- Description: Titled collapsible card primitive. variant card (default) draws a surface-parts Part.Card: its head is the fold trigger (chevron, icon, title, header actions), its body is unmounted while collapsed, its open state is held here and kept across reloads; its distances, radius and fills are the surface-parts token group's, so an app's theme owns the look. variant inspector is a flat section closed by a rule, its chevron at the row's far end (Sonata's inspector), not a card. The sanctioned home for the 'card whose title expands it' shape, so a stack of such cards is uniform by construction.
 - Web:
   - Uses:
     - `primitives/collapsible.Collapsible`
     - `primitives/collapsible.CollapsibleContent`
-    - `primitives/css/card.Card`
+    - `primitives/collapsible.useCollapsible`
     - `primitives/css/row.SectionHeaderRow`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.ControlSizeProvider`
   - Exports (types):
@@ -41,7 +49,6 @@ for the pane's declared `chrome`. Exhibits: `section-card/region`,
     - `ui/tokens/density --control-height-sm`
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-sm`
-    - `ui/tokens/shape --radius`
   - Imported by:
     - `auth`
     - `debug/mcp-tools`

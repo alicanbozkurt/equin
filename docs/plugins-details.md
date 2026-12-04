@@ -38343,9 +38343,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isE2eScriptPath`
               - `MANUAL_REASONS`
           - Cross-plugin:
-            - Imported by: 225 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
+            - Imported by: 226 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/REFERENCE.md)
               - `apps` ×70
-              - `primitives` ×34
+              - `primitives` ×35
               - `conversations` ×26
               - `page` ×26
               - `debug` ×11
@@ -38400,9 +38400,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `waitForNotBusy`
                   - `waitForScreenReady`
               - Cross-plugin:
-                - Imported by: 76 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
+                - Imported by: 77 plugins — full list in [`plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md`](../plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/REFERENCE.md)
                   - `apps` ×26
-                  - `primitives` ×13
+                  - `primitives` ×14
                   - `conversations` ×11
                   - `page` ×8
                   - `tasks` ×7
@@ -48775,12 +48775,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 343 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 344 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×95
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
-              - `ui` ×26
+              - `ui` ×27
               - `primitives` ×17
               - `page` ×16
               - `infra` ×12
@@ -56025,10 +56025,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-caption`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-caption`
-        - Imported by: 65 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
+        - Imported by: 66 plugins — full list in [`plugins/primitives/plugins/collapsible/REFERENCE.md`](../plugins/primitives/plugins/collapsible/REFERENCE.md)
           - `conversations` ×15
+          - `ui` ×13
           - `apps` ×12
-          - `ui` ×12
           - `primitives` ×11
           - `plugin-meta` ×4
           - `review` ×3
@@ -56336,10 +56336,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
               - `apps` ×13
-              - `primitives` ×4
               - `page` ×3
+              - `primitives` ×3
               - `tasks` ×3
               - `conversations` ×2
               - `debug` ×2
@@ -57227,11 +57227,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×4
               - `ui/tokens/sidebar-metrics` ×4
               - `ui/tokens/shape` ×2
-            - Imported by: 79 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
+            - Imported by: 81 plugins — full list in [`plugins/primitives/plugins/css/plugins/row/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/row/REFERENCE.md)
               - `apps` ×17
-              - `ui` ×14
+              - `ui` ×15
               - `page` ×11
-              - `primitives` ×9
+              - `primitives` ×10
               - `conversations` ×7
               - `tasks` ×6
               - `companions` ×4
@@ -57404,12 +57404,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 495 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 496 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×79
               - `primitives` ×59
               - `debug` ×39
-              - `ui` ×32
+              - `ui` ×33
               - `page` ×26
               - `tasks` ×20
               - `plugin-meta` ×16
@@ -57600,11 +57600,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/collapsible.CollapsibleChevron`
               - `primitives/collapsible.FoldMotion`
               - `primitives/collapsible.useCollapsible`
+              - `primitives/css/row.SectionHeaderRow`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/scroll.ScrollKeep`
               - `primitives/css/sticky.Sticky`
               - `primitives/css/text.Text`
+              - `primitives/css/ui-kit.ControlSizeProvider`
+              - `primitives/css/ui-kit.SidewaysScrollProvider`
               - `primitives/row-actions.RowActions`
+              - `primitives/select-scope.selectScopeProps`
             - Exports (types):
               - `CardLayout`
               - `CardMaxHeight`
@@ -57634,12 +57638,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PartTimelineProps`
             - Exports (values): `Part`
           - Cross-plugin:
-            - Uses tokens: 25 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
-              - `ui/tokens/density` ×12
-              - `ui/tokens/color-palette` ×11
+            - Uses tokens: 44 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `ui/tokens/surface-parts` ×21
+              - `ui/tokens/color-palette` ×12
+              - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: `apps/places/places-map`
+            - Imported by:
+              - `apps/places/places-map`
+              - `primitives/section-card`
+              - `tasks/automations`
+              - `tasks/decisions/inbox`
+              - `tasks/supervisor-roles/pane`
+              - `tasks/supervisor-roles/spend`
+              - `tasks/task-detail`
           - Exemptions:
             - Exempted by:
               - `active-data` (1 debt)
@@ -57701,7 +57713,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell` (1 debt)
               - `stats` (1 debt)
               - `tag-tree` (1 debt)
-              - `tasks` (1 debt)
+              - `tasks` (14 debt)
               - `ui` (0 debt)
               - `wish` (1 debt)
         - **`switch`** — On/off switch primitive: SwitchIndicator is the presentational track+knob (a span with no role or handler, safe inside something that is already the click target), and Switch wraps it in its own role=switch button for standalone use.
@@ -58107,9 +58119,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 503 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 504 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
-              - `primitives` ×116
+              - `primitives` ×117
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -61810,10 +61822,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 251 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 252 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×78
           - `conversations` ×26
-          - `ui` ×24
+          - `ui` ×25
           - `primitives` ×21
           - `debug` ×20
           - `tasks` ×19
@@ -64291,13 +64303,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `search/quick-find`
           - `tag-tree/picker`
           - `tasks/decisions/page-block`
-    - **`section-card`** — Titled collapsible card primitive: Card chrome + a SectionHeaderRow trigger (chevron, icon, title, sibling header actions) + an unmounted-while-collapsed body. The sanctioned home for the 'card whose title expands it' shape, so a stack of such cards is uniform by construction.
+    - **`section-card`** — Titled collapsible card primitive. variant card (default) draws a surface-parts Part.Card: its head is the fold trigger (chevron, icon, title, header actions), its body is unmounted while collapsed, its open state is held here and kept across reloads; its distances, radius and fills are the surface-parts token group's, so an app's theme owns the look. variant inspector is a flat section closed by a rule, its chevron at the row's far end (Sonata's inspector), not a card. The sanctioned home for the 'card whose title expands it' shape, so a stack of such cards is uniform by construction.
       - Web:
         - Uses:
           - `primitives/collapsible.Collapsible`
           - `primitives/collapsible.CollapsibleContent`
-          - `primitives/css/card.Card`
+          - `primitives/collapsible.useCollapsible`
           - `primitives/css/row.SectionHeaderRow`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.ControlSizeProvider`
         - Exports (types):
@@ -64311,7 +64324,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --control-height-sm`
           - `ui/tokens/density --space-lg`
           - `ui/tokens/density --space-sm`
-          - `ui/tokens/shape --radius`
         - Imported by:
           - `auth`
           - `debug/mcp-tools`
@@ -64326,6 +64338,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/user-message`
           - `page/editor`
           - `primitives/css/surface`
+          - `primitives/css/surface-parts`
           - `primitives/css/ui-kit`
           - `primitives/file-viewer`
           - `primitives/pane`
@@ -69478,8 +69491,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `task-mandate`
   - Exemptions:
     - Exempts itself from:
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
-      - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/attempt-view/web/components/attempt-pane.tsx`, `plugins/automations/web/components/prompt-section.tsx`, `plugins/decisions/plugins/page-block/web/components/task-decisions-block.tsx`, `plugins/decisions/web/components/submit-bar.tsx`, `plugins/decisions/web/components/task-decisions-panel.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/events-section.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/role-detail.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/setting-row.tsx`, `plugins/task-description/web/components/description-view.tsx`, `plugins/task-draft-form/web/components/chain-connector.tsx`, `plugins/task-draft-form/web/components/task-draft-form.tsx`, `plugins/task-events/web/components/task-events.tsx`, `plugins/task-preprompt/web/components/preprompt-pill.tsx`, `plugins/task-triage/web/components/triage-card.tsx` (debt)
+      - `surface-parts:no-spacing-in-feature-css` — `plugins/supervisor-roles/plugins/spend/web/components/spend.css` (debt)
   - Plugins:
     - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
       - Web:
@@ -69752,7 +69765,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Shell.Sidebar` "Automations"
           - `FieldPresentation.Register` "exposure:tasks_ext_origin"
           - `Notifications.Action` "review-automation"
-        - Uses: 57 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
+        - Uses: 58 symbols — full list in [`plugins/tasks/plugins/automations/REFERENCE.md`](../plugins/tasks/plugins/automations/REFERENCE.md)
           - `primitives/css/ui-kit` ×8
           - `network/live/live-state` ×6
           - `primitives/pane` ×6
@@ -69772,6 +69785,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/editable-field.useEditableField`
           - `primitives/loading.Loading`
@@ -69896,7 +69910,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens:
           - `ui/tokens/color-palette --foreground`
           - `ui/tokens/color-palette --input`
-          - `ui/tokens/density --space-lg`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/density --space-xs`
           - `ui/tokens/font-family --font-mono`
@@ -70237,7 +70250,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sources` "Closed" → `DecisionsSource`
               - `IdKinds.Presenter` "dec"
               - `InlineChip.Tag` "dec" → `GenericIdChip`
-            - Uses: 50 symbols — full list in [`plugins/tasks/plugins/decisions/plugins/inbox/REFERENCE.md`](../plugins/tasks/plugins/decisions/plugins/inbox/REFERENCE.md)
+            - Uses: 51 symbols — full list in [`plugins/tasks/plugins/decisions/plugins/inbox/REFERENCE.md`](../plugins/tasks/plugins/decisions/plugins/inbox/REFERENCE.md)
               - `tasks/decisions` ×9
               - `primitives/pane` ×7
               - `primitives/data-view` ×6
@@ -70251,6 +70264,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view.conversationPane`
               - `primitives/app-shell.opensPane`
               - `primitives/css/line.Line`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
@@ -70276,9 +70290,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `decisionDetailRoute`
               - `decisionsRoute`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/density --space-lg`
-              - `ui/tokens/density --space-xs`
+            - Uses tokens: `ui/tokens/density --space-xs`
             - Imported by:
               - `tasks/decisions/page-block`
               - `tasks/decisions/tray`
@@ -71475,7 +71487,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `adhoc-actions` "open" → `OpenAdhocAction`
               - `backlog-actions` "adopt" → `AdoptAction`
               - `backlog-actions` "drop" → `DropAction`
-            - Uses: 78 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md)
+            - Uses: 79 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/pane/REFERENCE.md)
               - `primitives/css/ui-kit` ×9
               - `network/live/live-state` ×5
               - `primitives/data-view` ×5
@@ -71505,6 +71517,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/row.Row`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/switch.Switch`
               - `primitives/css/text.Text`
               - `primitives/css/toggle-chip.SegmentedControl`
@@ -71618,7 +71631,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "supervisors-spend"
               - `SupervisorsList.Head` "Spent this week" → `SpendGlance`
               - `row-actions` "open" → `OpenConversationAction`
-            - Uses: 34 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/spend/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/spend/REFERENCE.md)
+            - Uses: 35 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/plugins/spend/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/plugins/spend/REFERENCE.md)
               - `primitives/data-view` ×7
               - `network/live/live-state` ×3
               - `primitives/breadcrumb` ×3
@@ -71629,6 +71642,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.useLive`
               - `primitives/css/coords.Placed`
               - `primitives/css/placeholder.Placeholder`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/surface.Surface`
               - `primitives/css/ui-kit.cn`
               - `primitives/css/viewport-overlay.ViewportOverlay`
@@ -71685,7 +71699,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted-foreground`
               - `ui/tokens/color-palette --strong-foreground`
               - `ui/tokens/color-palette --success`
-              - `ui/tokens/density --space-lg`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-scale`
@@ -71922,25 +71935,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "task-detail"
           - `Pane.Register` "tasks-root"
           - `Shell.Sidebar` "Tasks"
-        - Uses:
-          - `network/live.rowOrStale`
-          - `network/live.useLive`
+        - Uses: 21 symbols — full list in [`plugins/tasks/plugins/task-detail/REFERENCE.md`](../plugins/tasks/plugins/task-detail/REFERENCE.md)
+          - `primitives/pane` ×5
+          - `primitives/css/text` ×3
+          - `network/live` ×2
           - `primitives/app-shell.opensPane`
           - `primitives/css/fill.Fill`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.Rigid`
-          - `primitives/css/text.Text`
-          - `primitives/css/text.TextTone`
-          - `primitives/css/text.TextVariant`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/yield.yieldClass`
           - `primitives/detail-sections.defineDetailSections`
           - `primitives/file-links.FileLinksWorkspaceProvider`
-          - `primitives/pane.Pane`
-          - `primitives/pane.PaneChrome`
-          - `primitives/pane.ResolveResult`
-          - `primitives/pane.resolveRow`
-          - `primitives/pane.useOpenPane`
           - `shell.Shell`
           - `tasks/task-list.TasksListView`
         - Exports (values):
@@ -71952,9 +71959,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useFlushAll`
           - `useRegisterFlush`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/color-palette --foreground`
-          - `ui/tokens/density --space-lg`
+        - Uses tokens: `ui/tokens/color-palette --foreground`
         - Imported by:
           - `active-data/task`
           - `active-data/task-link`
@@ -74371,8 +74376,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ThemeEngine.SubTheme`
           - `ThemeEngine.FixedTheme`
           - `ThemeEngine.ThemeSource`
-        - Slot contributors: 58 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
-          - `ThemeEngine.TokenGroup` ×20
+        - Slot contributors: 59 contributors — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+          - `ThemeEngine.TokenGroup` ×21
           - `ThemeEngine.Theme` ×16
           - `ThemeEngine.SubTheme` ×9
           - `ThemeEngine.VariantGroup` ×6
@@ -74528,8 +74533,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tokenGroupMatchesSearch`
           - `transformValues`
       - Cross-plugin:
-        - Imported by: 79 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
-          - `ui` ×51
+        - Imported by: 81 plugins — full list in [`plugins/ui/plugins/theme-engine/REFERENCE.md`](../plugins/ui/plugins/theme-engine/REFERENCE.md)
+          - `ui` ×53
           - `apps` ×21
           - `apps-core` ×2
           - `companions/panel`
@@ -74671,8 +74676,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots:
               - `ThemeCustomizer.Section`
               - `themeCustomizerPane.Actions`
-            - Slot contributors: 24 contributors — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
-              - `ThemeCustomizer.Section` ×23
+            - Slot contributors: 25 contributors — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
+              - `ThemeCustomizer.Section` ×24
               - `themeCustomizerPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "theme-customizer"
             - Uses: 43 symbols — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
@@ -74718,8 +74723,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×6
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 25 plugins — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
-              - `ui` ×24
+            - Imported by: 26 plugins — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
+              - `ui` ×25
               - `apps/settings/appearance`
         - **`theme-gallery`** — The Theme DataView: every selectable theme plus every catalog's unsaved entries, with My themes / Community / Curated views. Picking one selects it for the current scope (saving a catalog entry first). Shown in the quick-theme popover (compact rows) and, through the `customizer` child, as the customizer's first section (cards, with rename and delete on saved themes).
           - Web:
@@ -74934,14 +74939,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 583 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 584 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×133
               - `conversations` ×92
               - `primitives` ×88
               - `debug` ×43
               - `page` ×34
               - `plugin-meta` ×27
-              - `ui` ×26
+              - `ui` ×27
               - `tasks` ×20
               - `reports` ×17
               - `fields` ×15
@@ -75084,11 +75089,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps` ×80
               - `primitives` ×75
               - `conversations` ×50
+              - `ui` ×30
               - `debug` ×29
-              - `ui` ×28
               - `page` ×21
               - `plugin-meta` ×13
-              - `tasks` ×13
+              - `tasks` ×11
               - `fields` ×9
               - `infra` ×5
               - `reorder` ×5
@@ -75482,10 +75487,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ShadowParamsSchema`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --popover`
-            - Tokens used by: 62 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+            - Tokens used by: 63 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
               - `apps` ×24
               - `primitives` ×13
-              - `ui` ×5
+              - `ui` ×6
               - `framework` ×4
               - `page` ×3
               - `apps-core` ×2
@@ -75560,10 +75565,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×87
-              - `primitives` ×67
+              - `primitives` ×66
               - `page` ×36
               - `debug` ×27
-              - `ui` ×25
+              - `ui` ×26
               - `tasks` ×16
               - `fields` ×14
               - `plugin-meta` ×8
@@ -75751,6 +75756,45 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/theme-engine/theme-customizer.ThemeCustomizer`
                   - `ui/theme-engine/theme-customizer.TokenRows`
                   - `ui/theme-engine/theme-customizer.useTokenGroupEditor`
+        - **`surface-parts`** — Surface parts token group (the distances, heights, radius and fills of Part.Pane and Part.Card; every default reproduces what real screens drew before the parts reached them). Its customizer section is the `customizer` child.
+          - Web:
+            - Contributes: `ThemeEngine.TokenGroup` "Surface parts"
+            - Uses: `ui/theme-engine.ThemeEngine`
+          - Core:
+            - Uses: `ui/theme-engine.defineTokenGroup`
+            - Exports (values): `surfacePartsGroup`
+          - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/color-palette --border`
+              - `ui/tokens/color-palette --card`
+              - `ui/tokens/color-palette --muted`
+              - `ui/tokens/density --control-height-sm`
+              - `ui/tokens/density --document-pad-x`
+              - `ui/tokens/density --space-lg`
+              - `ui/tokens/density --space-md`
+              - `ui/tokens/density --space-sm`
+              - `ui/tokens/density --space-xs`
+              - `ui/tokens/shadow --shadow`
+              - `ui/tokens/shadow --shadow-sm`
+              - `ui/tokens/shape --radius`
+            - Tokens used by: `primitives/css/surface-parts`
+            - Imported by: `ui/tokens/surface-parts/customizer`
+          - Plugins:
+            - **`customizer`** — Customizer section for the surface parts token group.
+              - Web:
+                - Contributes: `ThemeCustomizer.Section` "Surface parts" → `SurfacePartsTokensSection`
+                - Uses:
+                  - `network/live/live-state.ResourceErrorInline`
+                  - `primitives/collapsible.Collapsible`
+                  - `primitives/collapsible.CollapsibleContent`
+                  - `primitives/css/row.SectionHeaderRow`
+                  - `primitives/css/spacing.Stack`
+                  - `primitives/loading.Loading`
+                  - `ui/theme-engine/theme-customizer.ThemeCustomizer`
+                  - `ui/theme-engine/theme-customizer.TokenRows`
+                  - `ui/theme-engine/theme-customizer.useTokenGroupEditor`
+              - Cross-plugin:
+                - Uses tokens: `ui/tokens/density --space-sm`
         - **`type-scale`** — Type-scale token group (font sizes, line heights, weights). Its customizer section is the `customizer` child.
           - Web:
             - Contributes: `ThemeEngine.TokenGroup` "Type Scale"

@@ -26,7 +26,7 @@ const sharedIcon = symbol("stacks");
  */
 export function SharedDetail(): ReactElement {
   return (
-    <Stack gap="xl" className="rail-lg">
+    <Stack gap="xl">
       <Stack direction="row" gap="md" align="center">
         <Card padding="sm" className={rigidClass()}>
           <Icon icon={sharedIcon} className="size-5" />

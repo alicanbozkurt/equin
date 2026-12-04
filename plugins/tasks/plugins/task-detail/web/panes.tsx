@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
 import {
@@ -57,23 +58,17 @@ function TasksRoot(): ReactElement {
   const selectedId = taskDetailPane.useRouteEntry()?.params.taskId;
 
   return (
-    <PaneChrome pane={tasksRootPane}>
-      {/* This box OPENS the region — it is not a padded box with a marker on it.
-          The `Inset` that used to be here is gone on purpose, and putting it
-          back is the mistake to avoid: `Inset` pads without publishing, so an
-          `Inset` carrying a rail class would tell its descendants a rail that
-          disagrees with the padding it actually applied. `rail-lg` pads AND
-          publishes in one declaration, which is why the two are fused into one
-          utility. Same step, same all-sides padding as the old `Inset pad="lg"`,
-          so the vertical rhythm is unchanged. */}
-      <div className="rail-lg">
+    <PaneChrome pane={tasksRootPane} inset="part">
+      {/* `flow`, not `fill`: the list stands on the pane's text edge, its
+          toolbar as wide as its rows (the look it had in a padded body). */}
+      <Part.Pane layout="flow">
         <TasksListView
           selectedId={selectedId}
           linkTo={(id) =>
             openPane.to(taskDetailPane, { taskId: id }, { mode: "push" })
           }
         />
-      </div>
+      </Part.Pane>
     </PaneChrome>
   );
 }
@@ -89,8 +84,10 @@ function TaskDetailBody(): ReactElement {
       {/* A task is about the repo as it is on main: paths in its description
           and sections name main's checkout. */}
       <FileLinksWorkspaceProvider workspace="main">
-        <PaneChrome pane={taskDetailPane}>
-          <TaskDetail taskId={taskId} />
+        <PaneChrome pane={taskDetailPane} inset="part">
+          <Part.Pane layout="flow">
+            <TaskDetail taskId={taskId} />
+          </Part.Pane>
         </PaneChrome>
       </FileLinksWorkspaceProvider>
     </TaskDetailFlushProvider>
