@@ -39,10 +39,14 @@ export default [
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
-    paths: ["."],
+    paths: [
+      "plugins/privileged-access/web/components/main-write-watch-view.tsx",
+      "web/components/account-detail.tsx",
+      "web/components/accounts-pane.tsx",
+    ],
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Not migrated to surface parts yet: 2 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+      "The account pane's body still pads itself (p-xl, 24px: another inset than the pane part's, so the pane is not on the part). The accounts list and the privileged-access pane are on the pane part; what is left in them is content inside the pane (a caption's and a heading's px-md, a warning box's p-md). The rest of the plugin is linted.",
   },
 ] satisfies Exemptions;

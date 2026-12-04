@@ -399,7 +399,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/prototypes` (1 debt)
     - `apps/sonata` (1 debt)
     - `apps/website` (1 debt)
-    - `auth` (1 debt)
+    - `auth` (3 debt)
     - `backup` (2 debt)
     - `build` (5 debt)
     - `code-explorer` (1 debt)

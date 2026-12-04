@@ -17653,7 +17653,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/color-palette --muted-foreground`
       - `ui/tokens/color-palette --warning`
       - `ui/tokens/density --space-2xs`
-      - `ui/tokens/density --space-lg`
       - `ui/tokens/density --space-md`
       - `ui/tokens/density --space-xl`
       - `ui/tokens/font-family --font-mono`
@@ -17677,7 +17676,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-grant-notice.tsx` (debt)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/privileged-access/web/components/main-write-watch-view.tsx`, `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx` (debt)
   - Plugins:
     - **`apple-signing`** — Apple code-signing config registration (web). The Accounts provider row + setup wizard UI live in the setup-wizard sub-plugin. Apple code-signing credentials: config fields + certificate upload + Tauri release env provider.
       - Web:
@@ -57946,7 +57945,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/prototypes` (1 debt)
               - `apps/sonata` (1 debt)
               - `apps/website` (1 debt)
-              - `auth` (1 debt)
+              - `auth` (3 debt)
               - `backup` (2 debt)
               - `build` (5 debt)
               - `code-explorer` (1 debt)

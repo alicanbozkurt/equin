@@ -21,7 +21,7 @@ export const privilegedAccessPane = Pane.define({
 
 function PrivilegedAccessBody() {
   return (
-    <PaneChrome pane={privilegedAccessPane}>
+    <PaneChrome pane={privilegedAccessPane} layout="fill">
       <MainWriteWatchView />
     </PaneChrome>
   );
