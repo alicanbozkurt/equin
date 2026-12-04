@@ -5,6 +5,7 @@ export {
   onCheckoutWatchOpened,
   watchedCheckoutRoots,
 } from "./internal/checkout-watch";
+export { ignoredPaths } from "./internal/ignored-paths";
 export type {
   CheckoutChange,
   CheckoutRefs,

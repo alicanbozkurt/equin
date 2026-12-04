@@ -358,7 +358,7 @@ export function createCheckoutWatchHub(deps: CheckoutWatchDeps) {
     });
 
     // Batches in order, one delivery at a time. A batch touching the working
-    // tree first drops the paths git ignores (one `check-ignore` per batch
+    // tree first drops the paths git ignores (one `deps.ignored` per batch
     // over its tree paths — `treePathOf` — shared by every reader): an ignored, untracked path cannot move the
     // checkout, so no reader recomputes on it — a build's `dist/`, another
     // worktree under the main checkout's `.claude/worktrees/`. A batch that

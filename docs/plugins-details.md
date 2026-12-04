@@ -6740,9 +6740,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `GIT_BADGE_OPTIONS`
               - `gitFields`
           - Exemptions:
-            - Exempts itself from:
-              - `live-state/no-handrolled-result` — `web/components/git-fields.tsx` (sanctioned)
-              - `repo-walk-safety/no-adhoc-repo-listing` — `machine/internal/ignored.ts` (sanctioned)
+            - Exempts itself from: `live-state/no-handrolled-result` — `web/components/git-fields.tsx` (sanctioned)
         - **`isle-building`** — The File Explorer's building on Isle: the filing chest — an oak chest of nine brass-labelled drawers under a manila-folder roof, a drawer rolling out, a folder hoisted from it and put back.
           - Web:
             - Contributes: `Isle.Building` "file-explorer"
@@ -38912,7 +38910,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`repo-walk-safety`** — repo-walk-safety lint rules: no-adhoc-repo-walk (no hand-written build-output deny-list), no-adhoc-repo-listing (no working-tree listing — git ls-files, loadRepoFiles — outside a pass root: take the caller's file set)
               - Exemptions:
                 - Exempted by:
-                  - `apps/file-explorer/git` (0 debt)
                   - `code-explorer/file-resolve` (0 debt)
                   - `conversations/conversation-progress` (0 debt)
                   - `conversations/conversation-view/code` (0 debt)
@@ -38926,6 +38923,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/deps/npm` (0 debt)
                   - `infra/deps/python/uv-updater` (0 debt)
                   - `infra/deps/rust/cargo-updater` (0 debt)
+                  - `infra/git/checkout-watch` (0 debt)
                   - `infra/worktree` (0 debt)
                   - `infra/worktree/reclaim` (0 debt)
                   - `plugin-meta/plugin-tree/faceted` (0 debt)
@@ -42311,6 +42309,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CheckoutWatchRequest`
             - Exports (values):
               - `acquireCheckoutWatch`
+              - `ignoredPaths`
               - `onCheckoutWatchOpened`
               - `watchedCheckoutRoots`
           - Cross-plugin:
@@ -42321,7 +42320,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/code`
               - `conversations/workspace/worktree`
           - Exemptions:
-            - Exempts itself from: `boundaries/no-platform-api` — `server/internal/checkout-watch.ts` (debt)
+            - Exempts itself from:
+              - `boundaries/no-platform-api` — `server/internal/checkout-watch.ts` (debt)
+              - `repo-walk-safety/no-adhoc-repo-listing` — `server/internal/ignored-paths.ts` (sanctioned)
           - Test helpers:
             - Server: `@plugins/infra/plugins/git/plugins/checkout-watch/server/testing`
               - `fakeCheckoutWatch` — A checkout watch over fake directories, for testing what a reader's request hears: one linked worktree at `/wt` (git dir `/main/.git/worktrees/wt`, on `refs/heads/wt-branch` tracking `refs/remotes/origin/wt-branch`, nothing ignored), driven by the real hub — so `refs`, `onChange` and `onResync` are judged exactly as `acquireCheckoutWatch` judges them.

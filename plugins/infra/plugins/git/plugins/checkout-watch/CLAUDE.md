@@ -23,9 +23,15 @@ creation is heard; edits inside it are not until the watch reopens).
   `node_modules`, and **every working-tree path git ignores** — a build's `dist/`,
   the main checkout's `.claude/worktrees/**`. An ignored, untracked path cannot
   move a checkout's state, so no reader recomputes on it. The answer is git's own:
-  one `git check-ignore --stdin` per batch, shared by every reader (no second
-  matcher to drift from `.gitignore` / `info/exclude` / `core.excludesFile`). A
-  tracked file matching a pattern is kept, as `git status` shows it. When the
+  `ignoredPaths` (exported — the file explorer's ignored lens reads it too) once
+  per batch, shared by every reader (no second matcher to drift from
+  `.gitignore` / `info/exclude` / `core.excludesFile`): one
+  `git check-ignore --no-index --stdin`, then one `--literal-pathspecs ls-files`
+  of the matched paths only, so a tracked file (or a folder holding one)
+  matching a pattern is kept, as `git status` shows it. Never `check-ignore`
+  with the index: it scans the whole index once per path asked (0.95 s for a
+  rebase's 2,000-path batch on a 29k-entry index, against 47 ms), which made
+  26 checkouts rebasing at once cost 394 s of check-ignore in 5 min. When the
   check fails, the batch is delivered unfiltered and the failure is thrown. A
   reader that wants raw tree churn uses `acquireDirWatch`.
 - **Refs are declared, not all heard.** The refs dir is shared by every worktree
@@ -85,6 +91,7 @@ creation is heard; edits inside it are not until the watch reopens).
     - `CheckoutWatchRequest`
   - Exports (values):
     - `acquireCheckoutWatch`
+    - `ignoredPaths`
     - `onCheckoutWatchOpened`
     - `watchedCheckoutRoots`
 - Cross-plugin:
@@ -95,7 +102,9 @@ creation is heard; edits inside it are not until the watch reopens).
     - `conversations/conversation-view/code`
     - `conversations/workspace/worktree`
 - Exemptions:
-  - Exempts itself from: `boundaries/no-platform-api` — `server/internal/checkout-watch.ts` (debt)
+  - Exempts itself from:
+    - `boundaries/no-platform-api` — `server/internal/checkout-watch.ts` (debt)
+    - `repo-walk-safety/no-adhoc-repo-listing` — `server/internal/ignored-paths.ts` (sanctioned)
 - Test helpers:
   - Server: `@plugins/infra/plugins/git/plugins/checkout-watch/server/testing`
     - `fakeCheckoutWatch` — A checkout watch over fake directories, for testing what a reader's request hears: one linked worktree at `/wt` (git dir `/main/.git/worktrees/wt`, on `refs/heads/wt-branch` tracking `refs/remotes/origin/wt-branch`, nothing ignored), driven by the real hub — so `refs`, `onChange` and `onResync` are judged exactly as `acquireCheckoutWatch` judges them.

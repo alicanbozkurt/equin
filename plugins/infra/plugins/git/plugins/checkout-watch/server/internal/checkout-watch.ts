@@ -89,6 +89,22 @@ async function refreshIndex(root: string, indexFile: string): Promise<void> {
   }
 }
 
+/**
+ * Which of `relPaths` git ignores. A checkout reaped while watched ignores
+ * nothing: its readers hear the removal itself.
+ */
+async function ignored(
+  root: string,
+  relPaths: readonly string[],
+): Promise<ReadonlySet<string>> {
+  try {
+    return await ignoredPaths(root, relPaths);
+  } catch (err) {
+    if (err instanceof WorktreeGoneError) return new Set();
+    throw err;
+  }
+}
+
 /** A repo's config file; none is an empty config, as git reads it. */
 async function readConfig(path: string): Promise<string> {
   try {
@@ -102,7 +118,7 @@ async function readConfig(path: string): Promise<string> {
 const hub = createCheckoutWatchHub({
   locate,
   readBranch,
-  ignored: ignoredPaths,
+  ignored,
   acquireDirWatch,
   refreshIndex,
   readConfig,

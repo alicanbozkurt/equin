@@ -62,7 +62,6 @@ declared in its plugin's `exempt/index.ts` with the reason
 - Description: repo-walk-safety lint rules: no-adhoc-repo-walk (no hand-written build-output deny-list), no-adhoc-repo-listing (no working-tree listing — git ls-files, loadRepoFiles — outside a pass root: take the caller's file set)
 - Exemptions:
   - Exempted by:
-    - `apps/file-explorer/git` (0 debt)
     - `code-explorer/file-resolve` (0 debt)
     - `conversations/conversation-progress` (0 debt)
     - `conversations/conversation-view/code` (0 debt)
@@ -76,6 +75,7 @@ declared in its plugin's `exempt/index.ts` with the reason
     - `infra/deps/npm` (0 debt)
     - `infra/deps/python/uv-updater` (0 debt)
     - `infra/deps/rust/cargo-updater` (0 debt)
+    - `infra/git/checkout-watch` (0 debt)
     - `infra/worktree` (0 debt)
     - `infra/worktree/reclaim` (0 debt)
     - `plugin-meta/plugin-tree/faceted` (0 debt)
