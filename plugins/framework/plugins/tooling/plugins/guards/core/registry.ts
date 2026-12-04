@@ -10,6 +10,7 @@ import { callDeadlineGuard } from "./guards/call-deadline";
 import { gitDiffMainGuard } from "./guards/git-diff-main";
 import { gitPushGuard } from "./guards/git-push";
 import { gitResetMainGuard } from "./guards/git-reset-main";
+import { gitStashGuard } from "./guards/git-stash";
 import { mainEditsGuard } from "./guards/main-edits";
 import { mainWritesGuard } from "./guards/main-writes";
 import { noMemoryGuard } from "./guards/no-memory";
@@ -41,6 +42,7 @@ export const GUARDS: Guard<any>[] = [
   searchScopeGuard,
   gitPushGuard,
   gitResetMainGuard,
+  gitStashGuard,
   migrationsGuard,
   mainWritesGuard,
   postgresGuard,

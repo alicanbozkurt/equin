@@ -189,6 +189,23 @@ main's git, read and flush waits to 3–7 s. Info-only flags (`--version`,
 `--help`, `--showConfig`) and a tsc outside any checkout pass. A guard, not
 the fix: agent shell children are unadmitted in general (task-1795648323-aq17ba).
 
+## The stash stack is shared, so agents don't use it
+
+`git-stash` (Bash) refuses, in an equin checkout, every `git stash` that
+writes or reads the stash STACK: bare / `push` / `save`, `pop`, `apply`
+(unless it names a commit id), `drop`, `clear`, `store`, `branch`.
+`refs/stash` lives in the common git dir, so main and every worktree share one
+stack. On 2026-12-04 an agent's `git stash pop` mid-rebase applied another
+session's entry into its own checkout. `list`, `show`, `create` and `apply
+<sha>` stay free. The denial points at the temporary commit (which
+`./equin push -m` folds into its one commit, the same recipe push's
+rebase-first stub uses) and at a patch file in `$EQUIN_SCRATCH` for "run it
+without part of my change". Replay (30 days, before the guard): 369 calls in
+177 sessions (218 push, 142 drop, 9 apply), nearly all the tagged
+push/apply-by-sha/drop recipe. That recipe is careful but still races: its
+`drop` re-finds an index that another session's push can shift. A guard, not
+a fix: git has no per-worktree stash.
+
 ## The data root is declared, never written by hand
 
 `data-root-writes` (Bash, Write, Edit, NotebookEdit) refuses a write that would
