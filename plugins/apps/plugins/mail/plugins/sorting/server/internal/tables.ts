@@ -79,6 +79,14 @@ export const _mailMessageSorts = pgTable(
     /** The fact's kind (`fact.kind`, kept as a column for Upcoming's SQL). */
     kind: text("kind"),
     fact: parsedJson("fact", MailFactSchema.nullable()),
+    /**
+     * `invite`: the fact is the message's calendar invite's
+     * (`mail_invites`, `applyInvites`) — its times, title, place — never the
+     * model's guess, and null while the event was cancelled or a later
+     * revision of it came in another message. Null: the model's (or a
+     * given) fact.
+     */
+    factBy: parsedText("fact_by", z.enum(["invite"])),
     /** The card's links, picked from the message's own (never typed by the model). */
     links: parsedJson(
       "links",
@@ -199,5 +207,35 @@ export const _mailSortCorrections = pgTable(
   },
   (t) => [
     index("mail_sort_corrections_sender_idx").on(t.accountId, t.senderKey),
+  ],
+);
+
+/**
+ * The calendar invites read from received messages' iCalendar attachments
+ * (`server/internal/invites.ts`): one per message that carries a usable one.
+ * Keyed like the sorts (user data, no foreign key). Per event (`uid` from
+ * one `sender_domain`), the
+ * latest revision decides which message's sort carries the event fact, or
+ * that none does (a cancellation) — `inviteFacts`.
+ */
+export const _mailInvites = pgTable(
+  "mail_invites",
+  {
+    accountId: text("account_id").notNull(),
+    messageId: text("message_id").notNull(),
+    /** The From's domain: a UID names an event only within its sender's domain. */
+    senderDomain: text("sender_domain").notNull(),
+    /** The event's UID; null when the invite gave none (the message is its own event). */
+    uid: text("uid"),
+    sequence: integer("sequence").notNull(),
+    cancelled: boolean("cancelled").notNull(),
+    /** The event, as a fact; null when cancelled. */
+    fact: parsedJson("fact", MailFactSchema.nullable()),
+    /** The message's date: a tie between revisions goes to the newer message. */
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.messageId] }),
+    index("mail_invites_uid_idx").on(t.accountId, t.senderDomain, t.uid),
   ],
 );

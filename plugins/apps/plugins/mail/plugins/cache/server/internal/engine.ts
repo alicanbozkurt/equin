@@ -47,6 +47,7 @@ import {
   MailRefusedError,
   threadIdKind,
   type AttachmentMeta,
+  type AttachmentRef,
   type ChangeCursor,
   type ConnectedMailAccount,
   type Mailbox,
@@ -3946,6 +3947,33 @@ export function createMailCache(deps: MailCacheDeps) {
   }
 
   /**
+   * One attachment's bytes by its ref, for work done after a thread was read
+   * (Mail sorting's calendar invites): no thread read, no open, at
+   * `priority`. Throws MailThreadUnavailableError when Mail no longer serves
+   * `accountId`, or as the reader would.
+   */
+  async function attachmentBytes(
+    accountId: string,
+    ref: AttachmentRef,
+    opts: { priority: "speculative" | "background" },
+  ): Promise<Uint8Array> {
+    try {
+      const a = await account();
+      if (a.id !== accountId)
+        throw new MailThreadUnavailableError(
+          "not-connected",
+          `Mail no longer serves the account ${accountId}.`,
+        );
+      return await a.provider.getAttachment(
+        ref,
+        opts.priority === "background" ? bg : speculative,
+      );
+    } catch (err) {
+      throw unavailable(err);
+    }
+  }
+
+  /**
    * The threads whose bodies prefetch wants, most wanted first: the open
    * thread's neighbours in the view it was opened from (the most recently
    * read query holding it), then the Inbox's unread first page — the threads
@@ -5085,6 +5113,7 @@ export function createMailCache(deps: MailCacheDeps) {
     threadSubject,
     threadSummary,
     attachment,
+    attachmentBytes,
     sync,
     status,
     shown,

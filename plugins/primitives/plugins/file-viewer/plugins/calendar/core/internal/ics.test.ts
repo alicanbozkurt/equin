@@ -40,6 +40,26 @@ const GOOGLE = crlf([
 ]);
 
 describe("parseIcs", () => {
+  test("reads UID and SEQUENCE (0 when absent); a SEQUENCE that is no number fails", () => {
+    const ev = (extra: string[]) =>
+      crlf([
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "DTSTART:20261202T090000Z",
+        ...extra,
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ]);
+    expect(only(ev(["UID:abc@cal.com", "SEQUENCE:3"]))).toMatchObject({
+      uid: "abc@cal.com",
+      sequence: 3,
+    });
+    const bare = only(ev([]));
+    expect(bare.uid).toBeUndefined();
+    expect(bare.sequence).toBe(0);
+    expect(parseIcs(ev(["SEQUENCE:two"])).ok).toBe(false);
+  });
+
   test("reads a Google invite: text escapes, folding, people, UTC times", () => {
     const r = parseIcs(GOOGLE);
     if (!r.ok) throw new Error(r.error);

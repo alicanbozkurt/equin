@@ -33,6 +33,7 @@ import {
   type MailSortingStatus,
 } from "../../core";
 import { sortNew, sortingEnabled } from "./deriver";
+import { applyInvites, dropInvites } from "./invite-facts";
 import {
   modelMessage,
   MODEL_BATCH_MAX,
@@ -355,6 +356,8 @@ export async function writeOutcomes(
           model,
           kind: outcome.fact?.kind ?? null,
           fact: outcome.fact,
+          // The model's fact; a calendar invite is put back over it below.
+          factBy: null,
           links: outcome.links,
           needsUntil: outcome.needsUntil,
           sortedAt: now,
@@ -409,6 +412,16 @@ export async function writeOutcomes(
               },
         });
     }
+    // A message carrying a calendar invite keeps the invite's event over
+    // the model's guess (`applyInvites`).
+    const byAccount = new Map<string, string[]>();
+    for (const { item } of items)
+      byAccount.set(item.sort.accountId, [
+        ...(byAccount.get(item.sort.accountId) ?? []),
+        item.sort.messageId,
+      ]);
+    for (const [accountId, ids] of byAccount)
+      for (const t of await applyInvites(tx, accountId, ids)) threads.add(t);
   });
   return [...threads];
 }
@@ -457,15 +470,24 @@ export async function recordBatchFailure(
 export async function dropThread(
   accountId: string,
   threadId: string,
-): Promise<void> {
-  await db
-    .delete(_mailMessageSorts)
-    .where(
-      and(
-        eq(_mailMessageSorts.accountId, accountId),
-        eq(_mailMessageSorts.threadId, threadId),
-      ),
+): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const gone = await tx
+      .delete(_mailMessageSorts)
+      .where(
+        and(
+          eq(_mailMessageSorts.accountId, accountId),
+          eq(_mailMessageSorts.threadId, threadId),
+        ),
+      )
+      .returning({ messageId: _mailMessageSorts.messageId });
+    // Its invites go too; the rest of each event is weighed again.
+    return dropInvites(
+      tx,
+      accountId,
+      gone.map((g) => g.messageId),
     );
+  });
 }
 
 /**
@@ -580,14 +602,20 @@ export async function sortingCounts(): Promise<
 /** These messages are no longer in their thread (deleted since they were queued): their sorts go. */
 export async function dropMessages(
   batch: readonly QueuedSort[],
-): Promise<void> {
-  for (const s of batch)
-    await db
-      .delete(_mailMessageSorts)
-      .where(
-        and(
-          eq(_mailMessageSorts.accountId, s.accountId),
-          eq(_mailMessageSorts.messageId, s.messageId),
-        ),
-      );
+): Promise<string[]> {
+  const threads = new Set<string>();
+  for (const q of batch)
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(_mailMessageSorts)
+        .where(
+          and(
+            eq(_mailMessageSorts.accountId, q.accountId),
+            eq(_mailMessageSorts.messageId, q.messageId),
+          ),
+        );
+      for (const t of await dropInvites(tx, q.accountId, [q.messageId]))
+        threads.add(t);
+    });
+  return [...threads];
 }

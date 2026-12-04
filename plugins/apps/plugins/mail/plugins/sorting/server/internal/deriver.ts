@@ -6,6 +6,7 @@ import { getConfig } from "@plugins/config_v2/server";
 import {
   _mailMailboxes,
   defineMailRowDeriver,
+  mailCache,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import type { MailDerivedRow } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import type {
@@ -38,6 +39,7 @@ import {
 } from "./tables";
 import { notifySortsQueued, scheduleHoldDeadline } from "./hold";
 import { givenSortsOf } from "./given";
+import { applyInvites } from "./invite-facts";
 import { scheduleNeedsUntil } from "./move";
 import { userZone } from "./zone";
 
@@ -183,18 +185,32 @@ export async function sortNew(
   }
   // The held rows and their deadline run commit together: a hold with no
   // deadline would hide its thread for good once Claude Code cannot sort it.
+  let invited: string[] = [];
   const inserted = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(_mailMessageSorts)
       .values([...rows.values()])
       .onConflictDoNothing()
-      .returning({ state: _mailMessageSorts.state });
+      .returning({
+        state: _mailMessageSorts.state,
+        messageId: _mailMessageSorts.messageId,
+      });
+    // A sort written again (a gone bundle's re-sort) gets back the event of
+    // the calendar invite its message carries.
+    invited = await applyInvites(
+      tx,
+      accountId,
+      inserted.map((r) => r.messageId),
+    );
     if (held && inserted.some((r) => r.state === "held"))
       await scheduleHoldDeadline(heldUntil, tx);
     for (const { at, threadId } of needsUntil)
       await scheduleNeedsUntil(at, [threadId], tx);
     return inserted;
   });
+  // Another revision of the same event, in another thread, may have lost
+  // its fact: those threads are re-read (this one is, by the cache's write).
+  if (invited.length > 0) mailCache.derivedChanged(invited);
   if (inserted.some((r) => r.state === "held")) notifySortsQueued("new");
   if (inserted.some((r) => r.state === "sorting")) notifySortsQueued("old");
 }

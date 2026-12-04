@@ -303,6 +303,11 @@ on main 2026-11-27 01:01–01:11 UTC, while every read answered from the cache
   a stored one still answers offline).
 - **`mailCache.attachment(thread, message, part)`**: the part's description
   from the body, its bytes from the provider.
+- **`mailCache.attachmentBytes(account, ref, { priority })`**: one part's
+  bytes by its ref, for work after a thread was read (Mail sorting's
+  calendar invites) — no thread read, no open, at speculative or background
+  priority. An enricher never awaits it: the cache awaits enrichers inside a
+  thread's read (an open too).
 - **Byte budget**: Settings → Config `mail-cache` › Message body budget (500 MB, the user's call; `MAIL_BODY_BUDGET_BYTES` without config), read per store. Each
   store evicts the least recently opened bodies past it (a prefetched,
   never-opened one by when it was fetched); an evicted body is fetched again

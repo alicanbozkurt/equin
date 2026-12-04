@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import {
   DatabaseDriver,
+  db,
   type DatabaseDriverImpl,
   type Db,
 } from "@plugins/database/server";
@@ -10,6 +11,7 @@ import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/
 import { withHostServices } from "@plugins/framework/plugins/server-core/core/testing";
 import { type ModelSort } from "./model-input";
 import { releaseExpiredHolds } from "./hold";
+import { applyInvites } from "./invite-facts";
 import {
   nextBatch,
   outcomeOf,
@@ -482,5 +484,122 @@ test("a message whose content is stored goes before one that must be read from t
       sql`delete from mail_threads where account_id = 'acc' and thread_id in ('t-r2', 't-r3')`,
     );
     await t.db.execute(sql`delete from mail_message_sorts`);
+  });
+});
+
+test("a calendar invite's event is the message's fact over the model's; a later revision moves it, a cancellation clears it", async () => {
+  await inDb(async () => {
+    await t.db.execute(sql`delete from mail_message_sorts`);
+    await t.db.execute(sql`delete from mail_invites`);
+    const event = (title: string, start: string) => ({
+      kind: "event",
+      title,
+      startsAt: start,
+      allDay: false,
+      organizer: "Felix",
+    });
+    const invite = async (
+      id: string,
+      o: {
+        seq: number;
+        cancelled?: boolean;
+        fact?: object | null;
+        day: number;
+      },
+    ) => {
+      await t.db.execute(sql`
+        insert into mail_invites (account_id, message_id, sender_domain, uid, sequence, cancelled, fact, sent_at)
+        values ('acc', ${id}, 'cal.com', 'uid-1', ${o.seq}, ${o.cancelled ?? false},
+          ${o.fact === null || o.fact === undefined ? null : JSON.stringify(o.fact)}::jsonb,
+          ${new Date(Date.UTC(2026, 11, o.day)).toISOString()})`);
+    };
+    const facts = async () =>
+      (
+        await t.db.execute(
+          sql`select message_id, kind, fact, fact_by from mail_message_sorts order by message_id`,
+        )
+      ).rows;
+
+    // The invite is read first; the model's answer (a booking with a note)
+    // keeps its kind and note, with the invite's title and time.
+    await queued("i1", { at: 1 });
+    await invite("i1", {
+      seq: 0,
+      day: 4,
+      fact: event("Intro call", "2026-12-08T11:00:00.000Z"),
+    });
+    const [s1] = await nextBatch("old");
+    await writeOutcomes(
+      [
+        {
+          item: item(s1!),
+          outcome: outcomeOf(
+            item(s1!),
+            answer({
+              bundle: "updates",
+              fact: {
+                kind: "booking",
+                title: "Call",
+                startsAt: { date: "2026-12-09" },
+                allDay: true,
+                note: "Bring notes",
+              },
+            }),
+            "UTC",
+          ),
+        },
+      ],
+      "claude-haiku-test",
+      "ask-1",
+    );
+    expect(await facts()).toEqual([
+      {
+        message_id: "i1",
+        kind: "booking",
+        fact: {
+          kind: "booking",
+          title: "Intro call",
+          startsAt: "2026-12-08T11:00:00.000Z",
+          allDay: false,
+          note: "Bring notes",
+        },
+        fact_by: "invite",
+      },
+    ]);
+
+    // A rescheduling (SEQUENCE 1) in another message moves the event there.
+    await t.db.execute(sql`
+      insert into mail_message_sorts (account_id, message_id, thread_id, state, bundle, needs, by, sorted_at)
+      values ('acc', 'i2', 't-i2', 'sorted', 'updates', true, 'model', now())`);
+    await invite("i2", {
+      seq: 1,
+      day: 5,
+      fact: event("Intro call", "2026-12-10T11:00:00.000Z"),
+    });
+    const moved = await db.transaction((tx) => applyInvites(tx, "acc", ["i2"]));
+    expect(moved.sort()).toEqual(["t-i1", "t-i2"]);
+    const after = await facts();
+    expect(after[0]).toMatchObject({
+      message_id: "i1",
+      kind: null,
+      fact: null,
+      fact_by: "invite",
+    });
+    expect(after[1]).toMatchObject({
+      message_id: "i2",
+      kind: "event",
+      fact: event("Intro call", "2026-12-10T11:00:00.000Z"),
+    });
+
+    // Cancelled: no message carries it; re-applying changes nothing more.
+    await t.db.execute(sql`
+      insert into mail_message_sorts (account_id, message_id, thread_id, state, bundle, needs, by, sorted_at)
+      values ('acc', 'i3', 't-i3', 'sorted', 'updates', false, 'model', now())`);
+    await invite("i3", { seq: 1, day: 6, cancelled: true, fact: null });
+    await db.transaction((tx) => applyInvites(tx, "acc", ["i3"]));
+    expect((await facts()).map((r) => r.fact)).toEqual([null, null, null]);
+    expect(
+      await db.transaction((tx) => applyInvites(tx, "acc", ["i1", "i2", "i3"])),
+    ).toEqual([]);
   });
 });

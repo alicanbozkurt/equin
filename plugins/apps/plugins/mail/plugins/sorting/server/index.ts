@@ -2,6 +2,7 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { ConfigV2 } from "@plugins/config_v2/server";
 import {
   defineMailFoldRule,
+  MailEnrichers,
   MailRowDerivers,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import { mailBundlesConfig, mailInboxFoldOf, mailSortingConfig } from "../core";
@@ -11,6 +12,7 @@ import { mailUpcomingServed } from "./internal/upcoming";
 import { mailPendingCountServed } from "./internal/pending";
 import { mailSortingHoldExpiredJob } from "./internal/hold";
 import { resortStaleWarmup } from "./internal/resort";
+import { inviteEnricher, mailSortingInvitesJob } from "./internal/invites";
 import { implement } from "@plugins/infra/plugins/endpoints/server";
 import {
   mailSortCorrectionIdKind,
@@ -40,6 +42,7 @@ export { MODEL_BATCH_MAX } from "./internal/model-input";
 export { giveSorts, type MailGivenSort } from "./internal/given";
 export {
   _mailGivenSorts,
+  _mailInvites,
   _mailMessageSorts,
   _mailSenderMemo,
   _mailSenderRules,
@@ -48,12 +51,13 @@ export {
 
 export default {
   description:
-    "Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.",
+    "Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). Calendar invites: a received message's iCalendar attachment (text/calendar or application/ics, from a sender whose DKIM signature is aligned with its From, outside Spam and Trash, ≤ 64 KB) is read by the mail-sorting.invites job once its thread is read in full, and its event — start, end, zone, title, place, organizer — is the message's fact instead of the model's guess (a booking stays a booking); a later SEQUENCE of the same UID moves it to the newer message and a cancellation clears it. Shown in Mail only (the card, Upcoming): never written to a calendar. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.",
   contributions: [
     IdKinds.Kind({ kind: mailSortCorrectionIdKind }),
     ConfigV2.Register({ descriptor: mailSortingConfig }),
     ConfigV2.Register({ descriptor: mailBundlesConfig }),
     MailRowDerivers.Deriver(sortingDeriver),
+    MailEnrichers.Enricher(inviteEnricher),
     // The Inbox's fold: the bundle a thread folds under, or its own row.
     MailRowDerivers.Fold(
       defineMailFoldRule({
@@ -75,6 +79,7 @@ export default {
     }),
   },
   register: [
+    mailSortingInvitesJob,
     mailSortingHoldExpiredJob,
     resortStaleWarmup,
     mailSortingNeedsUntilJob,

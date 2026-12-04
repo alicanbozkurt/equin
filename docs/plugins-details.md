@@ -8509,7 +8509,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
               - `apps/mail/upcoming`
-        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+        - **`sorting`** — Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). Calendar invites: a received message's iCalendar attachment (text/calendar or application/ics, from a sender whose DKIM signature is aligned with its From, outside Spam and Trash, ≤ 64 KB) is read by the mail-sorting.invites job once its thread is read in full, and its event — start, end, zone, title, place, organizer — is the message's fact instead of the model's guess (a booking stays a booking); a later SEQUENCE of the same UID moves it to the newer message and a cancellation clears it. Shown in Mail only (the card, Upcoming): never written to a calendar. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
           - Web:
             - Contributes:
               - `IdKinds.Kind` "msortfix"
@@ -8528,15 +8528,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.Register` "mail-bundles"
               - `ConfigV2.Register` "mail-sorting"
               - `mail.row-deriver` "Sorting"
+              - `mail.enricher` "Calendar invites"
+              - `mail.enricher` "Sorting"
               - `mail.fold-rule` "Inbox bundles"
               - `resource.declare` "mail-sorting.pending-count"
               - `resource.declare` "mail-sorting.status"
               - `resource.declare` "mail-sorting.thread"
               - `resource.declare` "mail.upcoming"
               - `resource.declare` "mail.upcoming:rows"
-              - `mail.enricher` "Sorting"
-            - Uses: 31 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
-              - `apps/mail/cache` ×12
+            - Uses: 33 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+              - `apps/mail/cache` ×14
               - `config_v2` ×3
               - `database/derived-updated-at` ×2
               - `database/sql-column` ×2
@@ -8555,6 +8556,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SortOutcome`
             - Exports (values):
               - `_mailGivenSorts`
+              - `_mailInvites`
               - `_mailMessageSorts`
               - `_mailSenderMemo`
               - `_mailSenderRules`
@@ -8569,6 +8571,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `replayStage1`
               - `sortingEnabled`
             - Register:
+              - `defineJob('mail-sorting.invites')`
               - `defineJob('mail-sorting.hold-expired')`
               - `defineWarmup('mail-sorting.resort-stale')`
               - `defineJob('mail-sorting.needs-until')`
@@ -8594,8 +8597,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineJob('mail-sorting.model-new')`
               - `defineJob('mail-sorting.retry-failed')`
           - Core:
-            - Uses: 21 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
+            - Uses: 25 symbols — full list in [`plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/sorting/REFERENCE.md)
               - `network/live` ×4
+              - `primitives/file-viewer/calendar` ×4
               - `apps/mail/cache` ×2
               - `fields/text/config` ×2
               - `ids` ×2
@@ -8617,6 +8621,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailFactKind`
               - `MailFactLink`
               - `MailGivenFact`
+              - `MailInvite`
+              - `MailInviteFact`
+              - `MailInviteReading`
+              - `MailInviteRow`
               - `MailLinkAction`
               - `MailMessageSort`
               - `MailMoney`
@@ -8636,13 +8644,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ModelWhen`
               - `UpcomingKind`
             - Exports (values):
+              - `addressDomain`
               - `bundleFolds`
+              - `dkimAligned`
               - `factNeedsUntil`
               - `factOfGiven`
               - `factWhen`
               - `GivenWhenSchema`
               - `heldOnArrival`
               - `instantOfWhen`
+              - `inviteFacts`
+              - `inviteOfIcs`
+              - `isCalendarAttachment`
               - `isSortable`
               - `isUpcomingFact`
               - `labelBundle`
@@ -8654,6 +8667,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_FACT_KINDS`
               - `MAIL_FACT_LINKS_MAX`
               - `MAIL_HOLD_MS`
+              - `MAIL_INVITE_BYTES_MAX`
               - `MAIL_LINK_ACTIONS`
               - `MAIL_NEW_WITHIN_MS`
               - `MAIL_PENDING_WHERE`
@@ -8678,6 +8692,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailUpcoming`
               - `matchRule`
               - `MEMO_AGREE_MIN`
+              - `mergeInviteFact`
               - `ModelFactSchema`
               - `ModelWhenSchema`
               - `moveMailSort`
@@ -61074,6 +61089,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `describeWhen`
               - `googleCalendarLinkOf`
               - `parseIcs`
+          - Cross-plugin:
+            - Imported by: `apps/mail/sorting`
         - **`code`** — Code renderer: the file's text as a syntax-highlighted, line-numbered listing. The fallback tab for any file not known to be binary.
           - Web:
             - Contributes: `FileViewer.Renderer` "Code" → `CodeView`

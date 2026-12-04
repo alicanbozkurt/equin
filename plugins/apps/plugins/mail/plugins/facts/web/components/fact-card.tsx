@@ -290,6 +290,10 @@ export function FactCard({
           ? `${money(fact.balanceDue.amount)} due ${dayText(new Date(fact.balanceDue.dueAt), now, fmt)}`
           : null;
       const note = fact.kind === "booking" ? (fact.note ?? null) : null;
+      const organizer =
+        fact.kind === "event" && fact.organizer !== undefined
+          ? `Organized by ${fact.organizer}`
+          : null;
       return (
         <Frame>
           <Body
@@ -299,7 +303,7 @@ export function FactCard({
               [whenText(fact, now, fmt), fact.place]
                 .filter(Boolean)
                 .join(" · "),
-              [balance, note].filter(Boolean).join(" · "),
+              [balance, note, organizer].filter(Boolean).join(" · "),
             ]}
             buttons={
               <>

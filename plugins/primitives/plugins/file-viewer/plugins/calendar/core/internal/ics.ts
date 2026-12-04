@@ -28,6 +28,10 @@ export interface IcsCalendar {
 }
 
 export interface IcsEvent {
+  /** UID: the event's identity across the messages that carry it (an update, a cancellation). */
+  uid?: string;
+  /** SEQUENCE: its revision; a higher one supersedes a lower one of the same UID (RFC 5546). 0 when absent. */
+  sequence: number;
   summary?: string;
   description?: string;
   location?: string;
@@ -238,7 +242,17 @@ function readEvent(
       ok: false,
       error: `An event's RECURRENCE-ID is not a date: “${rid!.value}”.`,
     };
+  const seq = prop(c, "SEQUENCE")?.value.trim();
+  const sequence = seq === undefined ? 0 : Number(seq);
+  if (!Number.isSafeInteger(sequence) || sequence < 0)
+    return {
+      ok: false,
+      error: `An event's SEQUENCE is not a revision number: “${seq}”.`,
+    };
+  const uid = prop(c, "UID")?.value.trim();
   const event: IcsEvent = {
+    ...(uid ? { uid } : {}),
+    sequence,
     summary: text(c, "SUMMARY"),
     description: text(c, "DESCRIPTION"),
     location: text(c, "LOCATION"),

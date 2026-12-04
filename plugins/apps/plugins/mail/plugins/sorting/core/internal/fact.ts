@@ -85,6 +85,8 @@ function factSchemaOf<
       endsAt: when.optional(),
       allDay: z.boolean(),
       place: short(160).optional(),
+      /** Who invited them: the invite's ORGANIZER (its name, else its address). */
+      organizer: short(120).optional(),
     }),
     z.object({
       kind: z.literal("booking"),

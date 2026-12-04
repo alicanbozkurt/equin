@@ -98,3 +98,16 @@ export {
   mailSortCorrectionIdKind,
   type MailSortCorrectionId,
 } from "./internal/correction-id";
+export {
+  addressDomain,
+  dkimAligned,
+  inviteFacts,
+  inviteOfIcs,
+  isCalendarAttachment,
+  MAIL_INVITE_BYTES_MAX,
+  mergeInviteFact,
+  type MailInvite,
+  type MailInviteFact,
+  type MailInviteReading,
+  type MailInviteRow,
+} from "./internal/invite";

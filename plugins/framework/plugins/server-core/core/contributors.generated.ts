@@ -75,7 +75,7 @@ export const serverContributors: Readonly<Record<string, readonly string[]>> = {
   "live-state-snapshot-code-digest": ["network/plugins/live/plugins/live-state-snapshot#machine"],
   "live.columns.expose": ["apps/plugins/deploy/plugins/health","apps/plugins/pages/plugins/agent-origin","apps/plugins/pages/plugins/starred","apps/plugins/sonata/plugins/playback-history","apps/plugins/sonata/plugins/sources/plugins/chord-grid","apps/plugins/sonata/plugins/sources/plugins/midi","apps/plugins/sonata/plugins/sources/plugins/ultimate-guitar","apps/plugins/sonata/plugins/sources/plugins/ultimate-guitar/plugins/alignment","apps/plugins/sonata/plugins/transcription","conversations/plugins/usage","page/plugins/tags","tasks/plugins/automations","tasks/plugins/orchestration/plugins/watch","tasks/plugins/supervisor-roles","tasks/plugins/task-category","tasks/plugins/task-title","tasks/plugins/task-track","tasks/plugins/task-triage","tasks/plugins/tasks-core"],
   "live.columns.scoped": ["primitives/plugins/data-view/plugins/custom-columns"],
-  "mail.enricher": ["apps/plugins/mail/plugins/cache","apps/plugins/mail/plugins/sorting#machine"],
+  "mail.enricher": ["apps/plugins/mail/plugins/cache","apps/plugins/mail/plugins/sorting","apps/plugins/mail/plugins/sorting#machine"],
   "mail.fold-rule": ["apps/plugins/mail/plugins/sorting"],
   "mail.provider": ["apps/plugins/mail/plugins/providers/plugins/gmail","apps/plugins/mail/plugins/providers/plugins/local"],
   "mail.row-deriver": ["apps/plugins/deploy/plugins/site-messages/plugins/mail-flow","apps/plugins/mail/plugins/pins","apps/plugins/mail/plugins/sorting","apps/plugins/mail/plugins/unsubscribe"],

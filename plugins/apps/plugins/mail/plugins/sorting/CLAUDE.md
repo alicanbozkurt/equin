@@ -260,6 +260,48 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
   date, an expiry, an ETA) and `fact` (carried) from the newest sorted
   message with a fact.
 
+## Calendar invites (`core/internal/invite.ts`, `server/internal/invites.ts`, `invite-facts.ts`)
+
+A received message carrying an iCalendar file gets its event fact FROM THE
+FILE, never the model's guess: the model reads the text part (its HTML only
+when there is no text part), and a booking tool's text can carry no date
+(Cal.com, thread 1a241fefefc5d7b3, 2026-12-04: What / Who / Where in the
+text, the date only in the HTML and in `Invitation.ics` / `event.ics`). On
+main that day 57 messages carried an .ics; 4 had no fact and 1 only a receipt.
+
+- **Found** by the cache enricher `invites` (wanted by a thread with files,
+  which the attachments enricher reads anyway — no extra body read), so a
+  thread is looked at once when read in full: new mail, and already-sorted
+  mail the next time a view loads it (no backfill). A message qualifies
+  (`inviteCandidates`) when it is sortable (received, not Spam or Trash), its
+  From is **DKIM-aligned** (`dkimAligned`: a verified signing domain equal to
+  the From's or one inside the other — an unaligned invite could be anyone's,
+  so the model's reading of the text stands; Cal.com is signed `cal.com`) and
+  it has a calendar attachment (`text/calendar`, `application/ics`, or an
+  `.ics` / `.ical` name) of at most `MAIL_INVITE_BYTES_MAX` (64 KB; real ones
+  are ~1 KB).
+- **Read** by the job `mail-sorting.invites` (`mailCache.attachmentBytes`,
+  speculative priority): never in the enricher — the cache awaits enrichers
+  inside a thread's read, an open too. Parsed by the file viewer's reader
+  (`primitives/file-viewer/calendar`'s `parseIcs`: times pinned by UTC,
+  TZID or the file's VTIMEZONE, never guessed); `inviteOfIcs` makes the
+  event: title (SUMMARY), start / end (an all-day end is the last day),
+  place (LOCATION, not a video link), organizer. A REPLY or COUNTER, a file
+  with no event, or a start in a zone the file does not pin down stores
+  nothing (the model's fact stands). Stored in `mail_invites` (user data).
+- **Revisions** (`inviteFacts`): per UID across all messages, the highest
+  SEQUENCE wins (a cancellation over an invite of the same one, then the
+  newer message). Only the winner's message carries the event; a
+  cancellation (METHOD:CANCEL or STATUS:CANCELLED) leaves none.
+- **On the sort** (`applyInvites`, under the sort rows' lock): the fact and
+  `kind`, `fact_by = invite`. Over the model's booking it stays a booking
+  (its note and balance kept: `mergeInviteFact`); any other fact gives way.
+  Called by the job, after every model answer (`writeOutcomes`) and by stage
+  1's insert (a re-sort), so whichever lands last the invite wins.
+- **Shown in Mail only** (the card, with Add to calendar, and Upcoming).
+  Nothing is ever written to a calendar: invite spam is a known attack, so
+  adding it stays the user's click.
+
 ## Upcoming's data (`mail.upcoming`, `server/internal/upcoming.ts`)
 
 Design task 8. `mailUpcoming` (core) is an external `all` collection: every
@@ -327,7 +369,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
 
 ## Plugin reference
 
-- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
+- Description: Mail v2 sorting, browser half: registers the mail-sorting switch (on by default) and the mail-bundles setting (labels as bundles, per label) for Settings → Config, and the health report's Mail sorting row (absent while off; attention while Claude Code cannot run and mail waits, a message has waited over 5 minutes, or some could not be sorted; in progress while the model sorts). Mail v2 sorting, server half: the mail_message_sorts, mail_sender_memo and mail_sender_rules tables (user data, kept in backups and forks), the MailSorting.Rule slot for built-in sender rules (data), and the Mail cache's row deriver — stage 1 on every summary the cache reads (each received message outside Spam and Trash sorted once from the user's rule for its sender, the most specific built-in rule or a settled sender memo; otherwise left sorting for stage 2) and the Bundle / Needs you / Sorting columns of every thread row (a bundled Gmail label first, else the newest sorted message's bundle). And mail.upcoming: the dated things in the sorted mail (a booking, an invitation, a deadline, a bill or renewal with its date, a delivery with its ETA — never an offer), each with its cached message's sender and whether it is Done, soonest first, re-read on every change the Mail cache announces. And mail-sorting.thread: one thread's sort as the reader shows it — the message it is sorted by (its bundle, needs-you, who decided, its sender and the user's rule for them) and its newest fact with the links picked from that message. POST /api/mail/sorting/move (Move to another bundle: the thread's newest received message sorted by the user, never overwritten; with Always for this sender, the sender's rule and the sender's mail re-sorted to it locally, no model call; a bundled label taken off first; the correction recorded and the sender's memo started over), answered with its undo, and POST /api/mail/sorting/move/undo. A code's expiry re-files its thread out of the Inbox on time (mail-sorting.needs-until, a delayed job; never Done). Calendar invites: a received message's iCalendar attachment (text/calendar or application/ics, from a sender whose DKIM signature is aligned with its From, outside Spam and Trash, ≤ 64 KB) is read by the mail-sorting.invites job once its thread is read in full, and its event — start, end, zone, title, place, organizer — is the message's fact instead of the model's guess (a booking stays a booking); a later SEQUENCE of the same UID moves it to the newer message and a cancellation clears it. Shown in Mail only (the card, Upcoming): never written to a calendar. All behind Settings → Config → mail-sorting (off), with the mail-bundles setting for which labels act as bundles.
 - Web:
   - Contributes:
     - `IdKinds.Kind` "msortfix"
@@ -346,15 +388,16 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ConfigV2.Register` "mail-bundles"
     - `ConfigV2.Register` "mail-sorting"
     - `mail.row-deriver` "Sorting"
+    - `mail.enricher` "Calendar invites"
+    - `mail.enricher` "Sorting"
     - `mail.fold-rule` "Inbox bundles"
     - `resource.declare` "mail-sorting.pending-count"
     - `resource.declare` "mail-sorting.status"
     - `resource.declare` "mail-sorting.thread"
     - `resource.declare` "mail.upcoming"
     - `resource.declare` "mail.upcoming:rows"
-    - `mail.enricher` "Sorting"
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps/mail/cache` ×12
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps/mail/cache` ×14
     - `config_v2` ×3
     - `database/derived-updated-at` ×2
     - `database/sql-column` ×2
@@ -373,6 +416,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `SortOutcome`
   - Exports (values):
     - `_mailGivenSorts`
+    - `_mailInvites`
     - `_mailMessageSorts`
     - `_mailSenderMemo`
     - `_mailSenderRules`
@@ -387,6 +431,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `replayStage1`
     - `sortingEnabled`
   - Register:
+    - `defineJob('mail-sorting.invites')`
     - `defineJob('mail-sorting.hold-expired')`
     - `defineWarmup('mail-sorting.resort-stale')`
     - `defineJob('mail-sorting.needs-until')`
@@ -412,8 +457,9 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `defineJob('mail-sorting.model-new')`
     - `defineJob('mail-sorting.retry-failed')`
 - Core:
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×4
+    - `primitives/file-viewer/calendar` ×4
     - `apps/mail/cache` ×2
     - `fields/text/config` ×2
     - `ids` ×2
@@ -435,6 +481,10 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MailFactKind`
     - `MailFactLink`
     - `MailGivenFact`
+    - `MailInvite`
+    - `MailInviteFact`
+    - `MailInviteReading`
+    - `MailInviteRow`
     - `MailLinkAction`
     - `MailMessageSort`
     - `MailMoney`
@@ -454,13 +504,18 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `ModelWhen`
     - `UpcomingKind`
   - Exports (values):
+    - `addressDomain`
     - `bundleFolds`
+    - `dkimAligned`
     - `factNeedsUntil`
     - `factOfGiven`
     - `factWhen`
     - `GivenWhenSchema`
     - `heldOnArrival`
     - `instantOfWhen`
+    - `inviteFacts`
+    - `inviteOfIcs`
+    - `isCalendarAttachment`
     - `isSortable`
     - `isUpcomingFact`
     - `labelBundle`
@@ -472,6 +527,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `MAIL_FACT_KINDS`
     - `MAIL_FACT_LINKS_MAX`
     - `MAIL_HOLD_MS`
+    - `MAIL_INVITE_BYTES_MAX`
     - `MAIL_LINK_ACTIONS`
     - `MAIL_NEW_WITHIN_MS`
     - `MAIL_PENDING_WHERE`
@@ -496,6 +552,7 @@ sorted two relayed intro emails as Social on the real account, 2026-12-01).
     - `mailUpcoming`
     - `matchRule`
     - `MEMO_AGREE_MIN`
+    - `mergeInviteFact`
     - `ModelFactSchema`
     - `ModelWhenSchema`
     - `moveMailSort`

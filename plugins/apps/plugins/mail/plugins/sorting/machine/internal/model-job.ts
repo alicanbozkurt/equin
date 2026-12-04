@@ -235,7 +235,8 @@ async function contentsOf(
     } catch (err) {
       if (err instanceof MailThreadUnavailableError) {
         if (err.reason === "gone") {
-          await dropThread(accountId, threadId);
+          const moved = await dropThread(accountId, threadId);
+          if (moved.length > 0) mailCache.derivedChanged(moved);
           continue;
         }
         return "unreadable";
@@ -256,7 +257,8 @@ async function contentsOf(
       if (content === undefined) missing.push(sort);
       else ready.push({ sort, content, summary: read.summary });
     }
-    await dropMessages(missing);
+    const moved = await dropMessages(missing);
+    if (moved.length > 0) mailCache.derivedChanged(moved);
   }
   return { ready, me: await accountAddress(accountId) };
 }
