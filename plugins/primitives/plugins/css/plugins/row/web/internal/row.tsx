@@ -424,7 +424,6 @@ export function Row({
     // A place to go reads in its sidebar's ink, brightening under the pointer.
     size === "nav" && "gap-sidebar-icon text-label",
     size === "nav" && !selected && "hover:text-foreground",
-    railForm && rail === "none" && "rail:hidden",
     // Each tint co-publishes itself as `--scrim` — the color the pinned action
     // cluster's mask paints so it hides the row instead of letting the label
     // show through the action icons. Same contract as a Surface publishing

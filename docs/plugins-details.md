@@ -58309,6 +58309,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PortalThemeScopeProvider`
               - `railCellFaultSink`
               - `railCellProps`
+              - `railSpaceProps`
               - `ScrollArea`
               - `ScrollBar`
               - `Select`
@@ -58399,9 +58400,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 505 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 506 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
-              - `primitives` ×116
+              - `primitives` ×117
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -58634,6 +58635,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/center.Center`
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/spacing.Inset`
+          - `primitives/css/ui-kit.railSpaceProps`
           - `primitives/dom/in-view.useInView`
           - `primitives/loading.Loading`
         - Exports (types):
@@ -58651,8 +58653,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 42 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
-          - `primitives/css/ui-kit` ×12
+        - Uses: 43 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+          - `primitives/css/ui-kit` ×13
           - `primitives/multi-select` ×5
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
@@ -58755,9 +58757,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 170 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 171 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
-          - `primitives/css/ui-kit` ×18
+          - `primitives/css/ui-kit` ×19
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
@@ -66101,6 +66103,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `primitives/css/coords.Placed`
           - `primitives/css/ui-kit.cn`
+          - `primitives/css/ui-kit.railSpaceProps`
           - `primitives/dom/auto-scroll.findScrollParent`
           - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/element-size.useResizeObserver`
@@ -67580,7 +67583,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `popoverAnchorLostFingerprint`
           - `PopoverAnchorLostPayloadSchema`
-    - **`rail-cell-fault`** — Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or a glyph drawn outside any cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view. Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or a glyph drawn in the rail outside any cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.
+    - **`rail-cell-fault`** — Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or text written straight into a box holding a cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view. Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or text written straight into a box holding a cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.
       - Web:
         - Contributes:
           - `ReportSinks.Collector` "primitives.css.ui-kit"

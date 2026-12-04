@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { railSpaceProps } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import type { DataViewPagePlaceholder } from "../../core";
 import { PAGE_PLACEHOLDER_ATTR } from "../internal/use-visible-row-keys";
@@ -34,6 +35,8 @@ export function PagePlaceholders(props: {
       key={p.key}
       data-row-key={p.key}
       {...{ [PAGE_PLACEHOLDER_ATTR]: "" }}
+      // A page not loaded yet keeps its height in an icon rail too.
+      {...railSpaceProps}
       style={{ height: heightOf(p) }}
     >
       <Loading variant="block" className="size-full" />

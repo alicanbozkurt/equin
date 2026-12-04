@@ -84,7 +84,7 @@ function SiteRows({
   const openId = sitePane.useRouteEntry()?.params.deploymentId;
   if (rows.length === 0) {
     return (
-      <Text as="p" variant="caption" tone="muted" className="rail:hidden">
+      <Text as="p" variant="caption" tone="muted">
         No sites yet.
       </Text>
     );

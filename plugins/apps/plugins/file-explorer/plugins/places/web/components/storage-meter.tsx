@@ -73,11 +73,7 @@ export function StorageMeter(): ReactNode {
     <>
       {/* A compact region: its captions take the small rung (`2xs`). */}
       <ControlSizeProvider size="xs">
-        <Stack
-          gap="none"
-          className="pt-sm pb-lg rail:hidden"
-          style={METER_INSET}
-        >
+        <Stack gap="none" className="pt-sm pb-lg" style={METER_INSET}>
           <Text variant="caption" tone="faint">
             {name}
           </Text>

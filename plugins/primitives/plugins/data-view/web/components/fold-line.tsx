@@ -25,8 +25,8 @@ export interface FoldLineProps {
  * band pays it, so the line sits exactly where that band's entries sit. Not
  * exported — `SectionBody` is the only way to draw one.
  *
- * In an app sidebar's icon rail (`rail:`) it is not drawn: the rail lists
- * places to go, and the fold is the peek's.
+ * In an app sidebar's icon rail it is not drawn (no rail cell): the rail
+ * lists places to go, and the fold is the peek's.
  *
  * Not to be confused with the tree's fold-children header action: that collapses
  * a group's subtrees; this reveals rows a fold rule set aside.
@@ -38,10 +38,11 @@ export function FoldLine({ section, foldLines }: FoldLineProps): ReactNode {
   return (
     <Row
       size="sm"
+      // No rail cell: an icon rail does not draw it.
+      rail="none"
       title={foldLines.summary}
       aria-expanded={fold.open}
       onClick={() => foldLines.setOpen(key, !fold.open)}
-      className="rail:hidden"
     >
       <Text variant="caption" tone="muted">
         {fold.open ? "Show less" : `… ${fold.hidden} more`}

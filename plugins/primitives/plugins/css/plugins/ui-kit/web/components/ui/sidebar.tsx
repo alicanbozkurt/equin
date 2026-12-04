@@ -35,6 +35,7 @@ import {
 import {
   railCellProps,
   useRailAxisGuard,
+  useRailForms,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sidebar-rail-cell";
 import { onLinkFollowed } from "@plugins/primitives/plugins/link-gesture/web";
 import {
@@ -406,9 +407,11 @@ function SidebarDesktop({
   props: React.ComponentProps<"div">;
   children: React.ReactNode;
 }) {
-  // The rail's own box: its axis is what every rail cell is centred on
-  // (`sidebar-rail-cell.tsx`); a check files any glyph off it.
+  // The rail's own box: at rest it draws its cells alone, each holder
+  // stacking them on its axis (`sidebar-rail-cell.tsx`); a check files any
+  // glyph still off it.
   const [railBox, setRailBox] = React.useState<HTMLDivElement | null>(null);
+  useRailForms(railBox);
   useRailAxisGuard(railBox, railRest);
   return (
     <div
@@ -722,7 +725,7 @@ function SidebarGroupLabel({
       {
         // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: -mt-8 only in icon-collapsed mode pulls the h-8 label out of flow (animated via transition-[margin]) so the rail closes up; variant-conditional on a group data attribute, not expressible as container gap/padding
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 rail:hidden focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -746,7 +749,7 @@ function SidebarGroupAction({
     props: mergeProps<"button">(
       {
         className: cn(
-          "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden rail:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
+          "absolute top-3.5 right-3 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -900,7 +903,7 @@ function SidebarMenuAction({
     props: mergeProps<"button">(
       {
         className: cn(
-          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden rail:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
+          "absolute top-1.5 right-1 flex aspect-square w-5 items-center justify-center rounded-md p-none text-sidebar-foreground transition-transform group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 after:absolute after:-inset-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring md:after:hidden [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -923,7 +926,7 @@ function SidebarMenuBadge({
       data-slot="sidebar-menu-badge"
       data-sidebar="menu-badge"
       className={cn(
-        "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-xs text-caption font-medium text-sidebar-foreground tabular-nums select-none group-data-[collapsible=icon]:hidden rail:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 peer-data-active/menu-button:text-sidebar-accent-foreground",
+        "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-xs text-caption font-medium text-sidebar-foreground tabular-nums select-none group-data-[collapsible=icon]:hidden peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 peer-data-active/menu-button:text-sidebar-accent-foreground",
         className,
       )}
       {...props}
@@ -976,7 +979,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
       data-sidebar="menu-sub"
       // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: mx-3.5 indents the sub-list (and its border-l) under the parent row's icon; the parent is the shared SidebarMenuItem li, which cannot carry padding for only the rows that hold a sub-list
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-xs border-l border-sidebar-border px-sm py-2xs group-data-[collapsible=icon]:hidden rail:hidden",
+        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-xs border-l border-sidebar-border px-sm py-2xs group-data-[collapsible=icon]:hidden",
         className,
       )}
       {...props}
@@ -1014,7 +1017,7 @@ function SidebarMenuSubButton({
     props: mergeProps<"a">(
       {
         className: cn(
-          "flex h-7 min-w-0 -translate-x-px items-center gap-sm overflow-hidden rounded-md px-sm text-sidebar-foreground group-data-[collapsible=icon]:hidden rail:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-body data-[size=sm]:text-caption data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
+          "flex h-7 min-w-0 -translate-x-px items-center gap-sm overflow-hidden rounded-md px-sm text-sidebar-foreground group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-body data-[size=sm]:text-caption data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
           className,
         ),
       },

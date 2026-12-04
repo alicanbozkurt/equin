@@ -34,7 +34,8 @@ function SidebarFrame({
   return (
     <>
       {/* In the sidebar's icon rail (`rail:`) the header is the peek's: the
-          rows below are the rail's glyph column. */}
+          rows below are the rail's glyph column. Hidden here, not left to
+          the rail: its switcher rows would be rail cells. */}
       <Sticky
         edge="top"
         mask

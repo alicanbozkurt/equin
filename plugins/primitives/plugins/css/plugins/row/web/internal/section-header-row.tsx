@@ -286,6 +286,9 @@ export function SectionHeaderRow({
     // stay the row's only click targets and there is no dead affordance.
     return (
       <Row
+        // A heading is no place to go: no rail cell, so an icon rail
+        // does not draw it (its section's SidebarRailRule stands for it).
+        rail="none"
         // The chevron's BOX is kept, only its ink is dropped: a stack mixing
         // collapsible and static headers has to align on one title column, or
         // the static ones read as a different kind of card rather than the same
@@ -321,6 +324,9 @@ export function SectionHeaderRow({
 
     return (
       <Row
+        // A heading is no place to go: no rail cell, so an icon rail
+        // does not draw it (its section's SidebarRailRule stands for it).
+        rail="none"
         aria-expanded={open}
         aria-controls={ctx?.contentId}
         onClick={onClick}
@@ -374,6 +380,9 @@ export function SectionHeaderRow({
     // `contents` keeps the wrapper out of the actions cluster's layout.
     return (
       <Row
+        // A heading is no place to go: no rail cell, so an icon rail
+        // does not draw it (its section's SidebarRailRule stands for it).
+        rail="none"
         aria-expanded={open}
         aria-controls={ctx?.contentId}
         onClick={onClick}
@@ -424,6 +433,9 @@ export function SectionHeaderRow({
 
   return (
     <Row
+      // A heading is no place to go: no rail cell, so an icon rail
+      // does not draw it (its section's SidebarRailRule stands for it).
+      rail="none"
       aria-expanded={open}
       aria-controls={ctx?.contentId}
       onClick={onClick}

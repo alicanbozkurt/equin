@@ -172,6 +172,7 @@ export {
 export {
   railCellFaultSink,
   railCellProps,
+  railSpaceProps,
   SidebarRailCell,
   SidebarRailRule,
   type RailCellFault,

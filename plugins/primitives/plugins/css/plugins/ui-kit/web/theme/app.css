@@ -61,17 +61,59 @@
      — a hollow status dot, a framed launcher mark — is one, and a one-sided
      wrapper border would show as a cell off the axis.)
 
-   What is not a place to go says so itself (`rail:hidden`; a `Row` /
-   `TreeRowChrome` with `rail="none"`). `!important` in `base`: an important
-   declaration in an earlier layer beats every utility, `!` ones included, so
-   no class can override the rail. What CSS cannot forbid (a visible box
-   beside a cell, a start-aligned shrink-wrapped wrapper) `useRailAxisGuard`
-   files as a `rail-cell-fault` report. Full model: app-shell's CLAUDE.md, "The icon rail". */
+   - ONLY CELLS ARE DRAWN (opt-in): a box that is no cell, lies in no cell
+     and holds none is not drawn — a label, a count, a caption, an empty state
+     or a heading beside the cells is absent without saying so. The sidebar
+     sorts its boxes (ui-kit `useRailForms`, kept on the DOM before every
+     paint): `data-rail-off` on what is not drawn, `data-rail-holds` on what
+     holds a cell. CSS could only ask "holds a cell" with an unanchored
+     `:has()`, which `css:no-unanchored-has` refuses for its restyle cost.
+   - A HOLDER spans its line and stacks what it holds, whatever its own
+     layout (a flex row is a stretched column, an inline cell centred by
+     `text-align`), and every cell centres itself in it by its auto margins,
+     so a cell's centre is the rail's axis: a wrapper shrunk to a cell at a
+     row's start, or two cells side by side, has no spelling. Its `display` stays
+     its own: a holder hidden on purpose (a region's full form beside its
+     rail form, a folded section kept mounted) stays hidden.
+   - A box laid out but never drawn says so (`data-rail-space`, ui-kit
+     `railSpaceProps`): a windowed list's spacer, a page not loaded yet, a
+     paging sentinel — its height kept (it never shrinks), nothing in it
+     painted, an observer on it still answered; the boxes around it stay
+     laid out as around a cell (a windowed list with no row drawn yet still
+     measures its viewport).
+   - What a cell draws inside itself is its owner's (`Row`, `TreeRowChrome`,
+     an outline table row: `rail:sr-only` names).
+
+   `!important` in `base`: an important declaration in an earlier layer beats
+   every utility, `!` ones included, so no class can override the rail. What
+   is still expressible (a cell or its holder moved by position or transform,
+   a holder's grid template putting a cell in a side column, text written
+   straight into a holder) `useRailAxisGuard` files as a `rail-cell-fault`
+   report. Full model: app-shell's CLAUDE.md, "The icon rail". */
 @layer base {
     @container nav-rail (width < 5rem) {
         [data-nav-rail] * {
             padding-inline: 0 !important;
             margin-inline: 0 !important;
+        }
+        [data-nav-rail] [data-rail-off] {
+            display: none !important;
+        }
+        /* Stretched, never shrunk to its content: a box whose rows are
+           placed absolutely (a windowed list) has no content width, and a
+           holder centring it would draw it 0 wide. The cell centres itself
+           (its auto margins, above all); an inline one by `text-align`. */
+        [data-nav-rail] [data-rail-holds] {
+            flex-direction: column !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            text-align: center !important;
+        }
+        [data-nav-rail] [data-rail-space]:not([data-rail-holds]) {
+            visibility: hidden !important;
+        }
+        [data-nav-rail] [data-rail-space] {
+            flex-shrink: 0 !important;
         }
         [data-nav-rail] [data-rail-cell="glyph"] {
             display: grid !important;
@@ -86,7 +128,10 @@
             block-size: var(--sidebar-rail-cell) !important;
             min-block-size: var(--sidebar-rail-cell) !important;
             padding: 0 !important;
-            margin-inline: auto !important;
+            /* Centred both ways in what its holder leaves it: across the
+               rail, and down a line taller than the cell (a row that was
+               `items-center` before its holder became a column). */
+            margin: auto !important;
             flex: none !important;
             justify-self: center !important;
             align-self: center !important;

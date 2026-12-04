@@ -213,14 +213,12 @@ export function ClaudeAccountFoot() {
       // In the icon rail, the error's icon form: the block has no room there.
       return (
         <>
-          <div className="contents rail:hidden">
-            <ResourceErrorInline
-              variant="block"
-              subject="the Claude account"
-              error={result.error}
-              refetch={result.refetch}
-            />
-          </div>
+          <ResourceErrorInline
+            variant="block"
+            subject="the Claude account"
+            error={result.error}
+            refetch={result.refetch}
+          />
           <div className="hidden rail:contents">
             <SidebarRailCell>
               <ResourceErrorInline

@@ -172,7 +172,6 @@ export function TreeRowChrome({
         // drag), never a text selection; an inline editor inside the row is a
         // form control and keeps its own.
         "select-none",
-        rail === "none" && "rail:hidden",
         // In an icon rail the row is its glyph: no indent, which the indent
         // guides' width reads too (the rail zeroes the padding itself).
         "rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px]",

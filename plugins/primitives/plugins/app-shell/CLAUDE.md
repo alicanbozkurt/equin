@@ -56,35 +56,52 @@ keeps its drawer.
   its corners and so its pill (the hover / active fill) that square. No box
   in the rail has an inline padding, margin or border (one rule over the
   whole rail, `!important` in `base`), so no class, wrapper or region padding
-  can move a cell off the axis or change a pill's size. What CSS cannot
-  forbid — a visible box beside a cell, a wrapper shrunk to it at the start
-  of its line, a glyph drawn outside any cell — `useRailAxisGuard` measures
-  on every layout and content change of a resting rail and files as a
-  `rail-cell-fault` report (`reports/rail-cell-fault`).
+  can move a cell off the axis or change a pill's size.
+- **Only cells are drawn (opt-in).** At rest, a box that is no rail cell,
+  lies in none and holds none is not drawn (`display: none`): a heading's
+  words, a count, an empty state, an address next to an avatar, a "New"
+  button are absent there without saying so — nothing to remember. Every box
+  that holds a cell spans its line and stacks what it holds whatever its own
+  layout (a flex row becomes a stretched column), and each cell centres
+  itself by its auto margins: a wrapper shrunk to a cell at a row's start, or
+  two cells side by side, cannot move it. A holder keeps its
+  own `display`, so one hidden on purpose (a full-form piece beside its
+  `hidden rail:contents` rail look, a folded section kept mounted) stays
+  hidden. The sidebar sorts its boxes on the DOM (ui-kit `useRailForms`, a MutationObserver run before
+  paint: `data-rail-holds` / `data-rail-off`), because CSS could only ask
+  "holds a cell" with an unanchored `:has()`, which `css:no-unanchored-has`
+  refuses for its restyle cost. A box laid out but never drawn spreads
+  `railSpaceProps`: its height kept, nothing in it painted, an observer on it
+  answered (a windowed list's spacer in data-table and `VirtualRows`, a
+  DataView's page placeholders, the paging sentinel). A loading or error
+  state that is no cell is not drawn at rest (task-1796409773-7xi65n).
+- **What is still expressible**, `useRailAxisGuard` measures on every layout
+  and content change of a resting rail and files as a `rail-cell-fault`
+  report (`reports/rail-cell-fault`): a cell or a holder placed by its own
+  positioning or grid template (absolute offsets, a transform, a second grid
+  column — kept, as windowed rows and tables place themselves that way), and
+  text written straight into a holder (a text node is no element, so CSS
+  cannot hide it).
   - Cells come from the primitives: `SidebarMenuButton`, `Row size="nav"`,
     `TreeRowChrome` (tree, list and tag-picker rows), data-table outline rows,
-    the app launcher. Each takes `rail="none"` (Row, TreeRowChrome) for a
-    full-sidebar action that is not a place to go ("More", "+ New view",
-    "New tag"), which also hides it there. Inside a cell, the primitive says
-    how its own content reads (`rail:sr-only` names, `rail:hidden` chevrons
-    and actions); `SidebarMenuButton` takes every child after its first glyph
-    out of the layout.
-  - What is not a glyph (a heading's words, an empty state, an address next
-    to an avatar) is `rail:hidden`.
+    the app launcher. `rail="none"` (Row, TreeRowChrome) makes a full-sidebar
+    action that is not a place to go ("More", "+ New view", "New tag") no
+    cell, so it is not drawn there. Inside a cell, the primitive says how its
+    own content reads (`rail:sr-only` names, `rail:hidden` chevrons and
+    actions); `SidebarMenuButton` takes every child after its first glyph out
+    of the layout.
   - A custom glyph: spread `railCellProps` on the element that is its pill (a
     button: Mail's Compose), or wrap a pill-less glyph (an avatar, a meter, a
-    loading or error mark) in `SidebarRailCell`.
+    loading or error mark) in `SidebarRailCell`. Draw only the glyph inside
+    it: what a cell holds is drawn.
   - A heading or group break: `SidebarRailRule`, a cell-wide hairline in the
     rail, nothing in the full sidebar.
   - Never write `rail:` padding, width, justify or radius on a region or a
-    row: the rail overrides them, by design.
-  - Why not "only cells draw" in CSS: it needs an unanchored `:has()` (every
-    box on the way to a cell), which `css:no-unanchored-has` refuses for its
-    restyle cost; the report is that half.
+    row, nor `rail:hidden` outside a cell: the rail decides them, by design.
 - **Every framing** (`ui/sidebar-framing` flush / floating / inset) gets it:
   it lives in ui-kit's `Sidebar`.
 - **The brand** is its `header` form throughout; in the rail the launcher
-  alone (a rail cell; the name is `rail:hidden`).
+  alone (a rail cell; the name, no cell, is not drawn).
 
 ### One rail path: a region is its own rail form
 
@@ -94,14 +111,14 @@ forms**. There is no field to give a second component for the rail, so a
 region's rail can never be a copy of its list with its own read, order or
 grouping that drifts from the full sidebar. Places' and Conversations' rails
 did until 2026-12-04: research/2026-12-04-primitives-sidebar-rail-one-path.md.
-Its glyphs are rail cells, its headings `SidebarRailRule`, the rest
-`rail:hidden` (the rail-cell model above).
+Its glyphs are rail cells, its headings `SidebarRailRule`; nothing else is
+drawn there (the rail-cell model above).
 
 The primitives a region is built from carry its rail form:
 
 - **Rows.** A `Row` drawn in a sidebar panel is a rail cell — `size="nav"`,
   or any size in a DataView list there. Its body is `sr-only` (it still names
-  the row) and its actions are hidden. `rail="none"` hides it in the rail.
+  the row) and its actions are hidden. `rail="none"` makes it no cell, so it is not drawn in the rail.
 - **Lists are DataViews**, and a DataView in a sidebar is its own rail form:
   - a section head is a `SidebarRailRule` (`ViewSection`);
   - a list row is its lead glyph;
@@ -132,7 +149,7 @@ The primitives a region is built from carry its rail form:
   - the Conversations list's `SidebarConversationDot`: the conversation's
     avatar.
 - **Non-list content** says how it reads in the rail with `rail:` on its own
-  pieces, in one component. Words are `rail:hidden`. A rail look is drawn
+  pieces, in one component. Words need nothing: no cell, not drawn. A rail look is drawn
   beside the full one under `hidden rail:contents`, from the same read, in a
   `SidebarRailCell`. Examples:
   - File explorer's storage meter: its bar, and a `RingMeter` in the rail;
@@ -143,9 +160,11 @@ focused row is the same element in both forms, so the focus stays on it as
 the sidebar widens.
 
 **Checked, not declared.** A region that draws a label of its own and does
-not adapt it shows up as a glyph outside any cell. `useRailAxisGuard` (above)
-files it as a `rail-cell-fault` report, whatever spelling the region used. So
-a collapsed form needs no field to claim it: the layout is what is checked.
+not adapt it needs nothing: the label is no cell, so the rail does not draw
+it. What is still expressible (text straight in a box that holds a cell, a
+box that positions a cell off the axis) `useRailAxisGuard` (above) files as a
+`rail-cell-fault` report, whatever spelling the region used. So a collapsed
+form needs no field to claim it: the layout is what is checked.
 
 Examples:
 - Mail's sidebar: nav Rows and the tag picker.
@@ -155,7 +174,7 @@ Examples:
 - File explorer's Places: a DataView list.
 - The agent manager's Conversations: the DataView switcher. Queue and History
   rows lead with the conversation's avatar in the rail; the view-switcher
-  header is `rail:hidden`.
+  header is not drawn (no cell).
 
 ## The brand: one `AppShell.Brand`, never a `header` prop
 

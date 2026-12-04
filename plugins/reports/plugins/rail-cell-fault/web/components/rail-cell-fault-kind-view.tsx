@@ -10,7 +10,7 @@ import {
 // cause union, so a new cause cannot ship unlabelled.
 const LABEL: Record<RailCellFaultPayload["cause"], string> = {
   "off-axis": "off axis",
-  "outside-cell": "outside a cell",
+  "outside-cell": "text in a holder",
 };
 
 export function RailCellFaultKindView({ report }: { report: Report }) {

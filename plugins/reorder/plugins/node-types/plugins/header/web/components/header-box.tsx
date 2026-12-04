@@ -57,7 +57,7 @@ export function HeaderBox({
     return (
       <>
         <SidebarRailRule />
-        <SidebarMenu className="rail:hidden">
+        <SidebarMenu>
           <SectionHeaderRow
             variant="group"
             disclosure="trailing"

@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
   SingleLineProvider,
   railCellProps,
+  railSpaceProps,
   useSidewaysScroll,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useDragGesture } from "@plugins/primitives/plugins/dom/plugins/movable/web";
@@ -985,9 +986,6 @@ export function DataTable<TRow>({
               // eslint-disable-next-line layout/no-adhoc-layout -- sticky header is itself a full-span subgrid row inheriting the host's column tracks
               className={cn(
                 "group/dt-header col-span-full grid grid-cols-subgrid",
-                // Not drawn in an app sidebar's icon rail, where the table is
-                // one column of glyphs (see the grid).
-                "rail:hidden",
                 // A soft header is borderless: a height and the room under it.
                 !soft && "border-b",
                 // Every subgrid row — this header, each data row, each group header —
@@ -1811,8 +1809,13 @@ function VirtualTableBody<TRow>({
   // The marker sits at the start of the row region (right after the sticky
   // header); scrollMargin is measured from it.
   const marker = (
-    // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer in the subgrid table that reserves the off-screen windowed height
-    <div ref={measureRef} aria-hidden className="col-span-full h-0" />
+    <div
+      ref={measureRef}
+      aria-hidden
+      {...railSpaceProps}
+      // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer in the subgrid table that reserves the off-screen windowed height
+      className="col-span-full h-0"
+    />
   );
 
   // Once the window draws rows (never its probe alone, nor before its
@@ -1835,6 +1838,8 @@ function VirtualTableBody<TRow>({
           : null}
         <div
           aria-hidden
+          // A windowed list keeps its height in an icon rail too.
+          {...railSpaceProps}
           // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer reserving the windowed table's total height
           className="col-span-full"
           style={{ height: totalSize }}
@@ -1857,6 +1862,8 @@ function VirtualTableBody<TRow>({
       {paddingTop > 0 && (
         <div
           aria-hidden
+          // A windowed list keeps its height in an icon rail too.
+          {...railSpaceProps}
           // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer reserving the off-screen rows above the window
           className="col-span-full"
           style={{ height: paddingTop }}
@@ -1872,6 +1879,7 @@ function VirtualTableBody<TRow>({
             {gap > 0 && (
               <div
                 aria-hidden
+                {...railSpaceProps}
                 // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer reserving the rows skipped between a pinned row and the window
                 className="col-span-full"
                 style={{ height: gap }}
@@ -1884,6 +1892,8 @@ function VirtualTableBody<TRow>({
       {paddingBottom > 0 && (
         <div
           aria-hidden
+          // A windowed list keeps its height in an icon rail too.
+          {...railSpaceProps}
           // eslint-disable-next-line layout/no-adhoc-layout -- full-span spacer reserving the off-screen rows below the window
           className="col-span-full"
           style={{ height: paddingBottom }}

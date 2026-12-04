@@ -653,6 +653,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PortalThemeScopeProvider`
     - `railCellFaultSink`
     - `railCellProps`
+    - `railSpaceProps`
     - `ScrollArea`
     - `ScrollBar`
     - `Select`
@@ -743,9 +744,9 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 505 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 506 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×125
-    - `primitives` ×116
+    - `primitives` ×117
     - `conversations` ×54
     - `page` ×27
     - `debug` ×25

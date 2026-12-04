@@ -93,6 +93,7 @@
   - Uses:
     - `primitives/css/coords.Placed`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.railSpaceProps`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`

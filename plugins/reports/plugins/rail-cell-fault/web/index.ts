@@ -8,7 +8,7 @@ import { RailCellFaultKindView } from "./components/rail-cell-fault-kind-view";
 
 export default {
   description:
-    "Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or a glyph drawn outside any cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view.",
+    "Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or text written straight into a box holding a cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view.",
   contributions: [
     ReportSinks.Collector({
       from: "primitives.css.ui-kit",

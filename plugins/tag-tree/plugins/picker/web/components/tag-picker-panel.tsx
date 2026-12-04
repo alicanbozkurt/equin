@@ -301,7 +301,7 @@ export function TagPickerPanel<Row extends TagPickerRow>({
       {searching || writes === undefined ? null : (
         <>
           {/* No "New tag" in an icon rail: a rail lists places. */}
-          <Separator bleed className="rail:hidden" />
+          <Separator bleed />
           <FooterRow noun={noun} onClick={() => openDraft(null)} />
         </>
       )}

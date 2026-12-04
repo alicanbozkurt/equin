@@ -1855,18 +1855,16 @@ function DataViewBodyInner<TRow>(
         const trimmedQuery = activeState.query.trim();
         const viewEmptyState =
           trimmedQuery !== "" || filterController.ruleCount > 0 ? (
-            <div className="contents rail:hidden">
-              <NarrowedEmptyState
-                query={trimmedQuery}
-                filtered={filterController.ruleCount > 0}
-                onClearSearch={() => onQueryChange("")}
-                onClearFilter={() => viewModel.setFilter(activeViewId, null)}
-              />
-            </div>
-          ) : emptyState === undefined ? undefined : (
-            // In an app sidebar's icon rail (`rail:`) an empty list is no
-            // glyphs: what it says is the peek's.
-            <div className="contents rail:hidden">{emptyState}</div>
+            <NarrowedEmptyState
+              query={trimmedQuery}
+              filtered={filterController.ruleCount > 0}
+              onClearSearch={() => onQueryChange("")}
+              onClearFilter={() => viewModel.setFilter(activeViewId, null)}
+            />
+          ) : (
+            // In an app sidebar's icon rail an empty list draws no glyphs:
+            // what it says is no rail cell, so it is the peek's.
+            emptyState
           );
 
         // The host passes RAW rows; each view applies the processing matching its own

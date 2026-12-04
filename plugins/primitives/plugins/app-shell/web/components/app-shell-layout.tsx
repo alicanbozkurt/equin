@@ -101,9 +101,10 @@ export type AppShellSidebarNav = {
  * tree restyled by the `rail:` variant — there is no second component to
  * give. Its glyphs are rail cells: draw it through primitives that are (`Row`,
  * a DataView, `SidebarPaneSection`, `SidebarMenuButton`, ui-kit's
- * `railCellProps` / `SidebarRailCell`), its headings `SidebarRailRule`, the
- * rest `rail:hidden`. A glyph outside any cell is filed as a `rail-cell-fault`
- * report (ui-kit `useRailAxisGuard`; app-shell CLAUDE.md, "The icon rail").
+ * `railCellProps` / `SidebarRailCell`), its headings `SidebarRailRule`;
+ * nothing else is drawn there (the rail draws only cells). A cell the rail
+ * still cannot centre is filed as a `rail-cell-fault` report (ui-kit
+ * `useRailAxisGuard`; app-shell CLAUDE.md, "The icon rail").
  */
 export type AppShellSidebarComponent = {
   title: string;
@@ -449,7 +450,7 @@ export function AppShellLayout({
   // applies the error-boundary middleware). No contribution → inline default.
   const framingProps: SidebarFramingProps = {
     // In the icon rail at rest the header form draws its launcher alone (a
-    // rail cell; its name is `rail:hidden`): one mount, so the peek never
+    // rail cell; its name, no cell, is not drawn): one mount, so the peek never
     // hides the focused element.
     header: hasBrand ? <AppShellBrand form="header" /> : undefined,
     sidebarContent,

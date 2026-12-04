@@ -49,7 +49,7 @@ export function SidebarPaneSection({
       <SidebarRailRule />
       <SidebarGroupLabel
         // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 keeps the label row rigid inside shadcn SidebarGroup's flex column
-        className="group/label shrink-0 cursor-pointer gap-sm select-none hover:text-sidebar-foreground rail:hidden"
+        className="group/label shrink-0 cursor-pointer gap-sm select-none hover:text-sidebar-foreground"
         {...triggerControlProps}
       >
         <Icon icon={icon} className="size-4" />

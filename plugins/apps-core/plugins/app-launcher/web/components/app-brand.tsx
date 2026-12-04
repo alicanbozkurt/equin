@@ -44,12 +44,9 @@ export function AppBrand({ form }: { form: AppShellBrandForm }) {
         // The name is the row's one flexible cell (it takes the slack and
         // truncates; the launcher stays rigid), its text at the leading edge
         // of that cell, padded by the theme's sidebar-metrics brand tokens.
-        // In the sidebar's icon rail (`rail:`) the launcher stands alone.
+        // In the sidebar's icon rail the launcher stands alone (no cell).
         // eslint-disable-next-line layout/no-adhoc-layout -- justify-start re-anchors Button's own centred content to the leading edge of the fill cell
-        className={cn(
-          fillClasses("x"),
-          "justify-start px-sidebar-brand-name rail:hidden",
-        )}
+        className={cn(fillClasses("x"), "justify-start px-sidebar-brand-name")}
       >
         {active.brandName ? (
           <active.brandName />

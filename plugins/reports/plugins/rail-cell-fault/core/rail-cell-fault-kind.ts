@@ -21,7 +21,8 @@ const ElementInfoSchema = z.object({
 // description.
 export const RailCellFaultPayloadSchema = z.object({
   // `off-axis`: a rail cell whose centre is off the rail's axis.
-  // `outside-cell`: a glyph, image or text drawn in the rail outside any cell.
+  // `outside-cell`: text written straight into a box holding a cell (the one
+  // content outside a cell the rail still draws).
   cause: z.enum(["off-axis", "outside-cell"]),
   element: ElementInfoSchema,
   // How far the cell's centre is off the axis (px); null for `outside-cell`.

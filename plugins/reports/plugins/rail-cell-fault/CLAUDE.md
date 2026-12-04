@@ -2,16 +2,18 @@
 
 The report kind for **an app sidebar's icon rail drawing a glyph off its
 axis**. In the rail every glyph is a rail cell (ui-kit `railCellProps` /
-`SidebarRailCell`): a fixed square centred by the rail, in a rail where no box
-has an inline inset (`app.css`, "THE ICON RAIL'S GEOMETRY"; app-shell's
-CLAUDE.md, "The icon rail"). What CSS cannot forbid — a visible box beside a
-cell, a wrapper shrunk to it at the start of its line, two cells on one line,
-a glyph that is no cell — ui-kit's `useRailAxisGuard` measures on every
-layout and content change of a resting rail and emits, as the ELEMENT, into
-`railCellFaultSink`:
+`SidebarRailCell`): a fixed square centred by the rail. At rest the rail draws
+only cells, every box holding one stacks it, and no box has an
+inline inset (`app.css`, "THE ICON RAIL'S GEOMETRY"; app-shell's CLAUDE.md,
+"The icon rail"), so a label beside a cell, a wrapper shrunk to it or two
+cells side by side cannot move it. What the rail leaves expressible — a cell
+or its holder moved by its own positioning or grid template (kept: windowed
+rows and tables place themselves that way), text written straight into a
+holder (a text node is no element) — ui-kit's `useRailAxisGuard` measures on every layout and content
+change of a resting rail and emits, as the ELEMENT, into `railCellFaultSink`:
 
 - `off-axis` — a rail cell whose centre is more than 0.75px off the axis;
-- `outside-cell` — a glyph, image or text drawn in the rail outside any cell.
+- `outside-cell` — text written straight into a box holding a cell.
 
 This plugin **drains that sink**: `collectRailCellFault` (a
 `ReportSinks.Collector` keyed by `primitives.css.ui-kit`) reads the element
@@ -27,7 +29,7 @@ description). One emission per element per mounted rail.
 
 ## Plugin reference
 
-- Description: Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or a glyph drawn outside any cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view. Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or a glyph drawn in the rail outside any cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.
+- Description: Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or text written straight into a box holding a cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view. Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or text written straight into a box holding a cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.
 - Web:
   - Contributes:
     - `ReportSinks.Collector` "primitives.css.ui-kit"

@@ -1,6 +1,9 @@
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  cn,
+  railSpaceProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   type ReactNode,
   type RefObject,
@@ -648,6 +651,8 @@ export function VirtualRows<T>({
     <div
       ref={measureRef}
       {...fold.hostProps}
+      // Its height places the rows, in an icon rail too.
+      {...railSpaceProps}
       className="relative w-full"
       style={{ height: totalSize }}
     >

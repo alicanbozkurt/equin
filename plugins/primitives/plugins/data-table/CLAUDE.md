@@ -398,8 +398,8 @@ step renders, to check a caller.
 
 - Description: Sortable/filterable flex-layout data table primitive.
 - Web:
-  - Uses: 42 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×12
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×13
     - `primitives/multi-select` ×5
     - `primitives/css/sticky/stack` ×3
     - `primitives/css/text` ×3

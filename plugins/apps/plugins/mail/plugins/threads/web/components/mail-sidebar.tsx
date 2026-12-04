@@ -213,7 +213,7 @@ function noCount(): undefined {
 function SectionHeading({ children }: { children: string }) {
   return (
     <>
-      <Line className="px-sidebar-row pt-lg pb-xs rail:hidden">
+      <Line className="px-sidebar-row pt-lg pb-xs">
         <Text as="h2" variant="caption" tone="faint" className="font-medium">
           {children}
         </Text>
@@ -248,7 +248,7 @@ function AccountFooter() {
         </Text>
       </Center>
       </SidebarRailCell>
-      <Text variant="caption" tone="faint" className="truncate rail:hidden">
+      <Text variant="caption" tone="faint" className="truncate">
         {address}
       </Text>
     </Line>

@@ -109,7 +109,7 @@ function ServerRows({
   const openId = serverDetailPane.useRouteEntry()?.params.serverId;
   if (rows.length === 0) {
     return (
-      <Text as="p" variant="caption" tone="muted" className="rail:hidden">
+      <Text as="p" variant="caption" tone="muted">
         No servers yet.
       </Text>
     );

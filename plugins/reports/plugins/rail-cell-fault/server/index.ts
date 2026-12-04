@@ -8,7 +8,7 @@ import {
 
 export default {
   description:
-    "Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or a glyph drawn in the rail outside any cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.",
+    "Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or text written straight into a box holding a cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.",
   contributions: [
     ReportKind({
       kind: "rail-cell-fault",
