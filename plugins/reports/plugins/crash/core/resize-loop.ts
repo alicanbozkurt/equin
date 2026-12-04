@@ -128,3 +128,37 @@ function target(t: ResizeLoopTarget): string {
   const gone = t.connected ? "" : " (detached)";
   return `depth ${t.depth} \`${t.element}\` ${Math.round(t.width)}×${Math.round(t.height)}${gone}${who ? ` — ${who}` : ""}`;
 }
+
+/**
+ * What a loop IS, for its report's fingerprint: the observation the browser
+ * held back that sits shallowest (the loop's — see the trace's `heldBack`),
+ * named by who drew its element (its build-stamped source, else its owner,
+ * else the element). Line numbers, generated ids and the marks a size-fitted
+ * report leaves in a cut string are dropped, so an edit, a remount or a larger
+ * trace keeps the row; among several at that depth, the first by name, so
+ * mount order does not choose. Null when the trace names nothing held back:
+ * the message is all the report has then.
+ *
+ * Without it every loop error, which has no stack, was fingerprinted by its
+ * message alone: every loop on every page — a popover's, a virtual list's, a
+ * transcript's — shared one row (report-1795480778-ddn9y9), so a fixed loop's
+ * row read "regressed" whenever any other loop fired. The observer's creation
+ * site is left out: a fitted report cuts it mid-frame, and Safari and Firefox
+ * spell its frames differently.
+ */
+export function resizeLoopIdentity(trace: ResizeLoopTrace): string | null {
+  const held = trace.heldBack ?? [];
+  if (held.length === 0) return null;
+  const depth = Math.min(...held.map((h) => h.depth));
+  return held
+    .filter((h) => h.depth === depth)
+    .map(drawnBy)
+    .sort()[0]!;
+}
+
+function drawnBy(h: ResizeLoopTarget): string {
+  const who = h.source ?? h.owner ?? h.element.replace(/#[^.]*/, "");
+  return who
+    .replace(/\s*… \[[\d,]+ chars trimmed\] …\s*/g, "…")
+    .replace(/:\d+$/, "");
+}

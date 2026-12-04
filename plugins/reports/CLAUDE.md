@@ -261,6 +261,7 @@ before it) beside the total, worded by `formatReportActivity`
     - `UNTRUSTED_REPORT_SOURCES`
     - `versionSkewCode`
     - `versionSkewExplains`
+    - `withoutFitNote`
 - Cross-plugin:
   - Imported by: 101 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `reports` ×34

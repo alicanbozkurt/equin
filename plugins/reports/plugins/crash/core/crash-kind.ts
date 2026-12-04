@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { normalizeMessage } from "@plugins/packages/plugins/error-subject/core";
-import type { ReportFingerprintContext } from "@plugins/reports/core";
+import {
+  withoutFitNote,
+  type ReportFingerprintContext,
+} from "@plugins/reports/core";
 import { UiContextMetaSchema } from "@plugins/primitives/plugins/ui-context/core";
-import { ResizeLoopTraceSchema } from "./resize-loop";
+import { ResizeLoopTraceSchema, resizeLoopIdentity } from "./resize-loop";
 import { CodeOriginSchema } from "./code-origin";
 
 // The crash report payload, stored in the generic `data` jsonb column and
@@ -29,8 +32,9 @@ export const CrashPayloadSchema = z.object({
   // wedge sources, which have no DOM position to walk from.
   uiContext: UiContextMetaSchema.nullable().optional(),
   // For a "ResizeObserver loop" window error, which has no stack: the
-  // observer callbacks around it (./resize-loop.ts). Not part of the
-  // fingerprint — every occurrence stays on the message's row.
+  // observer callbacks around it (./resize-loop.ts). Its held-back
+  // observation is the report's identity (resizeLoopIdentity): one row per
+  // loop, not one row for every loop on the page.
   resizeLoop: ResizeLoopTraceSchema.nullable().optional(),
   // For a window error / unhandled rejection: whose code its stack ran in
   // (./code-origin.ts) — `foreign` when every frame is provably outside what
@@ -65,6 +69,16 @@ export type CrashPayload = z.infer<typeof CrashPayloadSchema>;
 //     months — the wrong source, the wrong task and whichever message arrived
 //     last.
 //
+//  4. Between 2 and 3: a "ResizeObserver loop" error carries no stack and no
+//     type, but its trace names the loop — the observation the browser held
+//     back (resizeLoopIdentity). Before, every loop on every page fell to the
+//     message branch and shared one row (report-1795480778-ddn9y9).
+//
+// The message branch reads the message as the failure wrote it: the note a
+// size-fitted report appends (which arrays it cut, by how much) varies
+// between occurrences of one failure, and split them into rows of their own
+// (report-1796225818-evr7l0 and its siblings).
+//
 // Whatever the branch, a `scope` (the subject a shared throw site failed for —
 // a job's name) is prefixed to the material: on 2026-11-04 every supervised
 // job's dead-letter, thrown from the one applyFailurePolicy, sat on a single
@@ -81,12 +95,15 @@ export async function crashFingerprint(
   ctx: ReportFingerprintContext,
 ): Promise<string> {
   const frames = normalizeFrames(data.stack ?? "");
+  const loop = data.resizeLoop ? resizeLoopIdentity(data.resizeLoop) : null;
   const identity =
     frames.length > 0
       ? `${data.errorType ?? "Error"}|${frames.slice(0, 3).join("|")}`
       : data.errorType
         ? `${data.errorType}|`
-        : `Error|msg:${normalizeMessage(ctx.message)}`;
+        : loop !== null
+          ? `ResizeObserverLoop|${loop}`
+          : `Error|msg:${normalizeMessage(withoutFitNote(ctx.message))}`;
   // Prefixed only when present, so every unscoped report keeps its row.
   const input = data.scope ? `scope:${data.scope}|${identity}` : identity;
   return sha256Hex(input).then((h) => h.slice(0, 16));

@@ -439,10 +439,17 @@ function currentSize(
     : { width, height };
 }
 
+/**
+ * Equal as far as computed style can say: it serializes a length to a few
+ * significant digits, so a tall box reads coarser than the size its
+ * notification reported (a 4526.6875 px list read back as 4526.7 and was
+ * listed as held back while nothing had resized — report-1795480778-ddn9y9,
+ * 12-03). The bound grows with the length: 0.01 px, or 1e-4 of it.
+ */
 function sameSize(a: Size, b: Size): boolean {
-  return (
-    Math.abs(a.width - b.width) < 0.01 && Math.abs(a.height - b.height) < 0.01
-  );
+  const close = (x: number, y: number) =>
+    Math.abs(x - y) < Math.max(0.01, Math.abs(y) * 1e-4);
+  return close(a.width, b.width) && close(a.height, b.height);
 }
 
 function observation({ created, entries }: Recorded): ResizeLoopObservation {

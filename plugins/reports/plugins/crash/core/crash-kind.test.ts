@@ -234,3 +234,111 @@ describe("a frame's location is not its identity", () => {
     ]);
   });
 });
+
+describe("crashFingerprint — ResizeObserver loops", () => {
+  const LOOP = "ResizeObserver loop completed with undelivered notifications.";
+  const held = (over: Record<string, unknown>) => ({
+    resizeLoop: {
+      pass: [],
+      omittedPass: 0,
+      deferred: [],
+      omittedDeferred: 0,
+      heldBack: [
+        {
+          element: "div.isolate.z-popover",
+          owner: null,
+          source: null,
+          depth: 3,
+          width: 384,
+          height: 587,
+          connected: true,
+          site: "at new DeliveryWatchedResizeObserver (http://equin.localhost:8700/artifacts/chunk.5df6107f21ef3b91/index.js:1:7354)\nat autoUpdate (http://equin.localhost:8700/artifacts/set.fb9/chunks/chunk-26YOR4JI.js:1:20486)\nat http://equin.localhost:8700/x.js:1:8018",
+          reported: { width: 384, height: 580 },
+          ...over,
+        },
+      ],
+      omittedHeldBack: 0,
+    },
+  });
+
+  test("two loops held back on different elements are two rows", async () => {
+    const popover = await crashFingerprint(held({}), ctx(LOOP));
+    const list = await crashFingerprint(
+      held({
+        element: "div.flex.flex-col",
+        source: "plugins/app-shell/web/components/app-shell-layout.tsx:395",
+        site: "at new DeliveryWatchedResizeObserver (http://h/a.js:1:1)\nat http://h/b.js:3:896\nat commitHookEffectListMount (http://h/react-dom.js:8:1)",
+      }),
+      ctx(LOOP),
+    );
+    expect(popover).not.toBe(list);
+  });
+
+  test("one loop keeps its row across an edit (line), a remount (id) and a trim note", async () => {
+    const a = await crashFingerprint(
+      held({
+        owner: "PopoverContent@popover.tsx:369",
+        element: "div#_r_2b_.x",
+      }),
+      ctx(LOOP),
+    );
+    const b = await crashFingerprint(
+      held({ owner: "PopoverContent@popover.tsx:371", element: "div#_r_9_.x" }),
+      ctx(
+        `${LOOP} [report trimmed to fit its size limit: data.resizeLoop.pass kept 3 of 20 items]`,
+      ),
+    );
+    expect(a).toBe(b);
+  });
+
+  test("two held back at the same depth name the loop whatever their order", async () => {
+    const a = {
+      element: "div.a",
+      owner: null,
+      source: "plugins/a.tsx:1",
+      depth: 3,
+      width: 1,
+      height: 1,
+      connected: true,
+      site: null,
+      reported: null,
+    };
+    const b = { ...a, source: "plugins/b.tsx:9" };
+    const trace = (heldBack: (typeof a)[]) => ({
+      resizeLoop: {
+        pass: [],
+        omittedPass: 0,
+        deferred: [],
+        omittedDeferred: 0,
+        heldBack,
+        omittedHeldBack: 0,
+      },
+    });
+    expect(await crashFingerprint(trace([a, b]), ctx(LOOP))).toBe(
+      await crashFingerprint(trace([b, a]), ctx(LOOP)),
+    );
+  });
+
+  test("a source keeps its row across a line-number change", async () => {
+    const whole = await crashFingerprint(
+      held({ source: "plugins/primitives/plugins/x/web/y.tsx:151" }),
+      ctx(LOOP),
+    );
+    const cut = await crashFingerprint(
+      held({ source: "plugins/primitives/plugins/x/web/y.tsx:1512" }),
+      ctx(LOOP),
+    );
+    expect(whole).toBe(cut);
+  });
+
+  test("a trace naming nothing held back falls to the message, without its trim note", async () => {
+    const plain = await crashFingerprint({}, ctx(LOOP));
+    const trimmed = await crashFingerprint(
+      {},
+      ctx(
+        `${LOOP} [report trimmed to fit its size limit: data.resizeLoop.deferred kept 3 of 17 items]`,
+      ),
+    );
+    expect(trimmed).toBe(plain);
+  });
+});

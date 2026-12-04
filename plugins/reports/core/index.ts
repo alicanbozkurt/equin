@@ -42,7 +42,12 @@ export {
 export type { ReportBody, ReportInput } from "./report-body";
 export { ReportBodySchema, REPORT_OCCURRENCES_MAX } from "./report-body";
 export { reportMessageOrDerived } from "./blank-message";
-export { fitReportBody, trimText, REPORT_SIZE_LIMITS } from "./fit";
+export {
+  fitReportBody,
+  trimText,
+  withoutFitNote,
+  REPORT_SIZE_LIMITS,
+} from "./fit";
 export type { ReportSizeLimits } from "./fit";
 export {
   FIXES_REPORT_TRAILER,

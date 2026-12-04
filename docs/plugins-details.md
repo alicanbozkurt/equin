@@ -66374,6 +66374,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `UNTRUSTED_REPORT_SOURCES`
       - `versionSkewCode`
       - `versionSkewExplains`
+      - `withoutFitNote`
   - Cross-plugin:
     - Imported by: 101 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×34
@@ -66588,6 +66589,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `packages/error-subject.normalizeMessage`
           - `packages/list-bound.cappedList`
           - `primitives/ui-context.UiContextMetaSchema`
+          - `reports.ReportFingerprintContext`
+          - `reports.withoutFitNote`
         - Exports (types):
           - `CodeOrigin`
           - `CrashPayload`

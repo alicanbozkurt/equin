@@ -170,6 +170,8 @@ channel.
     - `packages/error-subject.normalizeMessage`
     - `packages/list-bound.cappedList`
     - `primitives/ui-context.UiContextMetaSchema`
+    - `reports.ReportFingerprintContext`
+    - `reports.withoutFitNote`
   - Exports (types):
     - `CodeOrigin`
     - `CrashPayload`

@@ -224,6 +224,25 @@ function fitData(
  * otherwise trimmed (see the module comment) and saying so — in each cut
  * string, and in the message for a cut array or a dropped field.
  */
+/** The note {@link fitReportBody} appends to a trimmed report's message. */
+const FIT_NOTE_PREFIX = " [report trimmed to fit its size limit: ";
+
+/**
+ * The message as its failure wrote it, without the note fitting appended: the
+ * note names which arrays were cut and by how much, which varies between
+ * occurrences of one failure (a loop trace with 9 or 18 steps), so it is no
+ * part of what the failure IS.
+ */
+export function withoutFitNote(message: string): string {
+  // A report fitted twice (the site channel fits it again) carries two.
+  let out = message;
+  for (;;) {
+    const at = out.lastIndexOf(FIT_NOTE_PREFIX);
+    if (at < 0 || !out.endsWith("]")) return out;
+    out = out.slice(0, at);
+  }
+}
+
 export function fitReportBody<B extends ReportBody>(
   body: B,
   limits: ReportSizeLimits,
@@ -232,7 +251,7 @@ export function fitReportBody<B extends ReportBody>(
   const note =
     cuts.length === 0
       ? ""
-      : ` [report trimmed to fit its size limit: ${trimText(cuts.join("; "), 400)}]`;
+      : `${FIT_NOTE_PREFIX}${trimText(cuts.join("; "), 400)}]`;
   const message =
     note === ""
       ? trimText(body.message, limits.maxMessage)
