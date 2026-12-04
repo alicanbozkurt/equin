@@ -26,7 +26,10 @@ import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { spawnFailures } from "@plugins/conversations/plugins/spawn-failure/server";
 import { describeSpawnFailure } from "@plugins/conversations/plugins/spawn-failure/core";
 import { isTransientDbError } from "@plugins/database/server";
-import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  runInRootContext,
+  runTracked,
+} from "@plugins/infra/plugins/runtime-profiler/core";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
 import {
@@ -599,45 +602,57 @@ function onSignal(signal: RuntimeSignal): void {
   startDrain();
 }
 
-/** Drain the pending signals, unless a drain is already doing so (or boot has not reconciled yet). */
+/**
+ * Start the next batch of pending signals, unless one is already running (or
+ * boot has not reconciled yet). A batch that ends starts the next, so signals
+ * that arrive while one runs join the following batch: a burst of N signals
+ * costs one batch per round, not N.
+ *
+ * EACH BATCH is its own `conversations:status-reconcile` op, judged on its own
+ * work; the batches of a burst are summed by op-time like any repeated op.
+ * The whole drain used to be one op, so a storm read as one run doing all of
+ * it (2026-12-04 18:52–18:53 UTC, 26 agents waking at once: "27 s of its own"
+ * in a 32 s drain while the whole backend used ~16 s of CPU on every thread,
+ * at a host load of 125 on 18 cores; report-1796263313-azzkzc). Each batch is
+ * started in the root context: the signal that happens to start it (a
+ * catch-up, a held-turn delivery) is not its parent — it answers every signal
+ * pending, and the drain outlives the one that started it. Root is also
+ * outside the boot hook that releases the first batch, so no
+ * `outlivesBootHook` is owed.
+ */
 function startDrain(): void {
-  if (booted && !draining) {
-    draining = true;
-    void runTracked(
-      "conversations:status-reconcile",
-      () =>
-      drain().catch((err: unknown) => {
-        // Transient = central is restarting / catching up. The undrained
-        // signals stay pending for the next one, and the sweep re-derives
-        // everything within a minute; logging would just spam the recovery
-        // window. Anything else is loud.
-        if (isTransientDbError(err)) return;
-        throw err;
-      }),
-      {
-        outlivesBootHook:
-          "the live drain of agent-status signals, event-driven: it runs while signals keep arriving, the same drain every later signal starts — the boot only releases the signals held during its own (awaited) reconcile",
-      },
-    );
-  }
+  if (!booted || draining) return;
+  const batch = takeBatch();
+  if (batch === null) return;
+  draining = true;
+  runInRootContext(() => {
+    void runTracked("conversations:status-reconcile", async () => {
+      try {
+        await batch();
+      } catch (err) {
+        // Transient = central is restarting / catching up. This batch's
+        // signals are dropped and the sweep re-derives them within a minute;
+        // logging would just spam the recovery window. Anything else is loud.
+        if (!isTransientDbError(err)) throw err;
+      } finally {
+        draining = false;
+        startDrain();
+      }
+    });
+  });
 }
 
-async function drain(): Promise<void> {
-  try {
-    while (pendingAll || pendingIds.size > 0) {
-      if (pendingAll) {
-        pendingAll = false;
-        pendingIds.clear();
-        await reconcileAll(untimedStep);
-        continue;
-      }
-      const ids = [...pendingIds];
-      pendingIds.clear();
-      if (ids.length > 0) await reconcileIds(ids);
-    }
-  } finally {
-    draining = false;
+/** Take every pending signal as one batch, or null when none is pending. */
+function takeBatch(): (() => Promise<void>) | null {
+  if (pendingAll) {
+    pendingAll = false;
+    pendingIds.clear();
+    return () => reconcileAll(untimedStep);
   }
+  if (pendingIds.size === 0) return null;
+  const ids = [...pendingIds];
+  pendingIds.clear();
+  return () => reconcileIds(ids);
 }
 
 /**
