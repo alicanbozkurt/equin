@@ -6,7 +6,7 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { traceDetailRoute } from "../../core";
 
-const boltIcon = symbol("bolt");
+const slowEventsIcon = symbol("hourglass-top");
 
 /**
  * The one chip opening a trace in Debug → Slow Events — what a report row's
@@ -25,7 +25,7 @@ export function TraceChip({
   const appLink = useAppLink();
   return (
     <LinkChip
-      leading={<Icon icon={boltIcon} className="icon-auto" />}
+      leading={<Icon icon={slowEventsIcon} className="icon-auto" />}
       activation={appLink(traceDetailRoute.link(debugApp, { id: traceId }))}
     >
       {children}

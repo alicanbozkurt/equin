@@ -14,7 +14,7 @@ export default {
     DebugApp.Sidebar({
       id: "health-monitor",
       title: "Health",
-      icon: symbol("speed"),
+      icon: symbol("health-and-safety"),
       opens: { pane: healthMonitorPane, params: {} },
     }),
   ],

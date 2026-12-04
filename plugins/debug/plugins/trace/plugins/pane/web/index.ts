@@ -32,7 +32,7 @@ export default {
     DebugApp.Sidebar({
       id: "trace-slow-events",
       title: "Slow Events",
-      icon: symbol("bolt"),
+      icon: symbol("hourglass-top"),
       opens: { pane: slowEventsPane, params: {} },
     }),
   ],

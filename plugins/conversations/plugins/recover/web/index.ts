@@ -14,7 +14,7 @@ export default {
     DebugApp.Sidebar({
       id: "conversations-recover",
       title: "Recovery",
-      icon: symbol("history"),
+      icon: symbol("restore-page"),
       opens: { pane: recoveryPane, params: {} },
     }),
   ],

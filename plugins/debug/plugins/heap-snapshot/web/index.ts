@@ -14,7 +14,7 @@ export default {
     DebugApp.Sidebar({
       id: "heap-snapshot",
       title: "Heap",
-      icon: symbol("memory"),
+      icon: symbol("data-object"),
       opens: { pane: heapSnapshotPane, params: {} },
     }),
   ],

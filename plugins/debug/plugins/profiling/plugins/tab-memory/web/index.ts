@@ -20,7 +20,7 @@ export default {
     DebugApp.Sidebar({
       id: "tab-memory",
       title: "Tab memory",
-      icon: symbol("memory"),
+      icon: symbol("tab"),
       opens: { pane: tabMemoryPane, params: {} },
     }),
   ],

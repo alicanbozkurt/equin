@@ -13,7 +13,7 @@ export default {
     DebugApp.Sidebar({
       id: "mcp-tools",
       title: "MCP tools",
-      icon: symbol("build"),
+      icon: symbol("handyman"),
       opens: { pane: mcpToolsPane, params: {} },
     }),
   ],

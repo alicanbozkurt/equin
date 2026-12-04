@@ -18,7 +18,7 @@ export default {
     DebugApp.Sidebar({
       id: "live-state-emit",
       title: "Live-State Emit",
-      icon: symbol("bolt"),
+      icon: symbol("sensors"),
       opens: { pane: liveStateEmitPane, params: {} },
     }),
     Core.Root({ component: EmitInstaller, scope: "page" }),

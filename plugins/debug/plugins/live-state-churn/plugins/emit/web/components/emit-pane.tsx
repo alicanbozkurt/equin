@@ -37,7 +37,7 @@ import { liveStateEmitStatus } from "../../shared/resources";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 
-const boltIcon = symbol("bolt");
+const emitIcon = symbol("sensors");
 
 export function EmitPane() {
   // The resource registry: a snapshot (debug/read-set's `resources.debug`),
@@ -107,7 +107,7 @@ export function EmitPane() {
     <Stack gap="xl">
       <Stack as="section" gap="sm">
         <Stack direction="row" gap="sm" align="center">
-          <Icon icon={boltIcon} className="size-4 text-muted-foreground" />
+          <Icon icon={emitIcon} className="size-4 text-muted-foreground" />
           <SectionLabel>Synthetic no-op push emitter</SectionLabel>
         </Stack>
         <Text variant="caption" tone="muted">
