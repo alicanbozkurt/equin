@@ -71,7 +71,6 @@ Song covers drawn from the REAL song (plan:
     - `renderRollCover`
     - `renderStaffCover`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/sonata/sources/midi`
     - `apps/sonata/sources/musicxml`

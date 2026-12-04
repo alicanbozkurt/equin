@@ -129,32 +129,75 @@ function parseTokenGroups(coreDir: AppPath): DeclaredTokenGroup[] {
   );
 }
 
-// The runtimes a page loads, where a word can be a Tailwind class. Elsewhere
-// (a server, a data-dir declaration) only a literal `var(--x)` is a token use.
-const STYLED_RUNTIME_FOLDERS: ReadonlySet<RuntimeFolder> = new Set([
-  "web",
-  "core",
-  "shared",
-]);
-
-// What the plugin's SHIPPED source styles with: every `.ts`/`.tsx`/`.css`
-// under the runtimes the deployed app runs — the same folders whose imports
-// are hard edges (`classifyEdges`).
-function shippedSources(dir: AppPath): SourceText[] {
-  const out: SourceText[] = [];
+// What the plugin's SHIPPED source styles with, as two groups of files (every
+// `.ts`/`.tsx`/`.css` under the runtimes the deployed app runs — the same
+// folders whose imports are hard edges, `classifyEdges`):
+//
+// - `always`: every file, read for literal `var(--x)` only, plus `web/`'s
+//   words as Tailwind classes — a page loads `web/` whenever it loads the
+//   plugin.
+// - `ifPageLoaded`: `core/` and `shared/` read for Tailwind classes. Their
+//   words are classes only when a page loads that code, which `relate()`
+//   decides from the import graph (`pageLoadedCores`): a `core/` only a
+//   server or the CLI imports is no stylesheet's source (the shipped
+//   stylesheet compiles only the page artifacts' candidates), so `shadow` in a
+//   bash script it generates paints nothing.
+function shippedSources(dir: AppPath): {
+  always: SourceText[];
+  ifPageLoaded: SourceText[];
+} {
+  const always: SourceText[] = [];
+  const ifPageLoaded: SourceText[] = [];
   for (const rt of SHIPPED_RUNTIME_FOLDERS) {
     const rtDir = joinAppPath(dir, rt);
     if (!pathExistsSync(rtDir)) continue;
     const files: AppPath[] = [];
     walkFilesSync(rtDir, files, { css: true });
-    for (const file of files)
-      out.push({
-        file,
-        content: readIfExistsSync(file) ?? "",
-        classes: STYLED_RUNTIME_FOLDERS.has(rt),
-      });
+    for (const file of files) {
+      const content = readIfExistsSync(file) ?? "";
+      always.push({ file, content, classes: rt === "web" });
+      if (PAGE_LOADED_IF_REACHED.has(rt))
+        ifPageLoaded.push({ file, content, classes: true });
+    }
   }
-  return out;
+  return { always, ifPageLoaded };
+}
+
+// The folders a page loads only when page code reaches them: a plugin's own
+// `web/` (its `shared/` and its `core/`), or another page-loaded folder's
+// import of its `core` barrel.
+const PAGE_LOADED_IF_REACHED: ReadonlySet<RuntimeFolder> = new Set([
+  "core",
+  "shared",
+]);
+
+/**
+ * The plugins whose `core/` (and `shared/`) a page loads: every plugin with a
+ * `web/` (its own web reaches them by relative import, which no `apiUses`
+ * records — counted whether or not it does), plus every `core` barrel a
+ * `web/` imports, and transitively every `core` barrel such a core imports.
+ */
+function pageLoadedCores(tree: PluginTree): Set<PluginId> {
+  const loaded = new Set<PluginId>();
+  const queue: PluginId[] = [];
+  const reach = (id: PluginId) => {
+    if (loaded.has(id)) return;
+    loaded.add(id);
+    queue.push(id);
+  };
+  const byId = new Map<PluginId, CrossRefsData>();
+  for (const node of tree.byDir.values()) {
+    const data = getFacet(node, crossRefsFacetDef);
+    if (!data) continue;
+    byId.set(node.id, data);
+    if (node.runtimes.web) reach(node.id);
+    for (const use of data.apiUses.web)
+      if (use.barrel === "core") reach(use.plugin);
+  }
+  for (let id = queue.pop(); id !== undefined; id = queue.pop())
+    for (const use of byId.get(id)?.apiUses.core ?? [])
+      if (use.barrel === "core") reach(use.plugin);
+  return loaded;
 }
 
 // ── Keys (field types, view types) ─────────────────────────────────────
@@ -350,9 +393,16 @@ export default createFacet<CrossRefsData>({
       const sources = runWithFsSnapshot(fs, () =>
         plugins.map((p) => shippedSources(p.dir)),
       );
-      const used = await tokenVarsUsedBy(root, sources);
+      const used = await tokenVarsUsedBy(
+        root,
+        sources.flatMap((s) => [s.always, s.ifPageLoaded]),
+      );
       plugins.forEach((p, i) => {
-        p.data.rawVars = [...used[i]!];
+        const always = used[2 * i]!;
+        p.data.rawVars = [...always];
+        p.data.rawPageVars = [...used[2 * i + 1]!].filter(
+          (v) => !always.has(v),
+        );
       });
     },
   },
@@ -433,11 +483,17 @@ export default createFacet<CrossRefsData>({
           owners.set(v, { plugin: node.id, group: group.id });
         }
     }
+    // Resolved before the token pass reads it: the first pass above has
+    // filled every plugin's `apiUses`.
+    const pageLoaded = pageLoadedCores(tree);
     for (const node of tree.byDir.values()) {
       const data = getFacet(node, crossRefsFacetDef);
       if (!data?.rawVars) continue;
+      const vars = pageLoaded.has(node.id)
+        ? [...data.rawVars, ...(data.rawPageVars ?? [])]
+        : data.rawVars;
       const byOwner = new Map<PluginId, TokenUse>();
-      for (const v of data.rawVars) {
+      for (const v of vars) {
         const owner = owners.get(v);
         if (!owner || owner.plugin === node.id) continue;
         let use = byOwner.get(owner.plugin);
@@ -452,6 +508,7 @@ export default createFacet<CrossRefsData>({
         .map((use) => ({ ...use, vars: use.vars.sort() }))
         .sort((a, b) => a.plugin.localeCompare(b.plugin));
       data.rawVars = undefined;
+      data.rawPageVars = undefined;
       // An owner is a tree node by construction (`owners` was read off them).
       for (const use of data.tokenUses)
         getFacet(byId.get(use.plugin)!, crossRefsFacetDef)!.tokenUsedBy.push(

@@ -28,6 +28,15 @@ imported it, and `served-baseline` lists no token group.
     incremental docgen and the check's full scan disagreed
     (`plugins-doc-in-sync` failed on the build's own output). The cost is paid
     only on a cold full extract: facet records are per plugin.
+  - **A word is a class only in code a page loads.** The caller marks each
+    file (`SourceText.classes`); elsewhere only a literal `var(--x)` counts.
+    The cross-refs facet reads `web/` as classes always, and `core/` /
+    `shared/` only when a page loads them — the plugin has a `web/`, or a
+    page-loaded folder imports its `core` barrel (transitively) — decided in
+    its `relate()` from the import graph. The shipped stylesheet compiles only
+    the page artifacts' candidates, so a `core/` only a server or the CLI
+    imports styles nothing: `getent shadow` in box-access's generated bash
+    script once credited it with the `--shadow` token.
   - **Comments are not uses.** Text is masked first (`maskSource(…, { strings:
     false })` for TS — classes live in strings; `/* … */` blanked for CSS, whose
     `url(https://…)` a JS masker would misread), so a class or `var()` named in

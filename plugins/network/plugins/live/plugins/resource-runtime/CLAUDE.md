@@ -1180,7 +1180,6 @@ Out of reach at this seam (DB-backed harness instead):
     - `ResourceGuardError`
     - `retainSnapEncoder`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `framework/central-core`
     - `framework/server-core`

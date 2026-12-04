@@ -861,7 +861,6 @@ entries it was raised to abandon. To undo `v2`, go to `v3`.
     - `sliceCheckThread`
     - `sourceAnalysis`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `framework/cli/build`
     - `framework/cli/check`

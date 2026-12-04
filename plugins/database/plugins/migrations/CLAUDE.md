@@ -879,7 +879,6 @@ only agreement that matters.
     - `stageDrizzleOut`
     - `UnjoinedSnapshotTipsError`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `database`
     - `database/migrations/bundled-source`

@@ -82,6 +82,10 @@ export interface CrossRefsData {
   /** Transient: every var this plugin's shipped source reads, set by
    *  prepareRelate(); relate() resolves the token-group ones and clears it. */
   rawVars?: string[];
+  /** Transient: the vars only the Tailwind classes of this plugin's `core/`
+   *  and `shared/` read (none of `rawVars`) — token uses only when a page
+   *  loads that code, which relate() decides from the import graph. */
+  rawPageVars?: string[];
   /** The keys this plugin DEFINES (`defineFieldType("date")` in its `core/`). */
   keyDefs: KeyRef[];
   /**

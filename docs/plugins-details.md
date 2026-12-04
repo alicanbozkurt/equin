@@ -2636,7 +2636,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `inspectSqlScript`
               - `splitInspectStderr`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shadow --shadow`
             - Imported by:
               - `framework/cli/box`
               - `framework/cli/deploy`
@@ -12314,7 +12313,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderRollCover`
               - `renderStaffCover`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shape --spacing`
             - Imported by:
               - `apps/sonata/sources/midi`
               - `apps/sonata/sources/musicxml`
@@ -29050,7 +29048,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `stageDrizzleOut`
           - `UnjoinedSnapshotTipsError`
       - Cross-plugin:
-        - Uses tokens: `ui/tokens/shadow --shadow`
         - Imported by:
           - `database`
           - `database/migrations/bundled-source`
@@ -37469,7 +37466,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenReplaySettled`
           - `withNotifyBatch`
       - Cross-plugin:
-        - Uses tokens: `ui/tokens/shadow --shadow`
         - Imported by: 142 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×19
@@ -37936,7 +37932,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sliceCheckThread`
               - `sourceAnalysis`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shadow --shadow`
             - Imported by:
               - `framework/cli/build`
               - `framework/cli/check`
@@ -38422,7 +38417,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `writePreBarrelManifest`
               - `writingCodegenPass`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shadow --shadow`
             - Imported by:
               - `framework/cli/build`
               - `framework/cli/regen-generated`
@@ -49433,7 +49427,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ResourceGuardError`
               - `retainSnapEncoder`
           - Cross-plugin:
-            - Uses tokens: `ui/tokens/shadow --shadow`
             - Imported by:
               - `framework/central-core`
               - `framework/server-core`
@@ -75728,21 +75721,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ShadowParamsSchema`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --popover`
-            - Tokens used by: 64 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
-              - `apps` ×25
+            - Tokens used by: 58 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+              - `apps` ×24
               - `primitives` ×13
               - `ui` ×6
-              - `framework` ×4
               - `page` ×3
               - `apps-core` ×2
               - `map` ×2
               - `screenshot` ×2
               - `tasks` ×2
               - `conversations/conversation-view/jsonl-viewer/tool-call/task-tools`
-              - `database/migrations`
+              - `framework/web-sdk`
               - `hints`
               - `media/player`
-              - `network/live/resource-runtime`
             - Imported by:
               - `apps-core/chrome-theme`
               - `apps/deploy/shell`
@@ -75803,9 +75794,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 437 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 436 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
-              - `apps` ×87
+              - `apps` ×86
               - `primitives` ×66
               - `page` ×36
               - `debug` ×27

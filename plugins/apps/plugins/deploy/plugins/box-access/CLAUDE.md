@@ -178,7 +178,6 @@ entries. sshd's and sudo's own lines still show the sessions.
     - `inspectSqlScript`
     - `splitInspectStderr`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `framework/cli/box`
     - `framework/cli/deploy`

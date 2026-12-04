@@ -438,7 +438,6 @@ wrapper fixpoint reads.
     - `writePreBarrelManifest`
     - `writingCodegenPass`
 - Cross-plugin:
-  - Uses tokens: `ui/tokens/shadow --shadow`
   - Imported by:
     - `framework/cli/build`
     - `framework/cli/regen-generated`
