@@ -1,5 +1,6 @@
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
+import type { CSSProperties } from "react";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 
 /**
@@ -9,9 +10,18 @@ import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 export type PagesSidebarRowTone = "muted" | "default";
 
 const TONE_CLASS: Record<PagesSidebarRowTone, string> = {
-  muted: "text-muted-foreground",
+  // Quiet under the pointer too (a `nav` row brightens on hover).
+  muted: "text-muted-foreground hover:text-muted-foreground",
   default: "text-foreground",
 };
+
+/**
+ * A `nav` row keeps the body row's inline padding here (`p-row`'s), so the
+ * footer's glyphs stay where they were before the rows became `nav` rows.
+ */
+const ROW_PAD_STYLE = {
+  "--sidebar-row-pad-x": "var(--pad-row-x)",
+} as CSSProperties;
 
 /**
  * A Pages sidebar action row ("New page", "Trash"): the sidebar's row height
@@ -19,6 +29,10 @@ const TONE_CLASS: Record<PagesSidebarRowTone, string> = {
  * the sidebar's rail — so the footer's rows line up with the page tree's rows
  * above them. The one rendering of such a row, so the footer's entries cannot
  * drift apart.
+ *
+ * A `nav` row, so in the app shell's icon rail it draws its glyph alone,
+ * centred, its label kept as the accessible name; a click still acts. Its
+ * full form keeps the body row's text, gap and padding.
  */
 export function PagesSidebarRow({
   icon,
@@ -38,9 +52,11 @@ export function PagesSidebarRow({
     <div className="rail-follow pt-2xs">
       <Row
         icon={<Icon icon={icon} className="size-sidebar-icon" />}
+        size="nav"
         disabled={disabled}
         onClick={onClick}
-        className={`h-sidebar-row ${TONE_CLASS[tone]}`}
+        style={ROW_PAD_STYLE}
+        className={`gap-sm text-body ${TONE_CLASS[tone]}`}
       >
         {label}
       </Row>

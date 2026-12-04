@@ -48,6 +48,7 @@ agent manager's conversation rows and view switcher) sizes it with the same
     - `apps-core/app-launcher`
     - `apps/file-explorer/places`
     - `apps/mail/threads`
+    - `apps/pages/content-search`
     - `apps/pages/shell`
     - `conversations/conversation-ui/item`
     - `conversations/runtime-sdk`

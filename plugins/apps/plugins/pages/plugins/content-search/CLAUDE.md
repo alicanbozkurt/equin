@@ -53,6 +53,8 @@
     - `ui/tokens/density --space-sm`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
+    - `ui/tokens/sidebar-metrics --sidebar-icon-size`
+    - `ui/tokens/sidebar-metrics --sidebar-row-height`
     - `ui/tokens/type-scale --font-scale`
     - `ui/tokens/type-scale --font-size-label`
     - `ui/tokens/type-scale --font-weight-label`

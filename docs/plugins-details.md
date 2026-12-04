@@ -9194,6 +9194,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-sm`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
+              - `ui/tokens/sidebar-metrics --sidebar-icon-size`
+              - `ui/tokens/sidebar-metrics --sidebar-row-height`
               - `ui/tokens/type-scale --font-scale`
               - `ui/tokens/type-scale --font-size-label`
               - `ui/tokens/type-scale --font-weight-label`
@@ -9561,13 +9563,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.symbol`
             - Exports (values): `pagesApp`
           - Cross-plugin:
-            - Uses tokens: 21 vars — full list in [`plugins/apps/plugins/pages/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/shell/REFERENCE.md)
+            - Uses tokens: 24 vars — full list in [`plugins/apps/plugins/pages/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/shell/REFERENCE.md)
+              - `ui/tokens/type-scale` ×8
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/type-scale` ×6
-              - `ui/tokens/density` ×3
+              - `ui/tokens/density` ×5
               - `ui/tokens/shadow` ×2
               - `ui/tokens/shape` ×2
-              - `ui/tokens/sidebar-metrics` ×2
+              - `ui/tokens/sidebar-metrics --sidebar-icon-size`
             - Imported by:
               - `apps/pages/content-search`
               - `apps/pages/isle-building`
@@ -58470,9 +58472,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 169 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 170 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
-          - `primitives/css/ui-kit` ×17
+          - `primitives/css/ui-kit` ×18
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
@@ -75669,6 +75671,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps-core/app-launcher`
               - `apps/file-explorer/places`
               - `apps/mail/threads`
+              - `apps/pages/content-search`
               - `apps/pages/shell`
               - `conversations/conversation-ui/item`
               - `conversations/runtime-sdk`

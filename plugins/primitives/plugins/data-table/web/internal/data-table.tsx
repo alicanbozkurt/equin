@@ -246,9 +246,13 @@ const ROW_LOOK: Record<
     touchSelected: TOUCH_SELECTED_TINT,
   },
   // The hover tint applies only to a row that is not selected, so a selected
-  // row does not hover to a different tone.
+  // row does not hover to a different tone. In an app sidebar's icon rail
+  // (`rail:`) the row is its glyph, as a tree row is: no per-depth indent
+  // (the row's pill step and its head's both read these), no lead inset, no
+  // inline padding (an inline style — `OUTLINE_INSET` — hence important),
+  // so the glyph centres in the rail.
   outline: {
-    base: "col-span-full grid grid-cols-subgrid items-center rounded-md min-h-tree-row text-body",
+    base: "col-span-full grid grid-cols-subgrid items-center rounded-md min-h-tree-row text-body rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px] rail:px-none!",
     hover: "hover:bg-accent hover:[--scrim:var(--accent)]",
     selected:
       "bg-selected-fill text-selected-foreground [--scrim:var(--selected-fill)] [--row-meta:var(--selected-meta-foreground)]",
@@ -944,6 +948,11 @@ export function DataTable<TRow>({
           className={cn(
             soft ? "relative grid gap-x-soft" : "relative grid gap-x-sm",
             presentation === "grid" && "dt-grid",
+            // In an app sidebar's icon rail (`rail:`) a row is its first
+            // cell's glyph: the table is that one column, at the rail's width
+            // (the other cells and the actions track are not drawn there —
+            // see the row). Important: the template is an inline style.
+            "rail:[grid-template-columns:minmax(0,1fr)]!",
           )}
           style={{
             gridTemplateColumns: template,
@@ -978,6 +987,9 @@ export function DataTable<TRow>({
               // eslint-disable-next-line layout/no-adhoc-layout -- sticky header is itself a full-span subgrid row inheriting the host's column tracks
               className={cn(
                 "group/dt-header col-span-full grid grid-cols-subgrid",
+                // Not drawn in an app sidebar's icon rail, where the table is
+                // one column of glyphs (see the grid).
+                "rail:hidden",
                 // A soft header is borderless: a height and the room under it.
                 !soft && "border-b",
                 // Every subgrid row — this header, each data row, each group header —
@@ -1390,13 +1402,15 @@ function DataTableRowImpl<TRow>({
                   align={col.align}
                   role={tree ? "gridcell" : undefined}
                   meta={metaColumns && c > 0}
-                  className={
+                  className={cn(
                     soft
                       ? col.numeric?.(row) === true
                         ? SOFT_NUMERIC_CELL_CLASS
                         : SOFT_CELL_CLASS
-                      : undefined
-                  }
+                      : undefined,
+                    // In an icon rail the row is its first cell alone.
+                    c > 0 && "rail:hidden",
+                  )}
                   scope={
                     soft && col.numeric?.(row) === true
                       ? SOFT_NUMERIC_SCOPE
@@ -1465,25 +1479,30 @@ function DataTableRowImpl<TRow>({
             // An outline's revealed cluster overlays the row's trailing edge, as
             // a tree row's does (pinned, masked by the row's tint) — no track.
             // A row with no actions mounts no cluster at all.
-            <RowActions>{revealedActions}</RowActions>
+            // Not in an icon rail, where the row is its glyph alone.
+            <RowActions className="rail:hidden">{revealedActions}</RowActions>
           ) : null}
-          <CompactActionsCell compact={rowPad === "py-row-compact"}>
-            {rowPersistentActions ? (
-              <Stack direction="row" gap="none" align="center" justify="end">
-                <RowActions pin={null} alwaysVisible>
-                  {rowPersistentActions(row, key)}
+          {/* No box (`contents`): its child is the actions track's grid
+              item. Not drawn in an icon rail, where the table is one column. */}
+          <div className="contents rail:hidden">
+            <CompactActionsCell compact={rowPad === "py-row-compact"}>
+              {rowPersistentActions ? (
+                <Stack direction="row" gap="none" align="center" justify="end">
+                  <RowActions pin={null} alwaysVisible>
+                    {rowPersistentActions(row, key)}
+                  </RowActions>
+                  {rowActions && !clusterOverlays ? (
+                    <RowActions pin={null}>{revealedActions}</RowActions>
+                  ) : null}
+                </Stack>
+              ) : rowActions && !clusterOverlays ? (
+                // eslint-disable-next-line layout/no-adhoc-layout -- placement class for the reserved actions track; RowActions owns everything else about the cluster
+                <RowActions pin={null} className="justify-end">
+                  {revealedActions}
                 </RowActions>
-                {rowActions && !clusterOverlays ? (
-                  <RowActions pin={null}>{revealedActions}</RowActions>
-                ) : null}
-              </Stack>
-            ) : rowActions && !clusterOverlays ? (
-              // eslint-disable-next-line layout/no-adhoc-layout -- placement class for the reserved actions track; RowActions owns everything else about the cluster
-              <RowActions pin={null} className="justify-end">
-                {revealedActions}
-              </RowActions>
-            ) : null}
-          </CompactActionsCell>
+              ) : null}
+            </CompactActionsCell>
+          </div>
           {decorationOverlay}
         </RelayWhenSelectable>,
       )}

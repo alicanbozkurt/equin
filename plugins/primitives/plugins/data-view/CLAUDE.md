@@ -2969,9 +2969,9 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 169 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 170 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×25
-    - `primitives/css/ui-kit` ×17
+    - `primitives/css/ui-kit` ×18
     - `primitives/data-view/view-core` ×11
     - `primitives/slot-render` ×8
     - `network/live/live-state` ×7

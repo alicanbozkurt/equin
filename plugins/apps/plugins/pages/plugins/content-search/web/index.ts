@@ -12,9 +12,9 @@ export default {
       title: "Search",
       icon: symbol("search"),
       component: PagesSearch,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: the search glyph alone, still opening the search
+      // dialog in one click (`rail:` classes on the field-shaped row).
+      rail: "self",
     }),
   ],
 } satisfies PluginDefinition;

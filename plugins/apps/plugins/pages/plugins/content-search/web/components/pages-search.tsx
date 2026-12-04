@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
 import { PageIcon } from "@plugins/page/plugins/editor/web";
@@ -11,10 +11,13 @@ import { Icon } from "@plugins/ui/plugins/icons/web";
 const searchIcon = symbol("search");
 
 /**
- * The mockup's 10px leading inset, spelled as a sum of density-ramp steps so it
- * scales with the density preset.
+ * The mockup's 10px inline inset, spelled as a sum of density-ramp steps so it
+ * scales with the density preset — set as the `nav` row's own inset, which the
+ * icon rail drops (the glyph centred), where a `paddingLeft` would stay.
  */
-const FIELD_STYLE = { paddingLeft: "calc(var(--space-sm) + var(--space-2xs))" };
+const FIELD_STYLE = {
+  "--sidebar-row-pad-x": "calc(var(--space-sm) + var(--space-2xs))",
+} as CSSProperties;
 
 /**
  * Sidebar "Search" trigger: a filled, field-shaped button (32px, hairline
@@ -31,14 +34,23 @@ export function PagesSearch() {
     <>
       {/* No bottom padding: the section heads below open with their own. */}
       <div className="rail-follow pt-sm">
-        {/* A field's placeholder, not a nav row: the label rung (13px), a
-            step below the tree rows under it; its glyph follows (icon-auto). */}
+        {/* A field's placeholder: the label rung (13px), a step below the
+            tree rows under it; its glyph the field's (icon-auto), not the
+            nav rows' sidebar size. */}
         <Row
+          size="nav"
           bordered
-          icon={<Icon icon={searchIcon} />}
+          icon={
+            <Icon
+              icon={searchIcon}
+              className="icon-auto rail:size-sidebar-icon"
+            />
+          }
           onClick={() => setOpen(true)}
           style={FIELD_STYLE}
-          className="h-8 rounded-lg bg-muted text-label font-normal text-muted-foreground hover:border-popover-border"
+          // In the icon rail (a `nav` row): the search glyph alone, a nav
+          // row's height, no field box; a click still opens the dialog.
+          className="h-8 gap-sm rounded-lg bg-muted text-label font-normal text-muted-foreground hover:border-popover-border hover:text-muted-foreground rail:h-sidebar-row rail:border-transparent rail:bg-transparent"
         >
           Search
         </Row>

@@ -1,6 +1,9 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
-import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import {
+  Inset,
+  Stack,
+} from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   Sticky,
   stickyOffsetPx,
@@ -17,7 +20,11 @@ import {
   ControlPanelPopover,
 } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
-import { WithTooltip } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Separator,
+  WithTooltip,
+  useSidebarRailAtRest,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { SearchInput } from "@plugins/primitives/plugins/search/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import {
@@ -118,13 +125,24 @@ export function ViewSection(props: {
   const searching = query.length > 0;
   const { description } = presentation;
   const name = instance.instance.name;
+  // At rest in an app sidebar's icon rail the header (the fold trigger) is
+  // the peek's, a hairline here: a section folded in the full sidebar still
+  // lists its rows' glyphs; the peek shows the fold as the user left it (as
+  // app-shell's `SidebarPaneSection`).
+  const railAtRest = useSidebarRailAtRest();
 
   return (
     <Stack gap="none">
       <CollapsibleProvider
-        open={!presentation.collapsed}
+        open={!presentation.collapsed || railAtRest}
         onOpenChange={(open) => setCollapsed(!open)}
       >
+        {/* In an app sidebar's icon rail (`rail:`) the header is a hairline
+            between the sections' glyph columns: its name, `⋯`, `+` and fold
+            are the peek's. */}
+        <Inset y="sm" className="hidden rail:block">
+          <Separator />
+        </Inset>
         <Sticky
           edge="top"
           mask
@@ -135,7 +153,7 @@ export function ViewSection(props: {
           // a quiet group header does. It also takes any section spacing the
           // theme adds beyond the row's own padding, so the row's hover fill
           // covers the label row and not the gap above it.
-          className="rail-follow pt-section-head-band pb-section-head-band"
+          className="rail-follow pt-section-head-band pb-section-head-band rail:hidden"
         >
           <SectionHeaderRow
             variant={header}

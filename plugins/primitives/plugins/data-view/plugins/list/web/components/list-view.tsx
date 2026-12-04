@@ -1863,29 +1863,35 @@ function renderTreeChromeRow(
       })}
       actions={config.revealed?.({ row, hasChildren: props.hasChildren })}
     >
-      {/* eslint-disable-next-line layout/no-adhoc-layout -- flexible truncating label, a row-level flex child of TreeRowChrome's flex row (it owns the row layout), as in the tree view */}
-      <span className={cn("min-w-0 flex-1 truncate", labelClass)}>
-        {config.titleField ? titleRead(config, row) : key}
-      </span>
-      {hasCells ? (
-        // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 rigid trailing cluster beside the flexible label, the tree row owns its flex row
-        <Inline gap="xs" className="shrink-0">
-          {cellFields.map((field) => (
-            <span key={field.id}>
-              <FieldCell
-                field={field}
-                row={row}
-                resolveCell={config.resolveCell}
-                resolveEditor={config.resolveEditor}
-                display="inline"
-              />
-            </span>
-          ))}
-          {aggregateCount && aggregateCount > 1 ? (
-            <Badge variant="muted">{`×${aggregateCount}`}</Badge>
-          ) : null}
-        </Inline>
-      ) : null}
+      {/* The label and its cells as one box: in an app sidebar's icon rail
+          (`rail:`) it leaves the layout (`sr-only`, so it still names the
+          row) and the row is its leading glyph — as a `nav` `Row`'s body;
+          else no box at all (`contents`). */}
+      <div className="contents rail:block rail:sr-only">
+        {/* eslint-disable-next-line layout/no-adhoc-layout -- flexible truncating label, a row-level flex child of TreeRowChrome's flex row (it owns the row layout), as in the tree view */}
+        <span className={cn("min-w-0 flex-1 truncate", labelClass)}>
+          {config.titleField ? titleRead(config, row) : key}
+        </span>
+        {hasCells ? (
+          // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 rigid trailing cluster beside the flexible label, the tree row owns its flex row
+          <Inline gap="xs" className="shrink-0">
+            {cellFields.map((field) => (
+              <span key={field.id}>
+                <FieldCell
+                  field={field}
+                  row={row}
+                  resolveCell={config.resolveCell}
+                  resolveEditor={config.resolveEditor}
+                  display="inline"
+                />
+              </span>
+            ))}
+            {aggregateCount && aggregateCount > 1 ? (
+              <Badge variant="muted">{`×${aggregateCount}`}</Badge>
+            ) : null}
+          </Inline>
+        ) : null}
+      </div>
     </TreeRowChrome>
   );
 }

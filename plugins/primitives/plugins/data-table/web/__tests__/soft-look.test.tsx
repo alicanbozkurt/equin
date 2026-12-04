@@ -122,6 +122,8 @@ describe("DataTable grid presentation (unchanged by soft)", () => {
       "dt-grid",
       "gap-x-sm",
       "grid",
+      // In an app sidebar's icon rail: one column, the first cell's glyph.
+      "rail:[grid-template-columns:minmax(0,1fr)]!",
       // The resize edge line's positioning context.
       "relative",
     ]);

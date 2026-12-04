@@ -190,8 +190,12 @@ function TreeHead({
       // reach outside the head, so the area is whole both ways; elsewhere
       // (Safari) only the inline axis clips. No calc() is taken there: 0.75rem
       // is (--hit-min 2.75rem - 1.25rem) / 2. A mouse keeps the exact edge.
+      // In an app sidebar's icon rail (`rail:`) the head is its glyph,
+      // centred — as a tree row's (`TreeRowChrome`): `rail:justify-center` is
+      // a container query on the sidebar, which Stack's static `justify`
+      // cannot say.
       // eslint-disable-next-line layout/no-adhoc-layout -- the tree head is the first grid cell's box: the guides' positioning context, shrinkable so the label truncates, clipped to its track
-      className="relative min-w-0 overflow-x-clip overflow-y-visible supports-[overflow-clip-margin:0.75rem]:overflow-y-clip touch:[overflow-clip-margin:0.75rem] gap-tree-row"
+      className="relative min-w-0 overflow-x-clip overflow-y-visible supports-[overflow-clip-margin:0.75rem]:overflow-y-clip touch:[overflow-clip-margin:0.75rem] gap-tree-row rail:justify-center"
       style={
         pillInRow
           ? { paddingLeft: treeRowIndentStyle(depth).paddingLeft }
@@ -206,10 +210,15 @@ function TreeHead({
         icon={icon}
         guides={guides}
       />
-      {children}
-      {node.alias && (
-        <Icon icon={linkIcon} className="size-3.5 text-muted-foreground" />
-      )}
+      {/* The cell and the alias mark as one box: in an icon rail it leaves
+          the layout (`sr-only`, so it still names the row) and the head is
+          its glyph; else no box at all (`contents`). */}
+      <div className="contents rail:block rail:sr-only">
+        {children}
+        {node.alias && (
+          <Icon icon={linkIcon} className="size-3.5 text-muted-foreground" />
+        )}
+      </div>
     </Stack>
   );
 }

@@ -50,18 +50,17 @@ export default {
       title: "Pages",
       icon: symbol("description"),
       component: PagesSidebar,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: every section a hairline, every page row its icon
+      // alone (tree and list rows are rail-aware), the open one marked.
+      rail: "self",
     }),
     Pages.Sidebar({
       id: "new-page",
       title: "New page",
       icon: symbol("add"),
       component: NewPageItem,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: the + glyph alone, still creating a page in one click.
+      rail: "self",
     }),
     PageDetail.HeaderTool({
       id: "add-icon",

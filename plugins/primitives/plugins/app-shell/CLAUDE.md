@@ -87,8 +87,18 @@ A component rail form keeps its rows out of the tab order (`tabIndex={-1}`,
 as the `"icon"` glyph): keyboard focus in the rail peeks it, which hides the
 rail form and would drop the focus; Tab reaches the full form once peeking.
 
-Regions still on `"icon"` (2026-12-04): Pages (Search, Pages, New page,
-Trash). Find them with `rg 'rail: "icon"'`.
+Pages is `"self"` throughout: its Search field and its New page / Trash rows
+are `Row size="nav"` (a click still acts: the search dialog opens, a page is
+created), and its page tree is a DataView in sections. A DataView whose rows
+lead with a glyph (a `lead` field: the page icon) is its own rail form: a
+section head is a hairline and a folded section still lists its glyphs at
+rest (`ViewSection`), a list row is its glyph (list-view, over
+`TreeRowChrome`), an outline table one column of its first cell's glyph
+(data-table; its header not drawn), the fold line not drawn. Rows with no
+leading glyph would be empty pills: give them one before claiming `"self"`.
+
+No region is left on `"icon"` (2026-12-04); find any new one with
+`rg 'rail: "icon"'`.
 
 ## The brand: one `AppShell.Brand`, never a `header` prop
 
