@@ -1,5 +1,6 @@
 import { serveValue } from "@plugins/network/plugins/live/server";
 import { prototypeThumbnails, type ThumbnailState } from "../../core";
+import { reconcileOnce } from "./sync";
 
 /**
  * Thumbnail state per prototype slug, held in memory.
@@ -13,13 +14,22 @@ const states = new Map<string, ThumbnailState>();
 
 /**
  * Server side of `prototypes.thumbnails`. Push: the render job notifies on
- * completion, so a card updates itself. The loader serves the current map, so a
- * cold HTTP read still gets a value.
+ * completion, so a card updates itself.
+ *
+ * The map is not known until this boot's first full reconcile has decided
+ * every prototype, so the loader answers only after it (`reconcileOnce`, run
+ * by this read if the warm-up has not got to it yet). Serving the empty map of
+ * a backend that just restarted would be a loaded answer saying "no picture"
+ * for every card: each drew its colored stand-in until the warm-up ran, 1–2 s
+ * later, then swapped in the picture the cache held all along.
  */
 export const prototypeThumbnailsServed = serveValue(prototypeThumbnails, {
   source: "external",
   changes: "notified",
-  loader: () => Object.fromEntries(states),
+  loader: async () => {
+    await reconcileOnce();
+    return Object.fromEntries(states);
+  },
 });
 
 /** What we last recorded for one prototype, if anything. */

@@ -62,11 +62,12 @@ export type ThumbnailState = z.infer<typeof ThumbnailStateSchema>;
 /**
  * Thumbnail state for every prototype, keyed by directory slug. Push-based and
  * served from the backend's in-memory map (`source: "external"`): the render
- * job notifies on completion, so a card updates itself with no polling. A
- * prototype absent from the LOADED map has no state yet (nothing has looked at
- * it, or the backend just booted) — which the card renders as its fallback
- * cover, the same as `rendering`. Before the map loads the value is pending,
- * never an empty map standing in for it.
+ * job notifies on completion, so a card updates itself with no polling. The
+ * value is pending until the backend's first full reconcile of this boot has
+ * decided every prototype — never the empty map of a backend that just
+ * restarted. A prototype absent from the loaded map has no state yet (it
+ * appeared since) — which the card renders as its fallback cover, the same as
+ * `rendering`.
  */
 export const prototypeThumbnails = liveValue("prototypes.thumbnails", {
   schema: wholeRecord(ThumbnailStateSchema, {

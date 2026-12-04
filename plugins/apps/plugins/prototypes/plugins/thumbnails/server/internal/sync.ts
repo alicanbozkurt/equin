@@ -45,6 +45,23 @@ export async function syncThumbnails(): Promise<void> {
   await prototypeFingerprints.save();
 }
 
+let reconciled: Promise<void> | undefined;
+
+/**
+ * This boot's first full reconcile, run once and shared: by the served value's
+ * loader (the map is not known before it — a read waits for it rather than
+ * answer an empty map) and by the warm-up, whichever comes first. A failure is
+ * not remembered, so the next read or the warm-up tries again — and the read
+ * that saw it fails loudly instead of answering.
+ */
+export function reconcileOnce(): Promise<void> {
+  reconciled ??= syncThumbnails().catch((err: unknown) => {
+    reconciled = undefined;
+    throw err;
+  });
+  return reconciled;
+}
+
 /**
  * The boot reconcile, as a declared warm-up rather than a fire-and-forget in
  * `onReady`, so it runs once the host has settled, under the executor's gate
@@ -54,7 +71,9 @@ export async function syncThumbnails(): Promise<void> {
  * scope: the state it rebuilds is this backend's own memory — the expensive
  * part, the hashing, is already shared host-wide through the memo.
  *
- * Until it runs, a card has no state — the same as before any sync — and an
+ * It is the same pass a read of the states runs if it comes first
+ * (`reconcileOnce`), so a gallery open across a restart never sees the empty
+ * map; the warm-up is what makes the renders happen with no gallery open. An
  * edit in the meantime still re-decides its prototype (`onPrototypesChanged`).
  */
 export const thumbnailsSyncWarmup = defineWarmup({
@@ -62,7 +81,7 @@ export const thumbnailsSyncWarmup = defineWarmup({
   description:
     "Checks every prototype's gallery preview against its files and renders the ones that are missing or out of date.",
   scope: "worktree",
-  run: () => syncThumbnails(),
+  run: () => reconcileOnce(),
 });
 
 /**

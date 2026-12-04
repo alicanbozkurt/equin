@@ -100,7 +100,10 @@ leave stale. It reaches the browser as one live value,
 from that map by `serveValue(…, { source: "external" })` in
 `server/internal/state.ts` (`prototypeThumbnailsServed`, whose `notify()` every
 state change calls) and read by `usePrototypeThumbnails()` (`useLive`). It has
-no placeholder: before the map loads it is pending, never an empty map.
+no placeholder: the loader answers only once this boot's first full reconcile
+has run (`reconcileOnce`, shared with the warm-up — the read runs it if it
+comes first). A backend that just restarted used to serve its still-empty map,
+so every card drew its colored stand-in until the warm-up ran 1–2 s later.
 
 **`failed` carries the fingerprint it failed at.** That field is what stops a
 permanently broken prototype from launching a browser on every unrelated save,
