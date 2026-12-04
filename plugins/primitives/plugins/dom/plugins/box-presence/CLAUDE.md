@@ -40,6 +40,7 @@ suites went red. So the read has one home:
     - `primitives/dom/auto-scroll`
     - `primitives/dom/element-size/resize-loop-trace`
     - `primitives/ui-context/element-picker`
+    - `primitives/virtual-rows`
     - `search/find-in-surface`
 - Exemptions:
   - Exempts itself from: `box-presence/no-raw-box-presence` — `web/internal/generates-box.ts` (sanctioned)

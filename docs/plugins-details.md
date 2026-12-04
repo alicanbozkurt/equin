@@ -59972,6 +59972,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/auto-scroll`
               - `primitives/dom/element-size/resize-loop-trace`
               - `primitives/ui-context/element-picker`
+              - `primitives/virtual-rows`
               - `search/find-in-surface`
           - Exemptions:
             - Exempts itself from: `box-presence/no-raw-box-presence` — `web/internal/generates-box.ts` (sanctioned)
@@ -65846,6 +65847,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/coords.Placed`
           - `primitives/css/ui-kit.cn`
           - `primitives/dom/auto-scroll.findScrollParent`
+          - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/page-styles.usePageStylesApplied`
           - `primitives/latest-ref.useLatestRef`

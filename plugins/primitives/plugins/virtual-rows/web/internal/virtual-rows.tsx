@@ -20,6 +20,7 @@ import {
   type VirtualItem,
 } from "@tanstack/react-virtual";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
 import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
@@ -150,6 +151,23 @@ export interface UseVirtualRowsResult {
    * to become the estimate. `null` otherwise (render no probe).
    */
   probe: ((el: Element | null) => void) | null;
+}
+
+/**
+ * Where the region starts in its scroller's content, or `null` while it has
+ * no box (it sits under `display: none` — a collapsed section that keeps its
+ * rows mounted): its rect is then all zeros, which reads as a margin, and
+ * every row "above the reader" — so opening the section scrolled the list by
+ * each row's first real size (the Queue sidebar's header jumping up by
+ * 4 × 32 px). No box, no margin.
+ */
+function regionMargin(sizer: Element, scroller: Element): number | null {
+  if (!generatesBox(sizer)) return null;
+  return (
+    sizer.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top +
+    scroller.scrollTop
+  );
 }
 
 /**
@@ -320,12 +338,13 @@ export function useVirtualRows<T>({
       // What virtual-core's own rect observer reads (`clientWidth/Height`).
       rect: { width: parent.clientWidth, height: parent.clientHeight },
     });
-    setScrollMargin(
-      sizer.getBoundingClientRect().top -
-        parent.getBoundingClientRect().top +
-        parent.scrollTop,
-    );
-    setMarginItems(items);
+    // A region with no box yet (mounted in a collapsed section) has no
+    // margin: it is measured when its box appears (the observer below).
+    const margin = regionMargin(sizer, parent);
+    if (margin !== null) {
+      setScrollMargin(margin);
+      setMarginItems(items);
+    }
     // Mount only (once styled): later changes are the resize observer's (below).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the items the mount measured the margin for; every later items change is re-measured by the observer
   }, [styled]);
@@ -351,10 +370,15 @@ export function useVirtualRows<T>({
     () => {
       const sizer = measureRef.current;
       if (!sizer || scrollEl === null) return;
-      const margin =
-        sizer.getBoundingClientRect().top -
-        scrollEl.getBoundingClientRect().top +
-        scrollEl.scrollTop;
+      const margin = regionMargin(sizer, scrollEl);
+      // The region lost its box (its section collapsed): the margin is not
+      // known until it has one again, and no size learned meanwhile scrolls
+      // the reader (the adjustment gate below). Its box coming back resizes
+      // an ancestor this observer watches, which measures it then.
+      if (margin === null) {
+        setMarginItems(null);
+        return;
+      }
       setScrollMargin((prev) => (prev === margin ? prev : margin));
       setMarginItems(items);
     },
@@ -409,6 +433,16 @@ export function useVirtualRows<T>({
         : estimateSize,
     measureElement: (el, entry, instance) => {
       const size = measureRowElement(el, entry, instance);
+      // A row with no box (its section collapsed, the rows kept mounted)
+      // measures 0, which is not its size: it keeps the one it has, so the
+      // region keeps its extent and opening it changes no row's size.
+      if (size === 0 && !generatesBox(el)) {
+        const index = instance.indexFromElement(el);
+        return (
+          instance.measurementsCache[index]?.size ??
+          instance.options.estimateSize(index)
+        );
+      }
       if (learnedSize.size === null && size > 0) learnedSize.size = size;
       return size;
     },

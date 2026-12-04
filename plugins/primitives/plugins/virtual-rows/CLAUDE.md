@@ -22,6 +22,12 @@
   offset, which a scroll not yet reported makes the pre-scroll one, undoing
   the reader's step. `shouldAdjustScrollPositionOnItemSizeChange` is off
   until the margin is measured for the items drawn.
+- **A region with no box has no margin; its rows keep their sizes.** Under
+  `display: none` (a collapsed section keeping its rows mounted) the margin
+  is unknown — the adjustment gate holds — and a row measuring 0 keeps the
+  size it had. Otherwise opening the section scrolled the list by every
+  row's size (zero rect read as a margin, rows 0 → real). The box coming
+  back resizes a watched ancestor, which measures the margin.
 - **The estimate is a real row's size.** A number `estimateSize` is only a
   first guess: the hook hands the caller a `probe` ref for one invisible
   render of `items[0]` in the first commit (the window draws nothing yet),
@@ -88,6 +94,7 @@
     - `primitives/css/coords.Placed`
     - `primitives/css/ui-kit.cn`
     - `primitives/dom/auto-scroll.findScrollParent`
+    - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/page-styles.usePageStylesApplied`
     - `primitives/latest-ref.useLatestRef`

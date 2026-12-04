@@ -24,6 +24,8 @@ function Probe(props: {
   above: number;
   /** The above box's key: a new one remounts it (a toolbar band redrawn). */
   band?: string;
+  /** The region sits in a collapsed section (`display: none`), rows kept mounted. */
+  collapsed?: boolean;
 }): ReactElement {
   const { measureRef, scrollMargin, virtualizer } = useVirtualRows({
     items: props.items,
@@ -43,7 +45,12 @@ function Probe(props: {
         data-testid="above"
         style={{ height: props.above }}
       />
-      <div data-testid="sizer" ref={measureRef} />
+      <div
+        data-testid="section"
+        style={{ display: props.collapsed ? "none" : "block" }}
+      >
+        <div data-testid="sizer" ref={measureRef} />
+      </div>
     </div>
   );
 }
@@ -170,5 +177,36 @@ describe("useVirtualRows — scrollMargin", () => {
     (band as HTMLElement).style.height = "160px";
     act(() => DrivenResizeObserver.resize(band));
     expect(margins.at(-1)).toBe(160);
+  });
+
+  it("has no margin while the region has no box, so opening its collapsed section scrolls nobody", () => {
+    vi.stubGlobal("ResizeObserver", DrivenResizeObserver);
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      cb(0);
+      return 0;
+    });
+    layOutBelowAbove();
+    const items = ["a", "b", "c", "d"];
+    const { rerender } = render(<Probe items={items} above={100} />);
+    expect([margins.at(-1), gates.at(-1)]).toEqual([100, "adjusts"]);
+    // The section collapses: its box goes, the rows stay mounted. A rect
+    // read now is all zeros — not where the region is.
+    rerender(<Probe items={items} above={100} collapsed />);
+    const section = document.querySelector('[data-testid="section"]')!;
+    act(() => DrivenResizeObserver.resize(section));
+    expect([margins.at(-1), gates.at(-1)]).toEqual([100, "holds"]);
+    // Opened: the rows' first sizes land while the margin is not known yet
+    // (held), then the section's box reports and the margin is measured.
+    rerender(<Probe items={items} above={120} />);
+    expect(gates.at(-1)).toBe("holds");
+    act(() => DrivenResizeObserver.resize(section));
+    expect([margins.at(-1), gates.at(-1)]).toEqual([120, "adjusts"]);
+  });
+
+  it("measures no margin at mount for a region mounted collapsed", () => {
+    vi.stubGlobal("ResizeObserver", DrivenResizeObserver);
+    layOutBelowAbove();
+    render(<Probe items={["a", "b"]} above={100} collapsed />);
+    expect(gates.at(-1)).toBe("holds");
   });
 });
