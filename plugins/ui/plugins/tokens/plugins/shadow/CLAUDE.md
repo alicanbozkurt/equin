@@ -34,6 +34,7 @@ checked.
   - Uses: `ui/theme-engine.ThemeEngine`
 - Core:
   - Uses:
+    - `primitives/css/ui-kit.ringLayerOf`
     - `ui/theme-engine.both`
     - `ui/theme-engine.defineTokenGroup`
     - `ui/theme-engine.TokenGroupFragment`

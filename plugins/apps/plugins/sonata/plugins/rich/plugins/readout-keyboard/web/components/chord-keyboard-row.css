@@ -12,7 +12,7 @@
 }
 .chord-row-hit:focus-visible {
   outline: 2px solid var(--foreground);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 /* The chord under the playhead: a quiet wash on the row; the ring is the
  * box's own (`ChordBox now`), in its colour. */

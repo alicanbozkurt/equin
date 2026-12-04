@@ -39,7 +39,7 @@
 
 .website-app-open:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .website-app-card.is-live .website-app-body {
@@ -224,7 +224,8 @@
 
 .website-apps-search:focus-within {
   border-color: var(--primary);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 36%, transparent);
+  /* Inside the field: a halo past its border is cut by whatever clips it. */
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .website-apps-search-line {

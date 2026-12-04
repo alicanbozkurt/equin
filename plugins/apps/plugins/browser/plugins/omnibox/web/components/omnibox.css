@@ -23,7 +23,8 @@
 .browser-omnibox.is-focused {
   background: var(--card);
   border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 14%, transparent);
+  /* Inside the field: a halo past its border is cut by the toolbar. */
+  box-shadow: inset 0 0 0 1px var(--ring);
 }
 
 .browser-omnibox-input {

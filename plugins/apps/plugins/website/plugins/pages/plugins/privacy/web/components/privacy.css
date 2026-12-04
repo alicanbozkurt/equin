@@ -81,7 +81,7 @@
 }
 .consent-answers button:focus-visible {
   outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* on the card: small, a caret after the word, Reject faint and Accept filled */

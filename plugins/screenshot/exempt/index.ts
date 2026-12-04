@@ -20,4 +20,12 @@ export default [
     reason:
       "Not migrated to surface parts yet: 4 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
   },
+  {
+    rule: "ui-kit/no-outside-ring",
+    paths: ["web/components/crop-overlay.tsx"],
+    kind: "debt",
+    task: "task-1796418639-1cntsz",
+    reason:
+      "An outside ring not yet checked against what clips it where it is shown (task-1796418639-1cntsz): draw it inside if cut, else sanction it with why nothing clips it.",
+  },
 ] satisfies Exemptions;

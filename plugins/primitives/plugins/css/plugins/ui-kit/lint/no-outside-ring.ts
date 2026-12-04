@@ -1,19 +1,40 @@
 import { lintRuleCreator } from "@plugins/framework/plugins/tooling/plugins/lint/core";
 import type { TSESTree } from "@typescript-eslint/utils";
 import type { LintToolkit } from "@plugins/framework/plugins/tooling/plugins/lint/core";
+// Relative, same-plugin: a lint rule file cannot import a runtime value through
+// an `@plugins/*` specifier (jiti, which loads eslint.config.ts, does not
+// resolve the alias).
+import {
+  outsideRingClass,
+  outsideRingInBlock,
+  outsideRingsInCss,
+  variantPrefixes,
+  type RingDeclaration,
+} from "../core/outside-ring";
 
 const createRule = lintRuleCreator(import.meta.url);
 
 /**
- * A ring drawn OUTSIDE the element's box, hand-written from Tailwind's
- * `ring-*` / `ring-offset-*` / `outline-*` width utilities.
+ * A ring drawn OUTSIDE the element's box, in any spelling script can write:
  *
- * `ring-*` is a box-shadow and an outline at offset ≥ 0 is drawn past the
- * border: both paint outside the box, so any clipping ancestor (a scroller, a
- * sheet, a `region-line` bar) cuts them. It only shows once the element lands
- * flush against a clipping edge. The Wish field's focus ring lost its top edge
- * in the phone sheet's scroller; a browser recording's failed-step ring lost
- * its top and bottom in its filmstrip's horizontal scroller.
+ *   - Tailwind classes — `ring-*` / `ring-offset-*` / `outline-*` widths and an
+ *     arbitrary ring shadow (`shadow-[0_0_0_2px_…]`) — on an element, in `cn()`,
+ *     AND in any other string of the file (a class constant exported to another
+ *     file, an object property, a hook's return value: the class walk only
+ *     starts from a class context, so those used to pass);
+ *   - an inline style object (`{ boxShadow: "0 0 0 3px …" }`, `{ outline:
+ *     "2px solid", outlineOffset: 2 }`);
+ *   - CSS held in a string (`"box-shadow: 0 0 0 2px red"`).
+ *
+ * Plugin stylesheets are the `ui-kit:no-outside-ring-css` check's; both read
+ * the one classifier in `core/outside-ring.ts`.
+ *
+ * A ring shadow and an outline at offset ≥ 0 paint past the border, so any
+ * clipping ancestor (a scroller, a sheet, a `region-line` bar) or an opaque
+ * sibling cuts them. It only shows once the element lands flush against a
+ * clipping edge — the Wish field's focus ring in the phone sheet's scroller, a
+ * recording's failed-step ring in its filmstrip, the Prototypes gallery's hover
+ * ring.
  *
  * The app's rings are drawn INSIDE the box, so nothing can clip them:
  *
@@ -22,92 +43,138 @@ const createRule = lintRuleCreator(import.meta.url);
  *     (a text field — no ring at all);
  *   - a state (selected, current, failed, active): `state-ring` /
  *     `state-ring-thin` with an `outline-<colour>`, plus `state-ring-gap` for a
- *     gap between the ring and the fill (app.css).
+ *     gap between the ring and the fill (app.css); in a style or a stylesheet,
+ *     an `inset` shadow or an outline with a negative offset.
  *
- * Put the state ring on the box the user sees. A wrapper around a component
- * (`<span className="ring-2"><Thumbnail/></span>`) is not that box: the
- * component takes the state as a prop (`ViewerThumbnail marked`).
+ * No flaw: CSS has outside rings and Tailwind's ring / outline / shadow
+ * utilities cannot be taken out of the class language, so the API (the
+ * focus-* / state-ring utilities) stays beside them and this guard keeps the
+ * raw spellings out. A syntax read cannot tell a cut ring from one nothing
+ * clips (a cut-out in the page ground, a floating panel, a glow): those are
+ * exempted per site with the reason.
  *
- * Tailwind's ring and outline utilities cannot be taken out of the class
- * language, so this is a guard. No flaw: the API (the focus-* / state-ring
- * utilities) is right; the rule keeps the raw utilities from being used beside
- * it.
- *
- * Passes: zero widths (they turn a ring OFF), colour-only tokens,
- * `outline-none` / `outline-hidden`, an outline width with a negative
- * `-outline-offset-*` beside it (drawn inside), and a ring with `ring-inset`
- * beside it (an inset box-shadow). A ring on a pseudo-element or a child
- * (`after:ring-2`, `[&>img]:ring-1`) is judged like any other.
+ * Passes: zero widths, colour-only tokens, `outline-none` / `outline-hidden`,
+ * an outline width with a negative `-outline-offset-*` beside it, a ring with
+ * `ring-inset` beside it (classes of one element, or of one string outside a
+ * class context, are judged together), and any length written through
+ * `var()` / `calc()` (not resolved).
  */
 
-/**
- * A ring of non-zero width: `ring-2`, `ring-[3px]`. The bare `ring` (1px) is
- * left out: as a class token it is indistinguishable from the word in a
- * variant map (`{ ring: … }`), and no site writes it.
- */
-const RING_WIDTH = /^ring-((?!0$)\d+|\[\d[^\]]*\])$/;
-/** A ring offset of non-zero width: `ring-offset-2`, `ring-offset-[3px]`. */
-const RING_OFFSET = /^ring-offset-((?!0$)\d+|\[\d[^\]]*\])$/;
-/**
- * An outline of non-zero width: `outline-2`, `outline-[3px]`. The bare
- * `outline` is left out: the token walk also harvests the button variant
- * `"outline"` (`buttonVariants({ variant: "outline" })`).
- */
-const OUTLINE_WIDTH = /^outline-((?!0$)\d+|\[\d[^\]]*\])$/;
-/** A negative outline offset: `-outline-offset-2`, `outline-offset-[-2px]`. */
-const INSET_OUTLINE = /^(-outline-offset-\d+|outline-offset-\[-[^\]]+\])$/;
+type Context = Parameters<ReturnType<typeof createRule>["create"]>[0];
 
-/** A token's variant prefixes, split on the `:`s outside `[…]` / `(…)`. */
-function variantPrefixes(token: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < token.length; i++) {
-    const ch = token[i];
-    if (ch === "[" || ch === "(") depth++;
-    else if (ch === "]" || ch === ")") depth--;
-    else if (ch === ":" && depth === 0) {
-      parts.push(token.slice(start, i));
-      start = i + 1;
-    }
+/** A class-name attribute or class-builder call: where the shared walk starts. */
+function isClassContext(
+  node: TSESTree.Node,
+  CLASS_ATTRS: RegExp,
+  CLASS_BUILDERS: ReadonlySet<string>,
+): boolean {
+  return (
+    (node.type === "JSXAttribute" &&
+      node.name.type === "JSXIdentifier" &&
+      CLASS_ATTRS.test(node.name.name)) ||
+    (node.type === "CallExpression" &&
+      node.callee.type === "Identifier" &&
+      CLASS_BUILDERS.has(node.callee.name))
+  );
+}
+
+/** A CSS property name as a style object key spells it: `boxShadow` → `box-shadow`. */
+function cssProp(key: TSESTree.Node): string | undefined {
+  const name =
+    key.type === "Identifier"
+      ? key.name
+      : key.type === "Literal" && typeof key.value === "string"
+        ? key.value
+        : undefined;
+  return name?.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
+
+/**
+ * A style value's possible static texts: a string, a number (React's px), a
+ * template with its holes as `var()`, both arms of a ternary or `&&` / `||`,
+ * and a same-file `const` it names (`boxShadow: PLAYING_GLOW`) — the value
+ * read where it is written, as the class walk follows a hoisted class string.
+ * A parameter, an import or a call stands for nothing.
+ */
+function styleTexts(
+  sourceCode: Context["sourceCode"],
+  value: TSESTree.Node,
+  seen: Set<unknown> = new Set(),
+): string[] {
+  if (value.type === "Literal") {
+    if (typeof value.value === "string") return [value.value];
+    if (typeof value.value === "number") return [`${value.value}px`];
+    return [];
   }
-  return parts;
+  if (value.type === "UnaryExpression")
+    return value.operator === "-"
+      ? styleTexts(sourceCode, value.argument, seen).map((t) => `-${t}`)
+      : [];
+  if (value.type === "TemplateLiteral")
+    return [value.quasis.map((q) => q.value.cooked ?? "").join("var(--hole)")];
+  if (value.type === "ConditionalExpression")
+    return [
+      ...styleTexts(sourceCode, value.consequent, seen),
+      ...styleTexts(sourceCode, value.alternate, seen),
+    ];
+  if (value.type === "LogicalExpression")
+    return [
+      ...styleTexts(sourceCode, value.left, seen),
+      ...styleTexts(sourceCode, value.right, seen),
+    ];
+  if (value.type === "TSAsExpression" || value.type === "TSSatisfiesExpression")
+    return styleTexts(sourceCode, value.expression, seen);
+  if (value.type !== "Identifier") return [];
+  let scope: ReturnType<typeof sourceCode.getScope> | null =
+    sourceCode.getScope(value);
+  let variable;
+  while (scope && !variable) {
+    variable = scope.variables.find((v) => v.name === value.name);
+    scope = scope.upper;
+  }
+  if (!variable || seen.has(variable)) return [];
+  seen.add(variable);
+  return variable.defs.flatMap((d) =>
+    d.type === "Variable" && d.node.init
+      ? styleTexts(sourceCode, d.node.init, seen)
+      : [],
+  );
 }
 
-/** The utility under a token's variants, `!` important markers dropped. */
-function utilityOf(token: string): string {
-  const parts = variantPrefixes(token);
-  const offset = parts.reduce((n, p) => n + p.length + 1, 0);
-  return token.slice(offset).replace(/^!+/, "").replace(/!+$/, "");
+/** Every way to pick one value per declaration (each list non-empty), capped. */
+function combinations(
+  options: { prop: string; values: string[] }[],
+): RingDeclaration[][] {
+  let out: RingDeclaration[][] = [[]];
+  for (const [index, o] of options.entries()) {
+    out = out.flatMap((pick) =>
+      o.values.map((value) => [...pick, { prop: o.prop, value, index }]),
+    );
+    if (out.length > 64) out = out.slice(0, 64);
+  }
+  return out;
 }
+
+const STYLE_PROPS = new Set([
+  "box-shadow",
+  "outline",
+  "outline-width",
+  "outline-style",
+  "outline-offset",
+]);
 
 export default function buildRule({
-  collectTokens,
+  collectTokenNodes,
   CLASS_ATTRS,
   CLASS_BUILDERS,
 }: LintToolkit) {
-  function check(
-    context: Parameters<ReturnType<typeof createRule>["create"]>[0],
-    node: TSESTree.Node,
-    tokens: Set<string>,
-  ) {
-    const utilities = [...tokens].map(utilityOf);
-    const insetOutline = utilities.some((u) => INSET_OUTLINE.test(u));
-    const insetRing = utilities.includes("ring-inset");
-    for (const token of tokens) {
-      const u = utilityOf(token);
-      const outside =
-        ((RING_WIDTH.test(u) || RING_OFFSET.test(u)) && !insetRing) ||
-        (OUTLINE_WIDTH.test(u) && !insetOutline);
-      if (!outside) continue;
-      const focus = variantPrefixes(token).some((v) => v.includes("focus"));
-      context.report({
-        node,
-        messageId: focus ? "focusHalo" : "stateHalo",
-        data: { token },
-      });
-      return;
-    }
+  function reportClass(context: Context, node: TSESTree.Node, token: string) {
+    const focus = variantPrefixes(token).some((v) => v.includes("focus"));
+    context.report({
+      node,
+      messageId: focus ? "focusHalo" : "stateHalo",
+      data: { token },
+    });
   }
 
   return createRule({
@@ -116,7 +183,7 @@ export default function buildRule({
       type: "problem",
       docs: {
         description:
-          "Disallow rings drawn outside the box from ring-*/ring-offset-*/outline-* widths — a scroller or any clipping ancestor cuts them. Use focus-ring(-within/-from) / focus-border(-within) for focus, state-ring(-thin) + outline-<colour> for a state.",
+          "Disallow rings drawn outside the box — ring-*/ring-offset-*/outline-* widths and arbitrary ring shadows in any string, ring box-shadows and outward outlines in inline styles and CSS strings: a scroller or any clipping ancestor cuts them. Use focus-ring(-within/-from) / focus-border(-within) for focus, state-ring(-thin) + outline-<colour> for a state.",
       },
       schema: [],
       messages: {
@@ -125,39 +192,131 @@ export default function buildRule({
           "outline is drawn past the border, so a scroller or any clipping ancestor cuts it. Use the " +
           "app's treatment, drawn inside the box: `focus-ring` (a control), `focus-ring-within` / " +
           "`focus-ring-from` (a wrapper), or `focus-border` / `focus-border-within` (a text field — no ring). " +
-          "Last resort: // eslint-disable-next-line ui-kit/no-outside-ring -- <reason>.",
+          "Last resort, for a ring nothing can clip: // eslint-disable-next-line ui-kit/no-outside-ring -- <why nothing clips it>.",
         stateHalo:
           "`{{token}}` draws a ring outside the box. A ring is a box-shadow and an outline is drawn " +
           "past the border, so a scroller or any clipping ancestor cuts it. Mark a state (selected, " +
           "current, failed) with `state-ring` (2px) or `state-ring-thin` (1px) and an `outline-<colour>`, " +
           "drawn inside the box (`state-ring-gap` for a gap before the fill), on the box the user sees — " +
-          "a component's own box through a prop, never a wrapper around it. " +
-          "Last resort: // eslint-disable-next-line ui-kit/no-outside-ring -- <reason>.",
+          "a component's own box through a prop, never a wrapper around it. A class constant is judged " +
+          "on its own: keep a `ring-inset` / `-outline-offset-*` in the same string as its ring. " +
+          "Last resort, for a ring nothing can clip: // eslint-disable-next-line ui-kit/no-outside-ring -- <why nothing clips it>.",
+        styleRing:
+          "`{{text}}` draws a ring outside the box. A zero-blur spread box-shadow and an outline at an " +
+          "offset ≥ 0 paint past the border, so a scroller or any clipping ancestor cuts them. Draw it " +
+          "inside: `inset 0 0 0 Npx <colour>`, or an outline with a negative `outline-offset` (-N, its " +
+          "width) — or, in a class, `state-ring` / `focus-ring`. " +
+          "Last resort, for a ring nothing can clip: // eslint-disable-next-line ui-kit/no-outside-ring -- <why nothing clips it>.",
       },
     },
     defaultOptions: [],
     create(context) {
+      // Strings a class context reached (directly or through a same-file
+      // alias): judged there, with the element's other classes.
+      const judged = new Set<TSESTree.Node>();
+      const strings: TSESTree.Node[] = [];
+
+      function classContext(node: TSESTree.Node, values: TSESTree.Node[]) {
+        const found: { token: string; node: TSESTree.Node }[] = [];
+        for (const v of values) collectTokenNodes(context.sourceCode, v, found);
+        for (const f of found) judged.add(f.node);
+        const token = outsideRingClass(found.map((f) => f.token));
+        if (token !== undefined) reportClass(context, node, token);
+      }
+
       return {
         JSXAttribute(node) {
-          if (
-            node.name.type !== "JSXIdentifier" ||
-            !CLASS_ATTRS.test(node.name.name)
-          )
-            return;
-          const tokens = new Set<string>();
-          collectTokens(context.sourceCode, node.value, tokens);
-          check(context, node, tokens);
+          if (!isClassContext(node, CLASS_ATTRS, CLASS_BUILDERS)) return;
+          classContext(node, node.value ? [node.value] : []);
         },
         CallExpression(node) {
-          if (
-            node.callee.type !== "Identifier" ||
-            !CLASS_BUILDERS.has(node.callee.name)
-          )
+          if (!isClassContext(node, CLASS_ATTRS, CLASS_BUILDERS)) return;
+          classContext(node, node.arguments);
+        },
+        Literal(node) {
+          if (typeof node.value === "string") strings.push(node);
+        },
+        TemplateLiteral(node) {
+          strings.push(node);
+        },
+        ObjectExpression(node) {
+          const options: { prop: string; values: string[] }[] = [];
+          const at: TSESTree.Node[] = [];
+          for (const p of node.properties) {
+            if (p.type !== "Property" || p.computed) continue;
+            const prop = cssProp(p.key);
+            if (!prop || !STYLE_PROPS.has(prop)) continue;
+            const values = styleTexts(context.sourceCode, p.value);
+            if (values.length === 0) continue;
+            at.push(p);
+            options.push({ prop, values });
+          }
+          if (options.length === 0) return;
+          for (const decls of combinations(options)) {
+            const ring = outsideRingInBlock(decls);
+            if (!ring) continue;
+            context.report({
+              node: at[ring.index]!,
+              messageId: "styleRing",
+              data: { text: ring.text },
+            });
             return;
-          const tokens = new Set<string>();
-          for (const arg of node.arguments)
-            collectTokens(context.sourceCode, arg, tokens);
-          check(context, node, tokens);
+          }
+        },
+        "Program:exit"() {
+          for (const node of strings) {
+            // A string inside a class context, or reached from one, was judged there.
+            let up: TSESTree.Node | undefined = node;
+            let inClass = false;
+            while (up) {
+              if (
+                judged.has(up) ||
+                isClassContext(up, CLASS_ATTRS, CLASS_BUILDERS)
+              ) {
+                inClass = true;
+                break;
+              }
+              up = up.parent;
+            }
+            // A style object's value is the ObjectExpression visitor's.
+            const parent = node.parent;
+            const styleValue =
+              parent?.type === "Property" &&
+              parent.value === node &&
+              STYLE_PROPS.has(cssProp(parent.key) ?? "");
+            if (styleValue) continue;
+            const text =
+              node.type === "Literal"
+                ? String(node.value)
+                : node.type === "TemplateLiteral"
+                  ? node.quasis
+                      .map((q) => q.value.cooked ?? "")
+                      .join(" var(--hole) ")
+                  : "";
+            if (
+              !inClass &&
+              !(node.type === "TemplateLiteral" && judgedQuasis(node))
+            ) {
+              const token = outsideRingClass(text.split(/\s+/).filter(Boolean));
+              if (token !== undefined) {
+                reportClass(context, node, token);
+                continue;
+              }
+            }
+            if (!/box-shadow|outline/.test(text) || !text.includes(":"))
+              continue;
+            const ring = outsideRingsInCss(text)[0];
+            if (ring)
+              context.report({
+                node,
+                messageId: "styleRing",
+                data: { text: ring.text },
+              });
+          }
+
+          function judgedQuasis(t: TSESTree.TemplateLiteral): boolean {
+            return t.quasis.some((q) => judged.has(q));
+          }
         },
       };
     },

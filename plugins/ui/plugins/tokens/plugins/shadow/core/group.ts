@@ -2,7 +2,7 @@ import {
   defineTokenGroup,
   type TokenValues,
 } from "@plugins/ui/plugins/theme-engine/core";
-import { ringLayerOf } from "./ring-layer";
+import { ringLayerOf } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 
 const group = defineTokenGroup("shadow", {
   "shadow-2xs": {

@@ -254,6 +254,7 @@ export type ExemptableRuleId =
   | "ui-kit/no-button-shadow"
   | "ui-kit/no-groupless-dropdown-menu-label"
   | "ui-kit/no-outside-ring"
+  | "ui-kit:no-outside-ring-css"
   | "user-path/no-sync-fs"
   | "user-path/no-unproven-claim"
   | "viewport-insets/no-raw-viewport-inset"

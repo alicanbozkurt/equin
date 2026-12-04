@@ -234,6 +234,8 @@ handler, the `?` sheet and the button tooltips all read.
     - `fields` ×2
     - `debug/browser-recordings`
     - `tasks/task-attachments`
+- Exemptions:
+  - Exempts itself from: `ui-kit/no-outside-ring` — `web/components/viewer-chrome.tsx` (sanctioned)
 - Core:
   - Exports (types):
     - `Area`

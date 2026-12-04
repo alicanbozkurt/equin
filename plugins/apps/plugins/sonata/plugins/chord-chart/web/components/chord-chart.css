@@ -160,7 +160,7 @@
 }
 .chord-chart-lyric:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 /* A chord over the words, in its tile's colour (`--fn`, from
  * `chordToneStyle`), muted; the sounding one in full colour. */

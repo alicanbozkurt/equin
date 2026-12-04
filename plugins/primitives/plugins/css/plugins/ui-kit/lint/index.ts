@@ -24,11 +24,14 @@ import noOutsideRing from "./no-outside-ring";
  * shows behind the label. `variant="floating"` is the solid one. It reads
  * class tokens, so it is a `classRules` factory taking the shared walk.
  *
- * `no-outside-ring` bans a ring drawn outside the box from `ring-*` /
- * `ring-offset-*` / `outline-*` widths — a focus indicator or a state mark
- * (selected, current, failed): both paint outside the box, so a scroller or
- * any clipping ancestor cuts them. The `focus-ring*` / `focus-border*` and
- * `state-ring*` utilities (app.css) draw inside the box.
+ * `no-outside-ring` bans a ring drawn outside the box — `ring-*` /
+ * `ring-offset-*` / `outline-*` widths and arbitrary ring shadows in ANY
+ * string of a file (not only a class attribute or `cn()`), ring box-shadows
+ * and outward outlines in inline style objects and in CSS held in strings: they
+ * paint past the border, so a scroller or any clipping ancestor cuts them. The
+ * `focus-ring*` / `focus-border*` and `state-ring*` utilities (app.css) draw
+ * inside the box. Plugin stylesheets are checked by `ui-kit:no-outside-ring-css`
+ * (`check/`); both read one classifier, `core/outside-ring.ts`.
  */
 export default {
   name: "ui-kit",

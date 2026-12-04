@@ -154,7 +154,7 @@
 }
 .chord-pick[data-next] {
   outline: 1.5px solid var(--foreground);
-  outline-offset: 2px;
+  outline-offset: -1.5px;
 }
 /* A practised chip's marks, in the tile's ink. */
 .chord-pick-ok {
@@ -243,7 +243,7 @@
 /* The off / hear / practise swatches wear the chips' own paints (`chordPaint`). */
 .chord-legend i[data-kind="next"] {
   outline: 1.5px solid var(--foreground);
-  outline-offset: 1px;
+  outline-offset: -1.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

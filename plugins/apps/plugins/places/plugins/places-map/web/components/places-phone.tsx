@@ -241,7 +241,9 @@ function FilterChips({
                     ? {
                         background: `color-mix(in srgb, ${color} 16%, var(--popover))`,
                         color: `color-mix(in srgb, ${color} 70%, black)`,
-                        boxShadow: `0 0 0 1.5px color-mix(in srgb, ${color} 55%, transparent)`,
+                      // Inside the chip: the chip row scrolls sideways, which cuts
+                      // a ring drawn past the border.
+                      boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${color} 55%, transparent)`,
                       }
                     : undefined
                 }

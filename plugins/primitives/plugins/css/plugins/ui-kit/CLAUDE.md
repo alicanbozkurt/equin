@@ -112,6 +112,39 @@ The global UI kit — one cohesive design-system unit. It owns:
   above; content portaled but still in the region (adaptive-bar items) reads
   `useRegionForwardedAttrs`, which has it.
 
+## Rings are drawn inside the box
+
+A ring painted past an element's border — a zero-blur spread `box-shadow`
+(`0 0 0 2px`), an outline at an offset ≥ 0, Tailwind's `ring-*` /
+`ring-offset-*` / `outline-*` widths, `shadow-[0_0_0_…]` — is cut by any
+clipping ancestor (a scroller, an `overflow: hidden` card or bar, a sheet) or
+an opaque sibling, and only shows once the element lands flush against that
+edge. Draw it inside: `focus-ring*` / `focus-border*` for focus,
+`state-ring(-thin)` + `outline-<colour>` for a state, and in a style or a
+stylesheet an `inset` shadow or an outline with a negative offset.
+
+One classifier says what an outside ring is (`core/outside-ring.ts`:
+`ringLayerOf`, `outsideRingInBlock`, `outsideRingClass`, `outsideRingsInCss`),
+read by two guards and the shadow token group:
+
+- `ui-kit/no-outside-ring` (lint) — class names on an element and in `cn()`,
+  every other string of the file (a class constant another file imports, a
+  map, a hook's return value — judged per string), inline style objects
+  (`boxShadow`, `outline` + `outlineOffset`) and CSS held in a string.
+- `ui-kit:no-outside-ring-css` (check) — every plugin `.css` file, one verdict
+  per declaration block (an outline's offset read from the same block), and
+  `@apply` of an outside ring.
+
+Not seen: a length or a whole value written through `var()` / `calc()` (not
+resolved), a ring set on a custom property (`--x: 0 0 0 2px`), a
+`drop-shadow()` filter, a ring built in script at runtime from numbers. A
+syntax read cannot tell a cut ring from one nothing clips (a floating panel, a
+cut-out in the page ground, a line with no inside): the plugin owning the file
+declares those in its `exempt/index.ts` with why nothing clips it (`./equin
+exempt list --rule ui-kit/no-outside-ring`, `--rule
+ui-kit:no-outside-ring-css`); a single line can still take
+`// eslint-disable-next-line ui-kit/no-outside-ring -- <why>`.
+
 ## Boundary
 
 Everything public is re-exported from the single barrel
@@ -710,13 +743,13 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 504 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 505 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×125
     - `primitives` ×116
     - `conversations` ×54
     - `page` ×27
     - `debug` ×25
-    - `ui` ×22
+    - `ui` ×23
     - `tasks` ×21
     - `fields` ×14
     - `apps-core` ×12
@@ -754,13 +787,33 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `surface/no-adhoc-surface` — `web/components/ui` (sanctioned)
     - `viewport-overlay/no-adhoc-viewport-overlay` — `web/components/ui` (sanctioned)
     - `kept-state/no-raw-text-input` — `web/components/ui/textarea.tsx` (sanctioned)
+    - `ui-kit/no-outside-ring` — `web/theme/surface.ts` (sanctioned)
   - Exempted by:
+    - `apps/deploy/analytics/sessions` (1 debt)
+    - `apps/desktop/shelf` (3 debt)
+    - `apps/desktop/windows` (0 debt)
+    - `apps/plugin-studio/graph` (0 debt)
+    - `apps/sonata/progress/scrubber` (1 debt)
+    - `apps/sonata/rich/rhythm-controls` (1 debt)
+    - `apps/sonata/track-mixer` (1 debt)
+    - `apps/sonata/transport-bar` (1 debt)
+    - `apps/website/pages/story/data-views` (1 debt)
+    - `companions/browser-extension` (0 debt)
+    - `page/editor` (1 debt)
     - `primitives/avatar` (0 debt)
+    - `primitives/css/ui-kit` (0 debt)
+    - `primitives/data-view` (0 debt)
+    - `primitives/diff-view/swipe-compare` (0 debt)
+    - `primitives/overlay/image-viewer` (0 debt)
+    - `screenshot` (1 debt)
     - `shell/health-report` (0 debt)
+    - `tasks/task-graph` (0 debt)
 - Core:
   - Exports (types):
     - `ClassName`
     - `ColorScheme`
+    - `OutsideRing`
+    - `RingDeclaration`
     - `SchemeSelectors`
   - Exports (values):
     - `APP_STYLESHEET_PATH`
@@ -770,8 +823,12 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `fixedThemeScope`
     - `isAppThemeScope`
     - `isSubThemeScope`
+    - `outsideRingClass`
+    - `outsideRingInBlock`
+    - `outsideRingsInCss`
     - `PLUGIN_SCOPE_ROOT_THEME`
     - `qualifyThemeScope`
+    - `ringLayerOf`
     - `ROOT_SCHEME_SELECTORS`
     - `subThemeScope`
     - `themeScopeSelectors`

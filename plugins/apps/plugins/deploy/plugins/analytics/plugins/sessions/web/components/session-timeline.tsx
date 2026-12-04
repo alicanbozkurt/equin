@@ -325,7 +325,7 @@ function PageCard({
           "shadow-none",
           dimmed && DIMMED_PAGE,
           onReplay !== null &&
-            "cursor-pointer transition-shadow hover:shadow-[0_0_0_1px_var(--primary)]",
+            "cursor-pointer focus-ring state-ring-thin outline-transparent hover:outline-primary",
         )}
         {...(onReplay !== null
           ? {

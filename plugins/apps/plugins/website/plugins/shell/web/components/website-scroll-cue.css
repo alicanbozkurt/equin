@@ -29,7 +29,7 @@
 }
 .website-scroll-cue:focus-visible {
   outline: 2px solid var(--website-scroll-cue-glow, var(--primary));
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .website-scroll-cue[data-gone] {
   opacity: 0;
