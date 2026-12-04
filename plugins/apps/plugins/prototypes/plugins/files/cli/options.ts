@@ -74,7 +74,11 @@ export const prototypeOptionsAction: CliAction<[string], object> = async (
 
   const doc = await prototypeDocumentUrlFormatter();
   console.log("");
-  console.log("This exact variant, as a document (loading it saves nothing):");
+  console.log(
+    doc.servedBy === "main"
+      ? "This exact variant, as a document, served by main (this checkout has no build; loading it saves nothing):"
+      : "This exact variant, as a document (loading it saves nothing):",
+  );
   console.log(`  ${doc.url(id, picks)}`);
   console.log("Screenshot it:");
   console.log(

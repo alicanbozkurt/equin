@@ -121,6 +121,8 @@ and thumbnails.
 `./equin prototype options <id>` prints the variant the user is looking
 at (one shared pick for every tab and deploy) and its URL — on the prototype's
 own content host (`http://<id>.content.localhost:<port>/<ns>/api/prototypes/<id>/…`).
+`<ns>` is this checkout's deploy when it has one, else main's: prototypes are
+host-global and need no build, so `options`, `list` and `new` work from any checkout.
 To render a variant, change that URL's query (`?pane=floating&accent=%2310b981`)
 and load it, e.g. with `e2e-harness/e2e/screenshot.ts --url …`. Never load
 `/api/prototypes/…` on an app origin: it serves untrusted content, so it
