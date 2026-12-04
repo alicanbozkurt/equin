@@ -72933,8 +72933,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger` "task-triage.conversation-status"
           - `trigger` "task-triage.edited"
           - `trigger` "task-triage.edited"
-        - Uses: 38 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
-          - `tasks/tasks-core` ×8
+        - Uses: 37 symbols — full list in [`plugins/tasks/plugins/task-triage/REFERENCE.md`](../plugins/tasks/plugins/task-triage/REFERENCE.md)
+          - `tasks/tasks-core` ×7
           - `tasks/task-subject` ×4
           - `config_v2` ×3
           - `conversations/workspace` ×3

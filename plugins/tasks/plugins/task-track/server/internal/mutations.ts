@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   _attempts,
   _conversations,
@@ -76,11 +77,16 @@ export interface SidequestTask {
  * held, dropped or blocked). One `tasks_v` read, bounded by `limit` whatever
  * the backlog's size. `filedByTask` keeps only the sidequests an agent filed
  * from one of that task's conversations (its author conversation's task).
+ * `withoutRowIn` (a side-table's task-id column, NOT NULL: NOT IN over a NULL
+ * matches nothing) leaves out every task that has a row there — so "the ones
+ * not handled yet" is one read, and the window holds only those, however many
+ * the side-table already covers.
  */
 export async function listSidequestTasks(opts: {
   statuses: readonly TaskStatus[];
   limit: number;
   filedByTask?: string;
+  withoutRowIn?: AnyPgColumn<{ notNull: true }>;
 }): Promise<SidequestTask[]> {
   if (opts.statuses.length === 0) return [];
   const t = tasksTrack.table;
@@ -93,6 +99,14 @@ export async function listSidequestTasks(opts: {
   const onTrack = and(
     eq(t.track, "sidequest"),
     inArray(tasksView.status, [...opts.statuses]),
+    opts.withoutRowIn === undefined
+      ? undefined
+      : notInArray(
+          tasksView.id,
+          db
+            .select({ taskId: opts.withoutRowIn })
+            .from(opts.withoutRowIn.table),
+        ),
   );
   const order = [asc(tasksView.createdAt), asc(tasksView.id)] as const;
   if (opts.filedByTask === undefined)

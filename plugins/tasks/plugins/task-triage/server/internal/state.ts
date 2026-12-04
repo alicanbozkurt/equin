@@ -1,6 +1,6 @@
 import { and, count, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@plugins/database/server";
-import { tasksView } from "@plugins/tasks/plugins/tasks-core/server";
+import { _tasks } from "@plugins/tasks/plugins/tasks-core/server";
 import { tasksSubject } from "@plugins/tasks/plugins/task-subject/server";
 import {
   normalizeTriageResult,
@@ -24,18 +24,22 @@ export interface TriagedTask {
   createdAt: Date;
 }
 
-/** The task's current text, or `null` for a task that does not exist. */
+/**
+ * The task's current text, or `null` for a task that does not exist. Read
+ * from the table, not `tasks_v`: the view derives `status` from the whole
+ * dependency closure (~50 ms per point read on main), and none of it is text.
+ */
 export async function readTriagedTask(
   taskId: string,
 ): Promise<TriagedTask | null> {
   const [task] = await db
     .select({
-      title: tasksView.title,
-      description: tasksView.description,
-      createdAt: tasksView.createdAt,
+      title: _tasks.title,
+      description: _tasks.description,
+      createdAt: _tasks.createdAt,
     })
-    .from(tasksView)
-    .where(eq(tasksView.id, taskId));
+    .from(_tasks)
+    .where(eq(_tasks.id, taskId));
   if (task === undefined) return null;
   return {
     title: task.title,

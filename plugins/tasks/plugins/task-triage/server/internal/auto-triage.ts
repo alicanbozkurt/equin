@@ -9,8 +9,10 @@ import {
 } from "@plugins/tasks/plugins/task-track/server";
 import { taskTriageConfig } from "../../shared/config";
 import { requestTriage } from "./dispatch";
+import { tasksTriage } from "./tables";
 
-// The most ready sidequests one backfill asks for (the backlog is tens today).
+// The most untriaged ready sidequests one backfill asks for. Tasks already
+// triaged are filtered out in the query, so the window holds only real work.
 const BACKFILL_WINDOW = 500;
 
 /**
@@ -48,6 +50,10 @@ export const autoTriageOnTaskJob = defineJob({
 /**
  * Queues a read of every ready sidequest without one — the backlog from before
  * automatic triage was on, and whatever became ready while no backend ran.
+ * One read finds them (no triage row); a boot with nothing new does no more.
+ * It once walked every ready sidequest (320 on main, all triaged) with three
+ * serial point reads each, one on tasks_v: 10–15 s of database work per boot
+ * to queue nothing (report-1796063767-ccbjwr).
  */
 export const autoTriageBackfillJob = defineJob({
   name: "task-triage.auto-backfill",
@@ -61,6 +67,7 @@ export const autoTriageBackfillJob = defineJob({
     const tasks = await listSidequestTasks({
       statuses: ["new"],
       limit: BACKFILL_WINDOW,
+      withoutRowIn: tasksTriage.table.taskId,
     });
     for (const task of tasks) await autoTriage(task.id);
   },

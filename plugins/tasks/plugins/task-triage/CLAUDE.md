@@ -129,8 +129,8 @@ Run triage on its card).
     - `trigger` "task-triage.conversation-status"
     - `trigger` "task-triage.edited"
     - `trigger` "task-triage.edited"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `tasks/tasks-core` ×8
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `tasks/tasks-core` ×7
     - `tasks/task-subject` ×4
     - `config_v2` ×3
     - `conversations/workspace` ×3
