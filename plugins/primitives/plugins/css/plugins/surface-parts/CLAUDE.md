@@ -386,7 +386,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/agent-manager` (1 debt)
     - `apps/browser` (1 debt)
     - `apps/chord` (1 debt)
-    - `apps/deploy` (1 debt)
+    - `apps/deploy` (23 debt)
     - `apps/desktop` (1 debt)
     - `apps/events` (1 debt)
     - `apps/file-explorer` (1 debt)

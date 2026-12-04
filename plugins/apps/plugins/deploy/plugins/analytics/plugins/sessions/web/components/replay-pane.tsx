@@ -62,7 +62,7 @@ function ReplayPaneBody(): ReactNode {
   if (!Number.isInteger(startPage) || startPage < 0)
     throw new Error(`[sessions] replay: page "${page}" is not a page index`);
   return (
-    <PaneChrome pane={replayPane}>
+    <PaneChrome pane={replayPane} layout="fill">
       {row === undefined ? (
         <Loading variant="rows" />
       ) : (

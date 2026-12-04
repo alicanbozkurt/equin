@@ -2030,7 +2030,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-feeds/syndication`
           - `apps/deploy/site-messages/inbox`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/analytics/plugins/dashboard/web/components/ranked-panel.tsx`, `plugins/analytics/plugins/sessions/web/components/replay-player.tsx`, `plugins/analytics/plugins/sessions/web/components/session-lane.tsx`, `plugins/analytics/plugins/sessions/web/components/session-timeline.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-section.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx`, `plugins/box-link/plugins/site-row/exhibits/internal/site-row-exhibit.tsx`, `plugins/box-link/plugins/site-row/web/components/site-row.tsx`, `plugins/deploy-history/web/components/activity-page.tsx`, `plugins/deployments/web/components/site-banner.tsx`, `plugins/deployments/web/components/site-card.tsx`, `plugins/deployments/web/components/site-overview.tsx`, `plugins/deployments/web/components/site-page.tsx`, `plugins/deployments/web/components/sites-index.tsx`, `plugins/health/web/components/verify-connection.tsx`, `plugins/remote-deploy/web/components/site-parts.tsx`, `plugins/servers/web/components/delete-server-dialog.tsx`, `plugins/servers/web/components/server-create-form.tsx`, `plugins/servers/web/components/server-header.tsx`, `plugins/servers/web/components/server-page.tsx`, `plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx`, `plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx`, `plugins/ssh-setup/web/components/generate-key-step.tsx` (debt)
       - Core:
         - Exports (values): `DEPLOY_CATEGORY_ID`
       - Plugins:
@@ -57883,7 +57883,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/agent-manager` (1 debt)
               - `apps/browser` (1 debt)
               - `apps/chord` (1 debt)
-              - `apps/deploy` (1 debt)
+              - `apps/deploy` (23 debt)
               - `apps/desktop` (1 debt)
               - `apps/events` (1 debt)
               - `apps/file-explorer` (1 debt)

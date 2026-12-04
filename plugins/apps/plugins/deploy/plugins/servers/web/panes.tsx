@@ -71,7 +71,7 @@ export const serverDetailPane = Pane.define({
 
 function ServersRoot() {
   return (
-    <PaneChrome pane={serversRootPane}>
+    <PaneChrome pane={serversRootPane} layout="fill">
       <ServersList />
     </PaneChrome>
   );
