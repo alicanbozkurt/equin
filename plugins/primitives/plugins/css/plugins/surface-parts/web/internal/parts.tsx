@@ -2,6 +2,8 @@ import {
   Children,
   createContext,
   useContext,
+  useEffect,
+  useRef,
   type ReactNode,
   type Ref,
 } from "react";
@@ -161,10 +163,12 @@ export interface PartPaneProps {
 }
 
 /**
- * The body of a pane: the one child of a `<PaneChrome inset="part">`, which
- * then renders no scroller of its own. The pane's header stays `PaneChrome`'s:
- * its title and actions come from `Pane.define`. The body scrolls in this
- * part's scroller between the bars, so a sticky child pins directly under them.
+ * The body of a pane. A real pane does not write it: `<PaneChrome layout>`
+ * renders it (and no scroller of its own), so a pane cannot be on the part
+ * without its scroller. Written directly only where there is no pane (an
+ * exhibit's stage). The pane's header stays `PaneChrome`'s: its title and
+ * actions come from `Pane.define`. The body scrolls in this part's scroller
+ * between the bars, so a sticky child pins directly under them.
  */
 function PartPane({
   toolbar,
@@ -189,6 +193,61 @@ function PartPane({
         <Bars edge="bottom" bars={footer} />
       </div>
     </CardDepthContext.Provider>
+  );
+}
+
+/** The body region of a pane, where a `Part.StandIn` must stand. */
+const PANE_REGION = ".part-pane > .part-body > .part-scroll > .part-region";
+
+export interface PartStandInProps {
+  children: ReactNode;
+}
+
+/**
+ * What stands in for a pane's WHOLE body while the content cannot be drawn:
+ * loading, failed, missing, unavailable. Written as the body's child in place
+ * of the content, it gives the pane a `fill` body whatever its `layout` says
+ * (`parts.css`), so the pane states the layout of its content once and a state
+ * needs no layout of its own. It draws nothing: the state inside (`Loading`, a
+ * `Placeholder`, an error block) keeps its own edge, as in any pane body.
+ *
+ * Only as the one child of a pane's body (through components and fragments,
+ * not through an element, and with nothing beside it): a state inside the
+ * content (a loading card) is not a stand-in.
+ */
+function PartStandIn({ children }: PartStandInProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  // Compensates for: a state (`Loading`, `Placeholder`, an error block) pays
+  // the pane edge itself, so it needs another body than the content, and the
+  // stylesheet tells the two apart by where this marker stands
+  // (`.part-region:has(> .part-stand-in)`). Position is therefore part of the
+  // contract and no prop type states it: one element down, the stylesheet no
+  // longer sees the marker and the state would silently keep the content's
+  // inset; beside content, the content would silently lose it. Goes with the
+  // marker once states stand on `text` like any part (the frozen `Part.State`;
+  // research/2026-11-27-global-surface-parts.md, "What a token could not
+  // express", 3).
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    const region = el.parentElement;
+    if (region?.matches(PANE_REGION) !== true)
+      throw new Error(
+        "Part.StandIn is not a direct child of a pane's body: write it in place of the " +
+          "content of a <PaneChrome layout> (or a Part.Pane), with no element between them. " +
+          "A state inside the content is not a stand-in: write the state itself there.",
+      );
+    if (region.children.length !== 1)
+      throw new Error(
+        "Part.StandIn stands beside other content in a pane's body: it stands in for the " +
+          "WHOLE body (it takes the content's inset away), so render it in place of the " +
+          "content, never next to it.",
+      );
+  }, []);
+  return (
+    <div ref={ref} className="part-stand-in">
+      {children}
+    </div>
   );
 }
 
@@ -1057,6 +1116,7 @@ export const Part = {
   Full: PartFull,
   Strip: PartStrip,
   State: PartState,
+  StandIn: PartStandIn,
   Callout: PartCallout,
   Option: PartOption,
   Timeline: PartTimeline,

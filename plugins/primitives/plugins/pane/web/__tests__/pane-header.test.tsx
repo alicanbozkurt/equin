@@ -21,6 +21,7 @@ import { PANE_TITLE_SLOT_ERROR } from "../components/pane-title-guard";
 import { Pane as PaneSlots } from "../slots";
 import { createTestSurfaceStore, TestSurface } from "../testing";
 import { symbol } from "@plugins/ui/plugins/icons/core";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 
 // One pane header is ONE slot, title included. These pin the facts that makes
 // true and that nothing else in the suite would notice breaking: the pane
@@ -154,6 +155,124 @@ function growingCell(container: HTMLElement): HTMLElement | null {
     cells.find((el) => !el.classList.contains("whitespace-nowrap")) ?? null
   );
 }
+
+// A pane on the surface parts is ONE spelling: `layout` on `PaneChrome`, which
+// renders the part (and so its scroller) itself.
+describe("pane body on the part", () => {
+  beforeEach(() => {
+    store = createTestSurfaceStore({ live: false });
+  });
+  afterEach(cleanup);
+
+  function mountBody(node: ReactNode) {
+    return render(
+      <TestSurface
+        store={store}
+        plugins={titled.plugins}
+        basePath={titled.basePath}
+      >
+        {node}
+      </TestSurface>,
+    );
+  }
+
+  it("renders the part's scroller as the pane's one scroll, with its bars", () => {
+    const { container } = mountBody(
+      <PaneChrome pane={titled.pane} layout="flow" toolbar={<i>a-toolbar</i>}>
+        body
+      </PaneChrome>,
+    );
+    const part = container.querySelector(".part-pane");
+    expect(part?.getAttribute("data-layout")).toBe("flow");
+    expect(part?.querySelector(".part-region")?.textContent).toBe("body");
+    expect(part?.querySelector(".part-bar")?.textContent).toBe("a-toolbar");
+    // One scroller in the pane: the part's.
+    expect(container.querySelectorAll(".overflow-y-auto").length).toBe(1);
+    expect(part?.querySelector(".part-scroll.overflow-y-auto")).toBeTruthy();
+  });
+
+  it("a stand-in is the body's direct child, in any layout", () => {
+    const { container } = mountBody(
+      <PaneChrome pane={titled.pane} layout="flow">
+        <Part.StandIn>loading</Part.StandIn>
+      </PaneChrome>,
+    );
+    expect(
+      container.querySelector(".part-region > .part-stand-in")?.textContent,
+    ).toBe("loading");
+  });
+
+  it("a stand-in anywhere else throws", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      mountBody(
+        <PaneChrome pane={titled.pane} layout="flow">
+          <div>
+            <Part.StandIn>loading</Part.StandIn>
+          </div>
+        </PaneChrome>,
+      ),
+    ).toThrow(/not a direct child of a pane's body/);
+    error.mockRestore();
+  });
+
+  it("a stand-in beside content throws", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      mountBody(
+        <PaneChrome pane={titled.pane} layout="flow">
+          <p>content</p>
+          <Part.StandIn>loading</Part.StandIn>
+        </PaneChrome>,
+      ),
+    ).toThrow(/beside other content/);
+    error.mockRestore();
+  });
+
+  it("has no spelling with an inset, a floating header, a card header or an overlay", () => {
+    // Each element has children, so the one error left is the one named.
+    void (
+      (
+        // @ts-expect-error `layout` is how the body meets the edge: no `inset`.
+        <PaneChrome pane={titled.pane} layout="flow" inset="document">
+          x
+        </PaneChrome>
+      )
+    );
+    void (
+      (
+        // @ts-expect-error the part does not hold the pane's header.
+        <PaneChrome pane={titled.pane} layout="flow" floatingHeader>
+          x
+        </PaneChrome>
+      )
+    );
+    void (
+      (
+        // @ts-expect-error nor a card header.
+        <PaneChrome pane={titled.pane} layout="flow" header="card">
+          x
+        </PaneChrome>
+      )
+    );
+    void (
+      (
+        // @ts-expect-error bars are the part's: not without `layout`.
+        <PaneChrome pane={titled.pane} toolbar={null}>
+          x
+        </PaneChrome>
+      )
+    );
+    void (
+      (
+        // @ts-expect-error PaneChrome's overlay would span the part's bars.
+        <PaneChrome pane={titled.pane} layout="flow" overlay={null}>
+          x
+        </PaneChrome>
+      )
+    );
+  });
+});
 
 describe("pane header", () => {
   beforeEach(() => {

@@ -1138,6 +1138,48 @@ const stateInFill = isolatedExhibit({
   },
 });
 
+// A stand-in: a state in place of a `flow` pane's content is in a `fill` body
+// (its box on the pane's edge), so the pane states its layout once.
+const standIn = isolatedExhibit({
+  id: "surface-parts/stand-in",
+  label: "A stand-in in a flow pane gets a fill body",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={160}>
+      <Part.Pane layout="flow">
+        <Part.StandIn>
+          <Fills id="stand-in">Nothing to show yet.</Fills>
+        </Part.StandIn>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [at("stand-in", 0), { kind: "noClip" }],
+  },
+});
+
+// The same in a `reading` pane, whose region rule has the same weight: the
+// stand-in's comes later and wins, so the state is not in the column.
+const standInReading = isolatedExhibit({
+  id: "surface-parts/stand-in-reading",
+  label: "A stand-in in a reading pane gets a fill body",
+  widths: PANE_WIDTHS,
+  render: () => (
+    <PaneStage height={160}>
+      <Part.Pane layout="reading">
+        <Part.StandIn>
+          <Fills id="stand-in">Nothing to show yet.</Fills>
+        </Part.StandIn>
+      </Part.Pane>
+    </PaneStage>
+  ),
+  geometry: {
+    dims: DIMS,
+    invariants: [at("stand-in", 0), { kind: "noClip" }],
+  },
+});
+
 // The overlay layer: chrome pinned over the body stays between the bars
 // while the body scrolls under it.
 const overlay = isolatedExhibit({
@@ -1190,5 +1232,7 @@ export const proofExhibits: Exhibit[] = [
   wide,
   stateInFill,
   stateCentredInFill,
+  standIn,
+  standInReading,
   overlay,
 ];

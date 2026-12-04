@@ -446,8 +446,8 @@ the target in the route —
 **Every pane wraps its body in `<PaneChrome pane={…}>`** — no opt-out.
 
 - It always renders a header `Bar` (or the same row as a card,
-  `header="card"`) plus exactly one body scroll: `PaneScroll`, or under
-  `inset="part"` the `Part.Pane` it is given.
+  `header="card"`) plus exactly one body scroll: `PaneScroll`, or with
+  `layout` the `Part.Pane` it renders.
 - The header is ONE overflow-collapsing slot (`pane.Actions`), then promote and
   × close (only at `depth > 0`).
 - A rich header is just more items in that slot.
@@ -561,15 +561,19 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   pane-relative edge from the theme (below). Default `"chrome"`.
 - **`inset="document"`** — the pane owns its body's inset (below): for a
   detail / form / report body. Content inside declares no padding.
-- **`inset="part"`** — the body is one `Part.Pane`
-  ([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)), which is then
-  the pane's scroller: `PaneChrome` renders no `PaneScroll`, and the part owns
-  the body's bars, inset and kept scroll offset. Tasks' panes only, for now
-  (the second surface-parts pilot). Excludes `floatingHeader` and
-  `header="card"` (type error): a `Part.Pane` does not hold the header.
-  Every branch of the body must be a `Part.Pane` (a state in a
-  `layout="fill"` one): nothing checks it, and a branch without one has no
-  scroller.
+- **`layout="flow" | "reading" | "wide" | "fill"`** (with `toolbar`,
+  `footer`) — a pane on the surface parts
+  ([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)): `PaneChrome`
+  renders the body as a `Part.Pane` itself, which is the pane's scroller (no
+  `PaneScroll`; kept across a reload under the same name) and owns the body's
+  bars and inset. The children are the body's content: never write a
+  `<Part.Pane>` in a pane. A state in place of the whole body (loading,
+  failed, missing) is a `<Part.StandIn>` as the body's direct child: it gets a
+  `fill` body whatever `layout` says, so the pane states its content's layout
+  once. Tasks' panes only, for now (the second surface-parts pilot). Excludes
+  `inset`, `floatingHeader`, `header="card"` and `overlay` (type errors): the
+  layout is how the body meets the edge, a `Part.Pane` does not hold the
+  header, and `PaneChrome`'s overlay would span the part's bars.
 - **`header="card"`** — same header row as a floating card (below). Excludes
   `floatingHeader` / `headerTheme` / `headerGlass` (type error).
 - **`titleOnly`** — only the title cell; the host paints its actions in its
@@ -1114,10 +1118,11 @@ out of the way: **what it opens takes its column**.
     - `welcomePane.Actions` "title" → `PaneTitleItem`
     - `workflow-node.actions` "title" → `PaneTitleItem`
     - `worktreeCleanupPane.Actions` "title" → `PaneTitleItem`
-  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 51 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `primitives/slot-render` ×4
     - `network/live/live-state` ×3
+    - `primitives/css/surface-parts` ×3
     - `primitives/link-gesture` ×3
     - `primitives/css/scroll` ×2
     - `primitives/kept-state` ×2

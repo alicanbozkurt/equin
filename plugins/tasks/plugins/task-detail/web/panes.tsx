@@ -1,4 +1,3 @@
-import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
 import {
@@ -58,17 +57,15 @@ function TasksRoot(): ReactElement {
   const selectedId = taskDetailPane.useRouteEntry()?.params.taskId;
 
   return (
-    <PaneChrome pane={tasksRootPane} inset="part">
+    <PaneChrome pane={tasksRootPane} layout="flow">
       {/* `flow`, not `fill`: the list stands on the pane's text edge, its
           toolbar as wide as its rows (the look it had in a padded body). */}
-      <Part.Pane layout="flow">
-        <TasksListView
+      <TasksListView
           selectedId={selectedId}
           linkTo={(id) =>
             openPane.to(taskDetailPane, { taskId: id }, { mode: "push" })
           }
-        />
-      </Part.Pane>
+      />
     </PaneChrome>
   );
 }
@@ -84,10 +81,8 @@ function TaskDetailBody(): ReactElement {
       {/* A task is about the repo as it is on main: paths in its description
           and sections name main's checkout. */}
       <FileLinksWorkspaceProvider workspace="main">
-        <PaneChrome pane={taskDetailPane} inset="part">
-          <Part.Pane layout="flow">
-            <TaskDetail taskId={taskId} />
-          </Part.Pane>
+        <PaneChrome pane={taskDetailPane} layout="flow">
+          <TaskDetail taskId={taskId} />
         </PaneChrome>
       </FileLinksWorkspaceProvider>
     </TaskDetailFlushProvider>

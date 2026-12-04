@@ -7,12 +7,18 @@
 //
 // The screens are a JSON file: an array of
 //   { "name": "<file name>", "path": "/app/route", "expand"?: ["Card title"],
-//     "scroll"?: 600, "at"?: [x, y], "reload"?: true }
+//     "scroll"?: 600, "at"?: [x, y], "reload"?: true,
+//     "force"?: { "key": ["automations.catalog"], "to": "loading" | "error" } }
 // `expand` names section cards to open before the capture, if they are shut;
 // `scroll` scrolls the scroller under the point `at` (a screen of several
 // columns has several), or without `at` the screen's longest scroller (a
 // pinned toolbar, a windowed list); with `reload` the page is then reloaded,
-// so the capture shows the offset the scroller kept.
+// so the capture shows the offset the scroller kept. `force` puts one live
+// read the loaded screen holds (its query key, as in the page's query cache)
+// into its loading or failed state, in the page only: a pane whose resolve
+// guard already answered stays mounted and draws its own body's state, which
+// no deploy shows on demand. A push for that read puts the value back, so the
+// capture follows at once.
 //
 // Usage:
 //   ./equin run plugins/primitives/plugins/css/plugins/surface-parts/e2e/surface-shots.ts \
@@ -51,6 +57,10 @@ const stateSchema = z.object({
   at: z.tuple([z.number(), z.number()]).optional(),
   /** After scrolling, reload the page: the capture shows the offset it kept. */
   reload: z.boolean().optional(),
+  /** Put one loaded live read into its loading or failed state, in the page. */
+  force: z
+    .object({ key: z.array(z.unknown()), to: z.enum(["loading", "error"]) })
+    .optional(),
 });
 
 const out = arg("out", "");
@@ -67,7 +77,10 @@ mkdirSync(out, { recursive: true });
 /** One drawn box: what it is, then left, top, width, height (to half a px). */
 type Box = [string, number, number, number, number];
 
-/** Every text-bearing element, control and surface part drawn, in DOM order. */
+/**
+ * Every text-bearing element and control drawn, and every pane part's own
+ * boxes (named with the offset it is scrolled by), in DOM order.
+ */
 async function geometry(page: Page): Promise<Box[]> {
   return page.evaluate(() => {
     const boxes: [string, number, number, number, number][] = [];
@@ -80,6 +93,23 @@ async function geometry(page: Page): Promise<Box[]> {
         .map((n) => (n.textContent ?? "").trim())
         .join(" ");
       const control = /^(BUTTON|A|IMG|INPUT|TEXTAREA)$/.test(el.tagName);
+      // A pane part's own boxes (the surface, its scroller, its region) are
+      // recorded whatever they hold: they are what a surface change moves.
+      const part = [...el.classList].find((c) =>
+        /^part-(pane|scroll|region)$/.test(c),
+      );
+      if (part !== undefined && el.closest(".part-pane") !== null) {
+        const r = el.getBoundingClientRect();
+        boxes.push([
+          `PART|${part}|${Math.round(el.scrollTop)}`,
+          half(r.left),
+          half(r.top),
+          half(r.width),
+          half(r.height),
+        ]);
+        // Text the part holds itself is still recorded below.
+        if (own === "") continue;
+      }
       if (own === "" && !control) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
@@ -99,6 +129,79 @@ async function geometry(page: Page): Promise<Box[]> {
     }
     return boxes;
   });
+}
+
+/**
+ * Put the live read cached under `key` into its loading or failed state: the
+ * page's query client is read off the React tree (its provider's `client`
+ * prop), and the query's state is set as a failed or unanswered read leaves
+ * it. Nothing is sent to the server.
+ */
+async function forceRead(
+  page: Page,
+  key: readonly unknown[],
+  to: "loading" | "error",
+): Promise<void> {
+  const problem = await page.evaluate(
+    ({ key, to }) => {
+      interface Fiber {
+        memoizedProps: { client?: QueryClientLike } | null;
+        child: Fiber | null;
+        sibling: Fiber | null;
+      }
+      interface QueryLike {
+        state: object;
+        setState(state: object): void;
+      }
+      interface QueryClientLike {
+        getQueryCache(): {
+          find(f: { queryKey: unknown }): QueryLike | undefined;
+        };
+      }
+      const root = document.getElementById("root");
+      if (root === null) return "no #root";
+      const fiberKey = Object.keys(root).find((k) =>
+        k.startsWith("__reactContainer"),
+      );
+      if (fiberKey === undefined) return "no React root on #root";
+      const container = (root as unknown as Record<string, Fiber>)[fiberKey];
+      const stack: Fiber[] = container === undefined ? [] : [container];
+      let client: QueryClientLike | undefined;
+      while (stack.length > 0 && client === undefined) {
+        const fiber = stack.pop();
+        if (fiber === undefined) break;
+        const candidate = fiber.memoizedProps?.client;
+        if (candidate !== undefined && "getQueryCache" in candidate)
+          client = candidate;
+        if (fiber.sibling !== null) stack.push(fiber.sibling);
+        if (fiber.child !== null) stack.push(fiber.child);
+      }
+      if (client === undefined) return "no query client in the React tree";
+      const query = client.getQueryCache().find({ queryKey: key });
+      if (query === undefined) return "no cached read under that key";
+      query.setState(
+        to === "error"
+          ? {
+              ...query.state,
+              status: "error",
+              fetchStatus: "idle",
+              error: new Error("forced by the capture script"),
+            }
+          : {
+              ...query.state,
+              status: "pending",
+              fetchStatus: "fetching",
+              data: undefined,
+              dataUpdatedAt: 0,
+              error: null,
+            },
+      );
+      return null;
+    },
+    { key: [...key], to },
+  );
+  if (problem !== null)
+    throw new Error(`force ${JSON.stringify(key)}: ${problem}`);
 }
 
 const geometryByState: Record<string, Box[]> = {};
@@ -193,6 +296,11 @@ await withBrowser(async (h) => {
       }
       await page.mouse.move(1, 1);
       await page.waitForTimeout(800);
+      if (state.force !== undefined) {
+        await forceRead(page, state.force.key, state.force.to);
+        // Past a loading state's delay before it shows.
+        await page.waitForTimeout(500);
+      }
       const boxes = await geometry(page);
       geometryByState[state.name] = boxes;
       await page.screenshot({ path: `${out}/${state.name}.png` });

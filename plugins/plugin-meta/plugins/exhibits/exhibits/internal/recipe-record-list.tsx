@@ -6,7 +6,7 @@ import { PaneStage } from "./stage";
  * Recipe · record list: a pane whose body is `fill` and holds one DataView
  * (here this plugin's own list of exhibits). The body pays no inset; the
  * DataView's bands pay the pane's edge, as in any pane today. In the app
- * `Part.Pane` is the child of its `PaneChrome`.
+ * `PaneChrome layout="fill"` renders this `Part.Pane`.
  */
 export default function RecordListRecipe() {
   return (

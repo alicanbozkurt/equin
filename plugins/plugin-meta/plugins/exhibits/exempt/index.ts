@@ -2,6 +2,16 @@ import type { Exemptions } from "@plugins/framework/plugins/tooling/plugins/exem
 
 export default [
   {
+    rule: "surface-parts/no-part-pane-in-feature",
+    paths: [
+      "exhibits/internal/in-surface-parts.tsx",
+      "exhibits/internal/recipe-record-list.tsx",
+    ],
+    kind: "sanctioned",
+    reason:
+      "Exhibits of the pane part on a stage with no pane: there is no `PaneChrome` to render it.",
+  },
+  {
     rule: "surface-parts/no-spacing-in-feature",
     paths: ["."],
     kind: "debt",

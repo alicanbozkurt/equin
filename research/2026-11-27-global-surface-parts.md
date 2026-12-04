@@ -828,7 +828,7 @@ Expressed by a token and worth knowing: the Card's old look (12px, 36px head, ha
 
 ### Evidence on the open questions
 
-1. **Should `Part.Pane` replace `PaneScroll`. Yes, and nothing broke.** Under `inset="part"` the part's `Scroll` is the only scroller. Checked on the build against main: a scrolled task list, task detail and supervisor role come back at the same offset after a reload; the DataView's toolbar stays pinned while its rows scroll; windowed rows fill the viewport (they find the part's scroller as their scroll parent); `overlay` and `ground` still wrap the body. One cost: the kept offset is now keyed by the `Part.Pane` call site, not by "pane", so each Tasks pane opened at its top once after the change. Not built: `floatingHeader` and `header="card"` (finding 6). Not solved: the pairing is by convention. A branch under `inset="part"` that forgets its `Part.Pane` has no scroller, and a `Part.Pane` under another inset is a double scroller; nothing checks either. The clean fix is for `PaneChrome` to take the part's props itself (`<PaneChrome layout toolbar footer>`), so the pane has one spelling; a context assert is the guard version.
+1. **Should `Part.Pane` replace `PaneScroll`. Yes, and nothing broke.** Under `inset="part"` the part's `Scroll` is the only scroller. Checked on the build against main: a scrolled task list, task detail and supervisor role come back at the same offset after a reload; the DataView's toolbar stays pinned while its rows scroll; windowed rows fill the viewport (they find the part's scroller as their scroll parent); `overlay` and `ground` still wrap the body. One cost: the kept offset is now keyed by the `Part.Pane` call site, not by "pane", so each Tasks pane opened at its top once after the change. Not built: `floatingHeader` and `header="card"` (finding 6). Not solved: the pairing is by convention. A branch under `inset="part"` that forgets its `Part.Pane` has no scroller, and a `Part.Pane` under another inset is a double scroller; nothing checks either. The clean fix is for `PaneChrome` to take the part's props itself (`<PaneChrome layout toolbar footer>`), so the pane has one spelling; a context assert is the guard version. **Solved the same day: "Note 2026-12-04: one spelling for a pane on the part", below.**
 2. **Which part pins.** None used. The DataView pins its own toolbar inside a `fill` pane.
 3. **Header, bar and Card cuts.** The Card's head had to become the existing row, and its body `layout` and level were enough. No pane bar was exercised (no Tasks pane has one).
 4. **Rhythm.** Not exercised: a `flow` pane's body here is one child (a stack written by the feature), so `partPaneGap` never applies; see finding 4 for the card.
@@ -870,6 +870,80 @@ The 17 files that import `section-card` or `detail-sections`, and the screen eac
 ### Review of the implementation
 
 An independent agent reviewed the diff against the merge base. Acted on: the `inset="part"` guard was a runtime throw labelled as no flaw (now a type error: the props union has no spelling for it with a floating or card header); a one-line section card claimed a kept fold key it never used (split into its own component); three stale comments and two false doc lines; history in the exemption manifest. Recorded, not changed: the pane/part pairing by convention (question 1); a nested section card drawn as a well (finding 7); `.part-surface { min-height: 0 }` now applies to section cards, which could let one shrink under its content in a height-bound flex column (no host does that: the stacks sit in scrollers). Refused by the lint: hoisting the head's `actions` expression out of the two rows (`row-actions/no-raw-actions-slot` follows `actions` only into an `actions` attribute).
+
+## Note 2026-12-04: one spelling for a pane on the part (task-1796407517-u7ohyc)
+
+Decision D6 = A. The Tasks pilot left a pane on the part as two pieces paired by convention (`<PaneChrome inset="part">` and a `<Part.Pane>` child), and each pane switched by hand between `layout="fill"` around a state and `layout="flow"` around its content. Both are gone. Where this note and "As implemented: Tasks pilot" disagree, this note is what is on main.
+
+### The API now
+
+| | Before | Now |
+|---|---|---|
+| A pane on the part | `<PaneChrome pane={p} inset="part">` + `<Part.Pane layout="flow">…</Part.Pane>` | `<PaneChrome pane={p} layout="flow">…</PaneChrome>`: `PaneChrome` renders the `Part.Pane` itself. `inset="part"` no longer exists |
+| A state in place of the body | `<Part.Pane layout="fill"><Loading /></Part.Pane>` in the state's branch, `<Part.Pane layout="flow">` in the content's | `<Part.StandIn><Loading /></Part.StandIn>` where the content would be; the pane states `layout` once |
+| Bars | `Part.Pane toolbar / footer` | `PaneChrome toolbar / footer`, passed through (no Tasks pane has one) |
+
+One call site, the automation detail:
+
+```tsx
+// before: panes.tsx
+<PaneChrome pane={automationDetailPane} inset="part">
+  <AutomationDetail automationId={automationId} />
+</PaneChrome>
+// before: automation-detail.tsx, five branches
+return <Part.Pane layout="fill"><PaneMessage><Loading variant="rows" /></PaneMessage></Part.Pane>;
+return <Part.Pane layout="flow"><AutomationDetailBody entry={result.data} /></Part.Pane>;
+
+// now: panes.tsx
+<PaneChrome pane={automationDetailPane} layout="flow">
+  <AutomationDetail automationId={automationId} />
+</PaneChrome>
+// now: automation-detail.tsx
+return <Part.StandIn><PaneMessage><Loading variant="rows" /></PaneMessage></Part.StandIn>;
+return <AutomationDetailBody entry={result.data} />;
+```
+
+### Which rung each part of the fix reaches
+
+| What could be written wrong | Rung | How |
+|---|---|---|
+| A pane on the part with no scroller (a branch that forgot its `Part.Pane`) | 1, no spelling | The pane does not write the part: `layout` is a prop of `PaneChrome`, which renders it |
+| `layout` with `inset`, `floatingHeader`, `header="card"` or `PaneChrome`'s `overlay`; `toolbar` / `footer` without `layout` | 2, type error | Two signatures of `PaneChrome` (a `PaneScroll` body, a part body). Two overloads and not one union parameter: against the union, TypeScript refuses an object of forwarded props (`{ inset?, header? }`) for having no `layout` |
+| A state in the wrong layout | 1, no spelling | A stand-in has no layout: the region's `:has(> .part-stand-in)` rule gives it the `fill` body in every layout |
+| A hand-written `<Part.Pane>` in a pane (a second scroller in the pane's own) | 3, lint | `surface-parts/no-part-pane-in-feature`. `Part.Pane` has to stay an export: `PaneChrome` is another plugin and an exhibit's stage has no pane. Those two are the rule's only (sanctioned) exemptions |
+| A `Part.StandIn` under an element, or beside content | 4, throws on mount | The stylesheet finds the marker by position, which no prop type states |
+| A state not wrapped in a `Part.StandIn` | 5, documented | Nothing sees it. It costs the state the region's block padding on top of its own (16px more above it in a `flow` pane); the pane still scrolls |
+
+The last two rows are what is left. Their cause is finding 3 of the pilot ("a state pays its own edge"), which this change does not remove: `Loading`, `Placeholder` and the error block still follow the rail and pad themselves, so a state still needs another body than content, and something has to say which one is drawn. `Part.StandIn` says it with one marker instead of a second pane, and the wrong layout can no longer be chosen. They go away with the marker once a state stands on `text` like any part (`Part.State`, frozen by D1). Two designs were weighed and not taken: a `standIn` prop on `PaneChrome` (no position rule, but the read moves up into every pane body and the state and the content become two parallel conditions), and a stand-in that registers through context (works at any depth, which is the wrong behaviour: a loading card deep in the content would take the whole pane's inset away).
+
+### Counts
+
+| Count | Value |
+|---|---|
+| Props added to `Part.Pane` | 0 (it has the six it had) |
+| Members added to `Part` | 1: `StandIn`, children only |
+| Props added to `PaneChrome` | 3: `layout`, `toolbar`, `footer`; one value removed from `inset` |
+| Tasks panes on the new spelling | 10 of 10; hand-written `<Part.Pane>` left in feature code: 0 |
+| `fill` / `flow` pairs written per pane | 12 + 9 before, 0 now: 10 `layout` props and 11 `Part.StandIn` |
+
+### Behaviour that changed
+
+- **The kept scroll offset of each Tasks pane resets once more.** The body is kept under the name every pane body has (`pane`, as `PaneScroll`), no longer under the call site of a `Part.Pane`. This is the last time: a pane that moves from `PaneScroll` onto `layout` keeps the same name, so the next apps keep their reader's place.
+- Nothing else. The DOM under the pane header is the one the pilot produced, plus a `display: contents` box around a state.
+
+### Visual result
+
+Main against the build, 1400x1000, dark, 26 states of the ten panes: every pane loaded, three scrolled then reloaded, and for the automation, decision, role and spend panes a loading and an error state, plus the missing state of the task, automation, decision and role panes. Loading and error are reached by a new `force` option of `surface-shots.ts`: it puts one cached live read into its loading or failed state in the page only (the query client is read off the React tree), so a pane whose resolve guard already answered draws its own body's state. That is what makes these states comparable on main, which the pilot could not do.
+
+**Nothing moved.** By measurement: the box of every pane part (surface, scroller, region) and the scroller's offset are the same in all 26 states (the script records them now); the only differences are two region heights that follow list length (main's database has more task rows, and one decision differs by a line). Pixel by pixel in the migrated pane: 0 pixels differ in the eight forced loading and error states, the four missing states, and the scrolled-then-reloaded role pane; the loaded panes differ only where data does (amounts, relative times, a status dot, the disabled "Run now" of a fork). By eye (an independent agent, without the numbers, all 26 pairs): "No pair shows a layout or look difference in the pane bodies"; it looked for a 1 to 16px shift and found none.
+
+Pairs, in the order above: ba-1796409646-jv187j ba-1796409648-y53jma (task list; scrolled, reloaded), ba-1796409649-96gemn ba-1796409651-lqy1ie ba-1796409653-bhhueg (task detail; scrolled, reloaded; missing), ba-1796409654-92q469 (automations), ba-1796409656-0lx32h ba-1796409657-qcid5q ba-1796409659-zij6td ba-1796409661-qsj8jm (automation detail; loading; error; missing), ba-1796409662-jbuc2n ba-1796409664-g241e7 (decisions; scrolled, reloaded), ba-1796409665-c3tetq ba-1796409671-lswvyx ba-1796409673-zk2f9t ba-1796409674-57i53o (decision detail; loading; error; missing), ba-1796409676-ywwk02 (supervisors), ba-1796409678-nfbd9k ba-1796409680-w4e6lk ba-1796409681-np2kio ba-1796409683-tn6xya ba-1796409685-zabac7 (role; loading; error; missing; scrolled, reloaded), ba-1796409686-xojv6d (all supervisors), ba-1796409688-qzj3xp ba-1796409689-9msk3e ba-1796409691-dcwzqz (spend; loading; error).
+
+Not compared: a "missing" state drawn by a pane's own body (the resolve guard answers first and draws Not Found, which is what the four missing pairs show; the body's own "no longer exists" branches are reached only in the frame before the guard unmounts the pane); the "unavailable" state (a host with no machine); a pane scrolled to its end; phone width; light theme; a classic-scrollbar system. Seen and not changed, the same on both sides: the decision pane's loading state is a bare "Loading..." on the pane's edge and the role pane's error a bare message there, with no inset and no Retry (their content, written before the parts).
+
+### Review
+
+An independent agent reviewed the diff against the merge base. Applied: the four type-error tests proved nothing (each element lacked `children`, so it failed for that) and now have children; the props union broke a forwarded-props spread, now two signatures; the stand-in's guard missed a stand-in beside content (now thrown) and was labelled as no flaw (it compensates for states paying their own edge); `PaneChrome`'s `overlay` with `layout` was accepted and would have spanned the part's bars (now a type error); a hand-written `Part.Pane` was called harmless in the doc without a measurement (now a lint error); two doc bullets that contradicted each other and one stale comment. Not applied: a `standIn` prop or a context registration in place of the marker (above).
 
 ## Migration
 

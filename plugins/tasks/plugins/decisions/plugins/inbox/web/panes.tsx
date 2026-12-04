@@ -79,8 +79,7 @@ function DecisionsBody(): ReactElement {
   // layout — the pane lays out its children as before).
   const region = useRef<HTMLDivElement | null>(null);
   return (
-    <PaneChrome pane={decisionsPane} inset="part">
-      <Part.Pane layout="fill">
+    <PaneChrome pane={decisionsPane} layout="fill">
         <div ref={region} className="contents">
           <DecisionsView
             selectedId={selectedId}
@@ -89,8 +88,7 @@ function DecisionsBody(): ReactElement {
             }
           />
           <SubmitBar region={region} />
-        </div>
-      </Part.Pane>
+      </div>
     </PaneChrome>
   );
 }
@@ -107,20 +105,18 @@ function DecisionDetailBody(): ReactElement {
     stepper?.step(1);
   };
   return (
-    <PaneChrome pane={decisionDetailPane} inset="part">
+    <PaneChrome pane={decisionDetailPane} layout="flow">
       {decision.status !== "loading" &&
       decision.status !== "error" &&
       decision.found ? (
-        <Part.Pane layout="flow">
-          <DecisionDetail
-            key={decisionId}
-            decision={decision.row}
-            onAnswered={onAnswered}
-          />
-        </Part.Pane>
+        <DecisionDetail
+          key={decisionId}
+          decision={decision.row}
+          onAnswered={onAnswered}
+        />
       ) : (
-        // A state stands in for the body in a `fill` pane: it keeps its own edge.
-        <Part.Pane layout="fill">
+        // A state stands in for the body: it keeps its own edge.
+        <Part.StandIn>
           {decision.status === "loading" ? (
             <Loading />
           ) : decision.status === "error" ? (
@@ -134,7 +130,7 @@ function DecisionDetailBody(): ReactElement {
             // The guard said it exists; it can still go under a mounted pane (its task deleted).
             <Text tone="muted">This decision no longer exists.</Text>
           )}
-        </Part.Pane>
+        </Part.StandIn>
       )}
     </PaneChrome>
   );

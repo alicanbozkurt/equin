@@ -21,6 +21,7 @@ the user explicitly approved that specific placement.
 - Description: Umbrella for cross-cutting client-side primitives used by feature plugins: pane router, tree, live state, networking, editable fields, syntax highlighting, launch buttons.
 - Exemptions:
   - Exempts itself from:
+    - `surface-parts/no-part-pane-in-feature` — `plugins/pane/web/components/pane-chrome.tsx`, `plugins/css/plugins/surface-parts` (sanctioned)
     - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
     - `surface-parts:no-spacing-in-feature-css` — `.` (sanctioned)
 - Sub-plugins:

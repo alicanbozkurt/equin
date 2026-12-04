@@ -45,58 +45,54 @@ export function AutomationDetail({
   automationId: string;
 }): ReactElement {
   const result = useAutomation(automationId);
-  // A state stands in for the body: a PaneMessage, on the pane header's edge,
-  // in a `fill` pane (the message pays the pane's inset itself).
+  // A state stands in for the body: a PaneMessage, on the pane header's edge
+  // (the message pays the pane's inset itself).
   switch (result.status) {
     case "loading":
       return (
-        <Part.Pane layout="fill">
-        <PaneMessage>
-          <Loading variant="rows" />
-        </PaneMessage>
-        </Part.Pane>
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading variant="rows" />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "error":
       return (
-        <Part.Pane layout="fill">
-        <PaneMessage>
-          <ResourceErrorInline
-            variant="block"
-            subject="the automations"
-            error={result.error}
-            refetch={result.refetch}
-          />
-        </PaneMessage>
-        </Part.Pane>
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the automations"
+              error={result.error}
+              refetch={result.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "unavailable":
       // The catalog is the machine half's: an in-browser server has none.
       return (
-        <Part.Pane layout="fill">
-        <PaneMessage>
-          <Placeholder>{result.message}</Placeholder>
-        </PaneMessage>
-        </Part.Pane>
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder>{result.message}</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "ready":
       break;
   }
   if (result.data === null) {
     return (
-      <Part.Pane layout="fill">
-      <PaneMessage>
-        <Placeholder tone="error">
-          No automation named {automationId} is installed any more.
-        </Placeholder>
-      </PaneMessage>
-      </Part.Pane>
+      <Part.StandIn>
+        <PaneMessage>
+          <Placeholder tone="error">
+            No automation named {automationId} is installed any more.
+          </Placeholder>
+        </PaneMessage>
+      </Part.StandIn>
     );
   }
-  return (
-    <Part.Pane layout="flow">
-      <AutomationDetailBody entry={result.data} />
-    </Part.Pane>
-  );
+  return <AutomationDetailBody entry={result.data} />;
 }
 
 function AutomationDetailBody({

@@ -432,8 +432,16 @@
    The region is EXACTLY the scroller's height, so a child's `h-full` (a
    canvas, an editor that scrolls itself) is the visible body; a child taller
    than that (a DataView) overflows the region and the scroller scrolls it.
-   No gutter is reserved (below). */
+   No gutter is reserved (below).
+   A pane's body holding a `Part.StandIn` (a state in place of the content) is
+   this state too, whatever the pane's layout: the state keeps its own edge,
+   and the pane states its content's layout once. The stand-in itself is no
+   box (`display: contents`), so the state is the region's own child. */
+.part-stand-in {
+  display: contents;
+}
 .part-pane[data-layout="fill"] > .part-body > .part-scroll > .part-region,
+.part-pane > .part-body > .part-scroll > .part-region:has(> .part-stand-in),
 .part-panel[data-layout="fill"] > .part-scroll > .part-region,
 .part-region[data-surface="card"][data-layout="fill"] {
   --part-out-fill: 0px;

@@ -2,6 +2,16 @@ import type { Exemptions } from "@plugins/framework/plugins/tooling/plugins/exem
 
 export default [
   {
+    rule: "surface-parts/no-part-pane-in-feature",
+    paths: [
+      "plugins/pane/web/components/pane-chrome.tsx",
+      "plugins/css/plugins/surface-parts",
+    ],
+    kind: "sanctioned",
+    reason:
+      "The two places a `Part.Pane` is written: `PaneChrome` (its `layout` prop renders the pane's body) and the surface parts' own exhibits, stages with no pane.",
+  },
+  {
     rule: "surface-parts/no-spacing-in-feature",
     paths: ["."],
     kind: "sanctioned",

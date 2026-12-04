@@ -227,42 +227,40 @@ export function SpendDetail({
   const read = useSpend();
   const catalog = useLive(automationsCatalog);
   const combined = combineResources({ spend: read, catalog });
-  // A state stands in for the body in a `fill` pane: it keeps its own edge.
+  // A state stands in for the body: it keeps its own edge.
   if (combined.status === "loading")
     return (
-      <Part.Pane layout="fill">
+      <Part.StandIn>
         <Loading variant="rows" count={5} />
-      </Part.Pane>
+      </Part.StandIn>
     );
   if (combined.status === "unavailable")
     return (
-      <Part.Pane layout="fill">
+      <Part.StandIn>
         <Placeholder>{combined.message}</Placeholder>
-      </Part.Pane>
+      </Part.StandIn>
     );
   if (combined.status === "error")
     return (
-      <Part.Pane layout="fill">
+      <Part.StandIn>
         <ResourceErrorInline
           error={combined.error}
           refetch={combined.refetch}
           variant="block"
           subject="this week's spend"
         />
-      </Part.Pane>
+      </Part.StandIn>
     );
   const labels = new Map(combined.data.catalog.map((a) => [a.id, a.label]));
   const nameOf = (n: SpendNode): string =>
     n.kind === "automation" ? (labels.get(n.id) ?? n.name) : n.name;
   return (
-    <Part.Pane layout="flow">
-      <SpendLevels
-        requested={pathOf(pathParamValue)}
-        read={combined.data.spend}
-        nameOf={nameOf}
-        linkTo={linkTo}
-      />
-    </Part.Pane>
+    <SpendLevels
+      requested={pathOf(pathParamValue)}
+      read={combined.data.spend}
+      nameOf={nameOf}
+      linkTo={linkTo}
+    />
   );
 }
 

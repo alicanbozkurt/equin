@@ -13,7 +13,8 @@ Decided on 2026-12-01
 ([`research/2026-12-01-global-surface-parts-keep-or-cut.md`](../../../../../../research/2026-12-01-global-surface-parts-keep-or-cut.md)):
 
 - **In use**: the three surfaces (`Part.Pane`, `Part.Panel`, `Part.Card`),
-  `Part.Full` and a plain `Part.State`. Real screens are built from them.
+  `Part.Full`, a plain `Part.State` and `Part.StandIn`. Real screens are
+  built from them.
 - **Frozen**: every other content part (`Head` on its own, `Section`,
   `Group`, `Pinned`, `Rows` / `Row`, `Disclosure`, `Facts`, `Rule`, `Strip`,
   `Callout`, `Option`, `Timeline`) and the options no real screen uses
@@ -35,7 +36,7 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 
 | Surface | Slots (props) |
 | --- | --- |
-| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. The one child of a `<PaneChrome inset="part">`, whose body it scrolls; the pane header stays `PaneChrome`'s |
+| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. A real pane does not write it: `<PaneChrome layout toolbar footer>` renders it, and the pane's children are its body; the pane header stays `PaneChrome`'s. Written directly only where there is no pane (an exhibit's stage) |
 | `Part.Panel` | `header`, `toolbar` (0..n), `media`, `footer` (0..n), `skin`: `menu` \| `card`, `layout`: `flow` \| `fill`. Popover, menu, dialog, sheet, sidebar, floating card: the host floats and sizes it |
 | `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`, `ref`. No children: a one-line card. A card in a card is drawn as a well. What `section-card` and `detail-sections` draw |
 
@@ -70,6 +71,7 @@ the column.
 | `Part.Full` | `edge` | none |
 | `Part.Strip` | box on `edge`, content from `text`, scrolls sideways | none |
 | `Part.State` | `text`, or centred | `tone`, `centred` |
+| `Part.StandIn` | nothing of its own: it makes the pane's body `fill` | none. A state in place of a pane's whole body |
 | `Part.Callout` | `text` | `tone`, `icon`, `actions` |
 | `Part.Option` | `text` | `title`, `description`, `trailing`, `selected`, `onSelect` |
 | `Part.Timeline` | node rail in the lead cell, content on `label` | `items` |
@@ -107,6 +109,7 @@ code for what happens inside your own component; between parts, do not use it.
 | A notice whose text starts past an icon | `Part.Callout icon` |
 | A dashboard or a detail that should not run the width of a large window | `Part.Pane layout="wide"` |
 | An empty, loading or failed state in a `fill` pane | `Part.State`: it stands on `text` there too |
+| A loading, failed or missing state in place of a pane's content (`Loading`, a `Placeholder`, an error block) | `Part.StandIn` around it, where the content would be |
 | A notice with several buttons | `Part.Callout actions`: they wrap, and drop under the text |
 | Cards whose open state a host remembers | `Part.Card collapsible={{ open, onOpenChange }}` |
 | A hero, a device frame, a canvas' own geometry, a marketing band | a local part (below) |
@@ -211,11 +214,19 @@ is counted nowhere: do not use one, declare a local part.
 - **A Card's body is a column with the card's gap between its children.** A
   host that takes arbitrary content (`section-card`) wraps it in one box so the
   content's own rhythm is the only one.
-- **A state that stands in for a pane's body goes in a `fill` pane.** `Loading`,
+- **A state that stands in for a pane's body is a `Part.StandIn`.** `Loading`,
   a `Placeholder`, an error block pay the pane edge themselves (they follow
-  the rail); in a `flow` pane they would be inset twice. So a pane that has
-  both writes `<Part.Pane layout="fill">` around the state and
-  `<Part.Pane layout="flow">` around the content.
+  the rail); in a `flow` pane's region they would be inset twice. A
+  `<Part.StandIn>` written where the content would be gives the pane a `fill`
+  body while it is there, whatever the pane's `layout` (the region's
+  `:has(> .part-stand-in)` rule), so a pane states its content's layout once
+  and switches nothing by hand. It is no box (`display: contents`) and must
+  be the body's one DOM child (through components and fragments, not
+  through an element, and with nothing beside it): anywhere else it throws,
+  so a component that renders one can only be hosted by a pane on the part. A state inside the content (a
+  loading card) is not a stand-in. Forgetting it around a state costs the
+  state the region's block padding on top of its own; it does not break the
+  pane.
 - **A panel's `skin` is its surface kind, not a spacing knob.** `menu` (the
   default) keeps the panel pad around the body; `card` is a floating detail
   card (a record's card over a canvas: the Places place card) and keeps the
@@ -229,19 +240,25 @@ is counted nowhere: do not use one, declare a local part.
   inset on either axis, so a DataView starts on the header's hairline and
   ends on the footer's, and keeps the panel's gutter itself. A `Full` in a
   `flow` panel still has the panel pad above and under it.
-- **A pane's and a panel's body is kept across a reload under where the
-  surface is written.** The build stamps `keep` on every `<Part.Pane>` and
-  `<Part.Panel>` (scroll's `vite/` stamp), as it does on a `<Scroll>`: two
-  panels on one screen are two kept scrollers, not one shared site.
-- **`Part.Pane` is the pane's scroller under `<PaneChrome inset="part">`**:
-  `PaneChrome` then renders no `PaneScroll`, and the pane's kept scroll offset,
-  a DataView's pinned toolbar and windowed rows all hang on the part's own
-  `Scroll` (Tasks' panes; the other apps' panes are untouched). Under any
-  other `inset` a `Part.Pane` is a second scroller inside `PaneScroll`, which
-  then never scrolls: do not write that. `inset="part"` excludes
-  `floatingHeader` and `header="card"` (type error: not built). The pairing of
-  `inset="part"` with a `Part.Pane` child is by convention: nothing checks
-  either direction yet.
+- **A panel's body is kept across a reload under where the surface is
+  written.** The build stamps `keep` on every `<Part.Panel>` (and on a
+  hand-written `<Part.Pane>`, an exhibit's) (scroll's `vite/` stamp), as it
+  does on a `<Scroll>`: two panels on one screen are two kept scrollers, not
+  one shared site. A real pane's body is kept under the name every pane body
+  has (below).
+- **A pane on the part is `<PaneChrome layout>`, one spelling**: `PaneChrome`
+  renders the `Part.Pane` itself and no `PaneScroll`, so a pane cannot be on
+  the part without its scroller. The pane's kept scroll offset (under the
+  name every pane body has, `pane`, so a pane moving onto the part keeps its
+  reader's place), a DataView's pinned toolbar and windowed rows all hang on
+  the part's own `Scroll` (Tasks' panes; the other apps' panes are
+  untouched). `layout` excludes `inset`, `floatingHeader`, `header="card"` and
+  `PaneChrome`'s `overlay` (type errors). A `<Part.Pane>` written by hand is
+  a lint error (`surface-parts/no-part-pane-in-feature`): in a pane's body it
+  is a second scroller inside the pane's own. Only `PaneChrome` and a stage
+  with no pane (an exhibit) write one, under a sanctioned exemption. A
+  `<PaneScroll>` under a `layout` pane would claim the same kept name: do not
+  nest one.
 - **A `Full` is the pane-edge floor again.** Inside it no rail is published and
   `--pane-inset` is the distance it stepped out by, so an unmigrated DataView or
   `Loading` skeleton on `edge` keeps the surface's gutter, exactly as in a pane
@@ -299,7 +316,7 @@ Geometry assertions are mostly about x: check a screenshot too.
 
 ## Plugin reference
 
-- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
 - Web:
   - Uses:
     - `primitives/collapsible.CollapsibleChevron`
@@ -337,6 +354,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartRowProps`
     - `PartRowsProps`
     - `PartSectionProps`
+    - `PartStandInProps`
     - `PartStateProps`
     - `PartStripProps`
     - `PartTimelineItem`
@@ -351,12 +369,12 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/type-scale --measure-reading`
   - Imported by:
     - `apps/places/places-map`
+    - `primitives/pane`
     - `primitives/section-card`
     - `tasks/automations`
     - `tasks/decisions/inbox`
     - `tasks/supervisor-roles/pane`
     - `tasks/supervisor-roles/spend`
-    - `tasks/task-detail`
 - Exemptions:
   - Exempted by:
     - `active-data` (1 debt)

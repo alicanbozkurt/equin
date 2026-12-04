@@ -54137,7 +54137,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/prototypes/compare/exhibit`
           - `primitives/css/layout-harness`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-part-pane-in-feature` — `exhibits/internal/in-surface-parts.tsx`, `exhibits/internal/recipe-record-list.tsx` (sanctioned)
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
     - **`facets`** — Facet-based plugin metadata extraction and docgen pipeline
       - Cross-plugin:
         - Imported by:
@@ -55611,6 +55613,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`primitives`** — Umbrella for cross-cutting client-side primitives used by feature plugins: pane router, tree, live state, networking, editable fields, syntax highlighting, launch buttons.
   - Exemptions:
     - Exempts itself from:
+      - `surface-parts/no-part-pane-in-feature` — `plugins/pane/web/components/pane-chrome.tsx`, `plugins/css/plugins/surface-parts` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
       - `surface-parts:no-spacing-in-feature-css` — `.` (sanctioned)
   - Plugins:
@@ -57671,7 +57674,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
           - Web:
             - Uses:
               - `primitives/collapsible.CollapsibleChevron`
@@ -57709,6 +57712,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PartRowProps`
               - `PartRowsProps`
               - `PartSectionProps`
+              - `PartStandInProps`
               - `PartStateProps`
               - `PartStripProps`
               - `PartTimelineItem`
@@ -57723,12 +57727,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --measure-reading`
             - Imported by:
               - `apps/places/places-map`
+              - `primitives/pane`
               - `primitives/section-card`
               - `tasks/automations`
               - `tasks/decisions/inbox`
               - `tasks/supervisor-roles/pane`
               - `tasks/supervisor-roles/spend`
-              - `tasks/task-detail`
           - Exemptions:
             - Exempted by:
               - `active-data` (1 debt)
@@ -63322,10 +63326,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `welcomePane.Actions` "title" → `PaneTitleItem`
           - `workflow-node.actions` "title" → `PaneTitleItem`
           - `worktreeCleanupPane.Actions` "title" → `PaneTitleItem`
-        - Uses: 48 symbols — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Uses: 51 symbols — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `primitives/css/ui-kit` ×4
           - `primitives/slot-render` ×4
           - `network/live/live-state` ×3
+          - `primitives/css/surface-parts` ×3
           - `primitives/link-gesture` ×3
           - `primitives/css/scroll` ×2
           - `primitives/kept-state` ×2
@@ -72022,19 +72027,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "task-detail"
           - `Pane.Register` "tasks-root"
           - `Shell.Sidebar` "Tasks"
-        - Uses: 21 symbols — full list in [`plugins/tasks/plugins/task-detail/REFERENCE.md`](../plugins/tasks/plugins/task-detail/REFERENCE.md)
-          - `primitives/pane` ×5
-          - `primitives/css/text` ×3
-          - `network/live` ×2
+        - Uses:
+          - `network/live.rowOrStale`
+          - `network/live.useLive`
           - `primitives/app-shell.opensPane`
           - `primitives/css/fill.Fill`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.Rigid`
-          - `primitives/css/surface-parts.Part`
+          - `primitives/css/text.Text`
+          - `primitives/css/text.TextTone`
+          - `primitives/css/text.TextVariant`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/yield.yieldClass`
           - `primitives/detail-sections.defineDetailSections`
           - `primitives/file-links.FileLinksWorkspaceProvider`
+          - `primitives/pane.Pane`
+          - `primitives/pane.PaneChrome`
+          - `primitives/pane.ResolveResult`
+          - `primitives/pane.resolveRow`
+          - `primitives/pane.useOpenPane`
           - `shell.Shell`
           - `tasks/task-list.TasksListView`
         - Exports (values):

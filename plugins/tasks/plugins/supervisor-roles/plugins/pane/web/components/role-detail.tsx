@@ -64,34 +64,32 @@ export function RoleDetail({
 }): ReactElement {
   const roles = useRoles();
   return foldResource(roles, {
-    // A state stands in for the body in a `fill` pane: it keeps its own edge.
+    // A state stands in for the body: it keeps its own edge.
     loading: () => (
-      <Part.Pane layout="fill">
+      <Part.StandIn>
         <Loading variant="rows" />
-      </Part.Pane>
+      </Part.StandIn>
     ),
     error: (err) => (
-      <Part.Pane layout="fill">
+      <Part.StandIn>
         <Placeholder tone="error">{err.message}</Placeholder>
-      </Part.Pane>
+      </Part.StandIn>
     ),
     ready: (rs) => {
       const role = rs.find((r) => r.id === roleId);
       return role ? (
-        <Part.Pane layout="flow">
-          <RoleDetailBody
-            key={role.id}
-            role={role}
-            justCreated={isUnsetUp(role)}
-            linkToShared={linkToShared}
-          />
-        </Part.Pane>
+        <RoleDetailBody
+          key={role.id}
+          role={role}
+          justCreated={isUnsetUp(role)}
+          linkToShared={linkToShared}
+        />
       ) : (
-        <Part.Pane layout="fill">
+        <Part.StandIn>
           <Placeholder>
             This background supervisor no longer exists.
           </Placeholder>
-        </Part.Pane>
+        </Part.StandIn>
       );
     },
   });
