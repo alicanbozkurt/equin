@@ -88,7 +88,6 @@ import {
   type LiveFieldPlan,
 } from "../internal/live-fields";
 import { pickPrimaryField } from "../internal/pick-primary-field";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { useResolveOperatorSet } from "../filter-slot";
 import { useGroupingClock } from "../internal/use-grouping-clock";
@@ -2335,14 +2334,15 @@ function PageNotices(props: {
   return (
     <Stack gap="xs" className="rail-follow py-xs">
       {notices.map((n) => (
-        <Placeholder key={n.key} tone="error">
+        <Placeholder
+          key={n.key}
+          tone="error"
+          action={{ label: "Retry", run: () => n.retry() }}
+        >
           {n.afterRowId === null
             ? "The first rows could not refresh"
             : `Rows after “${labelOf(n.afterRowId)}” could not refresh`}
-          {` — ${n.error.message} `}
-          <Button variant="ghost" onClick={() => n.retry()}>
-            Retry
-          </Button>
+          {` — ${n.error.message}`}
         </Placeholder>
       ))}
     </Stack>

@@ -2,14 +2,7 @@ import type { ReactElement } from "react";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  Button,
-  ControlSizeProvider,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { ScrollSentinel } from "./scroll-sentinel";
 import type { InfiniteScrollHandle } from "./use-infinite-scroll";
 
@@ -56,14 +49,13 @@ export function InfiniteScrollFooter({
       {isFetchNextPageError && (
         <Center axis="horizontal">
           <Inset pad="sm">
-            <Stack gap="xs" align="center">
-              <Placeholder tone="error">{errorLabel}</Placeholder>
-              <ControlSizeProvider size="sm">
-                <Button variant="ghost" onClick={() => retry()}>
-                  Retry
-                </Button>
-              </ControlSizeProvider>
-            </Stack>
+            <Placeholder
+              tone="error"
+              actionAt="stacked"
+              action={{ label: "Retry", run: () => retry() }}
+            >
+              {errorLabel}
+            </Placeholder>
           </Inset>
         </Center>
       )}

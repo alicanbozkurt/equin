@@ -51,9 +51,6 @@ See `research/2026-07-03-infinite-scroll-error-gate.md` for the full rationale.
     - `primitives/css/center.Center`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Inset`
-    - `primitives/css/spacing.Stack`
-    - `primitives/css/ui-kit.Button`
-    - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/dom/in-view.useInView`
     - `primitives/loading.Loading`
   - Exports (types):

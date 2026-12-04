@@ -5,7 +5,6 @@ import {
 } from "@plugins/primitives/plugins/cursor-pagination/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { DataViewSectionPaging } from "../../core";
 
 /**
@@ -37,11 +36,12 @@ export function SectionPagingFooter(props: {
       {paging.notices.length > 0 ? (
         <Stack gap="xs" className="py-xs">
           {paging.notices.map((n) => (
-            <Placeholder key={n.key} tone="error">
-              {`Some rows could not refresh — ${n.error.message} `}
-              <Button variant="ghost" onClick={() => n.retry()}>
-                Retry
-              </Button>
+            <Placeholder
+              key={n.key}
+              tone="error"
+              action={{ label: "Retry", run: () => n.retry() }}
+            >
+              {`Some rows could not refresh — ${n.error.message}`}
             </Placeholder>
           ))}
         </Stack>

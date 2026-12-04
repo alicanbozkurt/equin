@@ -107,7 +107,13 @@ The primitives a region is built from carry its rail form:
   - a list row is its lead glyph;
   - an outline table is one column of its first cell's glyph (data-table;
     its header is not drawn);
-  - the fold line, the empty states and the paging notice are not drawn.
+  - the fold line, the empty states and the paging notice are not drawn;
+  - a failure (the body's error state, a page that could not refresh, a
+    page that could not load) is the error mark: one rail cell, its words
+    for a screen reader, its Retry the mark itself. Every error drawn by
+    placeholder's `Placeholder tone="error"` or `ResourceErrorInline`
+    (`block` and `inline`) is; a Placeholder's remedy is its `action`, never
+    a `Button` beside it (the guard still files one that is).
 
   The user's order, sections, filters and folds are the list's, by
   construction. Rows need a lead glyph (a `lead` field, an `icon`,

@@ -1,16 +1,14 @@
 import type { ReactNode } from "react";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
-import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
+import {
+  ErrorMarkButton,
+  ErrorMarkGlyph,
+  Placeholder,
+} from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  Button,
-  ControlSizeProvider,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { railCellProps } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { ResourceError } from "../../core";
 
@@ -83,14 +81,13 @@ export function ResourceErrorInline({
 
   if (variant === "inline") {
     return (
-      <Inline gap="xs">
-        <span className="text-destructive">{message}</span>
+      // In an app sidebar's icon rail, one rail cell: the error mark (the
+      // action's button when there is one), the words for a screen reader.
+      <Inline gap="xs" {...railCellProps}>
+        {action === null ? <ErrorMarkGlyph /> : null}
+        <span className="text-destructive rail:sr-only">{message}</span>
         {action !== null && (
-          <ControlSizeProvider size="xs">
-            <Button variant="link" onClick={() => action.run()}>
-              {action.label}
-            </Button>
-          </ControlSizeProvider>
+          <ErrorMarkButton action={action} variant="link" size="xs" />
         )}
       </Inline>
     );
@@ -99,16 +96,15 @@ export function ResourceErrorInline({
   return (
     <Center axis="horizontal">
       <Inset pad="sm">
-        <Stack gap="xs" align="center">
-          <Placeholder tone="error">{message}</Placeholder>
-          {action !== null && (
-            <ControlSizeProvider size="sm">
-              <Button variant="ghost" onClick={() => action.run()}>
-                {action.label}
-              </Button>
-            </ControlSizeProvider>
-          )}
-        </Stack>
+        {/* The placeholder draws the action, so the failure has its form in
+            an app sidebar's icon rail too: the error mark, a click retrying. */}
+        <Placeholder
+          tone="error"
+          actionAt="stacked"
+          {...(action === null ? {} : { action })}
+        >
+          {message}
+        </Placeholder>
       </Inset>
     </Center>
   );

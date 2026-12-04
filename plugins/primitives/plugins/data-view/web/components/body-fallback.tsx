@@ -6,14 +6,7 @@ import {
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import {
-  Button,
-  ControlSizeProvider,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { FilterError } from "@plugins/network/plugins/live/plugins/filter/core";
 import type { DataViewReadFailure } from "../../core";
 import type { BodyState } from "../internal/body-state";
@@ -76,17 +69,16 @@ export function BodyFallback(props: {
       return (
         <Center axis="horizontal">
           <Inset pad="sm">
-            <Stack gap="xs" align="center">
-              <Placeholder tone="error">{error.message}</Placeholder>
-              <ControlSizeProvider size="sm">
-                <Button
-                  variant="ghost"
-                  onClick={() => props.onRemoveRules(error)}
-                >
-                  {count === 1 ? "Remove rule" : "Remove rules"}
-                </Button>
-              </ControlSizeProvider>
-            </Stack>
+            <Placeholder
+              tone="error"
+              actionAt="stacked"
+              action={{
+                label: count === 1 ? "Remove rule" : "Remove rules",
+                run: () => props.onRemoveRules(error),
+              }}
+            >
+              {error.message}
+            </Placeholder>
           </Inset>
         </Center>
       );

@@ -7,6 +7,46 @@ import { Row } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Placeholder } from "../../web";
 
+/** Never runs: an exhibit writes nothing (the action is only drawn). */
+const retry = { label: "Retry", run: () => undefined };
+
+/** The three error forms a sidebar list can show. */
+function ErrorStates() {
+  return (
+    <>
+      <Placeholder tone="error">
+        Couldn&apos;t load: the server is down.
+      </Placeholder>
+      <Placeholder tone="error" action={retry}>
+        Some rows could not refresh — timeout
+      </Placeholder>
+      <Placeholder tone="error" action={retry} actionAt="stacked">
+        Couldn&apos;t load more.
+      </Placeholder>
+    </>
+  );
+}
+
+/**
+ * A box drawn as an app sidebar's inner box (`data-nav-rail`, the `nav-rail`
+ * container every `rail:` style queries), at the given width: 48px is the icon
+ * rail at rest, wider is the full sidebar.
+ */
+function SidebarBox(props: { width: "rail" | "full" }) {
+  return (
+    <div
+      data-nav-rail=""
+      className={
+        props.width === "rail"
+          ? "@container/nav-rail w-12 rounded-md border bg-sidebar"
+          : "@container/nav-rail w-60 rail-xs rounded-md border bg-sidebar"
+      }
+    >
+      <ErrorStates />
+    </div>
+  );
+}
+
 /** Two stand-in rows: a row host's content, `Row` pills (`p-row`). */
 function Rows() {
   return (
@@ -42,6 +82,19 @@ export const placeholderExhibits: Exhibit[] = [
           <Text variant="label">Padded box (p-md)</Text>
           <Placeholder tone="error">Couldn&apos;t load the list.</Placeholder>
         </Stack>
+      </Stack>
+    ),
+  }),
+  // An error in an app sidebar's icon rail is one rail cell — the error mark,
+  // its action the mark itself — never its words past the rail.
+  isolatedExhibit({
+    id: "placeholder/error-in-icon-rail",
+    label: "Error states in a sidebar's icon rail and in full",
+    widths: [360],
+    render: () => (
+      <Stack direction="row" gap="lg">
+        <SidebarBox width="rail" />
+        <SidebarBox width="full" />
       </Stack>
     ),
   }),

@@ -38,6 +38,7 @@ const chevronIcon = symbol("chevron-right");
 // The value as a view of its own: the view, filtered to it.
 const openViewIcon = symbol("filter-list");
 const moreIcon = symbol("expand-more");
+const errorIcon = symbol("error");
 
 /**
  * A fold row (`fold.by`): one value of the fold's field standing for its
@@ -205,6 +206,15 @@ export function FoldRow({
                 <Row
                   size={size}
                   onClick={() => void read.refetch()}
+                  // Its glyph, so the failure is a mark in an app sidebar's
+                  // icon rail, not an empty cell.
+                  icon={
+                    <Icon
+                      icon={errorIcon}
+                      aria-hidden
+                      className="text-destructive"
+                    />
+                  }
                   {...dataPart("dv.fold-row-error")}
                 >
                   <Text variant="caption" className="text-destructive">

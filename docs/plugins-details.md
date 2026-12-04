@@ -48846,11 +48846,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Web:
             - Uses: 27 symbols — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `primitives/networking` ×12
-              - `primitives/css/spacing` ×2
-              - `primitives/css/ui-kit` ×2
+              - `primitives/css/placeholder` ×3
               - `primitives/css/center.Center`
               - `primitives/css/inline.Inline`
-              - `primitives/css/placeholder.Placeholder`
+              - `primitives/css/spacing.Inset`
+              - `primitives/css/ui-kit.railCellProps`
               - `primitives/dom/in-view.createInViewWatcher`
               - `primitives/dom/web-storage.defineStore`
               - `primitives/icon-button.IconButton`
@@ -57273,11 +57273,23 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `search/find-in-surface`
               - `shell/notifications`
               - `ui/tab-bar`
-        - **`placeholder`** — Muted text placeholder for loading, empty, and error states. Props: children, tone (muted | error). Declares only block padding: its inline edge is the region's (on the rows' text edge in a row host), so a spot with nothing padding it needs an owner, never an inset on the Placeholder.
+        - **`placeholder`** — Muted text placeholder for loading, empty, and error states. Props: children, tone (muted | error), and for an error its action (Retry…, drawn by the placeholder). An error is one rail cell in an app sidebar's icon rail: the error mark, its words for a screen reader, its action the mark. Declares only block padding: its inline edge is the region's (on the rows' text edge in a row host), so a spot with nothing padding it needs an owner, never an inset on the Placeholder.
           - Web:
-            - Uses: `primitives/css/ui-kit.cn`
-            - Exports (types): `PlaceholderProps`
-            - Exports (values): `Placeholder`
+            - Uses:
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/ui-kit.Button`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.ControlSize`
+              - `primitives/css/ui-kit.ControlSizeProvider`
+              - `primitives/css/ui-kit.railCellProps`
+              - `ui/icons.Icon`
+            - Exports (types):
+              - `PlaceholderAction`
+              - `PlaceholderProps`
+            - Exports (values):
+              - `ErrorMarkButton`
+              - `ErrorMarkGlyph`
+              - `Placeholder`
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --destructive`
@@ -57613,10 +57625,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×79
-              - `primitives` ×59
+              - `primitives` ×60
               - `debug` ×39
               - `ui` ×33
               - `page` ×26
@@ -58335,9 +58347,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 505 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 504 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
-              - `primitives` ×117
+              - `primitives` ×116
               - `conversations` ×54
               - `page` ×27
               - `debug` ×25
@@ -58546,9 +58558,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/center.Center`
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/spacing.Inset`
-          - `primitives/css/spacing.Stack`
-          - `primitives/css/ui-kit.Button`
-          - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/dom/in-view.useInView`
           - `primitives/loading.Loading`
         - Exports (types):
@@ -73822,10 +73831,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 635 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+        - Imported by: 636 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
           - `apps` ×167
           - `conversations` ×123
-          - `primitives` ×59
+          - `primitives` ×60
           - `page` ×51
           - `fields` ×45
           - `debug` ×30

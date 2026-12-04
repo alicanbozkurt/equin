@@ -896,11 +896,11 @@ Pinned by `on-screen-pending.test.tsx`.
 - Web:
   - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/networking` ×12
-    - `primitives/css/spacing` ×2
-    - `primitives/css/ui-kit` ×2
+    - `primitives/css/placeholder` ×3
     - `primitives/css/center.Center`
     - `primitives/css/inline.Inline`
-    - `primitives/css/placeholder.Placeholder`
+    - `primitives/css/spacing.Inset`
+    - `primitives/css/ui-kit.railCellProps`
     - `primitives/dom/in-view.createInViewWatcher`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/icon-button.IconButton`
