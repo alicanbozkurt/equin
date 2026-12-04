@@ -75,6 +75,12 @@ export interface RingDeclaration {
 export interface OutsideRing {
   index: number;
   text: string;
+  /**
+   * Where each declaration drawing it starts (`index` among them): an outline
+   * and the `outline-offset` that puts it outside. A marker directly before
+   * any of them vouches for the ring.
+   */
+  at: readonly number[];
 }
 
 const OUTLINE_STYLES = new Set([
@@ -139,14 +145,27 @@ function offsetSide(
 export function outsideRingInBlock(
   decls: readonly RingDeclaration[],
 ): OutsideRing | undefined {
+  return outsideRingsInBlock(decls)[0];
+}
+
+/** Every outside ring one declaration block draws ({@link outsideRingInBlock}'s rule), in order. */
+export function outsideRingsInBlock(
+  decls: readonly RingDeclaration[],
+): OutsideRing[] {
   const last = (prop: string) => decls.findLast((d) => d.prop === prop);
   const offset = last("outline-offset");
   const side = offsetSide(offset?.value);
+  const rings: OutsideRing[] = [];
+  let outlineRing = false;
   for (const d of decls) {
     if (d.prop === "box-shadow") {
       const ring = ringLayerOf(d.value);
       if (ring !== undefined)
-        return { index: d.index, text: `box-shadow: ${ring}` };
+        rings.push({
+          index: d.index,
+          text: `box-shadow: ${ring}`,
+          at: [d.index],
+        });
     }
     const draws =
       (d.prop === "outline" && outlineDraws(d.value)) ||
@@ -154,22 +173,27 @@ export function outsideRingInBlock(
         !d.value.includes("var(") &&
         widthOf(d.value.trim()) !== 0 &&
         last("outline-style")?.value.trim() !== "none");
-    if (draws && side === "outside")
-      return {
+    if (draws && side === "outside" && !outlineRing) {
+      outlineRing = true;
+      rings.push({
         index: d.index,
         text: `${d.prop}: ${d.value.trim()}${offset ? `; outline-offset: ${offset.value.trim()}` : " (no negative outline-offset)"}`,
-      };
+        at: offset ? [d.index, offset.index] : [d.index],
+      });
+    }
   }
+  if (outlineRing) return rings;
   // A positive offset alone moves an outline set elsewhere past the border —
   // unless this block's own outline draws nothing (`none`, transparent).
   const ownOutline = last("outline");
-  if (ownOutline && !outlineDraws(ownOutline.value)) return undefined;
+  if (ownOutline && !outlineDraws(ownOutline.value)) return rings;
   if (offset && side === "outside" && /[1-9]/.test(offset.value))
-    return {
+    rings.push({
       index: offset.index,
       text: `outline-offset: ${offset.value.trim()}`,
-    };
-  return undefined;
+      at: [offset.index],
+    });
+  return rings.sort((x, y) => x.index - y.index);
 }
 
 // --- Tailwind class names ---------------------------------------------------
@@ -257,7 +281,8 @@ function blankComments(src: string): string {
 }
 
 /**
- * Every outside ring a stylesheet draws, one per declaration block: a ring
+ * Every outside ring a stylesheet draws, each declaration of a block judged
+ * (a second ring in a block is its own finding): a ring
  * `box-shadow`, an outline at a non-negative offset, or an `@apply` of
  * Tailwind classes that ring outside ({@link outsideRingClass}). Also reads a
  * bare declaration list (CSS held in a string: `"box-shadow: 0 0 0 2px red"`)
@@ -293,13 +318,17 @@ export function outsideRingsInCss(raw: string): OutsideRing[] {
   };
   const judge = () => {
     const decls = stack.pop()!;
-    const ring = outsideRingInBlock(decls);
-    if (ring) found.push(ring);
+    found.push(...outsideRingsInBlock(decls));
+    // Every outside token of the block's @applies, judged together (an inset
+    // marker anywhere in the block counts): take the first, drop it, again.
     const block = applies.pop()!;
-    const token = outsideRingClass(block.flatMap((a) => a.tokens));
-    if (token !== undefined) {
+    const tokens = block.flatMap((a) => a.tokens);
+    for (;;) {
+      const token = outsideRingClass(tokens);
+      if (token === undefined) break;
+      tokens.splice(tokens.indexOf(token), 1);
       const at = block.find((a) => a.tokens.includes(token))!;
-      found.push({ index: at.index, text: `@apply ${token}` });
+      found.push({ index: at.index, text: `@apply ${token}`, at: [at.index] });
     }
   };
   let depth = 0;
@@ -332,4 +361,55 @@ export function outsideRingsInCss(raw: string): OutsideRing[] {
   flush(src.length);
   while (stack.length > 0) judge();
   return found.sort((a, b) => a.index - b.index);
+}
+
+// --- Vouching for a ring nothing clips --------------------------------------
+
+/**
+ * What CSS says over the ONE ring nothing clips, directly above (or before)
+ * the declaration that draws it, with only whitespace between:
+ *
+ *   /* outside-ring: the badge is a cut-out in the popover colour *\/
+ *   box-shadow: 0 0 0 2px var(--popover);
+ *
+ * It vouches for that declaration and no other, so a ring added later to the
+ * same stylesheet (or the same CSS string) is judged on its own — the
+ * stylesheet's twin of `// eslint-disable-next-line ui-kit/no-outside-ring --
+ * <why>`, which a CSS string cannot hold inside it.
+ */
+const MARKER = /\/\*\s*outside-ring:([\s\S]*?)\*\//g;
+
+/** A CSS source's outside rings, judged against its markers. */
+export interface CssRingVerdict {
+  /** Rings no marker vouches for. */
+  unvouched: OutsideRing[];
+  /** Where a marker sits with no outside ring right under it (moved, or fixed since). */
+  stale: number[];
+  /** Where a marker vouches for a ring without saying why nothing clips it. */
+  noReason: number[];
+}
+
+/** {@link outsideRingsInCss}, each ring checked for the marker directly before it. */
+export function judgeCssRings(raw: string): CssRingVerdict {
+  const markers = [...raw.matchAll(MARKER)].map((m) => ({
+    index: m.index,
+    end: m.index + m[0].length,
+    reason: m[1]!.trim(),
+    used: false,
+  }));
+  const unvouched: OutsideRing[] = [];
+  for (const r of outsideRingsInCss(raw)) {
+    const marker = markers.find((m) =>
+      r.at.some((at) => m.end <= at && raw.slice(m.end, at).trim() === ""),
+    );
+    if (marker) marker.used = true;
+    else unvouched.push(r);
+  }
+  return {
+    unvouched,
+    stale: markers.filter((m) => !m.used).map((m) => m.index),
+    noReason: markers
+      .filter((m) => m.used && m.reason === "")
+      .map((m) => m.index),
+  };
 }

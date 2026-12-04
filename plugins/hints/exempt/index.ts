@@ -17,11 +17,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 1 stylesheet declares padding or margin. The entry goes when this app is built from parts.",
   },
-  {
-    rule: "ui-kit:no-outside-ring-css",
-    paths: ["web/components/hints.css"],
-    kind: "sanctioned",
-    reason:
-      "The spotlight's pulse: the hints stage keeps every ringed box inside the window (task-1796415278-i1kddc), and the ring is drawn over the page in the stage's own layer.",
-  },
 ] satisfies Exemptions;

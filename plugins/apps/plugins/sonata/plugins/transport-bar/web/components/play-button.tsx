@@ -43,6 +43,7 @@ export function PlayButton() {
         "size-12 rounded-full bg-foreground text-background transition-[transform,box-shadow] duration-300 hover:scale-105 active:scale-95",
         rigidClass(),
       )}
+      // eslint-disable-next-line ui-kit/no-outside-ring -- the play disc's ring while playing: the transport capsule does not clip it and the disc sits clear of every edge, in the player and in the song peek (measured in the app)
       style={{ boxShadow: active ? PLAYING_GLOW : RESTING_SHADOW }}
     >
       <IconButton

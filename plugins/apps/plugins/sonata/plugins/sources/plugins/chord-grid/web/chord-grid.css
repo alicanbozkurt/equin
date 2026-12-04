@@ -40,12 +40,14 @@
   color: var(--primary);
   font-weight: 700;
   background: color-mix(in oklab, var(--primary) 14%, transparent);
+  /* outside-ring: not a ring; the spread pads the token's highlight past its glyphs without moving the text, inside the grid's text box. */
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 14%, transparent);
 }
 .chord-grid-tokens [data-sounding] {
   border-radius: var(--radius-sm);
   color: color-mix(in oklab, var(--primary) 70%, var(--foreground));
   background: color-mix(in oklab, var(--primary) 8%, transparent);
+  /* outside-ring: not a ring; the spread pads the now-playing token's highlight past its glyphs without moving the text, inside the grid's text box. */
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 8%, transparent);
 }
 

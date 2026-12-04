@@ -69,6 +69,7 @@
 }
 .demo-site-bar .demo-site-bar-cta:hover {
   background: var(--secondary);
+  /* outside-ring: the Download hover glow (3px) sits inside the bar's own padding and nothing clips it (measured at 1400 and 390 wide). */
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 36%, transparent);
 }
 .demo-site-bar-short {

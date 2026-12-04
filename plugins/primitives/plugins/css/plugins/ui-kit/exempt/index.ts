@@ -22,11 +22,4 @@ export default [
     reason:
       "The Textarea primitive itself: the one <textarea>, whose required `keep` makes every multi-line field decide whether its text survives a reload.",
   },
-  {
-    rule: "ui-kit/no-outside-ring",
-    paths: ["web/theme/surface.ts"],
-    kind: "sanctioned",
-    reason:
-      "The overlay surface's edge (ring-popover-border): the panel is portaled above the page, where nothing clips it.",
-  },
 ] satisfies Exemptions;

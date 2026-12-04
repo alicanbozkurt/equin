@@ -97,7 +97,7 @@ export function Pager({
                 onDesktopMenu(d.id, e.currentTarget);
               }}
               style={{ width: MINI_W, height: miniH }}
-              // eslint-disable-next-line layout/no-adhoc-layout, radius/no-adhoc-radius -- the mini-desktop clips its window rects; the mockup's 5px corner sits between the radius steps
+              // eslint-disable-next-line layout/no-adhoc-layout, radius/no-adhoc-radius, ui-kit/no-outside-ring -- the mini-desktop clips its window rects; the mockup's 5px corner sits between the radius steps. Its ring: the active mini-desktop's ring: the pager row has room around each mini and neither scrolls nor clips (measured in the app)
               className={cn(
                 "relative block overflow-hidden rounded-[5px] transition-[box-shadow,transform] duration-150",
                 active
@@ -121,7 +121,7 @@ export function Pager({
                   return (
                     <i
                       key={w.id}
-                      // eslint-disable-next-line layout/no-adhoc-layout, radius/no-adhoc-radius -- a window's box at its fractional desktop position; the mockup's 1.5px corner
+                      // eslint-disable-next-line layout/no-adhoc-layout, radius/no-adhoc-radius, ui-kit/no-outside-ring -- a window's box at its fractional desktop position; the mockup's 1.5px corner. Its ring: a window rect's 0.5px separator inside a mini-desktop: cut only where the window meets the desktop's edge, where there is no neighbour to separate it from
                       className={cn(
                         "absolute block rounded-[1.5px] shadow-[0_0_0_0.5px_color-mix(in_oklab,var(--background)_55%,transparent)]",
                         active && w.id === focusedWindowId
@@ -145,7 +145,7 @@ export function Pager({
                 title="Close desktop"
                 aria-label={`Close desktop ${index + 1}`}
                 onClick={() => onRemove(d.id)}
-                // eslint-disable-next-line layout/no-adhoc-layout -- the mockup's `.mini-x`: overhangs the mini's top-right corner by 6px
+                // eslint-disable-next-line layout/no-adhoc-layout, ui-kit/no-outside-ring -- the mockup's `.mini-x`: overhangs the mini's top-right corner by 6px. Its ring: the close button's 0.5px hairline beside its drop shadow, overhanging its mini's corner in the pager row, which has room around each mini and does not clip
                 className={cn(
                   "absolute -top-1.5 -right-1.5 z-raised size-4 rounded-full bg-card text-muted-foreground",
                   "shadow-[0_0_0_0.5px_var(--input),0_1px_3px_rgba(0,0,0,0.2)]",

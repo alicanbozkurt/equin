@@ -38,11 +38,17 @@ export function dotTone(
  * own rows draw the plain dot.
  */
 export const DOT_HALO_CLASS: Record<StatusTone, ClassName> = {
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   live: cn("ring-3 ring-info/18"),
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   attention: cn("ring-3 ring-warning/18"),
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   success: cn("ring-3 ring-success/18"),
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   failed: cn("ring-3 ring-destructive/18"),
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   neutral: cn("ring-3 ring-muted-foreground/18"),
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the status light's glow around the action bar's dot, outside the dot by design (inside, it would cover it); the dot sits centred in the bar, never at its clipping edge
   faint: cn("ring-3 ring-muted-foreground/18"),
 };
 

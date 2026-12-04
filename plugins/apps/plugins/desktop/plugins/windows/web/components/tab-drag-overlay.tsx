@@ -17,6 +17,7 @@ const GHOST_STYLE = {
   gap: 7,
   maxWidth: 220,
   transform: "translate(-50%, -50%) rotate(-1.5deg)",
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the dragged tab's ghost: a fixed box floating over the page under the pointer, its hairline edge beside its drop shadow; nothing clips it
   boxShadow:
     "0 0 0 0.5px oklch(0.2 0.02 265 / 14%), 0 10px 24px -6px rgba(0, 0, 0, 0.35)",
 } as const;

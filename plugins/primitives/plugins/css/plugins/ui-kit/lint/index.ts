@@ -31,7 +31,9 @@ import noOutsideRing from "./no-outside-ring";
  * paint past the border, so a scroller or any clipping ancestor cuts them. The
  * `focus-ring*` / `focus-border*` and `state-ring*` utilities (app.css) draw
  * inside the box. Plugin stylesheets are checked by `ui-kit:no-outside-ring-css`
- * (`check/`); both read one classifier, `core/outside-ring.ts`.
+ * (`check/`); both read one classifier, `core/outside-ring.ts`. It is
+ * `closed`: an exemption names its one site (an `eslint-disable-next-line`
+ * with the reason), never a whole file.
  */
 export default {
   name: "ui-kit",
@@ -43,4 +45,9 @@ export default {
     "no-button-shadow": noButtonShadow,
     "no-outside-ring": noOutsideRing,
   },
+  // Per site only: a ring nothing clips is vouched for on its own line
+  // (`// eslint-disable-next-line ui-kit/no-outside-ring -- <why>`), never by
+  // a file-wide exempt/index.ts entry, under which a later ring in the same
+  // file would pass unjudged (task-1796422979-g0husp).
+  closed: ["no-outside-ring"],
 };

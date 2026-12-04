@@ -71,6 +71,7 @@ export const SURFACE_LEVELS: Record<SurfaceLevel, string> = {
     // header paint, stays opaque. The colour roles (mask, hover, selected,
     // field) are the `surface-roles-overlay` utility (app.css), the one
     // definition a theme-scope root nested in the panel re-applies.
+    // eslint-disable-next-line ui-kit/no-outside-ring -- the overlay surface's edge (ring-popover-border): the panel is portaled above the page, where nothing clips it
     "rounded-popover bg-popover-fill backdrop-popover text-popover-foreground shadow-popover ring-1 ring-popover-border surface-roles-overlay",
   // Floating CHROME over content — a toolbar card, a dock, a button floated
   // over a canvas — never a menu (that is `overlay`). Glass: the material

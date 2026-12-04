@@ -20,11 +20,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 4 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
   },
-  {
-    rule: "ui-kit/no-outside-ring",
-    paths: ["web/components/crop-overlay.tsx"],
-    kind: "sanctioned",
-    reason:
-      "The crop selection's 1px dark edge: the selection stays inside the image, which the editor centres with --space-lg of padding around it, and the overlay does not clip.",
-  },
 ] satisfies Exemptions;

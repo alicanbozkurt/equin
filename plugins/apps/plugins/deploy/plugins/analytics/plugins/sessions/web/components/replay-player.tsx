@@ -407,6 +407,7 @@ function Stage({
         <Clip
           axis="both"
           fill={false}
+          // eslint-disable-next-line ui-kit/no-outside-ring -- the replay frame's 1px edge: the stage leaves STAGE_PAD_PX of room on every side and does not clip (measured in the app)
           className="rounded-lg bg-background shadow-[0_0_0_1px_var(--border),0_18px_50px_-12px_rgb(0_0_0/0.25)]"
           style={{ width: w }}
         >

@@ -54,11 +54,4 @@ export default [
     reason:
       "Not migrated to surface parts yet: 1 stylesheet declares padding or margin. The entry goes when this app is built from parts.",
   },
-  {
-    rule: "ui-kit/no-outside-ring",
-    paths: ["browser-extension/content.ts"],
-    kind: "sanctioned",
-    reason:
-      "The recording countdown's disc: centred in a fixed full-viewport layer of its own, far from any edge.",
-  },
 ] satisfies Exemptions;

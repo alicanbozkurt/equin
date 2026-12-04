@@ -96,6 +96,7 @@
       0 0 0 0 oklch(from var(--hint-accent) l c h / 0.5);
   }
   100% {
+    /* outside-ring: the spotlight's pulse; the hints stage keeps every ringed box inside the window (task-1796415278-i1kddc) and draws it over the page in its own layer. */
     box-shadow:
       0 0 0 var(--hint-ring, 2px) var(--hint-accent),
       0 0 0 14px oklch(from var(--hint-accent) l c h / 0);

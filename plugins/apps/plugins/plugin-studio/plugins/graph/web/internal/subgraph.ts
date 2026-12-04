@@ -90,7 +90,9 @@ export function focusSubgraph(
 // ── Mapping to the generic graph-canvas API ────────────────────────────────
 
 /** Strong ring for the focus node; subtle ring for entry points. Focus wins. */
+// eslint-disable-next-line ui-kit/no-outside-ring -- the focus node's ring on the pan/zoom graph canvas, which fits the graph with room around each node; panned to the viewport's edge, ring and box are cut together
 const FOCUS_RING = "ring-2 ring-primary";
+// eslint-disable-next-line ui-kit/no-outside-ring -- an entry node's ring on the pan/zoom graph canvas, which fits the graph with room around each node; panned to the viewport's edge, ring and box are cut together
 const ENTRY_RING = "ring-1 ring-primary/40";
 
 /**

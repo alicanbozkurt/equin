@@ -28,7 +28,7 @@ svg{display:block;flex:none}
 
 /* ---------- window ---------- */
 .frame{position:relative;display:grid;grid-template-columns:var(--sbw,268px) minmax(0,1fr);height:640px;border-radius:14px;overflow:hidden;background:var(--bg);
-  box-shadow:0 0 0 1px rgba(0,0,0,.1),0 22px 50px -24px rgba(0,0,0,.28);transition:grid-template-columns .28s ${EASE}}
+  /* outside-ring: the Claude window picture's hairline edge: the frame sits in the page column, clear of every edge (measured in the app) */box-shadow:0 0 0 1px rgba(0,0,0,.1),0 22px 50px -24px rgba(0,0,0,.28);transition:grid-template-columns .28s ${EASE}}
 .frame.col{--sbw:52px}
 .frame.solo{grid-template-columns:minmax(0,1fr);height:var(--fh,560px)}
 
@@ -82,7 +82,7 @@ svg{display:block;flex:none}
 .tools .ib{color:var(--t0)}
 .tools .ib:hover{background:var(--sel)}
 .sfield{display:flex;align-items:center;gap:8px;height:32px;width:240px;max-width:100%;padding:0 4px 0 10px;border-radius:9px;background:#fff;color:var(--t4);
-  box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14);animation:grow .18s ${EASE}}
+  /* outside-ring: the search field's focus halo: the field sits in a padded toolbar (measured in the app) */box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14);animation:grow .18s ${EASE}}
 .sfield input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--t0)}
 .sfield input::placeholder{color:var(--t4)}
 .sfield .x{width:22px;height:22px;border-radius:6px;display:grid;place-items:center}.sfield .x:hover{background:var(--sel)}
@@ -94,8 +94,8 @@ svg{display:block;flex:none}
 
 /* ---------- artifact cards / rows ---------- */
 .ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:18px}
-.card{position:relative;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line2);overflow:hidden;transition:box-shadow .18s,transform .18s ${EASE}}
-.card:hover{box-shadow:0 0 0 1px rgba(0,0,0,.2),0 4px 14px -6px rgba(0,0,0,.14)}
+.card{position:relative;border-radius:14px;background:#fff;/* outside-ring: a card's hairline edge: the cards sit in the grid's gaps (measured in the app) */box-shadow:0 0 0 1px var(--line2);overflow:hidden;transition:box-shadow .18s,transform .18s ${EASE}}
+.card:hover{/* outside-ring: a hovered card's hairline edge: the cards sit in the grid's gaps (measured in the app) */box-shadow:0 0 0 1px rgba(0,0,0,.2),0 4px 14px -6px rgba(0,0,0,.14)}
 .cbtn{display:block;width:100%}
 .th{position:relative;height:116px;overflow:hidden;font-size:9px}
 .cf{display:flex;align-items:center;gap:8px;height:60px;padding:0 12px;background:#fcfcfc;border-top:1px solid var(--line)}
@@ -116,7 +116,7 @@ svg{display:block;flex:none}
 .stars{color:var(--t4);letter-spacing:1px;font-size:12px}
 
 /* artifact thumbnails, drawn in em so they scale */
-.pgx{position:absolute;left:13%;right:13%;top:2.2em;bottom:0;background:#fff;border-radius:.7em .7em 0 0;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 .2em .8em rgba(0,0,0,.05);
+.pgx{position:absolute;left:13%;right:13%;top:2.2em;bottom:0;background:#fff;border-radius:.7em .7em 0 0;/* outside-ring: a page sheet's hairline inside an artifact thumbnail, 13% clear of each side and 2.2em of the top; its foot runs off the thumbnail by design */box-shadow:0 0 0 1px rgba(0,0,0,.08),0 .2em .8em rgba(0,0,0,.05);
   padding:1.3em 1.4em;display:flex;flex-direction:column;gap:.6em;overflow:hidden}
 .ln{display:block;height:.45em;border-radius:.3em;background:rgba(0,0,0,.1);width:100%;flex:none}
 .ln.h{height:.85em;width:56%;background:rgba(0,0,0,.6)}.ln.s{width:68%}.ln.m{width:84%}
@@ -170,9 +170,9 @@ svg{display:block;flex:none}
 /* a feature line's rows: what the hovered line is about, tinted like the line */
 .msep{height:1px;background:var(--line);margin:4px 10px}
 .badge{font-size:11px;line-height:16px;padding:0 6px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--t4)}
-.ren{width:100%;min-width:0;height:26px;border:0;outline:0;border-radius:6px;padding:0 6px;margin-left:-6px;background:#fff;box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14);font-size:inherit}
+.ren{width:100%;min-width:0;height:26px;border:0;outline:0;border-radius:6px;padding:0 6px;margin-left:-6px;background:#fff;/* outside-ring: the rename field's focus halo: it sits in a padded menu row (measured in the app) */box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14);font-size:inherit}
 .msearch{display:flex;align-items:center;gap:8px;height:34px;margin:0 0 4px;padding:0 4px 0 10px;border-radius:9px;color:var(--t4);box-shadow:inset 0 0 0 1px var(--line2);transition:box-shadow .12s}
-.msearch:focus-within{box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14)}
+.msearch:focus-within{/* outside-ring: the menu search's focus halo: it sits in the menu's padding (measured in the app) */box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px rgba(42,115,198,.14)}
 .msearch input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--t0)}
 .msearch input::placeholder{color:var(--t4)}
 .msearch .x{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--t4)}.msearch .x:hover{background:var(--sel);color:var(--t0)}.msearch .x[hidden]{display:none}
@@ -238,8 +238,8 @@ svg{display:block;flex:none}
 .tm{min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
 .cv .md{color:var(--t5)}
 .cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:2px 0}
-.ccard{position:relative;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s}
-.ccard:hover{box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.ccard{position:relative;border-radius:10px;background:#fff;/* outside-ring: a compact card's hairline edge: the cards sit in the grid's gaps (measured in the app) */box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s}
+.ccard:hover{/* outside-ring: a hovered compact card's hairline edge: the cards sit in the grid's gaps (measured in the app) */box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 .ccard .cbtn{display:flex;flex-direction:column;gap:4px;padding:10px 10px 9px;min-height:84px}
 .cct{font-size:13px;line-height:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ccard .cm{font-size:12px;margin-top:auto}
@@ -314,7 +314,7 @@ svg{display:block;flex:none}
 .native .arb .ki{width:22px;height:22px}
 .native .page .gh{margin:14px 0 4px}.native .page .gh:first-child{margin-top:0}
 .native .card{background:color-mix(in srgb,var(--pg-fg) 3%,transparent);border-radius:10px}
-.native .card:hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--pg-fg) 22%,transparent)}
+.native .card:hover{/* outside-ring: a hovered native card's hairline edge: the cards sit in the grid's gaps (measured in the app) */box-shadow:0 0 0 1px color-mix(in srgb,var(--pg-fg) 22%,transparent)}
 .native .cf{background:none}
 .native .th{background:color-mix(in srgb,var(--pg-fg) 5%,transparent)!important}
 .native .ki{background:color-mix(in srgb,currentColor 20%,transparent)!important}

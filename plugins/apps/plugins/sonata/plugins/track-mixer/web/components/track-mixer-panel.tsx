@@ -106,6 +106,7 @@ function ColorSwatch({
           )}
           style={{
             background: accidental(color),
+            // eslint-disable-next-line ui-kit/no-outside-ring -- a track's colour dot halo (3px): the section panel's 16px inset holds it; nothing clips it (measured in the app)
             boxShadow: `0 0 0 3px color-mix(in oklab, ${accidental(color)} 20%, transparent)`,
           }}
         />

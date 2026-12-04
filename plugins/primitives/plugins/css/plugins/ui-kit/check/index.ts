@@ -22,8 +22,11 @@ import {
  * (an `inset` shadow, a negative `outline-offset`, `focus-ring` /
  * `state-ring`). A syntax read cannot tell a cut ring from one nothing clips
  * (a floating panel, a glow on a free-standing control, a cut-out in the page
- * ground), so the plugin owning the stylesheet declares those in its
- * `exempt/index.ts`, with why nothing clips them.
+ * ground), so the stylesheet vouches for each of those where it is drawn:
+ * `/* outside-ring: <why nothing clips it> *\/` directly above the
+ * declaration (`no-outside-ring-css.scan.ts`). Per declaration, never per
+ * file: a ring added later to the same stylesheet is judged on its own
+ * (task-1796422979-g0husp). No `exempt/index.ts` entry can name this check.
  */
 
 const CHECK_ID = "ui-kit:no-outside-ring-css";
@@ -40,27 +43,22 @@ const check = defineFoldCheck<null, OutsideRingSite[], null>({
   inputKeyed: true,
   description:
     "No plugin stylesheet draws a ring outside its box (a ring box-shadow, an outline at a non-negative offset, an @apply of an outside ring) — a scroller or any clipping ancestor cuts it",
-  exemptable: {
-    [CHECK_ID]:
-      "draws a ring outside an element's box in a stylesheet, which nothing clips (a floating surface, a glow on a free-standing control, a cut-out in the page ground)",
-  },
   context: () => null,
   files: (repo) => repo.under("plugins").filter((p) => p.endsWith(".css")),
   facts: () => null,
   fold: outsideRingCssFold,
-  async verdict(sites, _inputs, ctx) {
-    const exempt = await ctx.exempt(CHECK_ID);
-    const offenders = sites.filter((s) => !exempt.skips(s.path));
-    if (offenders.length === 0) return { ok: true };
+  verdict(sites) {
+    if (sites.length === 0) return { ok: true };
     return {
       ok: false,
-      message: `${offenders.length} ring(s) drawn outside the box in a stylesheet:\n    ${offenders.map(describe).join("\n    ")}`,
+      message: `${sites.length} unvouched outside ring(s) or stale marker(s) in a stylesheet:\n    ${sites.map(describe).join("\n    ")}`,
       hint:
         "A zero-blur spread box-shadow and an outline at an offset ≥ 0 paint past the border, so a scroller or any " +
         "clipping ancestor cuts them. Draw the ring inside: `box-shadow: inset 0 0 0 Npx <colour>`, or " +
         "`outline: Npx solid <colour>; outline-offset: -Npx` (or the `focus-ring` / `state-ring` utilities in markup). " +
         "When nothing can clip it (a floating panel, a glow on a free-standing control, a cut-out in the page ground), " +
-        `the plugin owning the stylesheet declares it in its own \`exempt/index.ts\` (rule \`${CHECK_ID}\`, kind "sanctioned") with why nothing clips it.`,
+        "say so in a CSS comment directly above the declaration that draws it, its text `outside-ring: <why nothing clips it>` — it vouches " +
+        "for that one declaration, never the file. A marker with no outside ring under it is stale: delete it.",
     };
   },
 });

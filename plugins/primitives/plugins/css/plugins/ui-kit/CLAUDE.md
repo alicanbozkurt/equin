@@ -139,11 +139,21 @@ Not seen: a length or a whole value written through `var()` / `calc()` (not
 resolved), a ring set on a custom property (`--x: 0 0 0 2px`), a
 `drop-shadow()` filter, a ring built in script at runtime from numbers. A
 syntax read cannot tell a cut ring from one nothing clips (a floating panel, a
-cut-out in the page ground, a line with no inside): the plugin owning the file
-declares those in its `exempt/index.ts` with why nothing clips it (`./equin
-exempt list --rule ui-kit/no-outside-ring`, `--rule
-ui-kit:no-outside-ring-css`); a single line can still take
-`// eslint-disable-next-line ui-kit/no-outside-ring -- <why>`.
+cut-out in the page ground, a line with no inside), so each such ring is
+vouched for **where it is drawn**, with why nothing clips it — never per file,
+so a ring added later to the same file is judged on its own:
+
+- in script (a class, a style object):
+  `// eslint-disable-next-line ui-kit/no-outside-ring -- <why>` on the line the
+  lint reports;
+- in a stylesheet, or in CSS held in a string:
+  `/* outside-ring: <why> */` directly before the declaration that draws the
+  ring (`judgeCssRings` in `core/outside-ring.ts`). It vouches for that one
+  declaration; a marker with no outside ring right after it, or with no
+  reason, fails. A disable above a CSS string would cover only its first line.
+
+Both rules admit no `exempt/index.ts` entry (the lint is `closed`, the check
+declares no `exemptable`).
 
 ## Boundary
 
@@ -788,31 +798,11 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `surface/no-adhoc-surface` — `web/components/ui` (sanctioned)
     - `viewport-overlay/no-adhoc-viewport-overlay` — `web/components/ui` (sanctioned)
     - `kept-state/no-raw-text-input` — `web/components/ui/textarea.tsx` (sanctioned)
-    - `ui-kit/no-outside-ring` — `web/theme/surface.ts` (sanctioned)
-  - Exempted by:
-    - `apps/deploy/analytics/sessions` (0 debt)
-    - `apps/desktop/shelf` (0 debt)
-    - `apps/desktop/windows` (0 debt)
-    - `apps/plugin-studio/graph` (0 debt)
-    - `apps/sonata/progress/scrubber` (0 debt)
-    - `apps/sonata/rich/rhythm-controls` (0 debt)
-    - `apps/sonata/track-mixer` (0 debt)
-    - `apps/sonata/transport-bar` (0 debt)
-    - `apps/website/pages/story/data-views` (0 debt)
-    - `companions/browser-extension` (0 debt)
-    - `page/editor` (0 debt)
-    - `primitives/avatar` (0 debt)
-    - `primitives/css/ui-kit` (0 debt)
-    - `primitives/data-view` (0 debt)
-    - `primitives/diff-view/swipe-compare` (0 debt)
-    - `primitives/overlay/image-viewer` (0 debt)
-    - `screenshot` (0 debt)
-    - `shell/health-report` (0 debt)
-    - `tasks/task-graph` (0 debt)
 - Core:
   - Exports (types):
     - `ClassName`
     - `ColorScheme`
+    - `CssRingVerdict`
     - `OutsideRing`
     - `RingDeclaration`
     - `SchemeSelectors`
@@ -824,6 +814,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `fixedThemeScope`
     - `isAppThemeScope`
     - `isSubThemeScope`
+    - `judgeCssRings`
     - `outsideRingClass`
     - `outsideRingInBlock`
     - `outsideRingsInCss`

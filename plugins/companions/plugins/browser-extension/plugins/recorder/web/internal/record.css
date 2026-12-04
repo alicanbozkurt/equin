@@ -146,6 +146,7 @@
   place-items: center;
   flex: none;
   background: var(--rec-red);
+  /* outside-ring: the Record button's 3px halo sits in a panel row padded 6px above, 8px below and --pad-row-x beside, and the rows do not clip (read from the layout: the panel only runs in the installed extension). */
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--rec-red) 22%, transparent);
   transition:
     transform 0.12s,
@@ -252,6 +253,7 @@
   overflow: hidden;
   position: relative;
   background: var(--rec-tint-2);
+  /* outside-ring: a saved recording's 0.5px thumbnail edge sits in a padded panel row, more than the ring, and the rows do not clip (read from the layout: the panel only runs in the installed extension). */
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 25%);
 }
 .rec-shot img {

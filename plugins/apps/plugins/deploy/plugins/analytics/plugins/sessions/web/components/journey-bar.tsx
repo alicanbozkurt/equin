@@ -316,6 +316,7 @@ function ActionMark({
       <TooltipTrigger
         render={
           <span
+            // eslint-disable-next-line ui-kit/no-outside-ring -- a cut-out, not a mark: the page marker's card-coloured ring separates it from the journey bar it overhangs
             className={cn(
               placedClasses({ layer: "raised" }),
               "size-[17px] rounded-sm bg-primary text-primary-foreground shadow-[0_0_0_1.5px_var(--card)]",

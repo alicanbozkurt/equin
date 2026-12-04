@@ -6,8 +6,8 @@ import type { LintToolkit } from "@plugins/framework/plugins/tooling/plugins/lin
 // resolve the alias).
 import {
   outsideRingClass,
+  judgeCssRings,
   outsideRingInBlock,
-  outsideRingsInCss,
   variantPrefixes,
   type RingDeclaration,
 } from "../core/outside-ring";
@@ -206,7 +206,12 @@ export default function buildRule({
           "offset ≥ 0 paint past the border, so a scroller or any clipping ancestor cuts them. Draw it " +
           "inside: `inset 0 0 0 Npx <colour>`, or an outline with a negative `outline-offset` (-N, its " +
           "width) — or, in a class, `state-ring` / `focus-ring`. " +
-          "Last resort, for a ring nothing can clip: // eslint-disable-next-line ui-kit/no-outside-ring -- <why nothing clips it>.",
+          "For a ring nothing can clip: in a style object, // eslint-disable-next-line ui-kit/no-outside-ring -- <why nothing clips it>; " +
+          "in CSS held in a string, a CSS comment whose text is `outside-ring: <why nothing clips it>` directly before the declaration (it vouches for that one declaration).",
+        staleMarker:
+          "This `outside-ring:` marker vouches for no outside ring: the declaration right after it draws none (moved, or drawn inside since). Delete it.",
+        markerNoReason:
+          "This `outside-ring:` marker does not say why nothing clips the ring: write the reason after the colon.",
       },
     },
     defaultOptions: [],
@@ -214,7 +219,7 @@ export default function buildRule({
       // Strings a class context reached (directly or through a same-file
       // alias): judged there, with the element's other classes.
       const judged = new Set<TSESTree.Node>();
-      const strings: TSESTree.Node[] = [];
+      const strings: (TSESTree.Literal | TSESTree.TemplateLiteral)[] = [];
 
       function classContext(node: TSESTree.Node, values: TSESTree.Node[]) {
         const found: { token: string; node: TSESTree.Node }[] = [];
@@ -303,14 +308,81 @@ export default function buildRule({
                 continue;
               }
             }
-            if (!/box-shadow|outline/.test(text) || !text.includes(":"))
+            if (
+              !/box-shadow|outline|outside-ring:/.test(text) ||
+              !text.includes(":")
+            )
               continue;
-            const ring = outsideRingsInCss(text)[0];
-            if (ring)
+            judgeCssString(node);
+          }
+
+          /**
+           * CSS held in a string, judged per declaration like a stylesheet:
+           * each ring no `/* outside-ring: <why> *\/` marker vouches for is
+           * reported on its own line, so a disable comment above a long CSS
+           * string cannot vouch for every ring inside it.
+           */
+          function judgeCssString(
+            node: TSESTree.Literal | TSESTree.TemplateLiteral,
+          ) {
+            // The string as it is decoded (escapes resolved, as the CSS will
+            // read it), each piece with where it starts in the file. A piece
+            // written with escapes maps every index to its start: its decoded
+            // offsets are not source offsets.
+            const piece = (text: string, raw: string, at: number) => ({
+              text,
+              at,
+              exact: text === raw,
+            });
+            const pieces =
+              node.type === "Literal"
+                ? [
+                    piece(
+                      String(node.value),
+                      node.raw.slice(1, -1),
+                      node.range[0] + 1,
+                    ),
+                  ]
+                : node.quasis.map((q) =>
+                    piece(q.value.cooked ?? "", q.value.raw, q.range[0] + 1),
+                  );
+            const HOLE = " var(--hole) ";
+            let joined = "";
+            const starts: number[] = [];
+            for (const [i, p] of pieces.entries()) {
+              if (i > 0) joined += HOLE;
+              starts.push(joined.length);
+              joined += p.text;
+            }
+            const sourceIndex = (index: number) => {
+              let i = starts.length - 1;
+              while (i > 0 && starts[i]! > index) i--;
+              const p = pieces[i]!;
+              if (!p.exact) return p.at;
+              return p.at + Math.min(index - starts[i]!, p.text.length);
+            };
+            const locAt = (index: number, length: number) => ({
+              start: context.sourceCode.getLocFromIndex(sourceIndex(index)),
+              end: context.sourceCode.getLocFromIndex(
+                sourceIndex(index + length),
+              ),
+            });
+            const verdict = judgeCssRings(joined);
+            for (const ring of verdict.unvouched)
               context.report({
-                node,
+                loc: locAt(ring.index, 1),
                 messageId: "styleRing",
                 data: { text: ring.text },
+              });
+            for (const index of verdict.stale)
+              context.report({
+                loc: locAt(index, 1),
+                messageId: "staleMarker",
+              });
+            for (const index of verdict.noReason)
+              context.report({
+                loc: locAt(index, 1),
+                messageId: "markerNoReason",
               });
           }
 

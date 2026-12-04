@@ -16,11 +16,4 @@ export default [
     reason:
       "Left uncompiled by the React Compiler — EdgeActions (unsupported syntax: Handle TryStatement without a catch clause).",
   },
-  {
-    rule: "ui-kit/no-outside-ring",
-    paths: ["web/components/task-graph.tsx"],
-    kind: "sanctioned",
-    reason:
-      "The selected node's ring on the graph canvas: the pan/zoom canvas fits the graph with room around each node; a node is only cut at the viewport's edge when the user pans it there, and then its ring and its box are cut together.",
-  },
 ] satisfies Exemptions;

@@ -466,6 +466,7 @@ export function ProgressBar() {
                 x={{ start: 0, shift: "-50%" }}
                 y={{ center: "50%" }}
                 className="size-4 rounded-full bg-white"
+                // eslint-disable-next-line ui-kit/no-outside-ring -- the playhead knob's glow: no ancestor of the rail clips, at either end of the song, in the player and in the song peek (measured in the app)
                 style={{ boxShadow: PLAYHEAD_GLOW }}
               />
             </Layer>

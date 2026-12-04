@@ -53,6 +53,7 @@ const DESKTOP_PEEK_GAP = 20;
  * entry. Its frosted glass is the panel's own — the desktop theme's overlay
  * material.
  */
+// eslint-disable-next-line ui-kit/no-outside-ring -- the peek panel's hairline edge: the panel floats over the wallpaper, where nothing clips it
 const PEEK_CHROME = cn(
   "ring-0",
   "shadow-[0_0_0_0.5px_var(--input),0_16px_40px_-10px_rgba(0,0,0,0.35),0_2px_6px_rgba(0,0,0,0.08)]",
@@ -226,7 +227,7 @@ export function Shelf({ tabIds }: { tabIds: string[] }) {
       >
         <div
           ref={dockRef}
-          // eslint-disable-next-line layout/no-adhoc-layout -- the mockup's `.sh-dock` row: gap 4px, padding 6px
+          // eslint-disable-next-line layout/no-adhoc-layout, ui-kit/no-outside-ring -- the mockup's `.sh-dock` row: gap 4px, padding 6px. Its ring: the dock's hairline edge: the dock floats over the wallpaper, where nothing clips it
           className={cn(
             "flex max-w-full items-center gap-xs p-xsm rounded-3xl",
             "whitespace-nowrap max-[760px]:overflow-hidden",

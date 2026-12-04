@@ -610,6 +610,7 @@ export function Minimap({
             shadow the Clip crops at its edge. */}
         <div
           ref={markRef}
+          // eslint-disable-next-line ui-kit/no-outside-ring -- not a ring: a 999px spread dims the minimap outside the marked part, and the Clip around it crops it on purpose
           className={cn(
             placedClasses({ decorative: true }),
             "rounded-sm border border-foreground shadow-[0_0_0_999px_rgb(0_0_0/0.45)]",

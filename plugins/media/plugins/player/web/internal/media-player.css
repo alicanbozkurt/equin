@@ -136,6 +136,7 @@ html[data-pip] .mp-fs {
   right: -6px;
   padding: 0 4px;
   border-radius: 9999px;
+  /* outside-ring: a cut-out in the popover colour separating the badge from the button it overhangs, not a mark. */
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--popover) 80%, transparent);
   background: var(--primary);
   color: var(--primary-foreground);
@@ -442,6 +443,7 @@ html[data-pip] .mp-fs {
 }
 /* Keyboard focus marks the needle, never a box around the ruler. */
 .mp-dial:focus-visible .mp-needle {
+  /* outside-ring: the needle's focus ring has room above it inside the dial (task-1796415288-bnt37m moved the needle 2px down for it). */
   box-shadow:
     0 0 10px var(--primary),
     0 0 0 2px color-mix(in oklab, var(--fg-tint) 55%, transparent);

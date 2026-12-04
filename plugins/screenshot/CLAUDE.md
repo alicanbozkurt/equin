@@ -61,7 +61,6 @@
   - Exempts itself from:
     - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
     - `surface-parts/no-spacing-in-feature` — `.` (debt)
-    - `ui-kit/no-outside-ring` — `web/components/crop-overlay.tsx` (sanctioned)
 - Shared:
   - Exports (values): `saveScreenshotFile`
 - Sub-plugins:

@@ -78,7 +78,6 @@ interface Geometry {
    *  scale while the box stays put. */
   glyph: string;
   dot: string;
-  ring: string;
 }
 
 // The box is a density token per tier (`avatarXs` … `avatarLg`, defaults
@@ -101,28 +100,24 @@ const SIZE_MAP: Record<ControlSize, Geometry> = {
     icon: "size-[62.5%]",
     glyph: "text-[length:62.5cqh]",
     dot: "size-[37.5%] -right-[6.25%] -bottom-[6.25%]",
-    ring: "ring-1",
   },
   sm: {
     box: "size-avatar-sm",
     icon: "size-[58.334%]",
     glyph: "text-[length:50cqh]",
     dot: "size-[33.334%] -right-[4.167%] -bottom-[4.167%]",
-    ring: "ring-2",
   },
   md: {
     box: "size-avatar-md",
     icon: "size-[50%]",
     glyph: "text-[length:43.75cqh]",
     dot: "size-[31.25%] -right-[6.25%] -bottom-[6.25%]",
-    ring: "ring-2",
   },
   lg: {
     box: "size-avatar-lg",
     icon: "size-[50%]",
     glyph: "text-[length:33.333cqh]",
     dot: "size-[25%] -right-[4.167%] -bottom-[4.167%]",
-    ring: "ring-2",
   },
 };
 
@@ -134,7 +129,6 @@ const TILE_GEOMETRY: Geometry = {
   icon: "size-[46%]",
   glyph: "text-[length:46cqh]",
   dot: "size-[18%] right-[4%] bottom-[4%]",
-  ring: "",
 };
 
 /** Tile relief: the flat fill lit from above — a white→black veil over the
@@ -153,6 +147,17 @@ const GRADIENT_TILE_GEOMETRY: Geometry = {
 };
 const GRADIENT_TILE_RELIEF =
   "shadow-[inset_0_1px_0_oklch(1_0_0/25%),0_10px_20px_-10px_oklch(0_0_0/80%)]";
+
+/** The status dot's cut-out in the surface's ground (with `ring-background`),
+ *  per disc size: it separates the dot from the disc it overhangs. Kept out of
+ *  `Geometry` so the dot's span is the one place it is drawn. A tile's dot sits
+ *  inside the tile and carries none. */
+const DOT_CUTOUT: Record<ControlSize, string> = {
+  xs: "ring-1",
+  sm: "ring-2",
+  md: "ring-2",
+  lg: "ring-2",
+};
 
 const SHAPE_CLASS: Record<AvatarShape, string> = {
   circle: "rounded-full",
@@ -187,6 +192,10 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(
   const size = useControlSize();
   const presentation = useAvatarPresentation();
   const sz = geometryFor(presentation, size);
+  const dotCutout =
+    presentation === "tile" || presentation === "gradient-tile"
+      ? ""
+      : DOT_CUTOUT[size];
   const drawn: IconRef | null =
     icon != null ? runtimeSymbol(icon) : (symbol ?? null);
   const glyph = fallbackGlyph ? fallbackGlyph.charAt(0).toUpperCase() : null;
@@ -256,11 +265,11 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(
       ) : null}
       {statusDot ? (
         <span
-          // eslint-disable-next-line layout/no-adhoc-layout -- status dot pinned bottom-right with a per-size overhang that is a share of the avatar box (SIZE_MAP), so it follows a themed box; not on the spacing ramp Pin/outset expresses
+          // eslint-disable-next-line layout/no-adhoc-layout, ui-kit/no-outside-ring -- status dot pinned bottom-right with a per-size overhang that is a share of the avatar box (SIZE_MAP), so it follows a themed box; not on the spacing ramp Pin/outset expresses. Its ring is a cut-out in the surface's ground separating the dot from the disc it overhangs: outside the dot by design, never a state mark
           className={cn(
             "absolute rounded-full ring-background",
             sz.dot,
-            sz.ring,
+            dotCutout,
             statusDot,
           )}
           aria-hidden

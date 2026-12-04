@@ -163,6 +163,7 @@ function Thumb({
         </button>
       </Line>
       <div
+        // eslint-disable-next-line ui-kit/no-outside-ring -- the focused peek thumbnail's ring: the peek strip has room around each thumbnail and does not clip (measured in the app)
         className={cn(
           "relative rounded-md bg-card",
           focused

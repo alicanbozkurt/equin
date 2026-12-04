@@ -303,6 +303,7 @@
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--hl) 0%, transparent);
   }
   50% {
+    /* outside-ring: the next-step buttons' pulse (6px); the step row pads 10px above and 8px below and the buttons sit inside the text column (measured at 1400 and 390 wide). */
     box-shadow: 0 0 0 6px color-mix(in srgb, var(--hl) 22%, transparent);
   }
 }

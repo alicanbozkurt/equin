@@ -311,6 +311,7 @@ const InnerCaretContext = createContext<HoldInnerCaret | null>(null);
  * box square — it hugs the box's own edges.
  */
 const CLAIMED_CUE =
+  // eslint-disable-next-line ui-kit/no-outside-ring -- the caret cue claimed by a table (ring-3): the table's host sits inside the editor column's padding, outside the table's own scroller (measured in the app at 1400 and 800 wide)
   "group-aria-[current=true]/caret-host:ring-1 group-aria-[current=true]/caret-host:ring-ring/50 group-focus-visible/caret-host:ring-3 group-focus-visible/caret-host:ring-ring/50";
 
 /**

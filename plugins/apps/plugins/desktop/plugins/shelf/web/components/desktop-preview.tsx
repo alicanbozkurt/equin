@@ -46,7 +46,7 @@ export function DesktopPreview({
         <Text tone="faint">{summary}</Text>
       </div>
       <div
-        // eslint-disable-next-line layout/no-adhoc-layout -- the miniature clips the wallpaper and the scaled windows to its rounded corner
+        // eslint-disable-next-line layout/no-adhoc-layout, ui-kit/no-outside-ring -- the miniature clips the wallpaper and the scaled windows to its rounded corner. Its ring: the desktop preview's 0.5px edge: the preview popover has room around the box and does not clip (measured in the app)
         className="relative overflow-hidden rounded-lg shadow-[0_0_0_0.5px_var(--input)]"
         style={{
           width: Math.round(desktopW * scale),

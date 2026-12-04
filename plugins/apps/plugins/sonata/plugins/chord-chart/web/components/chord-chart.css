@@ -114,6 +114,7 @@
   margin-left: -1px;
   border-radius: 2px;
   background: var(--foreground);
+  /* outside-ring: the 2px playhead line has no inside to ring; the hairline is its contrast edge over the chords. */
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 60%, transparent);
   pointer-events: none;
 }

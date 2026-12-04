@@ -23,9 +23,14 @@ export {
 export { COLOR_SCHEME_ATTR, ROOT_SCHEME_SELECTORS } from "./theme-scope";
 export type { ColorScheme, SchemeSelectors } from "./theme-scope";
 export {
+  judgeCssRings,
   outsideRingClass,
   outsideRingInBlock,
   outsideRingsInCss,
   ringLayerOf,
 } from "./outside-ring";
-export type { OutsideRing, RingDeclaration } from "./outside-ring";
+export type {
+  CssRingVerdict,
+  OutsideRing,
+  RingDeclaration,
+} from "./outside-ring";

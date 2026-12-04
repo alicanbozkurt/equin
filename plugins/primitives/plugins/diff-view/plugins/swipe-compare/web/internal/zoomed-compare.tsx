@@ -411,6 +411,7 @@ function SwipeFrame({
         x={{ start: pct(at), size: 2, shift: "-50%" }}
         y="fill"
         layer="raised"
+        // eslint-disable-next-line ui-kit/no-outside-ring -- the 2px swipe divider: a line with no inside to ring; the hairline is its contrast edge over both images
         className={cn(
           "cursor-ew-resize",
           full

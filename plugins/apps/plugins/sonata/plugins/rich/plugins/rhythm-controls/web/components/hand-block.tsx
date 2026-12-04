@@ -309,6 +309,7 @@ function HandChip({
           enabled
             ? {
                 background: color,
+                // eslint-disable-next-line ui-kit/no-outside-ring -- a hand's colour chip halo (3px): the section panel's 16px inset holds it; nothing clips it (measured in the app)
                 boxShadow: `0 0 0 3px color-mix(in oklab, ${color} 20%, transparent)`,
               }
             : { boxShadow: `inset 0 0 0 1.5px ${color}` }

@@ -442,6 +442,7 @@ export function useFloatingWindowStyle(
       zIndex: fullscreen ? FULLSCREEN_Z : isPeeked ? PEEK_Z : geo.z,
       borderRadius:
         fullscreen === "grown" || geo.snap === "maximize" ? 0 : WINDOW_RADIUS,
+      // eslint-disable-next-line ui-kit/no-outside-ring -- a floating window's 0.5px contrast edge beside its drop shadow, against the wallpaper; a maximised window has no neighbour to separate from
       boxShadow:
         fullscreen === "grown"
           ? "none"
