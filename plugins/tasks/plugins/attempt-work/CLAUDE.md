@@ -173,12 +173,16 @@ Everything that could make the standing merely *unknown* is kept out of that arm
   (`attemptConversationIds { where }`), `pushIds` (`attemptPushIds { where }`),
   `delivery` (`attemptDeliveries { ids }`) — no whole-table `reads`, so a write
   reaches only the attempts whose facts it moves (a `viewed` write on a
-  conversation, another attempt's write: nothing). The loader pulls the push
-  ledger current first (`PushLedger.ensureFresh`, in its own `bg` span at
-  tasks-core's provider, so the loader captures none of the reconcile); the rows
-  were read before, so a reconcile inserting this attempt's pushes lands on the
-  next load through the `pushIds` follow — one load of lag on a positive-only
-  count (I3). Refreshed by `recomputeOn: [refHeadServed]` (every subscribed
+  conversation, another attempt's write: nothing). Its facts are the followed
+  rows alone: the loader does **not** pull the push ledger current. That pull
+  could not change the load (its `pushIds` were read before it), and it held
+  every delivery of a `main` advance behind the ref reaction's reconcile
+  (0.8–0.9 s under load, report-1796066104-czqzoe). The ref reaction keeps the
+  ledger current on every `main` advance; a reaction that threw, or an
+  attribution change on an unmoved tip, waits for the ledger's next pull (an
+  advance, a conversation's end, a decision read, a boot). A push row inserted
+  reaches this value through the `pushIds` follow as one more recompute — lag
+  on a positive-only count (I3), never a wrong answer. Refreshed by `recomputeOn: [refHeadServed]` (every subscribed
   attempt) besides the follows. There is deliberately no `recomputeOn` edge from
   the pushes ledger's resources: now that the landed set is git-measured, a ref
   advance is the complete refresh signal. `whileSubscribed` only evicts the

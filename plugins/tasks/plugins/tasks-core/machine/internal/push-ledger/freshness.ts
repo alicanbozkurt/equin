@@ -89,8 +89,9 @@ function ledgerSignature(tip: string): string {
  *
  * The tip half: every `main` advance used to re-walk the window (2,342
  * commits, 0.5–2 s under load on Dec 1), on the path of every reader racing
- * the advance — attempt-work's loader pulls the ledger first, so each push
- * held its deliveries 1.0–3.5 s (report-1796066104-czqzoe). The generation
+ * the advance — attempt-work's loader then pulled the ledger first, so each
+ * push held its deliveries 1.0–3.5 s (report-1796066104-czqzoe; that pull is
+ * gone too — it could not change the load it held). The generation
  * half: a conversation is inserted at every agent launch (13–16/h on main, Nov 30),
  * against a few `main` advances an hour, and the advances are re-derived by the
  * ref reaction off the read path — so before this split nearly every miss a

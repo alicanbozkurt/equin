@@ -10,10 +10,9 @@ export default {
   register: [pushLedgerReaction],
   contributions: [
     PushLedger.provide({
-      // Its own `bg` span, so a caller's loader span captures none of the
-      // reconcile's reads or writes: a live value pulling the ledger current
-      // (attempt-work) is judged on its own reads (its follows), and the
-      // ledger's inserts reach it through the feed like any write.
+      // Its own `bg` span, so a caller's span captures none of the
+      // reconcile's reads or writes (a value following ledger rows reads the
+      // reconcile's inserts through the feed, like any write).
       ensureFresh: () =>
         runTracked("push-ledger.reconcile", async () => {
           await ensurePushLedgerFresh("watched");

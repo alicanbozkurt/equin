@@ -72,10 +72,12 @@ through the **`PushLedger` host service** (`server/internal/push-ledger/service.
 (`listPushesForAttempt`) and this plugin's `onReady`
 catch-up call `PushLedger.get().ensureFresh()`. The desktop provider is
 `tasks-core#machine` (the memo below, plus the ref reaction in its `register`),
-whose `ensureFresh` runs in its own `bg` span (`push-ledger.reconcile`) — so a
-live value's loader that pulls the ledger current (attempt-work, before reading
-its followed `pushIds`) captures none of the reconcile's reads or writes, and the
-reconcile's inserts reach it through the feed like any write;
+whose `ensureFresh` runs in its own `bg` span (`push-ledger.reconcile`), so a
+caller's span captures none of the reconcile's reads or writes. A live value
+that FOLLOWS ledger rows (attempt-work's `pushIds`) does not pull: its load
+read the rows before any pull could insert one, so awaiting it only delays the
+delivery (report-1796066104-czqzoe); the ref reaction's inserts reach it
+through the feed like any write;
 a host without git provides `plugins/seeded-push-ledger` — nothing to do, the
 seeded rows ARE the ledger.
 

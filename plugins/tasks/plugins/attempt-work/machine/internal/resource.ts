@@ -3,7 +3,6 @@ import {
   attemptDeliveriesServed,
   attemptPushIdsServed,
   attemptWorkspacesServed,
-  PushLedger,
 } from "@plugins/tasks/plugins/tasks-core/server";
 import { serveValue } from "@plugins/network/plugins/live/machine";
 import { refHeadServed } from "@plugins/infra/plugins/git/plugins/git-watcher/server";
@@ -13,22 +12,25 @@ import {
   attemptWorkFrom,
   attemptWorkSignature,
   evictAttemptWork,
-  type AttemptFacts,
 } from "../../server/internal/work";
 
-// The facts of one load, from the rows its follows just read. The push ledger
-// is pulled current first — its own `bg` span at the provider
-// (`tasks-core/machine`), so this loader captures none of the reconcile's
-// reads or writes. The rows were read before it ran, so a reconcile that
-// inserts this attempt's pushes lands on the NEXT load: its insert reaches
-// `pushIds` through the feed (the ledger count is positive-only evidence, I3,
-// so one load of lag is never a wrong answer).
-async function factsOf(
-  followed: Parameters<typeof attemptFactsFrom>[0],
-): Promise<AttemptFacts> {
-  await PushLedger.get().ensureFresh();
-  return attemptFactsFrom(followed);
-}
+// The facts of one load are the rows its follows just read — nothing else.
+// In particular the load does NOT pull the push ledger current first. It used
+// to (`PushLedger.ensureFresh()`), and that await could not change the value:
+// `pushIds` was read before it ran, so a reconcile inserting this attempt's
+// pushes only ever landed on the NEXT load, through the feed. All it did was
+// hold the delivery — on a `main` advance the first tuple's load joined the
+// ref reaction's reconcile (`git-coalesce:push-ledger`, 0.8–0.9 s under load on
+// Dec 4), and since a flush drains this value's tuples one after another,
+// every subscribed attempt waited behind it (report-1796066104-czqzoe). The
+// ledger's freshness is not this value's to drive: the ref reaction re-derives
+// it on every advance the watcher hears (the same "watched" tip a pull here
+// read). What the pull also covered — a reaction that threw, or an
+// attribution change (a conversation row) on an unmoved tip — now waits for
+// the ledger's next pull (the next advance, a conversation's end, a decision
+// read, a boot). Either way the ledger count is positive-only corroboration
+// (I3): a row arriving late is one more recompute through the `pushIds`
+// follow, never a wrong answer.
 
 // A db-arm value whose DB reads are its FOLLOWS — the attempt's row, its
 // conversation set, its pushes and its delivery, each one collection tuple —
@@ -66,8 +68,8 @@ export const attemptWorkServed = serveValue(attemptWork, {
   // survives `git worktree remove`). The only unresolved arm is a genuinely
   // unmeasurable standing — an attempt row that no longer exists. Every real git
   // failure THROWS rather than resolving to a confident-looking zero.
-  loader: async ({ attemptId }, { followed }) =>
-    attemptWorkFrom(attemptId, await factsOf(followed)),
+  loader: ({ attemptId }, { followed }) =>
+    attemptWorkFrom(attemptId, attemptFactsFrom(followed)),
   // Cheap ETag: literally the memo's own signature over the same followed
   // facts — the very key the loader's read-through caches under, not a
   // separately-maintained twin of it. The two cannot drift, so a fresh ETag can
@@ -75,8 +77,8 @@ export const attemptWorkServed = serveValue(attemptWork, {
   // research/2026-07-09-global-etag-value-coproduction.md). Cost: 1–2 ungated
   // `rev-parse`, against the loader's `merge-base` + `rev-list --count` +
   // trailer-bearing `git log`.
-  revalidate: async ({ attemptId }, { followed }) =>
-    attemptWorkSignature(attemptId, await factsOf(followed)),
+  revalidate: ({ attemptId }, { followed }) =>
+    attemptWorkSignature(attemptId, attemptFactsFrom(followed)),
   // Drop the attempt's memos once nobody watches it. Keyed by attemptId, so the
   // eviction needs no rows. Dropping a still-referenced entry is harmless —
   // it forces one cheap cold re-probe.
