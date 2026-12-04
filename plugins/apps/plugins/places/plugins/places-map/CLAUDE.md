@@ -219,7 +219,7 @@ excluded id — and keeps every other node as it was (an `or` root is wrapped,
 never rewritten; rule ids are reused in order). The filters the former any /
 all switch wrote read back unchanged (one rule = one row). All of it is pure
 and unit-tested in `core/internal/sidebar-filter.ts` (core, so the Places fixture writer builds a preset's filter with it) (`sidebarState`,
-`applySidebarState`, `rootOf`, `includeTag`, `toggleTag`, `removeTag`,
+`applySidebarState`, `rootOf`, `includeTag`, `toggleTag`, `toggleExclude`, `removeTag`,
 `splitRow`, `mergeRows`, `moveTag`, `presetAutoName`, `presetIcon`,
 `withoutSidebarRules`).
 
@@ -237,9 +237,11 @@ total` while the filter or search narrows the view (`useFlatRows` over the
 active view state with the same `placeSearchText` the DataView searches by) —
 the one place a view narrowed to nothing is explained; the map stays bare.
 
-A row click toggles a tag off ↔ include — it never excludes: an exclusion is
-written in the advanced filter (the box shows it under "Not tagged", and a
-click on its row or its chip's × drops it). Including a tag replaces any
+A row click toggles a tag off ↔ include — it never excludes: the row's hover
+Exclude button does (`toggleExclude`: an included tag leaves its row; on an
+excluded row the button reads Stop excluding), as can the advanced filter.
+The box shows an exclusion under "Not tagged"; a click on its row or its
+chip's × drops it. Including a tag replaces any
 included tag it subsumes or narrows, then joins the row whose tags share its
 root tag (Museums joins Viewpoints under Culture: or), else starts a row
 (Want to go: and). A row's count is `tagPlaceCounts` over the
@@ -631,6 +633,7 @@ away closes it — a click in the thread is not away (`useClickAway`'s
     - `removeTag`
     - `sidebarState`
     - `splitRow`
+    - `toggleExclude`
     - `toggleTag`
     - `withoutSidebarRules`
 - Cross-plugin:

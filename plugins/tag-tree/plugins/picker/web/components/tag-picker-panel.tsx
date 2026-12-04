@@ -51,6 +51,7 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 const addIcon = symbol("add");
 const checkIcon = symbol("check");
 const removeIcon = symbol("remove");
+const excludeIcon = symbol("block");
 
 export interface TagPickerPanelProps<
   Row extends TagPickerRow = TagPickerRow,
@@ -124,6 +125,7 @@ export function TagPickerPanel<Row extends TagPickerRow>({
   marks = "nested",
   offerNone = false,
   onPick,
+  onNegate,
 }: TagPickerPanelProps<Row>) {
   const [query, setQuery] = useState("");
   // The set holds the folded tags: none at first, or every tag below the
@@ -286,6 +288,7 @@ export function TagPickerPanel<Row extends TagPickerRow>({
               canDelete={canDelete}
               rowMenuExtra={rowMenuExtra}
               onPick={onPick}
+              onNegate={onNegate}
               onAddChild={openDraft}
               onRename={setRenamingId}
               noteName={noteName}
@@ -396,6 +399,7 @@ interface TagTreeBodyProps<Row extends TagPickerRow> {
   canDelete: ((tag: Row) => boolean) | undefined;
   rowMenuExtra: ((tag: Row) => ReactNode) | undefined;
   onPick(tagId: string): void;
+  onNegate: ((tagId: string) => void) | undefined;
   onAddChild(parentId: string): void;
   onRename(id: string): void;
   noteName(
@@ -426,6 +430,7 @@ function TagTreeBody<Row extends TagPickerRow>({
   canDelete,
   rowMenuExtra,
   onPick,
+  onNegate,
   onAddChild,
   onRename,
   noteName,
@@ -534,6 +539,8 @@ function TagTreeBody<Row extends TagPickerRow>({
                 abilities={abilities}
                 deletable={canDelete?.(line.node.tag) ?? true}
                 menuExtra={rowMenuExtra?.(line.node.tag)}
+                // A dimmed row is not pickable, so not excludable either.
+                onNegate={line.node.dimmed ? undefined : onNegate}
                 onAddChild={onAddChild}
                 onRename={onRename}
                 noteName={noteName}
@@ -588,6 +595,7 @@ function TagTreeRow<Row extends TagPickerRow>({
   abilities,
   deletable,
   menuExtra,
+  onNegate,
   onAddChild,
   onRename,
   noteName,
@@ -610,6 +618,7 @@ function TagTreeRow<Row extends TagPickerRow>({
   abilities: TagPickerAbilities;
   deletable: boolean;
   menuExtra: ReactNode;
+  onNegate: ((tagId: string) => void) | undefined;
   onAddChild(parentId: string): void;
   onRename(id: string): void;
   noteName(
@@ -653,24 +662,42 @@ function TagTreeRow<Row extends TagPickerRow>({
         droppable && controls.isOverChild && "ring-1 ring-primary ring-inset",
       )}
       actions={
-        renaming || writes === undefined ? undefined : (
+        renaming ||
+        (writes === undefined && onNegate === undefined) ? undefined : (
           <>
-            <IconButton
-              icon={addIcon}
-              label={`Add sub-${noun}`}
-              onClick={() => onAddChild(tag.id)}
-            />
-            <TagRowMenu
-              tag={tag}
-              tags={tags}
-              writes={writes}
-              abilities={abilities}
-              noun={noun}
-              deletable={deletable}
-              extra={menuExtra}
-              onRename={() => onRename(tag.id)}
-              onAddChild={() => onAddChild(tag.id)}
-            />
+            {/* A filter's exclusion, first: the action a filter reaches for
+                most, beside the edits. */}
+            {onNegate === undefined ? null : (
+              <IconButton
+                icon={excludeIcon}
+                label={
+                  mark === "negated"
+                    ? `Stop excluding ${tag.name}`
+                    : `Exclude ${tag.name}`
+                }
+                onClick={() => onNegate(tag.id)}
+              />
+            )}
+            {writes === undefined ? null : (
+              <>
+                <IconButton
+                  icon={addIcon}
+                  label={`Add sub-${noun}`}
+                  onClick={() => onAddChild(tag.id)}
+                />
+                <TagRowMenu
+                  tag={tag}
+                  tags={tags}
+                  writes={writes}
+                  abilities={abilities}
+                  noun={noun}
+                  deletable={deletable}
+                  extra={menuExtra}
+                  onRename={() => onRename(tag.id)}
+                  onAddChild={() => onAddChild(tag.id)}
+                />
+              </>
+            )}
           </>
         )
       }

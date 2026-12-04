@@ -15,6 +15,7 @@ import {
   sidebarState,
   splitRow,
   tagFilterState,
+  toggleExclude,
   toggleTag,
   withoutSidebarRules,
   type SidebarState,
@@ -353,4 +354,20 @@ test("preset name and icon", () => {
   expect(presetAutoName(s, TAGS)).toBe("Italian · not Been");
   // Italian has no icon of its own: its nearest ancestor's (Food).
   expect(presetIcon(s, TAGS)).toBe("restaurant");
+});
+
+test("toggleExclude excludes an off or included tag, and drops an excluded one", () => {
+  const s = { rows: [["museums", "viewpoints"], ["want"]], exclude: [] };
+  // An included tag leaves its row (an emptied row goes) for the excludes.
+  expect(toggleExclude(s, "want")).toEqual({
+    rows: [["museums", "viewpoints"]],
+    exclude: ["want"],
+  });
+  expect(toggleExclude(s, "coffee")).toEqual({
+    rows: [["museums", "viewpoints"], ["want"]],
+    exclude: ["coffee"],
+  });
+  expect(
+    toggleExclude({ rows: [], exclude: ["been", "want"] }, "been"),
+  ).toEqual({ rows: [], exclude: ["want"] });
 });

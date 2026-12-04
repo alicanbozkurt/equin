@@ -41,6 +41,7 @@ import {
   presetAutoName,
   presetIcon,
   sidebarState,
+  toggleExclude,
   withoutSidebarRules,
   type SidebarState,
 } from "../../core";
@@ -92,8 +93,8 @@ export type TagSidebarProps = {
  * search-or-create and the tree, each row's count being how many places the REST of the
  * filter keeps that carry the tag or a tag nested under it. A click includes a
  * tag — it joins the row of its root tag (or), else starts one (and) — or drops
- * a picked one (an exclusion is written in the advanced filter; the box shows
- * it and a click drops it). The tree is the shared tag picker
+ * a picked one; a row's hover Exclude button excludes it (or drops the
+ * exclusion — the box shows it, and a click drops it too). The tree is the shared tag picker
  * (`TagPickerPanel`), so it is also where tags are made and edited.
  */
 export function TagSidebar(props: TagSidebarProps) {
@@ -281,7 +282,8 @@ export function TagSidebar(props: TagSidebarProps) {
               browserAnchoring
             >
               {/* The shared tag tree, both the filter and the editor: a click
-                includes or drops a tag, ＋ / ⋯ / double-click / drag edit the
+                includes or drops a tag, the hover Exclude button excludes
+                it, ＋ / ⋯ / double-click / drag edit the
                 tree, and the search finds a tag or creates the typed path
                 (left unpicked: a new tag carries no place yet). */}
               <TagPickerPanel
@@ -301,6 +303,7 @@ export function TagSidebar(props: TagSidebarProps) {
                 onPick={(id) => {
                   if (id !== null) write(toggleTag(state, id, tags));
                 }}
+                onNegate={(id) => write(toggleExclude(state, id))}
               />
             </KeepAnchorAcross>
           </CollapsibleContent>

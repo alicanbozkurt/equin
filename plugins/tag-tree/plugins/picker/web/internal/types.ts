@@ -148,4 +148,10 @@ export interface TagPickerOptions<Row extends TagPickerRow = TagPickerRow> {
   offerNone?: boolean;
   /** A row was picked (or "No tag" → null). A created path picks its leaf. */
   onPick(tagId: string | null): void;
+  /**
+   * A filter's exclusions are toggled here: given, every pickable row shows a
+   * hover Exclude button (Stop excluding on a `negated` row) that calls it.
+   * Absent (a carrier's picker), there is no such button.
+   */
+  onNegate?: (tagId: string) => void;
 }

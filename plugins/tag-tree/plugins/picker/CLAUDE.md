@@ -111,6 +111,8 @@ Two shapes of use, one component:
   every ancestor of either (derived, never passed);
   `defaultExpanded="roots"`, `autoFocus={false}`, `pickCreated={false}` (a
   new tag carries nothing, so picking it would filter everything out).
+  `onNegate` adds a hover Exclude button to every pickable row (Stop
+  excluding on a negated one), first before ＋ and ⋯.
 - **A navigation tree** (Mail's sidebar labels): `indicator="none"` (the
   open view's tag only highlighted), `search={false}`, `fadeEmpty={false}`
   (the counts are an unread badge, not carriers), `countsOf="own"` (each

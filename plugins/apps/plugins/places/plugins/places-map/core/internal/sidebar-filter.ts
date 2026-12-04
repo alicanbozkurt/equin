@@ -21,9 +21,9 @@ import {
 //
 // So the advanced filter builder shows the same rules ("Tags has any of (incl.
 // nested) …") and a rule the user writes there with these operators at the top
-// level is the sidebar's to show and edit. A row click only includes; an
-// exclusion is written in the advanced filter (the sidebar shows it, and a
-// click or its chip's × drops it). The filters the older any / all switch
+// level is the sidebar's to show and edit. A row click only includes; a row's
+// hover Exclude button excludes (the advanced filter can write one too; the
+// sidebar shows it, and a click or its chip's × drops it). The filters the older any / all switch
 // wrote read back unchanged: "any" was one rule (one row), "all" one rule per
 // tag (single-tag rows).
 
@@ -220,8 +220,8 @@ export function includeTag(
 
 /**
  * A click on a tree row: off → include ({@link includeTag}), and a picked tag
- * (included, or excluded through the advanced filter) → off. A click never
- * excludes: an exclusion is written in the advanced filter.
+ * (included, or excluded) → off. A click never excludes: the row's hover
+ * Exclude button does ({@link toggleExclude}).
  */
 export function toggleTag(
   state: SidebarState,
@@ -230,6 +230,21 @@ export function toggleTag(
 ): SidebarState {
   if (tagFilterState(state, tagId) !== "off") return removeTag(state, tagId);
   return includeTag(state, tagId, tags);
+}
+
+/**
+ * A row's hover Exclude button: an excluded tag → off; any other (off, or
+ * included — it leaves its row) → excluded.
+ */
+export function toggleExclude(
+  state: SidebarState,
+  tagId: string,
+): SidebarState {
+  if (state.exclude.includes(tagId)) return removeTag(state, tagId);
+  return {
+    rows: compact(state.rows.map((row) => row.filter((t) => t !== tagId))),
+    exclude: [...state.exclude, tagId],
+  };
 }
 
 /** Drop a tag from the rows and the exclude list (its chip's ×). */

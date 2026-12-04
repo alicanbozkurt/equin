@@ -8,6 +8,7 @@ export {
   removeTag,
   sidebarState,
   splitRow,
+  toggleExclude,
   toggleTag,
   withoutSidebarRules,
   type SidebarState,

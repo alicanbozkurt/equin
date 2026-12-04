@@ -10199,6 +10199,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `removeTag`
               - `sidebarState`
               - `splitRow`
+              - `toggleExclude`
               - `toggleTag`
               - `withoutSidebarRules`
           - Cross-plugin:
