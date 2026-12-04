@@ -17,7 +17,7 @@
   - Exports (types): `DateFieldDef`
   - Exports (values): `dateField`
 - Cross-plugin:
-  - Imported by: 77 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 78 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×23
     - `conversations` ×12
     - `tasks` ×9
@@ -27,6 +27,7 @@
     - `primitives` ×3
     - `active-data`
     - `apps-core/app-category`
+    - `auth/privileged-access`
     - `backup`
     - `build/run-ledger`
     - `hints`

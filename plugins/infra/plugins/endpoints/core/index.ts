@@ -44,8 +44,12 @@ export {
   EndpointNetworkError,
   isLostInTransit,
 } from "./endpoint-error";
-export type { AgentWrite } from "./agent-write";
-export { agentWriteRefusedMessage, isAgentWriteRefusal } from "./agent-write";
+export type { AgentWrite, MainWriteWatchEvent } from "./agent-write";
+export {
+  agentWriteRefusedMessage,
+  isAgentWriteRefusal,
+  mainWriteWatchSink,
+} from "./agent-write";
 export { getRouteSlowThresholdMs } from "./slow-threshold";
 export type { ByteStreamBody, Codec } from "./codec";
 export { blob, byteStream, multipart, isCodec } from "./codec";

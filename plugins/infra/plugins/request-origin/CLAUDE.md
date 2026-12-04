@@ -79,10 +79,14 @@ header.
 
 - **Raw `curl` is unmarked.** Nothing can mark it; the harness is the dominant
   path and this is stated rather than papered over.
-- **The main write gate trusts the headers it reads.** An unmarked client (raw
-  `curl`, or page JS that strips or overrides the headers) is a user to it and
-  may write to main. Accepted: the gate keeps an automated session from writing
-  to main by accident, it is not a security boundary.
+- **The main write gate trusts the headers it reads.** Page JS that strips or
+  overrides the agent headers is a user to it. A raw `curl` is now told apart
+  by `writeCallerOf` (`framework/principal`; no `Sec-Fetch-Site` = a tool) — reported in watch mode,
+  refused once the gate enforces
+  (`research/2026-11-27-global-main-write-gate-privileged-access.md`) — but a
+  tool that deliberately sends `Sec-Fetch-Site` passes for a browser. Accepted:
+  the gate keeps agents from writing to main by accident, it is not a security
+  boundary.
 - **A script's own Node-side `fetch` is not covered by the browser context.**
   That is a real hole with a silent failure mode, so it has its own remedy and
   its own rule: `agentFetch` in the e2e harness, enforced by

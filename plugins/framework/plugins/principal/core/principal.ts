@@ -179,3 +179,33 @@ export function isBrowserRequest(req: Request): boolean {
   }
   return false;
 }
+
+/**
+ * Whether a request was sent by a browser page or by a tool (`curl`, a script,
+ * the CLI, a backend). A browser adds `Sec-Fetch-Site` to every request and a
+ * page's script cannot set or change it; a tool sends no `Sec-Fetch-Site` and
+ * no `Origin`. Main's write gate reads it to tell your browser from an agent's
+ * shell (`infra/endpoints` → `agentWriteGate`; design:
+ * `research/2026-11-27-global-main-write-gate-privileged-access.md`).
+ *
+ * Read from the request as-is, not from a gateway stamp: the gateway could
+ * only re-read the same client-sent header, so a stamp would add a hop and no
+ * proof. It lives beside {@link isBrowserRequest} so the request headers are
+ * read in one place (`principal/no-origin-header-read`). A tool that DELIBERATELY sends `Sec-Fetch-Site` passes for a browser —
+ * the accepted limit (the same bar as an agent editing files directly). A
+ * cross-site browser request never gets here as the owner: the gateway stamps
+ * it anonymous and the principal gate refuses it first.
+ *
+ * - `browser` — `Sec-Fetch-Site` present (any value).
+ * - `tool` — neither `Sec-Fetch-Site` nor `Origin`.
+ * - `unknown` — an `Origin` without `Sec-Fetch-Site`: a browser too old to
+ *   send fetch metadata, or a tool sending an `Origin`. Not a tool for sure,
+ *   not a browser for sure; the gate lists it apart.
+ */
+export type WriteCaller = "browser" | "tool" | "unknown";
+
+export function writeCallerOf(req: Request): WriteCaller {
+  if (req.headers.has("sec-fetch-site")) return "browser";
+  if (req.headers.has("origin")) return "unknown";
+  return "tool";
+}

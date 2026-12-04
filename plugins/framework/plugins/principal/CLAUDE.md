@@ -179,6 +179,7 @@ deploy does that by itself after the push that changes it
     - `PrincipalStamp`
     - `SocketAccess`
     - `VisitorAccess`
+    - `WriteCaller`
   - Exports (values):
     - `admits`
     - `admittedAs`
@@ -197,6 +198,7 @@ deploy does that by itself after the push that changes it
     - `principalOf`
     - `principalStamp`
     - `UNSTAMPED_GATEWAY_WARNING`
+    - `writeCallerOf`
 - Cross-plugin:
   - Imported by:
     - `apps/deploy/deploy-secrets/approvals`
@@ -207,6 +209,9 @@ deploy does that by itself after the push that changes it
     - `infra/launcher/gateway-drift`
     - `network/live/boot-snapshot`
     - `tasks`
+- Exemptions:
+  - Exempts itself from: `principal/no-origin-header-read` — `core/principal.ts` (sanctioned)
+  - Exempted by: `framework/principal` (0 debt)
 - Web:
   - Exports (types): `PagePrincipal`
   - Exports (values):

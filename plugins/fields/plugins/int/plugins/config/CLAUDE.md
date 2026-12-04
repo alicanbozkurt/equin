@@ -40,7 +40,7 @@ its table/filter capabilities from `number` via the identity `extends` chain.
     - `intField`
     - `intSample`
 - Cross-plugin:
-  - Imported by: 70 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 71 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×22
     - `debug` ×14
     - `conversations` ×9
@@ -49,6 +49,7 @@ its table/filter capabilities from `number` via the identity `extends` chain.
     - `backup` ×4
     - `integrations` ×2
     - `active-data`
+    - `auth/privileged-access`
     - `build/run-ledger`
     - `fields/object/config`
     - `primitives/usage-rank`

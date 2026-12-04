@@ -58,6 +58,7 @@ export const adoptDeploy = defineEndpoint({
   route: "POST /api/build/restart-skip/adopt",
   needsMachine: { feature: "Keeping a backend across deploys" },
   internal: { why: "asked by `./equin build` of the backend it would restart" },
+  agentWrite: "build-control",
   body: AdoptRequestSchema,
   response: AdoptVerdictSchema,
 });

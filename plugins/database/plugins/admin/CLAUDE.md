@@ -277,7 +277,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `reclaimForkTemp`
     - `recreateDatabase`
 - Cross-plugin:
-  - Imported by: 41 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 42 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
     - `apps` ×7
     - `infra` ×7
@@ -285,6 +285,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `framework` ×4
     - `build` ×2
     - `network` ×2
+    - `auth/privileged-access`
     - `backup/sources/databases`
     - `conversations/workspace/worktree`
     - `reports/engine`

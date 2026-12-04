@@ -631,6 +631,12 @@
       "parent": null
     },
     {
+      "paneId": "privileged-access",
+      "segment": "privileged-access",
+      "appIndex": false,
+      "parent": null
+    },
+    {
       "paneId": "prototypes-detail",
       "segment": "proto/:name;variant",
       "appIndex": false,

@@ -13,6 +13,7 @@
     - `Settings.Sidebar` ← `apps.settings.accounts`
     - `Settings.Sidebar` ← `apps.settings.appearance`
     - `Settings.Sidebar` ← `apps.settings.config`
+    - `Settings.Sidebar` ← `auth.privileged-access`
     - `Settings.RailBadge` ← `apps.settings.config`
   - Contributes: `Apps.App` "Settings" → `SettingsLayout`
   - Uses:
@@ -33,6 +34,7 @@
     - `apps/settings/config`
     - `apps/settings/isle-building`
     - `auth`
+    - `auth/privileged-access`
     - `config_v2/settings`
     - `ui/theme-engine/theme-customizer`
 

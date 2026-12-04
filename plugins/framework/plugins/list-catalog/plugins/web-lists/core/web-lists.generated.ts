@@ -213,6 +213,7 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"auth.accounts-account.actions","plugin":"auth","key":"accounts-account.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"auth.accounts.actions","plugin":"auth","key":"accounts.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"auth.integration","plugin":"auth","key":"integration","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
+  {"id":"auth.privileged-access.privileged-access-pane.actions","plugin":"auth.privileged-access","key":"privileged-access-pane.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},
   {"id":"auth.provider","plugin":"auth","key":"provider","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"auth.scope-requirement","plugin":"auth","key":"scope-requirement","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"backup.backup-run.actions","plugin":"backup","key":"backup-run.actions","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

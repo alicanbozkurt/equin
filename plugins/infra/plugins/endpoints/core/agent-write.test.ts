@@ -14,7 +14,12 @@ import {
 import { resetRuntimeNamespaceForTest } from "@plugins/infra/plugins/runtime-identity/core/testing";
 import { defineEndpoint } from "./define-endpoint";
 import { implement, rawEndpointHandler } from "./implement";
-import { agentWriteRefusedMessage, isAgentWriteRefusal } from "./agent-write";
+import {
+  agentWriteRefusedMessage,
+  isAgentWriteRefusal,
+  mainWriteWatchSink,
+  type MainWriteWatchEvent,
+} from "./agent-write";
 
 // The gate is decided at registration from `isMain()`, so each case declares
 // the namespace BEFORE building its handler, and the suite puts the preload's
@@ -133,5 +138,100 @@ describe("main's agent-write gate", () => {
       agentWrite: "telemetry" as const,
     };
     expect(() => implement(bogus, () => undefined)).toThrow(/agentWrite/);
+  });
+});
+
+describe("main write gate, watch mode", () => {
+  const seen: MainWriteWatchEvent[] = [];
+  function watching(): void {
+    seen.length = 0;
+    mainWriteWatchSink.register((e) => seen.push(e));
+  }
+  afterEach(() => mainWriteWatchSink.register(null));
+
+  const visitorWrite = defineEndpoint({
+    route: "POST /api/visitor-thing",
+    response: z.object({ ran: z.boolean() }),
+    access: { visitor: "a deployed site's page reports through it" },
+  });
+
+  test("reports a tool's write on main and still runs it", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    let ran = false;
+    const handler = implement(write, () => {
+      ran = true;
+      return { ran };
+    });
+    const res = await handler(
+      request("POST", { "user-agent": "curl/8.7.1" }),
+      {},
+    );
+    expect(res.status).toBe(200);
+    expect(ran).toBe(true);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      method: "POST",
+      route: write.route,
+      path: "/api/thing",
+      caller: "tool",
+      userAgent: "curl/8.7.1",
+    });
+  });
+
+  test("a browser's write is not reported", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    const handler = implement(write, () => ({ ran: true }));
+    const res = await handler(
+      request("POST", {
+        "sec-fetch-site": "same-origin",
+        origin: "http://equin.localhost",
+      }),
+      {},
+    );
+    expect(res.status).toBe(200);
+    expect(seen).toHaveLength(0);
+  });
+
+  test("an Origin without fetch metadata is reported as unknown", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    const handler = implement(write, () => ({ ran: true }));
+    await handler(request("POST", { origin: "http://equin.localhost" }), {});
+    expect(seen.map((e) => e.caller)).toEqual(["unknown"]);
+  });
+
+  test("a declared agent channel is not reported", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    const handler = implement(telemetry, () => ({ ran: true }));
+    await handler(request("POST"), {});
+    expect(seen).toHaveLength(0);
+  });
+
+  test("a route open to visitors is not the owner's, so not reported", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    const handler = implement(visitorWrite, () => ({ ran: true }));
+    await handler(request("POST"), {});
+    expect(seen).toHaveLength(0);
+  });
+
+  test("nothing is reported off main", async () => {
+    runAs(asNamespace("att-1-test"));
+    watching();
+    const handler = implement(write, () => ({ ran: true }));
+    await handler(request("POST"), {});
+    expect(seen).toHaveLength(0);
+  });
+
+  test("the agent browser's write is still refused, not merely reported", async () => {
+    runAs(MAIN_WORKTREE_NAME);
+    watching();
+    const handler = implement(write, () => ({ ran: true }));
+    const res = await handler(request("POST", agent), {});
+    expect(res.status).toBe(403);
+    expect(seen).toHaveLength(0);
   });
 });

@@ -1,0 +1,10 @@
+// @hash 6ec84829688d
+{
+  "views": [
+    { "id": "recent", "name": "Recent", "view": { "type": "table", "sort": [{ "fieldId": "lastSeenAt", "direction": "desc" }] } },
+    { "id": "busiest", "name": "Most frequent", "view": { "type": "table", "sort": [{ "fieldId": "count", "direction": "desc" }] } }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

@@ -7,8 +7,14 @@ export {
   crossSiteRefusedResponse,
   isCrossSiteRefusal,
   isBrowserRequest,
+  writeCallerOf,
 } from "./principal";
-export type { Principal, EndpointAccess, VisitorAccess } from "./principal";
+export type {
+  Principal,
+  EndpointAccess,
+  VisitorAccess,
+  WriteCaller,
+} from "./principal";
 export { admittedAs } from "./admitted";
 export {
   gateByPrincipal,

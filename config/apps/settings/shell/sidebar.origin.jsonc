@@ -1,4 +1,4 @@
-// @hash 31729cc1d140
+// @hash 0869cf5a0f93
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -9,6 +9,7 @@
   "items": [
     "apps.settings.accounts:accounts",
     "apps.settings.appearance:appearance",
-    "apps.settings.config:config"
+    "apps.settings.config:config",
+    "auth.privileged-access:privileged-access"
   ]
 }

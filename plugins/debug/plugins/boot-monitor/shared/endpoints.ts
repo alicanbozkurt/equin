@@ -14,6 +14,7 @@ export const gatewayReport = defineEndpoint({
   internal: {
     why: "the gateway process posts its boot report; no browser client",
   },
+  agentWrite: "build-control",
   body: BootGatewaySchema,
   response: z.object({ ok: z.literal(true) }),
 });

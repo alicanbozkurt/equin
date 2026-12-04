@@ -263,7 +263,7 @@ nothing. Design: `research/2026-10-22-global-main-read-only-for-agent-sessions.m
 ```typescript
 export const emitLogs = defineEndpoint({
   route: "POST /api/logs/emit", body: …, response: …,
-  agentWrite: "telemetry",          // or "agent-control" / "proposal" — a closed union
+  agentWrite: "telemetry",          // or "agent-control" / "proposal" / "agent-channel" / "build-control"
 });
 ```
 
@@ -271,8 +271,21 @@ export const emitLogs = defineEndpoint({
   Declare `"telemetry"` only for a write of observability data, `"agent-control"`
   only for one acting on the agent session's own writes (the ledger revert),
   `"proposal"` only for one storing a proposal the user reviews before anything
-  else changes (`tasks/proposals`). A GET
+  else changes (`tasks/proposals`), `"agent-channel"` only for the agents' own
+  API into main (the MCP transport, the compaction-context hook),
+  `"build-control"` only for main's auto-build or the gateway talking to main
+  about its own lifecycle (restart-skip adopt, the boot report). A GET
   declaring it is a tsc error.
+- **Tools, not only agent browsers (watch mode).** On main an owner-only write
+  that no browser sent — no `Sec-Fetch-Site` (`writeCallerOf`,
+  `framework/principal`): `curl`, a script, the CLI, a backend — on a route
+  declaring no `agentWrite` is handed to the main-write watch sink
+  (`mainWriteWatchSink`, a report sink `auth/privileged-access` handles) and
+  still runs. Phase 1 of
+  `research/2026-11-27-global-main-write-gate-privileged-access.md`: the list
+  shows every caller the gate would refuse once it enforces, so a legitimate
+  one gets its `agentWrite` before then. Routes open to visitors, the public
+  or content are not the owner's and are never watched.
 - **No write route escapes it (tsc).** server-core's `HttpRoutes` — the type of
   every server / machine barrel's `httpRoutes` — takes only an
   `EndpointHttpHandler` on a POST / PUT / PATCH / DELETE key, a brand minted only
@@ -285,8 +298,8 @@ export const emitLogs = defineEndpoint({
   it), not as an optimistic-rejection report (toasted only). The toast / error
   message is the server's sentence, pointing at `./equin build`.
 - **Not covered:** `central/` routes (one process for every worktree, never
-  main's), and clients that do not send the agent headers (raw `curl`, page JS
-  overriding them) — the gate prevents accidents, it is not a security boundary.
+  main's). A tool that deliberately sends `Sec-Fetch-Site` passes for a
+  browser — the gate prevents accidents, it is not a security boundary.
 
 ## Who may call — `access`
 
@@ -553,6 +566,8 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `useWriteAvailability`
 - Core:
   - Uses:
+    - `framework/principal.EndpointAccess`
+    - `framework/principal.writeCallerOf`
     - `framework/product-name.PRODUCT_NAME`
     - `infra/request-origin.originOf`
     - `infra/request-origin.UNREVERTED_WRITE_HEADER`
@@ -566,6 +581,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `packages/semaphore.createSemaphore`
     - `primitives/embed/frame/agent.injectFrameAgent`
     - `primitives/networking/request-guard.FetchRequestError`
+    - `primitives/report-sink.defineReportSink`
   - Exports (types):
     - `AgentWrite`
     - `AnyEndpointDef`
@@ -587,6 +603,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `MachineFeature`
     - `MachineResult`
     - `MachineUnavailable`
+    - `MainWriteWatchEvent`
     - `ReadMarker`
     - `ReadOf`
     - `RequestFetch`
@@ -613,6 +630,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `isAgentWriteRefusal`
     - `isCodec`
     - `isLostInTransit`
+    - `mainWriteWatchSink`
     - `multipart`
     - `rangedBlobResponse`
     - `rawEndpointHandler`
@@ -623,7 +641,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `unmatchedApiResponse`
     - `unsupportedEndpointResponse`
 - Cross-plugin:
-  - Imported by: 303 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 304 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×98
     - `conversations` ×37
     - `infra` ×24
@@ -632,7 +650,7 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `page` ×18
     - `primitives` ×15
     - `ui` ×8
-    - `auth` ×6
+    - `auth` ×7
     - `reports` ×6
     - `framework` ×4
     - `integrations` ×4
