@@ -76,7 +76,8 @@ import {
 } from "../internal/entry-action-host";
 import { setFileClipboard, useFileClipboard } from "../internal/file-clipboard";
 import { pastedFileName } from "../internal/pasted-file-name";
-import { useViewportAtMost } from "../internal/use-viewport-at-most";
+import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import { useIsPhone } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { entryRowAt, FileTree } from "./file-tree";
 import { SplitPreview } from "./file-preview";
 import {
@@ -166,18 +167,69 @@ function FileBrowserBodyContent(): ReactNode {
 }
 
 function ReadyBody({ browser }: { browser: FileBrowserReady }): ReactNode {
-  const { nav, system, fileTarget, previewMode } = browser;
-  const { dir, open } = nav.location;
-  const phone = useViewportAtMost(640);
-  const narrow = useViewportAtMost(900);
-
-  // Keyed by the folder, so the selection starts fresh in every folder
-  // visited (the filter does too: the provider's own).
-  const listing = <Listing key={dir} browser={browser} />;
-
+  const { nav, fileTarget, previewMode } = browser;
   // A consumer bringing its own preview, or a preview pane beside this one,
-  // gets the listing alone.
-  if (fileTarget !== undefined || previewMode === "pane") return listing;
+  // gets the listing alone: nothing to lay out beside it.
+  if (fileTarget !== undefined || previewMode === "pane") {
+    // Keyed by the folder, so the selection starts fresh in every folder
+    // visited (the filter does too: the provider's own).
+    return <Listing key={nav.location.dir} browser={browser} />;
+  }
+  return <SplitBox browser={browser} />;
+}
+
+/**
+ * The listing and the open file beside it, laid out by this body's own box,
+ * never the window's: shown as one Miller column, or in a desktop window, the
+ * body can be narrow in a wide window. Only the phone question (one pane at a
+ * time) is the page's.
+ */
+function SplitBox({ browser }: { browser: FileBrowserReady }): ReactNode {
+  const phone = useIsPhone();
+  const [boxRef, room] = useElementSize((s) => splitRoomFor(s.width));
+  return (
+    <div ref={boxRef} className="h-full">
+      {room === null ? (
+        // Not measured yet (the first measure lands before paint), or not
+        // laid out at all (a static render, a hidden pane).
+        <PaneMessage>
+          <Loading />
+        </PaneMessage>
+      ) : (
+        <SplitBody browser={browser} room={phone ? "single" : room} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * How much room the body has for the listing and an open file side by side:
+ * `single` — not enough for both at their narrow minimums (240 + 320px), so an
+ * open file replaces the listing; `narrow` — the mockup's tighter split, at
+ * 900px and under; `wide` otherwise. `null` while the box is unmeasured (a box
+ * with no width cannot be laid out into).
+ */
+type SplitRoom = "single" | "narrow" | "wide";
+
+function splitRoomFor(width: number): SplitRoom | null {
+  if (width === 0) return null;
+  if (width < NARROW_LISTING_MIN + NARROW_PREVIEW_MIN) return "single";
+  return width <= 900 ? "narrow" : "wide";
+}
+
+const NARROW_LISTING_MIN = 240;
+const NARROW_PREVIEW_MIN = 320;
+
+function SplitBody({
+  browser,
+  room,
+}: {
+  browser: FileBrowserReady;
+  room: SplitRoom;
+}): ReactNode {
+  const { nav, system } = browser;
+  const { dir, open } = nav.location;
+  const listing = <Listing key={dir} browser={browser} />;
 
   const preview =
     open === null ? null : (
@@ -189,27 +241,24 @@ function ReadyBody({ browser }: { browser: FileBrowserReady }): ReactNode {
       />
     );
 
-  // The split follows the viewport, which a server render does not have.
-  if (phone === null || narrow === null)
-    return (
-      <PaneMessage>
-        <Loading />
-      </PaneMessage>
-    );
+  // On a phone, or in a box too narrow for both, an open file replaces the
+  // listing.
+  if (preview !== null && room === "single") return preview;
 
-  // At 640px and under an open file replaces the listing.
-  if (preview !== null && phone) return preview;
-
+  const narrow = room !== "wide";
   return (
-    // The mockup's split: listing and preview at 1 : 1.1, or 1 : 1.2 at 900px
-    // and under (where the listing may also shrink further). Re-keyed at the
-    // breakpoint so the default split applies anew.
+    // The mockup's split: listing and preview at 1 : 1.1, or 1 : 1.2 in a box
+    // of 900px and under (where the listing may also shrink further).
+    // Re-keyed at the breakpoint so the default split applies anew.
     <ResizablePanelGroup
       key={narrow ? "narrow" : "wide"}
       orientation="horizontal"
       id="file-explorer-split"
     >
-      <ResizablePanel id="listing" minSize={narrow ? "240px" : "320px"}>
+      <ResizablePanel
+        id="listing"
+        minSize={narrow ? `${NARROW_LISTING_MIN}px` : "320px"}
+      >
         {listing}
       </ResizablePanel>
       {open !== null && (
@@ -217,7 +266,7 @@ function ReadyBody({ browser }: { browser: FileBrowserReady }): ReactNode {
           <ResizableHandle />
           <ResizablePanel
             id="preview"
-            minSize={narrow ? "320px" : "360px"}
+            minSize={narrow ? `${NARROW_PREVIEW_MIN}px` : "360px"}
             defaultSize={narrow ? "54.55%" : "52.38%"}
           >
             {preview}
@@ -255,7 +304,7 @@ function Listing({ browser }: { browser: FileBrowserReady }): ReactNode {
   const { setListed } = browser;
   useEffect(() => {
     setListed(paths.map((p) => absolutePath(p, home)));
-    // Gone (a phone's open file replaces the listing): nothing is listed.
+    // Gone (an open file replaces the listing in a narrow box): nothing is listed.
     return () => setListed([]);
   }, [paths, home, setListed]);
   const moveInto = useMoveInto(system.fs);

@@ -141,9 +141,9 @@ different need, extend the primitive rather than allowlisting a copy.
     - `useResizeObserver`
     - `useResizeObserverSet`
 - Cross-plugin:
-  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×28
-    - `apps` ×17
+    - `apps` ×18
     - `shell` ×2
     - `active-data/go`
     - `apps-core/phone-actions`

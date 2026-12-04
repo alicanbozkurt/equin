@@ -6459,9 +6459,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `urlSourceConfigFields`
     - **`file-explorer`** — File explorer app.
       - Exemptions:
-        - Exempts itself from:
-          - `surface-parts/no-spacing-in-feature` — `.` (debt)
-          - `input-mode/no-raw-input-query` — `plugins/browser/web/internal/use-viewport-at-most.ts` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
         - **`attachment-preview`** — An attachment previewed as a side pane through the Files preview (every file-viewer tab, Open with default app, size and age): the attachment/:id pane, homed in Files and opened beside any surface, and the file chip's opener, so clicking an attached file in a prompt opens it there.
           - Web:
@@ -6513,7 +6511,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "files"
               - `FieldPresentation.Register` "collection:file-explorer.entry"
               - `ThemeEngine.SubTheme` "Files document"
-            - Uses: 115 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
+            - Uses: 117 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/browser/REFERENCE.md)
               - `primitives/pane` ×13
               - `primitives/data-view` ×11
               - `primitives/css/ui-kit` ×7
@@ -6548,6 +6546,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/theme-boundary.Theme`
+              - `primitives/dom/element-size.useElementSize`
+              - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/file-type.FileTypeIcon`
               - `primitives/icon-button.IconButton`
@@ -60076,9 +60076,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×28
-              - `apps` ×17
+              - `apps` ×18
               - `shell` ×2
               - `active-data/go`
               - `apps-core/phone-actions`
@@ -60234,9 +60234,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useMobileView`
               - `useTouchMode`
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/input-mode/REFERENCE.md)
               - `primitives` ×9
-              - `apps` ×4
+              - `apps` ×5
               - `apps-core` ×2
               - `layouts` ×2
               - `hints`
@@ -60248,7 +60248,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `input-mode/no-raw-input-query` — `core/input-mode.ts` (sanctioned)
             - Exempted by:
-              - `apps/file-explorer` (1 debt)
               - `apps/website/pages/plugin-system` (0 debt)
               - `primitives/dom/input-mode` (0 debt)
           - Core:
