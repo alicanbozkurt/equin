@@ -13,3 +13,5 @@ export {
   rewriteStartTags,
   scanHtml,
 } from "./internal/scan";
+export type { VisibleTextOptions } from "./internal/visible-text";
+export { htmlVisibleText } from "./internal/visible-text";

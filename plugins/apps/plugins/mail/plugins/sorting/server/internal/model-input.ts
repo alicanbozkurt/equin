@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { decodeHtmlText } from "@plugins/infra/plugins/html-decode/core";
+import {
+  decodeHtmlText,
+  htmlVisibleText,
+} from "@plugins/infra/plugins/html-decode/core";
 import { zoneWallClock } from "@plugins/packages/plugins/wall-clock/core";
 import { hashHex } from "@plugins/packages/plugins/string-hash/core";
 import type {
@@ -25,7 +28,10 @@ import {
 // link is picked by its index in the message's own link list, never typed
 // by the model.
 
-/** The text part kept per message (quoted history and signature cut first). */
+/**
+ * What the model reads of one message's body, at most: its text, then the
+ * lines only its HTML holds (quoted history and signature cut first).
+ */
 export const MODEL_TEXT_MAX = 6_000;
 /** The message's own links offered to the model, at most. */
 export const MODEL_LINKS_MAX = 30;
@@ -55,6 +61,11 @@ export type ModelMessage = {
   /** Set when a rule already decided the bundle: only needs and the fact are asked. */
   bundleDecided: MailBundleId | null;
   text: string;
+  /**
+   * The lines of the HTML version the text lacks (`messageBody`); absent
+   * when it adds nothing or the message has one version only.
+   */
+  alsoInHtml?: string;
   links: { n: number; text: string; host: string }[];
 };
 
@@ -84,34 +95,18 @@ export type ModelAnswer = z.infer<typeof ModelAnswerSchema>;
 const fmt = (p: { name: string | null; address: string } | null) =>
   p === null ? "(unknown)" : p.name ? `${p.name} <${p.address}>` : p.address;
 
-/** HTML as plain text, block ends kept as line ends. */
+/**
+ * HTML as the text a reader sees of it (`htmlVisibleText`), quoted history
+ * left out: a `<blockquote>` is what a text part writes as `>` lines (Apple
+ * Mail's and Gmail's replies quote in one; a Gmail forward does not, so it
+ * is kept).
+ */
 export function htmlText(html: string): string {
-  return decodeHtmlText(
-    html
-      .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|tr|li|h[1-6]|table|blockquote)\s*>/gi, "\n")
-      .replace(/<[^>]*>/g, " "),
-  )
-    .replace(/[ \t\u00a0]+/g, " ")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return htmlVisibleText(html, { skip: (el) => el.name === "blockquote" });
 }
 
-/**
- * What a message says, for the model: its text part (else its HTML's text),
- * the quoted history (`>` lines, from an "On … wrote:" line on) and the
- * signature (from a `-- ` line on) cut, at most {@link MODEL_TEXT_MAX}.
- */
-export function messageText(m: Pick<MessageContent, "text" | "html">): string {
-  const raw =
-    m.text !== null && m.text.content.trim() !== ""
-      ? m.text.content
-      : m.html !== null
-        ? htmlText(m.html.content)
-        : "";
+/** A body's lines without the quoted history (`>` lines, from an "On … wrote:" line on) or the signature (from a `-- ` line on). */
+function ownLines(raw: string): string[] {
   const out: string[] = [];
   for (const line of raw.split(/\r?\n/)) {
     if (line === "-- " || line === "--") break;
@@ -120,13 +115,71 @@ export function messageText(m: Pick<MessageContent, "text" | "html">): string {
     if (line.trimStart().startsWith(">")) continue;
     out.push(line.trimEnd());
   }
-  const text = out
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return text.length > MODEL_TEXT_MAX
-    ? `${text.slice(0, MODEL_TEXT_MAX - 1)}…`
-    : text;
+  return out;
+}
+
+const capped = (s: string, max: number) =>
+  s.length > max ? `${s.slice(0, max - 1)}…` : s;
+
+/** A line's words, for telling whether another version already says it: case, punctuation, spacing and URLs ignored. */
+const wordsOf = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * A mailing's footer line: what every message of a sender carries and none
+ * is about. Left out of `alsoInHtml` only — never out of the text, which the
+ * model reads whole. No flaw: what is boilerplate is a judgement over words,
+ * and this list is the measured residue (main's 2,205 two-version messages,
+ * 2026-12-04: footers were most of what the HTML added).
+ */
+const FOOTER =
+  /unsubscribe|d[ée]sinscri|d[ée]sabonn|ne (plus|pas) recevoir|no longer (wish to )?receive|you are receiving this|you received this|vous recevez ce|this (e-?mail|message) was sent to|cet e-?mail a [ée]t[ée] envoy[ée]|©|copyright|all rights reserved|tous droits r[ée]serv[ée]s|view (it |this e-?mail )?(in|on) (your |a |the )?(browser|web)|voir (la version|en ligne|dans (votre|le) navigateur)|(manage|update|change|g[ée]rer) (your |which |vos )?[^.]{0,40}(preferences|settings|notifications|emails you receive|param[èe]tres)|visualiser correctement|visualisez pas correctement|trouble viewing|can'?t see (this|the) (e-?mail|images)|privacy (policy|notice)|politique de confidentialit[ée]|stay connected|suivez-nous|follow us/i;
+
+/**
+ * What the model reads of a message's body. A message carries a text part,
+ * an HTML part, or both — and with both, either can hold what the other
+ * lacks: Cal.com's text has no date (only its HTML says "Tuesday, December
+ * 8, 2026 | 12:00 - 12:30"), a clinic's text is "update your email client",
+ * while GitHub's text holds the run's finish time and link its HTML does not
+ * (main, 2026-12-04). So the model reads the text whole, then, as
+ * `alsoInHtml`, each line of the HTML whose words the text does not already
+ * hold, footers left out — the text first within {@link MODEL_TEXT_MAX}.
+ * With one version, that version.
+ */
+export function messageBody(m: Pick<MessageContent, "text" | "html">): {
+  text: string;
+  alsoInHtml: string | null;
+} {
+  const html = m.html === null ? null : ownLines(htmlText(m.html.content));
+  if (m.text === null || m.text.content.trim() === "")
+    return {
+      text: capped((html ?? []).join("\n").trim(), MODEL_TEXT_MAX),
+      alsoInHtml: null,
+    };
+  const text = capped(
+    ownLines(m.text.content)
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+    MODEL_TEXT_MAX,
+  );
+  if (html === null) return { text, alsoInHtml: null };
+  const said = wordsOf(text);
+  const added = new Set<string>();
+  const extra: string[] = [];
+  for (const line of html) {
+    const w = wordsOf(line);
+    if (w.length < 4 || said.includes(w) || added.has(w) || FOOTER.test(line))
+      continue;
+    added.add(w);
+    extra.push(line);
+  }
+  const room = MODEL_TEXT_MAX - text.length;
+  if (extra.length === 0 || room < 2) return { text, alsoInHtml: null };
+  return { text, alsoInHtml: capped(extra.join("\n"), room) };
 }
 
 /** The message's https links, in order, each once: its HTML anchors, else the URLs in its text. */
@@ -174,6 +227,14 @@ export function localDate(d: Date, zone: string): string {
   return `${weekday} ${w.year}-${pad(w.month)}-${pad(w.day)} ${pad(w.hour)}:${pad(w.minute)} (${zone})`;
 }
 
+/** `messageBody` as the model's fields: `alsoInHtml` only when the HTML adds something. */
+function modelBody(
+  m: MessageContent,
+): Pick<ModelMessage, "text" | "alsoInHtml"> {
+  const { text, alsoInHtml } = messageBody(m);
+  return alsoInHtml === null ? { text } : { text, alsoInHtml };
+}
+
 /** One message as the model reads it, and its links by number (for mapping the answer back). */
 export function modelMessage(
   ref: string,
@@ -208,7 +269,7 @@ export function modelMessage(
       precedence: facts.list.precedence,
       gmailCategory: category,
       bundleDecided: ctx.bundleDecided,
-      text: messageText(m),
+      ...modelBody(m),
       links: links.map((l, i) => ({
         n: i + 1,
         text: l.text,
@@ -265,6 +326,8 @@ Amounts: a number and an ISO currency (EUR, USD); negative for an overdraft or r
 Times: never compute an instant. Give the date (YYYY-MM-DD) and the time (HH:MM, 24h) as the mail writes them (omit time for a whole day). Only when the mail names a time zone, give its UTC offset on that date as offset (+02:00 for CEST or SAST, -05:00 for EST, +00:00 for UTC); otherwise omit offset. Use the message's date to resolve "tomorrow" or "Saturday".
 
 4. links: up to ${MAIL_FACT_LINKS_MAX} of the message's own links (by their number n) a card should offer, each with an action: track (a parcel), open (the item itself: a pull request, a document), book, manage (a booking or subscription), check (review account activity). Only links that clearly do that; usually none.
+
+A message's text is its plain-text version. alsoInHtml, when present, holds the lines of its HTML version (what the person sees) that the text lacks: read both as one message — a date, a time or an amount may be only there.
 
 When bundleDecided is set, keep that bundle and answer needs, fact and links only.
 

@@ -189,11 +189,24 @@ Settings changes (`mail-sorting`, `mail-bundles`) re-read every open window
 - **What the model reads** (`server/internal/model-input.ts`, pure): From,
   whether the mail was sent to / cc'd to the user, Subject, the date as a
   clock face in the user's zone with its weekday, the list headers, Gmail's
-  tab, the text part cut of quoted history and signature (≤ 6,000
-  characters), and the message's own https links by number. The mail is
+  tab, the body (`messageBody`, below), and the message's own https
+  links by number. The mail is
   data in a fenced JSON block; a card's link is picked by number from that
   list, never typed. A rule's bundle (a built-in rule expecting a fact) is
   given as decided.
+- **The body: both versions, deduplicated** (`messageBody`). The text part
+  whole (quoted history and signature cut), then `alsoInHtml`: each line of
+  the HTML as a reader sees it (`html-decode`'s `htmlVisibleText`: hidden
+  preheaders dropped, a link split across spans kept whole, `<blockquote>`
+  quotes left out) whose words the text does not already hold, footer lines
+  left out (`FOOTER`) — the text first within 6,000 characters; one version
+  alone when there is one. Until 2026-12-04 the model read the text part
+  only (the HTML when there was none), and either version can lack what
+  the other holds: Cal.com's text has no date (its booking got no event),
+  a clinic's text was "update your email client", while GitHub's text holds
+  a run's finish time and link its HTML does not. Measured on main's 2,205
+  two-version messages: the model's input grows 5.8%, mostly GitHub
+  notifications (~200 characters each).
 - **Facts** (`core/internal/fact.ts`): one discriminated union on `kind`
   (code, bill, renewal, deadline, event, booking, offer, delivery, receipt,
   pr, alert), made by ONE factory over the time field's type — the model

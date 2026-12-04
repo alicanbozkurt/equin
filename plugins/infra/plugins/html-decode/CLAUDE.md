@@ -45,6 +45,24 @@ replaceElementText(html, "title", "New title"); // same result shape
 - It replaced `HTMLRewriter` in `apps/prototypes/files` with byte-identical
   output over every local prototype (a one-off parity run, since deleted).
 
+## The text a reader sees (`htmlVisibleText`)
+
+```ts
+htmlVisibleText(html, { skip: (el) => el.name === "blockquote" }); // lines, no blank ones
+```
+
+A browser's layout reduced to lines, on the same parser: only a block
+element or `<br>` breaks a line, an inline one adds nothing (a link split
+across `<span>`s stays whole — a tag-to-space replace read Cal.com's Meet
+link as "me et.google. com"), table cells of a row are joined by a space,
+whitespace collapses. What is never shown is dropped: `<head>`, `<style>`,
+`<script>`, `<template>`, `<title>`, `<noscript>`, an element with `hidden`
+or a hiding inline style (`display:none`, `visibility:hidden`,
+`mso-hide:all`, a zero `font-size` / `opacity` / `height` / `width`), and
+the invisible characters mail preheaders are padded with. `skip` drops a
+caller's own elements (a reader's quoted history). Inline styles only: a
+`<style>` sheet's classes are not applied.
+
 ## Reading through Bun's `HTMLRewriter` (`decodeHtmlText`, `readHtmlAttr`)
 
 Bun's `HTMLRewriter` is a **streaming rewriter over source bytes: it decodes
@@ -128,8 +146,10 @@ attribute values and text, as the `HTMLRewriter` callers always did.
     - `ScannedElement`
     - `StartTagEditor`
     - `StartTagRewriter`
+    - `VisibleTextOptions`
   - Exports (values):
     - `decodeHtmlText`
+    - `htmlVisibleText`
     - `readHtmlAttr`
     - `replaceElementText`
     - `rewriteStartTag`

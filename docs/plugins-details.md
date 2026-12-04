@@ -43573,8 +43573,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ScannedElement`
           - `StartTagEditor`
           - `StartTagRewriter`
+          - `VisibleTextOptions`
         - Exports (values):
           - `decodeHtmlText`
+          - `htmlVisibleText`
           - `readHtmlAttr`
           - `replaceElementText`
           - `rewriteStartTag`

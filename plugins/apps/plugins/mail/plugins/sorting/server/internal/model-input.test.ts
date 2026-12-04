@@ -8,7 +8,7 @@ import {
   localDate,
   MODEL_TEXT_MAX,
   messageLinks,
-  messageText,
+  messageBody,
   ModelAnswerSchema,
   modelMessage,
 } from "./model-input";
@@ -16,6 +16,9 @@ import { ModelWhenSchema } from "../../core/internal/fact";
 import { outcomeOf, type BatchItem } from "./stage2";
 
 const body = (content: string) => ({ content, unknownCharset: null });
+
+const messageText = (m: Parameters<typeof messageBody>[0]) =>
+  messageBody(m).text;
 
 describe("what the model reads of a message", () => {
   test("the text part without its quoted history or signature", () => {
@@ -42,6 +45,52 @@ describe("what the model reads of a message", () => {
     expect(
       messageText({ text: body("x".repeat(9_000)), html: null }).length,
     ).toBe(MODEL_TEXT_MAX);
+  });
+  test("with both versions: the text whole, then the lines only the HTML holds", () => {
+    // Cal.com's booking: the date is only in its HTML (main, 2026-12-04).
+    expect(
+      messageBody({
+        text: body(
+          "Your event has been scheduled\n\nWhat:\nIntro call\n\nWhere:\nhttps://meet.google.com/abc\n",
+        ),
+        html: body(
+          '<div style="display:none">Preheader</div><p>Your event has been scheduled</p><p>What</p><p>Intro call</p><p>When</p><p>Tuesday, December 8, 2026 | 12:00 - 12:30</p><p>Where</p><p>https://me<span>et.google.com/abc</span></p><p>Manage your email preferences</p><p>© 2026 Cal.com</p>',
+        ),
+      }),
+    ).toEqual({
+      text: "Your event has been scheduled\n\nWhat:\nIntro call\n\nWhere:\nhttps://meet.google.com/abc",
+      alsoInHtml: "When\nTuesday, December 8, 2026 | 12:00 - 12:30",
+    });
+  });
+  test("a placeholder text part: the HTML's content comes through", () => {
+    expect(
+      messageBody({
+        text: body(
+          "If you are reading this you need to update your email client",
+        ),
+        html: body("<p>Price: 8000€</p><p>From 18 January</p>"),
+      }).alsoInHtml,
+    ).toBe("Price: 8000€\nFrom 18 January");
+  });
+  test("nothing added when the HTML says what the text says, or only quotes", () => {
+    expect(
+      messageBody({
+        text: body("Closed #1599.\n"),
+        html: body(
+          "<p>Closed #1599 .</p><p>Reply to this email directly, or unsubscribe.</p><blockquote>old quoted</blockquote>",
+        ),
+      }),
+    ).toEqual({ text: "Closed #1599.", alsoInHtml: null });
+  });
+  test("the text first within the cap", () => {
+    const both = messageBody({
+      text: body("x".repeat(5_990)),
+      html: body("<p>A line only the HTML has</p>"),
+    });
+    expect(both.text.length + (both.alsoInHtml ?? "").length).toBe(
+      MODEL_TEXT_MAX,
+    );
+    expect(both.alsoInHtml).toBe("A line on…");
   });
   test("its https links, once each, in order", () => {
     expect(
