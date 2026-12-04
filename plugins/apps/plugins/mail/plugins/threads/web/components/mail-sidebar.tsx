@@ -17,8 +17,6 @@ import {
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
-import { paintClass } from "@plugins/primitives/plugins/css/plugins/badge/core";
 import { DropdownMenuItem } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
@@ -59,7 +57,7 @@ const collapseIcon = symbol("expand-less");
 
 /**
  * Mail's app sidebar (the app shell's, beside the columns — `MailShell.Sidebar`):
- * the active view's name, Compose, ONE list of views — the built-ins (Inbox,
+ * Compose, ONE list of views — the built-ins (Inbox,
  * Sent, Drafts, Done), the user's own views, then Spam and Trash (folded
  * under More until asked for — always last, whatever the order) and
  * "+ New view", all drag-reorderable — then the label tree, each label a
@@ -87,12 +85,11 @@ export function MailSidebar() {
 function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
   const { state: mailboxes } = useMailboxes();
   const activeViewId = viewModel.activeId;
-  const { drafts, setRenamingId, dirtyFor, instances } = viewModel;
+  const { drafts, setRenamingId, instances } = viewModel;
   // More is a disclosure: it folds Spam and Trash open in their places.
   // Its rows sit among the other views (no one region to point
   // `aria-controls` at), so the trigger reports its state and toggles only.
   const { open: more, toggle: toggleMore } = useCollapsible();
-  const active = instances.find((r) => r.instance.id === activeViewId);
 
   const upcoming = useUpcomingCount();
   const pending = usePendingCount();
@@ -144,28 +141,11 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
   };
 
   return (
-    // The rest of the sidebar's column under the shell's brand: the views
-    // scroll, the name, Compose and the account stay.
+    // The rest of the sidebar's column under the shell's brand (its one
+    // header row — the active view shows as the highlighted row, its edits
+    // as the row's dot): the views scroll, Compose and the account stay.
     <Stack gap="none" className={`${fillClasses("y")} text-sidebar-foreground`}>
-      {/* The view's name. */}
-      <Line className="h-12 gap-smd pr-lg pl-smd">
-        <span
-          aria-hidden
-          className="size-2.25 rounded-full"
-          style={{
-            background: active?.instance.color ?? "var(--primary-text)",
-          }}
-        />
-        <Text variant="heading" className="truncate">
-          {active?.instance.name ?? ""}
-        </Text>
-        {dirtyFor(activeViewId) ? (
-          <span title="Edited" aria-label="Edited">
-            <StatusDot colorClass={paintClass("bg-primary")} />
-          </span>
-        ) : null}
-      </Line>
-      <Inset l="smd" r="smd" b="smd" className={`${rigidClass()}`}>
+      <Inset l="smd" r="smd" y="smd" className={`${rigidClass()}`}>
         <ComposeButton className="w-full" />
       </Inset>
       <Scroll fill className="pr-smd pb-lg">
