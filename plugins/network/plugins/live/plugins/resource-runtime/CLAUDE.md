@@ -746,7 +746,9 @@ frame (Mail's "Done all" / Undo bounce, 2026-12-03).
   transaction's checkout is not a leaf, so not a use) and by timed-fs
   (installed by the host). A use
   finding the slot given back takes it back at the head of the queue, FIFO
-  among take-backs. Waiting on anything else — another read's flight, a
+  among take-backs; a slot is given back a few microtask hops after its last
+  use ends, so a loader's back-to-back statements keep it (up to the
+  semaphore's hold quantum while others queue) instead of re-queueing each. Waiting on anything else — another read's flight, a
   mutex, a watched memo's pass, a worker thread's reply, a timer — holds
   nothing, with no call site to remember (there is no API to hold a slot
   across a wait: only the resource primitives may import `usingSlot`, lint

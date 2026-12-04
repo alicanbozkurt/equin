@@ -428,6 +428,9 @@ describe("interactive statements are db uses of a live read's slot", () => {
       () =>
         interactiveLoader(async () => {
           client = await fake.pool.connect();
+          // The admission slot is given back a few microtask hops after the
+          // body's start (packages/semaphore); the checked-out client keeps none.
+          await new Promise<void>((r) => setImmediate(r));
           expect(reads.stats().active).toBe(0);
         }),
       USES,

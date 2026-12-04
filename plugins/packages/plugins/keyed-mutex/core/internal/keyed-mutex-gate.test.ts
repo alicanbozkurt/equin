@@ -27,7 +27,12 @@ function deferred<T = void>() {
   });
   return { promise, resolve };
 }
-const flush = () => new Promise<void>((r) => setImmediate(r));
+const tick = () => new Promise<void>((r) => setImmediate(r));
+// A few turns: a use-scoped slot a body's start left is given back a few
+// microtask hops later (packages/semaphore).
+const flush = async () => {
+  for (let i = 0; i < 4; i++) await tick();
+};
 
 describe("keyed mutex inside a use-scoped gate", () => {
   test("a holder's file wait and a queue of waiters never wedge the gate", async () => {

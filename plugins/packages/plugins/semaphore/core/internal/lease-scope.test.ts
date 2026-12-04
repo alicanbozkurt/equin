@@ -25,7 +25,13 @@ function deferred<T = void>() {
   });
   return { promise, resolve, reject };
 }
-const flush = () => new Promise<void>((r) => setImmediate(r));
+const tick = () => new Promise<void>((r) => setImmediate(r));
+// A few turns: a slot a use (or a body's start) left is given back a few
+// microtask hops later, and a release can admit a body whose own start
+// releases in turn.
+const flush = async () => {
+  for (let i = 0; i < 4; i++) await tick();
+};
 const USES = { heldFor: ["db", "fs"] } as const;
 
 describe("use-scoped slots", () => {
@@ -314,5 +320,70 @@ describe("use-scoped slots", () => {
     query.resolve();
     await body;
     expect(gate.stats().holders).toEqual([]);
+  });
+});
+
+describe("back-to-back uses", () => {
+  // report-1796409392-l0km6z: a loader's 7 statements each re-queued behind a
+  // restart replay's queue (638 ms of its 1,035 ms read-admit wait).
+  test("a body's next use straight after the last keeps the slot ahead of the queue", async () => {
+    const gate = createSemaphore(1);
+    const order: string[] = [];
+    const first = deferred();
+    const body = gate.run(async () => {
+      await usingSlot("db", () => first.promise);
+      order.push("first done");
+      await usingSlot("db", async () => {
+        order.push("second");
+      });
+    }, USES);
+    await flush();
+    const newcomer = gate.run(async () => {
+      order.push("newcomer");
+    });
+    await flush();
+    first.resolve();
+    await Promise.all([body, newcomer]);
+    expect(order).toEqual(["first done", "second", "newcomer"]);
+    expect(gate.stats()).toMatchObject({ active: 0, queued: 0 });
+  });
+
+  test("the slot kept after a use is given back within the same drain", async () => {
+    const gate = createSemaphore(1);
+    const worker = deferred();
+    const body = gate.run(async () => {
+      await usingSlot("db", () => Promise.resolve());
+      await worker.promise; // not a use
+    }, USES);
+    // Microtasks only — no macrotask has run: the slot is already free.
+    for (let i = 0; i < 200; i++) await Promise.resolve();
+    expect(gate.stats()).toMatchObject({ active: 0, queued: 0 });
+    const newcomer = gate.run(() => Promise.resolve("ran"));
+    // The newcomer runs while the body still waits on its worker.
+    expect(await newcomer).toBe("ran");
+    expect(gate.stats()).toMatchObject({ active: 0, queued: 0 });
+    worker.resolve();
+    await body;
+  });
+
+  test("past the hold quantum a use's end gives the slot to a queued caller", async () => {
+    const gate = createSemaphore(1);
+    const order: string[] = [];
+    const body = gate.run(async () => {
+      await usingSlot("db", async () => {
+        await new Promise((r) => setTimeout(r, 120)); // longer than the quantum
+        order.push("first");
+      });
+      await usingSlot("db", async () => {
+        order.push("second");
+      });
+    }, USES);
+    await flush();
+    const newcomer = gate.run(async () => {
+      order.push("newcomer");
+    });
+    await Promise.all([body, newcomer]);
+    expect(order).toEqual(["first", "newcomer", "second"]);
+    expect(gate.stats()).toMatchObject({ active: 0, queued: 0 });
   });
 });

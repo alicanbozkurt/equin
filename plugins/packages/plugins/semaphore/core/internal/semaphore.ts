@@ -6,6 +6,41 @@ import {
 } from "./lease-scope";
 
 /**
+ * How long a use-scoped lease may keep its slot across back-to-back uses while
+ * others are queued for it, before a use's end gives it back at once (see
+ * `useScopedLease`). Not a deadline on any work: a single use always runs to
+ * its end holding the slot; this only decides whether the NEXT use of the same
+ * body queues again. Sized so a loader's usual chain of statements finishes
+ * within it under load (`site-mail-flow.state`: 7 statements, 6–8 ms idle,
+ * ~90 ms each behind a replay's queue), while a chain of hundreds still takes
+ * turns with every other admitted read.
+ */
+const USE_HOLD_QUANTUM_MS = 100;
+
+/**
+ * How many microtask hops a use-scoped slot stays held after a use ends,
+ * waiting for the body's next use (see `useScopedLease`). A body's
+ * continuation reaches its next statement in a few hops (measured through
+ * drizzle and a retry-wrapped `usingSlot`: 7; the DB driver's and a loader's
+ * own awaits add a few), so this covers a plain chain of statements with room
+ * to spare. Hops, not a macrotask: the slot stays in this turn's microtask
+ * drain, never idle across the loop's other callbacks (a turn-end hold held
+ * slots while a busy replay turn ran other reads' work — worse sub latency
+ * in 2 of 3 restart-storm runs).
+ */
+const USE_HOLD_HOPS = 32;
+
+/** Run `fn` once `hops` more microtask rounds have run. */
+function afterHops(hops: number, fn: () => void): void {
+  let left = hops;
+  const step = () => {
+    if (--left > 0) queueMicrotask(step);
+    else fn();
+  };
+  queueMicrotask(step);
+}
+
+/**
  * How much of the gate one caller takes, and how it observes the wait. ONE
  * options object rather than a positional `onWait` plus a weight: a second
  * spelling of the same call would have to be kept in step forever, and
@@ -52,7 +87,10 @@ export interface SlotOptions {
    * The body's synchronous start runs holding the slot it was admitted with
    * (`admit`); a use finding the slot given back takes it back at the head of
    * the queue, FIFO among take-backs, each take-back reporting its queue time
-   * through `onWait`. Without an async context runtime
+   * through `onWait`. A slot is given back a few microtask hops after its
+   * last use (or the body's synchronous start) ended, so a body starting its
+   * next use straight away — back-to-back statements — keeps it, up to a hold
+   * quantum while others are queued. Without an async context runtime
    * (`installLeaseContextRuntime`) no use can find its slot, so the slot is
    * held for the whole body instead. See `lease-scope.ts`.
    */
@@ -330,6 +368,24 @@ export function createSemaphore(
   // started and left open (a checked-out connection) keeps the slot until it
   // ends; otherwise the slot is freed. No use starts after it (`usingSlot`
   // skips an ended lease).
+  //
+  // Given back `USE_HOLD_HOPS` microtask hops after a use ends, not at once
+  // (`release`): a body running statements back to back — `await
+  // db.select(); await db.select();` — starts its next use in the microtasks
+  // that follow the last one's reply, so it keeps the slot instead of
+  // queueing again for every statement (main, 2026-12-04:
+  // `site-mail-flow.state` spent 638 ms of a 1,035 ms read-admit wait
+  // re-queueing before its 7 statements, a replay's 43-deep queue in front
+  // of each). The hold is bounded twice:
+  // - in time, by the hops: the release runs within this turn's microtask
+  //   drain whatever the body does, so a body awaiting anything but a use (a
+  //   worker, a child, a mutex, a nested gated read) holds nothing past it,
+  //   and no wait-for cycle can close (the slot frees on its own, not on the
+  //   body);
+  // - in share, by `USE_HOLD_QUANTUM_MS`: a lease that has held its slot that
+  //   long gives it back at once at a use's end while anyone is queued, so a
+  //   long chain of statements takes its turn behind the other take-backs
+  //   instead of keeping its slot to the end.
   // `holder` is the run's labelled record: in `holding` exactly while held.
   function useScopedLease(
     weight: number,
@@ -343,13 +399,44 @@ export function createSemaphore(
     let ended = false;
     let uses = 0;
     let reclaiming: Promise<void> | undefined;
+    /** When the slot was last taken (admission or take-back), while held. */
+    let heldSince = performance.now();
+    /** The scheduled release's token (`release`); a use starting voids it. */
+    let releaseToken = 0;
+    let releaseArmed = false;
     const holder =
-      label === undefined ? undefined : { label, since: performance.now() };
+      label === undefined ? undefined : { label, since: heldSince };
     if (held && holder) holding.add(holder);
+    // Whether a queued waiter could run once this lease frees its slot — its
+    // own class counted without this lease's share, so a waiter of the same
+    // class (the same resource key) gets its turn too.
+    const fitsOnceFreed = (w: number, c: string | undefined) =>
+      c === undefined ||
+      perClass === undefined ||
+      (classActive.get(c) ?? 0) - (c === cls ? weight : 0) + w <= perClass;
     const giveBack = () => {
+      releaseArmed = false;
       held = false;
       if (holder) holding.delete(holder);
       releaseSlot(weight, cls);
+    };
+    // The body has no use open: give the slot back a few hops from now — at
+    // once when it has held its quantum and someone is queued for it.
+    const release = () => {
+      if (
+        performance.now() - heldSince >= USE_HOLD_QUANTUM_MS &&
+        waiters.some((w) => fitsOnceFreed(w.weight, w.cls))
+      ) {
+        giveBack();
+        return;
+      }
+      if (releaseArmed) return;
+      releaseArmed = true;
+      const token = ++releaseToken;
+      afterHops(USE_HOLD_HOPS, () => {
+        if (releaseArmed && token === releaseToken && held && uses === 0)
+          giveBack();
+      });
     };
     const takeBack = () =>
       (reclaiming ??= (async () => {
@@ -358,12 +445,13 @@ export function createSemaphore(
         onWait?.(performance.now() - t0);
         reclaiming = undefined;
         held = true;
+        heldSince = performance.now();
         if (holder) {
-          holder.since = performance.now();
+          holder.since = heldSince;
           holding.add(holder);
         }
         // Every use over while the take-back queued.
-        if (uses === 0) giveBack();
+        if (uses === 0) release();
       })());
     return {
       get ended() {
@@ -372,16 +460,19 @@ export function createSemaphore(
       handles: (use) => heldFor.includes(use),
       async use<T>(start: () => Promise<T>): Promise<T> {
         uses++;
+        // Still held from the last use (or the admission): keep it.
+        releaseArmed = false;
         try {
           if (!held) await takeBack();
           return await start();
         } finally {
           uses--;
-          if (uses === 0 && held) giveBack();
+          // An ended body starts no further use: nothing to keep it for.
+          if (uses === 0 && held) (ended ? giveBack : release)();
         }
       },
       started() {
-        if (uses === 0 && held) giveBack();
+        if (uses === 0 && held) release();
       },
       end() {
         ended = true;

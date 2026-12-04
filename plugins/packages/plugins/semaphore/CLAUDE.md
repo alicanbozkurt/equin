@@ -46,7 +46,7 @@ held, letting occupancy exceed `max` and silently voiding the gate's invariant.
 
 **Holders** (`opts.label`). A caller that says what it is is listed in
 `stats().holders` (`{ label, heldMs }`, longest-held first) while it holds
-weight — a use-scoped slot between uses is not held, and comes back with a fresh `heldMs`. So
+weight — a use-scoped slot given back between uses is not held, and comes back with a fresh `heldMs`. So
 a gate owner's gauge can say WHO a queued caller waits behind (runtime-profiler
 stamps a gauge's holders on a filed slow wait). Unlabelled callers are counted
 in `active` but never listed. User: the live read-admission gate.
@@ -72,7 +72,20 @@ returns its promise the slot is given back unless a use is open. A use finding
 it given back takes it back at the HEAD of the queue (the body was admitted
 before every newcomer), FIFO among take-backs; concurrent uses of one body share
 one slot; the last use to end gives it back; each take-back reports its queue
-time through `onWait` (and `onQueued` while it queues). `opts.admit: false` is a
+time through `onWait` (and `onQueued` while it queues).
+
+**Back-to-back uses keep the slot.** A slot is given back `USE_HOLD_HOPS` (32)
+microtask hops after its last use ends, not at once, so a body running
+statements in a row (its next use a few hops after the reply) keeps it instead
+of re-queueing per statement. Bounded:
+- the release runs within the same microtask drain whatever the body does — a
+  body awaiting anything but a use holds nothing past it, and the slot frees on
+  its own, never on the body (no wait-for cycle). Hops, not a macrotask: a
+  turn-end hold kept slots idle while a busy turn ran other work;
+- after `USE_HOLD_QUANTUM_MS` (100 ms) held, a use's end gives it back at once
+  while anyone is queued, so a long chain takes turns with other take-backs.
+
+`opts.admit: false` is a
 lazy gate: no slot to start, taken only by a use (the live read's `read-spawn`
 gate). There is no API to hold a slot across any other wait — the wrong thing
 has no spelling — and only the resource primitives may import `usingSlot`
@@ -81,7 +94,8 @@ its own `exempt/index.ts`): the DB driver (`database/machine`), and the hosts
 that install timed-fs's and spawn's use hooks (`runtime-profiler/server`'s
 install, `central-core/bin/lease-scope.ts`).
 
-**Why it cannot deadlock.** A use-scoped slot is held only inside `usingSlot`,
+**Why it cannot deadlock.** A use-scoped slot is held only inside `usingSlot`
+(or for at most `USE_HOLD_HOPS` microtask hops after one, released on its own),
 and every sanctioned `start` is a leaf — a DB statement on a pool connection, a
 file call, a child process — that waits on no in-process gate but the pg pool's
 own connection queue, whose holders are themselves leaves. Every holder
