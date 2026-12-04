@@ -98,7 +98,7 @@ function DecisionsBody(): ReactElement {
 function DecisionDetailBody(): ReactElement {
   const { decisionId } = decisionDetailPane.useParams();
   const decision = useLive(decisionsList, { id: decisionId });
-  // Answered here (a pick, Enter in the note): on to the next decision of
+  // Answered here (a pick, Enter in the note, Got it / Close): on to the next decision of
   // the list, as j steps. The pane is remounted per decision and its keys
   // (1–9, j / k) are the surface's, so focus is not carried into the next
   // note — a focused note would take the digits.
@@ -149,7 +149,7 @@ function DecisionDetail({
   onAnswered,
 }: {
   decision: DecisionRow;
-  /** Answered (a pick, Enter in the note): on to the next decision. */
+  /** Answered (a pick, Enter in the note, Got it / Close): on to the next decision. */
   onAnswered: () => void;
 }): ReactElement {
   // What was new when it opened stays marked while it is shown, though opening it marks it seen.

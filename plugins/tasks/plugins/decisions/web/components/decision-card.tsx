@@ -76,11 +76,12 @@ import { DecisionCardSlots } from "../slots";
  * detail).
  *
  * `onAnswered(via)`: the user is done with this one — they picked an option
- * (`"pick"`; never an unpick) or pressed Enter in the note (`"note"`;
- * Shift+Enter is a new line, ⌘↵ stays the Submit bar's). The surface moves on
- * to the next decision. That moment, and "Got it" / "Close without
- * answering" turned on, also sends the agent's whole section once every one
- * of its open decisions holds an answer (`useSendAnsweredSection`).
+ * (`"pick"`; never an unpick), pressed Enter in the note (`"note"`;
+ * Shift+Enter is a new line, ⌘↵ stays the Submit bar's) or turned on "Got
+ * it" / "Close without answering" (`"close"`; never turning it off). The
+ * surface moves on to the next decision, and the agent's whole section is
+ * sent once every one of its open decisions holds an answer
+ * (`useSendAnsweredSection`).
  * `autoFocusNote`: the note takes focus when the card
  * mounts (a surface that moved on to it from the previous decision's note).
  */
@@ -218,7 +219,6 @@ export function DecisionCard({
             decision={decision}
             draft={draft}
             onAnswered={answered}
-            onClosed={sendSection}
             autoFocusNote={autoFocusNote}
           />
         ) : null}
@@ -228,7 +228,7 @@ export function DecisionCard({
 }
 
 /** How the user finished with a decision (`DecisionCard.onAnswered`). */
-export type AnsweredVia = "pick" | "note";
+export type AnsweredVia = "pick" | "note" | "close";
 
 /** The decision this one comes from, by its label once read. */
 function FromLabel({ decisionId }: { decisionId: string }): ReactElement {
@@ -367,15 +367,15 @@ function Answer({
   decision,
   draft,
   onAnswered,
-  onClosed,
   autoFocusNote,
 }: {
   decision: DecisionRow;
   draft: KeptPart<DecisionDraft>;
-  /** Enter in the note: done with this decision (`DecisionCard.onAnswered`). */
+  /**
+   * Done with this decision (`DecisionCard.onAnswered`): Enter in the note,
+   * or "Got it" / "Close without answering" turned on — that is its answer.
+   */
   onAnswered: (via: AnsweredVia) => void;
-  /** "Got it" / "Close without answering" turned on: that is its answer. */
-  onClosed: () => void;
   autoFocusNote: boolean;
 }): ReactElement {
   const agent = useLive(decisionAgent, { taskId: decision.taskId });
@@ -448,7 +448,7 @@ function Answer({
             onClick={() => {
               const closing = !d.close;
               draft.set((p) => ({ ...p, close: !p.close }));
-              if (closing) onClosed();
+              if (closing) onAnswered("close");
             }}
           >
             {decision.state === "fyi" ? "Got it" : "Close without answering"}

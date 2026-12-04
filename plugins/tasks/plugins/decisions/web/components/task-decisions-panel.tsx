@@ -367,7 +367,7 @@ function ShownDecision({
 }: {
   decision: DecisionRow;
   under: "question" | "outcome";
-  /** Answered (a pick, Enter in the note): open the next decision. */
+  /** Answered (a pick, Enter in the note, Got it / Close): open the next decision. */
   onAnswered?: (via: AnsweredVia) => void;
   autoFocusNote?: boolean;
 }): ReactElement {

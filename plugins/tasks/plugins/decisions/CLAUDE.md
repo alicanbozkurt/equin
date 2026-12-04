@@ -140,12 +140,14 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   with each attachment ref as its disk path. The record keeps the note as
   written.
 - **Answering moves on** — `DecisionCard`'s `onAnswered(via)` fires on a
-  pick (`"pick"`, never an unpick) and on Enter in the note (`"note"`: the
+  pick (`"pick"`, never an unpick), on Enter in the note (`"note"`: the
   editor's `bare-enter` mode — Shift+Enter is a new line, ⌘↵ still reaches
-  the SubmitBar). The panel opens the next row's card (the list detail's
+  the SubmitBar) and on "Got it" / "Close without answering" turned on
+  (`"close"`, never turned off). Every answered moment is this one callback,
+  so each moves on and sends alike. The panel opens the next row's card (the list detail's
   `openNext`); the inbox steps its list (`decisionsStepper`, as `j`). In
   the panel, moved on from the note, the next card's note takes focus
-  (`autoFocusNote`); from a pick it does not. The inbox never focuses the
+  (`autoFocusNote`); from a pick or a close it does not. The inbox never focuses the
   next note: its keys (1–9, j / k) are the surface's, and a focused note
   would take the digits.
 - **A section goes out once answered** — one agent's (task's) open
