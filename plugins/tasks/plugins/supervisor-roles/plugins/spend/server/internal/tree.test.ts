@@ -129,7 +129,7 @@ describe("buildSpendTree", () => {
       "background",
       "you",
     ]);
-    expect(at(tree, "adhoc").short).toBe("Ad hoc");
+    expect(at(tree, "adhoc").short).toBe("Supervisors");
   });
 
   test("a role session: the session itself vs its workers, then attempts", () => {

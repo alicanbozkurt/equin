@@ -18,7 +18,7 @@ export function SupervisorsSidebarTrail(): ReactElement | null {
   return (
     <>
       {live > 0 ? (
-        <Inline gap="2xs" title={`${live} live supervisor sessions`}>
+        <Inline gap="2xs" title={`${live} live background supervisor sessions`}>
           <StatusDot tone="live" />
           <Text as="span" variant="count" tone="muted">
             {live}

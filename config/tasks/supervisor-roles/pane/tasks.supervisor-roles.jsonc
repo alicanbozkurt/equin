@@ -11,7 +11,7 @@
   "views": [
     {
       "id": "all",
-      "name": "Supervisors",
+      "name": "Background supervisors",
       "icon": "cell-tower",
       "view": { "type": "list", "sort": [{ "fieldId": "name", "direction": "asc" }] }
     }

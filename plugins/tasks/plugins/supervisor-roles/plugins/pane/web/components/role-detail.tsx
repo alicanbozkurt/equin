@@ -75,7 +75,7 @@ export function RoleDetail({
           linkToShared={linkToShared}
         />
       ) : (
-        <Placeholder>This supervisor no longer exists.</Placeholder>
+        <Placeholder>This background supervisor no longer exists.</Placeholder>
       );
     },
   });
@@ -148,7 +148,7 @@ function RoleDetailBody({
             />
             <Text variant="caption" tone="muted">
               {role.listed
-                ? "In every agent's supervisor list"
+                ? "In every agent's background supervisor list"
                 : "Only reachable by re-routing"}
             </Text>
           </Stack>
@@ -175,7 +175,7 @@ function RoleDetailBody({
             <InlineMarkdownField
               label="Supervisor prompt"
               namespace="supervisor-role-prompt"
-              placeholder="What a session of this supervisor is launched with"
+              placeholder="What a session of this background supervisor is launched with"
               value={role.prompt}
               keep={{ field: "supervisor-roles.prompt", subject: role.id }}
               startEditing={justCreated}

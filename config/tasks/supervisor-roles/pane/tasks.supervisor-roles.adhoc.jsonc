@@ -11,7 +11,7 @@
   "views": [
     {
       "id": "all",
-      "name": "Ad hoc",
+      "name": "Supervisors",
       "icon": "explore",
       "view": { "type": "list", "sort": [{ "fieldId": "title", "direction": "asc" }] }
     }

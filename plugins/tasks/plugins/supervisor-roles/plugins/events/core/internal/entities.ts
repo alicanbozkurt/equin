@@ -27,7 +27,7 @@ export const ROUTE_KINDS_MAX = 200;
  */
 export const eventRouteFields = {
   streamId: textField({ label: "Stream" }),
-  roleId: textField({ label: "Supervisor" }),
+  roleId: textField({ label: "Background supervisor" }),
   kinds: nullable(
     jsonField({ schema: cappedList(z.string(), { max: ROUTE_KINDS_MAX }) }),
   ),
@@ -58,7 +58,7 @@ export const GAP_MINUTES_MAX = 24 * 60;
  *   task, or the session it launches is briefed with it.
  */
 export const eventSettingsFields = {
-  roleId: textField({ label: "Supervisor" }),
+  roleId: textField({ label: "Background supervisor" }),
   gapMinutes: intField({
     label: "Space messages",
     min: 1,
@@ -94,7 +94,7 @@ export const PENDING_PER_ROLE_MAX = 100;
  */
 export const eventPendingFields = {
   id: idKindField(pendingEventIdKind),
-  roleId: textField({ label: "Supervisor" }),
+  roleId: textField({ label: "Background supervisor" }),
   streamId: textField({ label: "Stream" }),
   key: textField(),
   kind: textField({ label: "Kind" }),
@@ -162,7 +162,7 @@ export const MESSAGES_KEPT_PER_ROLE = 50;
  */
 export const eventMessageFields = {
   id: idKindField(eventMessageIdKind),
-  roleId: textField({ label: "Supervisor" }),
+  roleId: textField({ label: "Background supervisor" }),
   sentAt: dateField({ label: "Sent" }),
   events: intField({ label: "Events", min: 1, default: 1 }),
   lines: jsonField({

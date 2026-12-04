@@ -140,7 +140,7 @@ function Counts(): ReactElement | null {
   if (n === null || a === null) return null;
   return (
     <Text variant="caption" tone="muted">
-      {`${n} supervisors · ${a} ad hoc`}
+      {`${n} background · ${a} running`}
     </Text>
   );
 }

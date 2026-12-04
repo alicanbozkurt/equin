@@ -206,7 +206,7 @@ function RolesView({
     () => [
       {
         id: "name",
-        label: "Supervisor",
+        label: "Background supervisor",
         type: "text",
         primary: true,
         value: (r) => r.role.name,
@@ -271,14 +271,18 @@ function RolesView({
       selectedRowId={selected}
       rowActivation={(r) => linkToRole(r.role.id)}
       searchAccessor={(r) => `${r.role.name} ${r.role.description}`}
-      searchPlaceholder="Search supervisors"
+      searchPlaceholder="Search background supervisors"
       place={ROLE_PLACE}
       viewOptions={{ list: { actionsAtRest: true, columnCaptions: true } }}
       itemActions={RoleActions}
       actions={
-        <IconButton icon={addIcon} label="New supervisor" onClick={create} />
+        <IconButton
+          icon={addIcon}
+          label="New background supervisor"
+          onClick={create}
+        />
       }
-      emptyState={<>No supervisor yet.</>}
+      emptyState={<>No background supervisor yet.</>}
     />
   );
 }
@@ -339,7 +343,7 @@ function OldestAge({ oldest: created }: { oldest: Date }): ReactElement {
   );
 }
 
-/** The ad-hoc supervisors: launched with the Supervisor option, no backlog. */
+/** The (ad-hoc) supervisors: launched with the Supervisor option, one task, no backlog. */
 function AdhocView(): ReactElement | null {
   const adhoc = useAdhocSupervisors();
   const rows = foldResource(adhoc, {
@@ -397,7 +401,7 @@ function AdhocView(): ReactElement | null {
       place={ADHOC_PLACE}
       viewOptions={{ list: { actionsAtRest: true, columnCaptions: false } }}
       itemActions={AdhocActions}
-      emptyState={<>No ad-hoc supervisor is running.</>}
+      emptyState={<>No supervisor is running.</>}
     />
   );
 }

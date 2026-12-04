@@ -147,7 +147,7 @@ export function TaskSupervisorControl({
         category: "other",
         title:
           roleId === null
-            ? "Failed to remove the supervisor"
+            ? "Failed to remove the background supervisor"
             : "Failed to re-route the task",
         description: err instanceof Error ? err.message : String(err),
         variant: "error",
@@ -160,7 +160,7 @@ export function TaskSupervisorControl({
       category: "other",
       title:
         roleId === null
-          ? "Supervisor removed"
+          ? "Background supervisor removed"
           : `Moved to the ${to?.name ?? roleId} backlog`,
       description: "",
       variant: "success",
@@ -171,11 +171,15 @@ export function TaskSupervisorControl({
     <ControlPanelPopover
       open={open}
       onOpenChange={setOpen}
-      label="Supervisor"
+      label="Background supervisor"
       side="bottom"
       align="start"
       trigger={
-        <Button variant="outline" shape="pill" aria-label="Supervisor">
+        <Button
+          variant="outline"
+          shape="pill"
+          aria-label="Background supervisor"
+        >
           {current ? (
             <>
               <RoleIcon role={current} className="size-3.5" />

@@ -8,6 +8,10 @@ Design: the wiki page "Supervisor roles — design" (under Harness › Dark fact
 Supervisor pill); sessions — launch, the pane's Adopt and the role session
 tools — are `plugins/sessions`.
 
+## Names
+
+What a person reads: a **role** is a **Background supervisor** (always on, its own backlog, one live session at a time); a task launched with the Supervisor option (or switched by `become_supervisor`) is a **Supervisor** (one job, no backlog, ends with its task). The code keeps its own words (`role`, `srole`, `supervisor-role`, `adhoc`). The spend breakdown's **Background** group is automations and background calls, not background supervisors.
+
 ## Model
 
 - **Roles** — `supervisor_roles` (`core/internal/roles.ts`): `name` (unique,

@@ -3,7 +3,7 @@ import { liveValue } from "@plugins/network/plugins/live/core";
 import { cappedList } from "@plugins/packages/plugins/list-bound/core";
 
 // Where this week's Claude spend went, as one drill tree: the categories
-// (Supervisors, Ad hoc, Background, You — and Unknown, usage no pass could
+// (Background supervisors, Supervisors, Background, You — and Unknown, usage no pass could
 // file under an account), each opening into the next level.
 // Amounts are API-equivalent dollars, read off the priced usage ledger
 // (`claude_spend_hours_v`, infra/claude-cli/usage-ledger/pricing).
@@ -18,8 +18,12 @@ export const SPEND_ROOT_ID = "week";
  * both runtimes'.
  */
 export const SPEND_CATEGORIES = [
-  { id: "supervisors", name: "Supervisors", short: "Supervisors" },
-  { id: "adhoc", name: "Ad-hoc supervisors", short: "Ad hoc" },
+  {
+    id: "supervisors",
+    name: "Background supervisors",
+    short: "Bg supervisors",
+  },
+  { id: "adhoc", name: "Supervisors", short: "Supervisors" },
   { id: "background", name: "Background", short: "Background" },
   { id: "you", name: "Your conversations", short: "You" },
   { id: "unknown", name: "Unknown account", short: "Unknown" },

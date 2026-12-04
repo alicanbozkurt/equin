@@ -24,7 +24,7 @@ import { tasksEntityRef } from "@plugins/tasks/plugins/tasks-core/core";
 export const taskSupervisorShape = defineExtensionShape({
   key: "taskId",
   fields: {
-    supervisor: textField({ label: "Supervisor" }),
+    supervisor: textField({ label: "Background supervisor" }),
     filedFromTaskId: nullable(textField({ label: "Filed from task" })),
   },
   exposes: {
