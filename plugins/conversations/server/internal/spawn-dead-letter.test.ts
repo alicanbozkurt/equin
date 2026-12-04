@@ -101,7 +101,9 @@ beforeAll(async () => {
     prefix: "spawn_dead_letter_test",
     derived: taskDerivedLayer,
   });
-  await registerPluginJobs(["conversations"]);
+  await registerPluginJobs({
+    conversations: () => import("@plugins/conversations/server"),
+  });
 });
 
 afterAll(async () => {

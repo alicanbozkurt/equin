@@ -33,6 +33,7 @@ import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { type TestDb } from "@plugins/database/plugins/db-test-fixture/server/testing";
+import { registerForkJobs } from "@plugins/database/plugins/fork/server/testing";
 import { createMigratedTestDb } from "@plugins/database/plugins/db-test-fixture/plugins/migrated/server/testing";
 import {
   queueSchemaLayer,
@@ -70,7 +71,10 @@ beforeAll(async () => {
   // worktree's DB fork), each registered by its plugin, as a booted host's
   // register phase does.
   installWorkspaceImpl(worktreeWorkspace);
-  await registerPluginJobs(["conversations", "database/plugins/fork"]);
+  await registerPluginJobs({
+    conversations: () => import("@plugins/conversations/server"),
+  });
+  await registerForkJobs();
   t = await createMigratedTestDb({
     prefix: "autolaunch_test",
     derived: taskDerivedLayer,

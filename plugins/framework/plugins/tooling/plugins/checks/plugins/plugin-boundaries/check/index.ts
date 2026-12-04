@@ -20,7 +20,7 @@ import {
 import { collectForeignReexports } from "./reexport-provenance";
 import { recordBoundaryReadSet } from "./read-set";
 import { selectSourceFiles } from "./source-files";
-import { repoTree } from "./repo-tree";
+import { holdsRuntimeCode, repoTree } from "./repo-tree";
 import { collectUnknownDirViolations, type Violation } from "./unknown-dirs";
 import { findTestOnlyExports } from "./test-only-exports";
 
@@ -149,7 +149,8 @@ const check = defineFoldCheck({
         }),
       );
 
-    // R3: every runtime folder holding TypeScript has its barrel, and no
+    // R3: every runtime folder holding code of its own (TypeScript outside
+    // its `testing/` folder, `holdsRuntimeCode`) has its barrel, and no
     // barrel surfaces another plugin's name (followed through the folded
     // re-exports). Purity is judged per file. A runtime dir "exists" iff the
     // run's git-derived file set holds a file under it (./repo-tree).
@@ -173,7 +174,7 @@ const check = defineFoldCheck({
         }
         if (
           !OPTIONAL_BARREL_RUNTIMES.has(runtime) &&
-          repo.containsTsFiles(`${pluginRel}/${runtime}`)
+          holdsRuntimeCode(repo, `${pluginRel}/${runtime}`)
         )
           violations.push({
             rule: "barrel-required",

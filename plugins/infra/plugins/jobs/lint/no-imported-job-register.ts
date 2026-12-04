@@ -11,7 +11,7 @@ const createRule = lintRuleCreator(import.meta.url);
  * IMPORTED job by hand is a second, hand-kept source: it diverges from the
  * plugin's list, and in the one `bun test` process it collides with any suite
  * that registers the same plugin (`[jobs] duplicate job name`). A headless
- * suite whose code enqueues a plugin's job calls `registerPluginJobs([plugin])`
+ * suite whose code enqueues a plugin's job calls `registerPluginJobs({ [path]: () => import(barrel) })`
  * (jobs' `server/testing`) instead. A job the file defines itself (a test's
  * own fixture, a wrapper registering the job it wraps) is not imported, so it
  * is not reported.
@@ -25,13 +25,13 @@ export default createRule({
     type: "problem",
     docs: {
       description:
-        "An imported job is registered by its plugin's `register` list — in a test, `registerPluginJobs([plugin])` from jobs' server/testing — never by calling `.register()` on it by hand.",
+        "An imported job is registered by its plugin's `register` list — in a test, `registerPluginJobs` from jobs' server/testing (naming the plugin's barrel by its literal `import()`) — never by calling `.register()` on it by hand.",
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       imported:
-        'Do not register an imported job by hand: its plugin\'s `register` list registers it. In a headless test, call `registerPluginJobs(["<plugin path>"])` from @plugins/infra/plugins/jobs/server/testing — it reads that list, and registers each job once per test process.',
+        'Do not register an imported job by hand: its plugin\'s `register` list registers it. In a headless test, call `registerPluginJobs({ "<plugin path>": () => import("@plugins/<plugin path>/server") })` (a machine half: `"<plugin path>#machine": () => import("@plugins/<plugin path>/machine")`) from @plugins/infra/plugins/jobs/server/testing — it reads that list, and registers each job once per test process.',
     },
   },
   defaultOptions: [],

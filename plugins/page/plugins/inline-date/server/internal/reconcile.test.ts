@@ -65,7 +65,10 @@ beforeAll(async () => {
     layers: [queueSchemaLayer],
   });
   // The reconcile enqueues the fire job its plugin registers.
-  await registerPluginJobs(["page/plugins/inline-date"]);
+  await registerPluginJobs({
+    "page/plugins/inline-date": () =>
+      import("@plugins/page/plugins/inline-date/server"),
+  });
   collectContributions([
     {
       id: "inline-date-reconcile-test",

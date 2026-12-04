@@ -68,8 +68,12 @@ plugin's `register: [...]`. A job no plugin lists is an "unknown job" on every
 runner, so `job.enqueue` throws unless THIS factory is the one registered under
 its name — the mistake fails at the enqueue site, not as a dead row per run. A
 test that enqueues a job it defines calls `job.register()`; a headless test
-whose code enqueues a PLUGIN's job calls `registerPluginJobs([plugin])`
-(`server/testing`), which runs the job tokens of that plugin's own `register`
+whose code enqueues a PLUGIN's job calls `registerPluginJobs({ "<path>": () => import("@plugins/<path>/server") })`
+(`server/testing`; each half named by its barrel's literal `import()` — a
+machine half as `"<path>#machine": () => import("@plugins/<path>/machine")` —
+so the suite's test digest holds exactly those barrels; another plugin's
+barrel cannot be `import()`ed across the boundary, so that plugin's own
+`server/testing` wraps it, as `database/fork`'s `registerForkJobs` does), which runs the job tokens of that plugin's own `register`
 list through the boot's register phase, once per test process — never
 `importedJob.register()` by hand (lint `jobs/no-imported-job-register`), a
 second hand-kept source that collides with every suite registering the plugin.
@@ -1216,7 +1220,7 @@ connection and every statement on it gives up after 60 s with no reply, and the
   - Server: `@plugins/infra/plugins/jobs/server/testing`
     - `installQueueSchema` — Install (or bring up to date) graphile-worker's own schema on the database `connectionString` names, plus this plugin's superseded-row trigger on graphile's job table.
     - `queueSchemaLayer` — The job queue's schema as a test-database layer: graphile-worker's migrations plus this plugin's superseded-row trigger, installed by `installQueueSchema` itself.
-    - `registerPluginJobs` — Register the jobs `pluginPaths` register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each plugin's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
+    - `registerPluginJobs` — Register the jobs the plugin halves `halves` names register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each half's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
 - Sub-plugins:
   - **`attempt-audit`** — Job attempt audit: registers a handler on the jobs plugin's attempt seam and files every failed job attempt as a job-attempt-failed report (error) — retried or not — then restates that occurrence…
   - **`background-arm`** — Jobs in the Background activity catalog: registers the `job` background kind — every registered job with its trigger (a schedule in words and its next firing, read from the one crontab parse every…

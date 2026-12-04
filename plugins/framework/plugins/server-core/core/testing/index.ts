@@ -61,15 +61,16 @@ export { runPostReadyPhases } from "../boot-stages";
 // boots through `bootPluginGraph` and needs what the warm-ups produce.
 export { runSettledPhase } from "../boot-stages";
 
-// The app's server registry (the committed main composition), for a
-// suite that boots a slice of it: each entry's loader and its codegen-derived
-// `dependsOn`, from which a `dependsOn` closure is the graph to boot.
-export { serverEntries } from "../server.generated";
+// The app's server registry is NOT here: it `import()`s every server barrel,
+// so it would put every server plugin in the import closure (and test digest)
+// of every suite importing this barrel. A suite booting a slice of it imports
+// `server-core/server/testing`.
 
-// A headless suite registering some tokens of a few plugins' `register` lists
-// from the app's registries, the way a booted host does — the substrate of a
-// registry kind's own helper (jobs' `registerPluginJobs`).
+// A headless suite registering some tokens of a few plugins' `register` lists,
+// each plugin half named with its barrel's loader, the way a booted host does
+// — the substrate of a registry kind's own helper (jobs' `registerPluginJobs`).
 export { registerPluginTokens } from "./register-plugins";
+export type { PluginHalfLoaders } from "./register-plugins";
 
 // A registry entry for a plugin the app's registry does not hold (a host
 // provider, which no composition bundles), loaded the way the

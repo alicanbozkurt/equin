@@ -10,9 +10,9 @@ import {
   declaredHostServiceIds,
   hostServicesProvidedBy,
   isHostService,
-  serverEntries,
   serverEntryFor,
 } from "@plugins/framework/plugins/server-core/core/testing";
+import { serverEntries } from "@plugins/framework/plugins/server-core/server/testing";
 import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { serverPortabilityOf } from "@plugins/framework/plugins/tooling/plugins/boundaries/core";
 import { providedServiceNames } from "@plugins/plugin-meta/plugins/parse-utils/core";

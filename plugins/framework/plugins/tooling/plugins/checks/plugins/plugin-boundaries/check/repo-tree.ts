@@ -18,12 +18,16 @@
 // TypeScript, and barrel-required asks the same question before demanding a
 // barrel.
 
+import { TESTING_FOLDER } from "@plugins/framework/plugins/plugin-id/core";
+
 /** Directory questions over one `listRepoFiles` result. Paths are repo-relative, `/`-separated, never trailing-slashed. */
 export type RepoTree = {
   /** The names of `dir`'s direct subdirectories. */
   subdirs(dir: string): ReadonlySet<string>;
   /** Whether `dir` holds a `.ts`/`.tsx` file at any depth. */
   containsTsFiles(dir: string): boolean;
+  /** Whether `dir` itself (not a subdirectory) holds a `.ts`/`.tsx` file. */
+  holdsTsFile(dir: string): boolean;
 };
 
 const NO_SUBDIRS: ReadonlySet<string> = new Set();
@@ -35,10 +39,12 @@ const NO_SUBDIRS: ReadonlySet<string> = new Set();
 export function repoTree(allFiles: readonly string[]): RepoTree {
   const children = new Map<string, Set<string>>();
   const withTs = new Set<string>();
+  const holdingTs = new Set<string>();
 
   for (const path of allFiles) {
     const isTs = path.endsWith(".ts") || path.endsWith(".tsx");
     const parts = path.split("/");
+    if (isTs) holdingTs.add(parts.slice(0, -1).join("/"));
     // Every ancestor directory of `path`, from the repo root ("") down to the
     // directory holding it. `parts[i]` is that ancestor's own direct child.
     for (let i = 0; i < parts.length; i++) {
@@ -54,5 +60,25 @@ export function repoTree(allFiles: readonly string[]): RepoTree {
   return {
     subdirs: (dir) => children.get(dir) ?? NO_SUBDIRS,
     containsTsFiles: (dir) => withTs.has(dir),
+    holdsTsFile: (dir) => holdingTs.has(dir),
   };
+}
+
+/**
+ * Whether a runtime folder holds code of the runtime itself — TypeScript
+ * anywhere in it but its `testing/` barrel's folder. A folder holding only
+ * test helpers (`server-core/server/testing`: the app's server registry, kept
+ * off `core/testing` so the suites importing that barrel do not have every
+ * server plugin in their test digest) publishes them through its testing
+ * barrel, which the testing-barrel half of R3 still requires and checks; it
+ * needs no `<runtime>/index.ts`, which would make the plugin a member of that
+ * runtime's registry.
+ */
+export function holdsRuntimeCode(repo: RepoTree, runtimeRel: string): boolean {
+  if (repo.holdsTsFile(runtimeRel)) return true;
+  for (const sub of repo.subdirs(runtimeRel)) {
+    if (sub !== TESTING_FOLDER && repo.containsTsFiles(`${runtimeRel}/${sub}`))
+      return true;
+  }
+  return false;
 }

@@ -722,7 +722,7 @@ export function defineJob<
           `add it to its plugin's \`register\` list. No runner can run a job ` +
           `no plugin registered: the row would be dead-lettered as an unknown job. ` +
           `(A headless test registers the plugin that lists it: ` +
-          `\`registerPluginJobs([...])\` from jobs' server/testing.)`,
+          `\`registerPluginJobs\` from jobs' server/testing.)`,
       );
     }
     if (spec.cannotRunHere !== undefined) {

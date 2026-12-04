@@ -23,9 +23,10 @@ test("passes, releases and reads share one serial lane; each per-checkout job is
     },
   });
 
-  await registerPluginJobs([
-    "conversations/plugins/workspace/plugins/worktree",
-  ]);
+  await registerPluginJobs({
+    "conversations/plugins/workspace/plugins/worktree": () =>
+      import("@plugins/conversations/plugins/workspace/plugins/worktree/server"),
+  });
   await withHostServices([JobQueue.provide(queue)], async () => {
     await fsmonitorReconcileJob.enqueue({});
     await fsmonitorReleaseJob.enqueue({ attemptId: "att-1" });

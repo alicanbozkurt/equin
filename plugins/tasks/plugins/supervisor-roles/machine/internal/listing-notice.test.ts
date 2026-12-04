@@ -22,7 +22,12 @@ import {
 import { onListingChangedJob } from "./listing-notice";
 
 beforeAll(async () => {
-  await registerPluginJobs(["tasks/plugins/supervisor-roles"]);
+  await registerPluginJobs({
+    "tasks/plugins/supervisor-roles": () =>
+      import("@plugins/tasks/plugins/supervisor-roles/server"),
+    "tasks/plugins/supervisor-roles#machine": () =>
+      import("@plugins/tasks/plugins/supervisor-roles/machine"),
+  });
 });
 
 const stops: (() => Promise<void>)[] = [];

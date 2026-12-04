@@ -28820,6 +28820,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineJob('database.fork-temp-sweep')`
       - Cross-plugin:
         - Imported by: `conversations/workspace/worktree`
+      - Test helpers:
+        - Server: `@plugins/database/plugins/fork/server/testing`
+          - `registerForkJobs` — Register the jobs this plugin's `register` list declares (`registerPluginJobs`).
     - **`fork-point`** — Reads when this database was forked from another (databaseForkedAt): the instant the fork stamped on it, or null for a database never forked.
       - Server:
         - Uses: `database.db`
@@ -37510,6 +37513,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `loadWebListEntries`
           - `runExec`
       - Test helpers:
+        - Server: `@plugins/framework/plugins/server-core/server/testing`
+          - `serverEntries`
         - Core: `@plugins/framework/plugins/server-core/core/testing`
           - `bootTestHost` — The one way a suite boots a plugin graph of its own: `bootPluginGraph` in the `test` mode — the graph's schema OWNED (migrations, the derived layer, the queue schema set up), since the suite's fresh database has no serving backend to set it up.
           - `clearCollectedContributions` — Forget what was collected — back to the pre-boot state.
@@ -37522,15 +37527,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `installWebListEntries` — Install the build's web-list entries (the generated table).
           - `isHostService` — True IFF `value` is a service `defineHostService` made — test support (`core/testing`), for a suite reading which services a module exports.
           - `isolateHostServices` — Isolate this test file's declared host services: from here on no service is declared (so a graph the suite boots is not asked for the `bun test` preload's desktop providers, and the services the suite declares are its own), and once the file's tests are done the process's declared set comes back exactly as it was — the suite's own services gone, the preload's back for every later suite in the same bun process.
-          - `registerPluginTokens` — Run the `register` tokens `select` keeps of `pluginPaths` the way a booted desktop host does, for a headless suite (an unbooted host): each plugin's `register` list — its server half's, then its machine half's — read from the app's generated registries and run through the boot's own register phase (so a registry records the plugin it was declared in).
+          - `registerPluginTokens` — Run the `register` tokens `select` keeps of the plugin halves `halves` names, the way a booted desktop host does, for a headless suite (an unbooted host): each half's `register` list, read from its own barrel and run through the boot's own register phase (so a registry records the plugin it was declared in).
           - `removeReadSetTable` — Remove `table` from the read-set of every key EXCEPT those in `keepKeys` — the one eviction path of an append-only index (a suite isolating its own keys from another's captures).
           - `runPostReadyPhases` — The post-ready phases of a SERVING host (`serve`, `browser`): `onReady` (graph-driven: each plugin fires as soon as its `dependsOn` parents have resolved), then the `onAllReady` barrier. `exec` never runs them — a short-lived child has no subscribers, so no watcher, job runner or LISTEN belongs in it.
           - `runSettledPhase` — The settled phase of a SERVING host (`serve`, `browser`): every plugin's `onSettled`, once the host is already serving and every post-ready phase has resolved — post-serving catch-up work (infra/warmup drains every declared warm-up here). `exec` has no path to it: a short-lived child must never run heavy post-serving work, and this function is the only caller of the hook.
-          - `serverEntries`
           - `serverEntryFor` — The registry entry of `pluginPath`'s server barrel, as codegen writes one (`<id>` the dotted path, loaded by its `@plugins/<path>/server` specifier), with the `dependsOn` the caller states and no core barrel to warm.
           - `setServerErrorHandler` — Route every `reportServerError` to `fn` — or to nobody (`null`) — discarding whatever was held before, so a suite never receives another suite's reports.
           - `testSchemaOwner` — The token a serving host's boot hooks are handed (`BootHookContext.schema`).
           - `withHostServices` — Run `fn` with `providers` (each a `Svc.provide(impl)`) answering their services — over the unbooted host's providers and over a collected graph's — and put the previous answers back once it settles, so a suite swapping a service cannot leak it into the suites after it in the same bun process.
+          - Types: `PluginHalfLoaders`
     - **`slot-declaration`** — The slot self-description + declaration contract: SlotMeta (what kind of slot, and whether it is reorderable), the created-at-construction slot set, and the one normalisation of a plugin's `slots` record declaration. A leaf — it imports no React — so the build-time collectors can read the contract without pulling the web runtime.
       - Cross-plugin:
         - Imported by:
@@ -43996,7 +44001,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Server: `@plugins/infra/plugins/jobs/server/testing`
           - `installQueueSchema` — Install (or bring up to date) graphile-worker's own schema on the database `connectionString` names, plus this plugin's superseded-row trigger on graphile's job table.
           - `queueSchemaLayer` — The job queue's schema as a test-database layer: graphile-worker's migrations plus this plugin's superseded-row trigger, installed by `installQueueSchema` itself.
-          - `registerPluginJobs` — Register the jobs `pluginPaths` register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each plugin's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
+          - `registerPluginJobs` — Register the jobs the plugin halves `halves` names register, for a headless suite whose code enqueues them (`job.enqueue` refuses a job no register phase registered) — read from each half's own `register` list, as a booted host's register phase reads it, never a hand-picked `someJob.register()`.
       - Plugins:
         - **`attempt-audit`** — Job attempt audit: registers a handler on the jobs plugin's attempt seam and files every failed job attempt as a job-attempt-failed report (error) — retried or not — then restates that occurrence once its run settles: recovered on attempt N, or gave up and why (last attempt failed, worker died, cancelled, superseded). The report stays open for investigation either way; job_attempt_reports links each unsettled attempt to its report occurrence, durably across restarts.
           - Server:
