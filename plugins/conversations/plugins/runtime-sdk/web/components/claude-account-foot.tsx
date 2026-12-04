@@ -210,26 +210,15 @@ export function ClaudeAccountFoot() {
         </SidebarMenu>
       );
     case "error":
-      // In the icon rail, the error's icon form: the block has no room there.
+      // In the icon rail the block is its own error mark (one rail cell, a
+      // click retrying): no second rail form here.
       return (
-        <>
-          <ResourceErrorInline
-            variant="block"
-            subject="the Claude account"
-            error={result.error}
-            refetch={result.refetch}
-          />
-          <div className="hidden rail:contents">
-            <SidebarRailCell>
-              <ResourceErrorInline
-                variant="icon"
-                subject="the Claude account"
-                error={result.error}
-                refetch={result.refetch}
-              />
-            </SidebarRailCell>
-          </div>
-        </>
+        <ResourceErrorInline
+          variant="block"
+          subject="the Claude account"
+          error={result.error}
+          refetch={result.refetch}
+        />
       );
     // Not readable on this host (no computer behind it): no account to show.
     case "unavailable":

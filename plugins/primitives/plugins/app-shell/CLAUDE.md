@@ -73,8 +73,16 @@ keeps its drawer.
   refuses for its restyle cost. A box laid out but never drawn spreads
   `railSpaceProps`: its height kept, nothing in it painted, an observer on it
   answered (a windowed list's spacer in data-table and `VirtualRows`, a
-  DataView's page placeholders, the paging sentinel). A loading or error
-  state that is no cell is not drawn at rest (task-1796409773-7xi65n).
+  DataView's page placeholders, the paging sentinel). A region with no cell
+  yet but a sentinel is therefore still laid out, so its first page is
+  read in the rail as in the full sidebar.
+- **Not known yet and failed are drawn**, by the primitives every region
+  draws them with: every list-shaped `Loading` variant is, in the rail, one
+  spinner cell, and every failure drawn by `Placeholder tone="error"` /
+  `ResourceErrorInline` (`block`, `inline`) is the error mark — never draw a
+  second rail-only copy of it beside. A region
+  that draws its loading or failure some other way (a hand-written spinner,
+  a `Placeholder` saying "Loading…") is not drawn at rest.
 - **What is still expressible**, `useRailAxisGuard` measures on every layout
   and content change of a resting rail and files as a `rail-cell-fault`
   report (`reports/rail-cell-fault`): a cell or a holder placed by its own
