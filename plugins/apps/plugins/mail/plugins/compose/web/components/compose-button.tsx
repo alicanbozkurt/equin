@@ -3,6 +3,7 @@ import {
   Button,
   cn,
   ControlSizeProvider,
+  railCellProps,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -30,14 +31,12 @@ function ComposeButtonBody({ className }: { className?: string }): ReactNode {
     <ControlSizeProvider size="lg">
     <Button
         variant="secondary"
-        // In the sidebar's icon rail (`rail:`) the pen alone.
-        className={cn(
-          "font-semibold ring-1 ring-input ring-inset rail:px-none",
-          className,
-        )}
-      onClick={() => openCompose({ kind: "new" })}
-    >
-      <Icon icon={composeIcon} className="text-primary-text" />
+        // In the sidebar's icon rail the pen alone, in a rail cell.
+        {...railCellProps}
+        className={cn("font-semibold ring-1 ring-input ring-inset", className)}
+        onClick={() => openCompose({ kind: "new" })}
+      >
+        <Icon icon={composeIcon} className="text-primary-text" />
         <span className="rail:sr-only">Compose</span>
     </Button>
     </ControlSizeProvider>

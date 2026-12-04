@@ -312,6 +312,7 @@ export const hostEntries: ServerRegistryEntry[] = [
   { pluginPath: "reports/plugins/page-undo-conflict", id: "reports.page-undo-conflict", loader: () => import("@plugins/reports/plugins/page-undo-conflict/server"), dependsOn: ["reports"], core: null },
   { pluginPath: "reports/plugins/panel-overflow", id: "reports.panel-overflow", loader: () => import("@plugins/reports/plugins/panel-overflow/server"), dependsOn: ["reports"], core: null },
   { pluginPath: "reports/plugins/popover-anchor-lost", id: "reports.popover-anchor-lost", loader: () => import("@plugins/reports/plugins/popover-anchor-lost/server"), dependsOn: ["reports"], core: null },
+  { pluginPath: "reports/plugins/rail-cell-fault", id: "reports.rail-cell-fault", loader: () => import("@plugins/reports/plugins/rail-cell-fault/server"), dependsOn: ["reports"], core: null },
   { pluginPath: "reports/plugins/render-loop", id: "reports.render-loop", loader: () => import("@plugins/reports/plugins/render-loop/server"), dependsOn: ["reports"], core: null },
   { pluginPath: "reports/plugins/resource-errors", id: "reports.resource-errors", loader: () => import("@plugins/reports/plugins/resource-errors/server"), dependsOn: ["reports"], core: null },
   { pluginPath: "reports/plugins/scoped-out-dispatch", id: "reports.scoped-out-dispatch", loader: () => import("@plugins/reports/plugins/scoped-out-dispatch/server"), dependsOn: ["reports"], core: null },

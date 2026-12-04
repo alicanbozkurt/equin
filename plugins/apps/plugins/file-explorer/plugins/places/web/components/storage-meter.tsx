@@ -5,12 +5,12 @@ import {
   Meter,
   RingMeter,
 } from "@plugins/primitives/plugins/css/plugins/meter/web";
-import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   ControlSizeProvider,
   SidebarMenu,
   SidebarMenuItem,
+  SidebarRailCell,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { useHomeDir } from "@plugins/apps/plugins/file-explorer/plugins/browser/web";
@@ -98,9 +98,8 @@ export function StorageRing(): ReactNode {
   return (
     <SidebarMenu className="pb-lg">
       <SidebarMenuItem>
-        {/* The rail glyph's box (a rail row is `size-8`), so the ring sits
-            on the places' glyph column. */}
-        <Center className="size-8">
+        {/* A rail cell: the ring sits on the rail's axis. */}
+        <SidebarRailCell>
           <RingMeter
             value={fraction}
             label={`${name} storage used`}
@@ -108,7 +107,7 @@ export function StorageRing(): ReactNode {
             title={`${name}: ${formatSize(free)} free of ${formatSize(total)}`}
             className="size-sidebar-icon"
           />
-        </Center>
+        </SidebarRailCell>
       </SidebarMenuItem>
     </SidebarMenu>
   );

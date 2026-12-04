@@ -22,6 +22,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailCell,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useConversationLinks } from "./use-conversation-links";
 import { railConversations } from "../internal/rail-order";
@@ -47,16 +48,23 @@ export function ConversationsRail(): ReactNode {
   const result = useLive(conversationsActive);
   const { activeId, linkTo } = useConversationLinks();
   switch (result.status) {
+    // Loading and failed are rail cells: their mark on the rail's axis.
     case "loading":
-      return <Loading variant="rows" />;
+      return (
+        <SidebarRailCell>
+          <Loading variant="rows" count={1} />
+        </SidebarRailCell>
+      );
     case "error":
       return (
-        <ResourceErrorInline
-          variant="icon"
-          subject="the conversations"
-          error={result.error}
-          refetch={result.refetch}
-        />
+        <SidebarRailCell>
+          <ResourceErrorInline
+            variant="icon"
+            subject="the conversations"
+            error={result.error}
+            refetch={result.refetch}
+          />
+        </SidebarRailCell>
       );
     case "ready":
       break;

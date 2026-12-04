@@ -48,9 +48,9 @@ export function PagesSearch() {
           }
           onClick={() => setOpen(true)}
           style={FIELD_STYLE}
-          // In the icon rail (a `nav` row): the search glyph alone, a nav
-          // row's height, no field box; a click still opens the dialog.
-          className="h-8 gap-sm rounded-lg bg-muted text-label font-normal text-muted-foreground hover:border-popover-border hover:text-muted-foreground rail:h-sidebar-row rail:border-transparent rail:bg-transparent"
+          // In the icon rail (a `nav` row, a rail cell): the search glyph
+          // alone, no field box; a click still opens the dialog.
+          className="h-8 gap-sm rounded-lg bg-muted text-label font-normal text-muted-foreground hover:border-popover-border hover:text-muted-foreground rail:border-transparent rail:bg-transparent"
         >
           Search
         </Row>

@@ -552,6 +552,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PopoverWidth`
     - `PortalForwardedAttrs`
     - `PortalForwardScopeValue`
+    - `RailCellFault`
     - `SheetDetent`
     - `SidebarToggleGlyph`
     - `SidebarToggleIcons`
@@ -617,6 +618,8 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PortalForwardProvider`
     - `PortalForwardScope`
     - `PortalThemeScopeProvider`
+    - `railCellFaultSink`
+    - `railCellProps`
     - `ScrollArea`
     - `ScrollBar`
     - `Select`
@@ -659,6 +662,8 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `SidebarMenuSubItem`
     - `SidebarProvider`
     - `SidebarRail`
+    - `SidebarRailCell`
+    - `SidebarRailRule`
     - `SidebarSeparator`
     - `SidebarTrigger`
     - `SidewaysScrollProvider`
@@ -690,22 +695,22 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `useSingleLine`
     - `WithTooltip`
 - Cross-plugin:
-  - Uses tokens: 399 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 400 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/data-view` ×106
     - `ui/tokens/density` ×92
     - `ui/tokens/color-palette` ×64
     - `ui/tokens/type-scale` ×44
     - `ui/tokens/overlay` ×16
     - `ui/tokens/shape` ×16
+    - `ui/tokens/sidebar-metrics` ×13
     - `ui/tokens/shadow` ×12
-    - `ui/tokens/sidebar-metrics` ×12
     - `ui/tokens/categorical` ×11
     - `ui/tokens/sidebar-palette` ×9
     - `ui/tokens/material` ×7
     - `ui/tokens/chart` ×5
     - `ui/tokens/font-family` ×4
     - `ui/tokens/scrollbar --scrollbar-color`
-  - Imported by: 505 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 506 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×125
     - `primitives` ×117
     - `conversations` ×55
@@ -730,6 +735,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `hints` ×3
     - `backup` ×2
     - `layouts` ×2
+    - `reports` ×2
     - `screenshot` ×2
     - `search` ×2
     - `stats` ×2
@@ -741,7 +747,6 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `media/player`
     - `music/chord-box`
     - `network/live/live-state`
-    - `reports/popover-anchor-lost`
     - `tag-tree/picker`
     - `upstream`
 - Exemptions:

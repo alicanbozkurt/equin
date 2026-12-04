@@ -2,12 +2,12 @@ import { absolutePath } from "@plugins/infra/plugins/host-account/core";
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   cn,
-  Separator,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailCell,
+  SidebarRailRule,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { SIDEBAR_NAV_ICON_CLASS } from "@plugins/primitives/plugins/app-shell/web";
@@ -397,7 +397,13 @@ function PlacesRailRows({
 }): ReactNode {
   const { readiness, activeId } = usePlacesActive(rows, pending);
   const folderTarget = useExplorerFolderTarget();
-  if (readiness.status !== "ready") return <Loading variant="rows" />;
+  // A rail cell: the loading mark on the rail's axis.
+  if (readiness.status !== "ready")
+    return (
+      <SidebarRailCell>
+        <Loading variant="rows" count={1} />
+      </SidebarRailCell>
+    );
   const groups = GROUP_OPTIONS.map((g) =>
     rows.filter((r) => r.group === g.value),
   ).filter((g) => g.length > 0);
@@ -405,11 +411,7 @@ function PlacesRailRows({
     <Scroll fill>
       {groups.map((group, i) => (
         <Fragment key={group[0]!.group}>
-          {i > 0 ? (
-            <Inset y="sm">
-              <Separator />
-            </Inset>
-          ) : null}
+          {i > 0 ? <SidebarRailRule /> : null}
           <SidebarMenu>
             {group.map((r) => (
               <SidebarMenuItem key={r.id}>

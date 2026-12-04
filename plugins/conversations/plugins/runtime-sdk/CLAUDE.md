@@ -507,8 +507,8 @@ Gotchas the spike hit:
     - `Shell.Sidebar` "Claude account" → `ClaudeAccountFoot`
     - `ConfigV2.WebRegister` "runtime-sdk-auto-resume"
     - `ConfigV2.WebRegister` "runtime-sdk-context-nudge"
-  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×7
+  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×8
     - `network/live/live-state` ×5
     - `infra/claude-cli/availability` ×4
     - `infra/endpoints` ×4

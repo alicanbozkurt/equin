@@ -170,6 +170,13 @@ export {
   type SidebarToggleIcons,
 } from "./components/ui/sidebar";
 export {
+  railCellFaultSink,
+  railCellProps,
+  SidebarRailCell,
+  SidebarRailRule,
+  type RailCellFault,
+} from "./components/sidebar-rail-cell";
+export {
   Tooltip,
   TooltipTrigger,
   TooltipContent,

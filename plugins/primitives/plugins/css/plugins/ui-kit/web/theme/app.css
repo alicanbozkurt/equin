@@ -44,6 +44,66 @@
     }
 }
 
+/* THE ICON RAIL'S GEOMETRY — owned here, by the rail, never by a region or a
+   row. In a sidebar resting as its icon rail (`[data-nav-rail]`, the inner box
+   every `rail:` style queries, narrower than 5rem):
+
+   - a rail CELL (`data-rail-cell="glyph"`: ui-kit `railCellProps` /
+     `SidebarRailCell`) is one square of `--sidebar-rail-cell`, centred in its
+     line, its content centred in it (a grid, so a `flex-1` box inside cannot
+     carry the glyph to the start); its corners, and so its pill (the hover /
+     active fill the element paints), are this square, whoever draws it.
+     `data-rail-cell="rule"` (`SidebarRailRule`) is the hairline between
+     groups, a cell wide;
+   - NO box inside the rail has an inline padding or margin: a region or a
+     row cannot move a cell off the axis by padding it, and the cell's own
+     auto margins are the only ones left. (Borders stay: a glyph's own ring
+     — a hollow status dot, a framed launcher mark — is one, and a one-sided
+     wrapper border would show as a cell off the axis.)
+
+   What is not a place to go says so itself (`rail:hidden`; a `Row` /
+   `TreeRowChrome` with `rail="none"`). `!important` in `base`: an important
+   declaration in an earlier layer beats every utility, `!` ones included, so
+   no class can override the rail. What CSS cannot forbid (a visible box
+   beside a cell, a start-aligned shrink-wrapped wrapper) `useRailAxisGuard`
+   files as a `rail-cell-fault` report. Full model: app-shell's CLAUDE.md, "The icon rail". */
+@layer base {
+    @container nav-rail (width < 5rem) {
+        [data-nav-rail] * {
+            padding-inline: 0 !important;
+            margin-inline: 0 !important;
+        }
+        [data-nav-rail] [data-rail-cell="glyph"] {
+            display: grid !important;
+            grid-template: none !important;
+            grid-auto-flow: row !important;
+            place-items: center !important;
+            place-content: center !important;
+            gap: 0 !important;
+            inline-size: var(--sidebar-rail-cell) !important;
+            min-inline-size: var(--sidebar-rail-cell) !important;
+            max-inline-size: var(--sidebar-rail-cell) !important;
+            block-size: var(--sidebar-rail-cell) !important;
+            min-block-size: var(--sidebar-rail-cell) !important;
+            padding: 0 !important;
+            margin-inline: auto !important;
+            flex: none !important;
+            justify-self: center !important;
+            align-self: center !important;
+            border-radius: var(--radius-lg) !important;
+        }
+        [data-nav-rail] [data-rail-cell="rule"] {
+            display: block !important;
+            inline-size: var(--sidebar-rail-cell) !important;
+            block-size: 1px !important;
+            margin: var(--space-sm) auto !important;
+            padding: 0 !important;
+            flex: none !important;
+            background: var(--sidebar-border);
+        }
+    }
+}
+
 /* `touch:` styles for a finger: the primary pointer is coarse and cannot hover
    (a phone, a tablet), unless Touch mode is forced — `data-touch-mode` on
    <html>, written by primitives/dom/input-mode (`on`: a laptop testing the

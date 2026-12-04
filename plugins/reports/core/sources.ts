@@ -141,6 +141,9 @@ export const CLIENT_REPORT_SOURCES = [
   // An open popover's anchor left the document or went display: none
   // (reports/popover-anchor-lost).
   "client-popover-anchor-lost",
+  // An app sidebar's icon rail drew a glyph off its axis
+  // (reports/rail-cell-fault).
+  "client-rail-cell-fault",
   // A dispatch slot fell back inside a PluginScope though the page holds a
   // matching contribution the scope dropped (reports/scoped-out-dispatch).
   "client-scoped-out-dispatch",

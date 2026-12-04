@@ -156,8 +156,9 @@ export function ViewList<T extends ViewTypeMeta>({
       {create ? (
         <Row
           size={form === "nav" ? "nav" : undefined}
-          // An icon rail (`rail:`) lists places to go, never "+ New view".
-          className="rounded-nav-row rail:hidden"
+          // An icon rail lists places to go, never "+ New view".
+          rail="none"
+          className="rounded-nav-row"
           icon={<Icon icon={addIcon} className="text-muted-foreground" />}
           onClick={create.onCreate}
         >

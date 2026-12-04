@@ -862,6 +862,7 @@ export const browserHost = {
     "reports.panel-overflow",
     "reports.plugin-load-errors",
     "reports.popover-anchor-lost",
+    "reports.rail-cell-fault",
     "reports.render-loop",
     "reports.resource-errors",
     "reports.scoped-out-dispatch",

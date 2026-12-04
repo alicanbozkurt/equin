@@ -7817,6 +7817,10 @@
       "name": "@equin/plugin-reports-popover-anchor-lost",
       "version": "0.0.1",
     },
+    "plugins/reports/plugins/rail-cell-fault": {
+      "name": "@equin/plugin-reports-rail-cell-fault",
+      "version": "0.0.1",
+    },
     "plugins/reports/plugins/reload-loss": {
       "name": "@equin/plugin-reports-reload-loss",
       "version": "0.0.1",
@@ -12528,6 +12532,8 @@
     "@equin/plugin-reports-plugin-load-errors": ["@equin/plugin-reports-plugin-load-errors@workspace:plugins/reports/plugins/plugin-load-errors"],
 
     "@equin/plugin-reports-popover-anchor-lost": ["@equin/plugin-reports-popover-anchor-lost@workspace:plugins/reports/plugins/popover-anchor-lost"],
+
+    "@equin/plugin-reports-rail-cell-fault": ["@equin/plugin-reports-rail-cell-fault@workspace:plugins/reports/plugins/rail-cell-fault"],
 
     "@equin/plugin-reports-reload-loss": ["@equin/plugin-reports-reload-loss@workspace:plugins/reports/plugins/reload-loss"],
 

@@ -300,7 +300,7 @@ export function TagPickerPanel<Row extends TagPickerRow>({
       </Stack>
       {searching || writes === undefined ? null : (
         <>
-          {/* No "New tag" in an icon rail (`rail:`): a rail lists places. */}
+          {/* No "New tag" in an icon rail: a rail lists places. */}
           <Separator bleed className="rail:hidden" />
           <FooterRow noun={noun} onClick={() => openDraft(null)} />
         </>
@@ -946,7 +946,8 @@ function FooterRow({ noun, onClick }: { noun: string; onClick(): void }) {
       hasChildren={false}
       isOpen={false}
       onSelect={onClick}
-      className="rail:hidden"
+      // A rail lists places to go, never "New tag".
+      rail="none"
     >
       <Icon icon={addIcon} className="size-4 text-muted-foreground" />
       <Fill>

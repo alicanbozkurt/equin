@@ -99,10 +99,11 @@ export type AppShellSidebarNav = {
  * app-shell's CLAUDE.md, "The icon rail"). Required: a region the shell cannot
  * shrink by itself must say what it is in 48px.
  *
- * - `"self"` — the `component` draws its own rail form: its rows are `Row
- *   size="nav"`, tree rows or the tag picker (which already draw their glyph
- *   alone in a rail) and its own chrome says how it reads there with the
- *   `rail:` variant (`rail:hidden`, `rail:sr-only`, …). Claim it only once
+ * - `"self"` — the `component` is its own rail form: its glyphs are rail
+ *   cells (`Row size="nav"`, tree and outline rows, the tag picker's rows,
+ *   `SidebarMenuButton`, anything spreading ui-kit's `railCellProps` or
+ *   wrapped in `SidebarRailCell`), each placed by the rail on its axis; its
+ *   headings say `SidebarRailRule`, the rest is `rail:hidden`. Claim it only once
  *   the region was looked at in the rail (Mail's sidebar).
  * - a component — drawn in the rail INSTEAD of `component` (which stays
  *   mounted, hidden, so the peek swaps them with no remount).
@@ -464,9 +465,9 @@ export function AppShellLayout({
   // rendered as <Framing/>; route it through renderIsolated (which unseals and
   // applies the error-boundary middleware). No contribution → inline default.
   const framingProps: SidebarFramingProps = {
-    // In the icon rail at rest the header form draws its launcher alone (its
-    // name is `rail:hidden`): one mount, so the peek never hides the focused
-    // element.
+    // In the icon rail at rest the header form draws its launcher alone (a
+    // rail cell; its name is `rail:hidden`): one mount, so the peek never
+    // hides the focused element.
     header: hasBrand ? <AppShellBrand form="header" /> : undefined,
     sidebarContent,
     body,

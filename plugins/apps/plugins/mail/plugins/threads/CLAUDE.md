@@ -227,9 +227,9 @@ below (the reader alone, ← back to the list), the stack on a phone.
     - `MailShell.Provider` → `MailViewsScope`
     - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 84 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 86 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×17
-    - `primitives/css/ui-kit` ×9
+    - `primitives/css/ui-kit` ×11
     - `primitives/pane` ×6
     - `network/live/live-state` ×5
     - `apps/mail/compose` ×3

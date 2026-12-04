@@ -1,7 +1,7 @@
 import {
   cn,
   SidebarMenu,
-  Separator,
+  SidebarRailRule,
   useInSidebarPanel,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ReactNode } from "react";
@@ -52,13 +52,11 @@ export function HeaderBox({
   // while the group is shut. Its members fold in below with no frame — a
   // "More" that tucks secondary nav entries away.
   if (inSidebar) {
-    // In the sidebar's icon rail (`rail:`) the head is a hairline between
-    // the glyphs: its label has no room, and the peek shows it.
+    // In the sidebar's icon rail the head is a hairline between the glyphs:
+    // its label has no room, and the peek shows it.
     return (
       <>
-        <Inset y="sm" className="hidden rail:block">
-          <Separator />
-        </Inset>
+        <SidebarRailRule />
         <SidebarMenu className="rail:hidden">
           <SectionHeaderRow
             variant="group"

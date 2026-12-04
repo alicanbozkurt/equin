@@ -88,18 +88,18 @@ never draw their own header (the shell places it; see
     - `FieldPresentation.Register` "collection:apps.installed-app"
     - `Fields.Identity` "app-icon"
     - `Hints.Hint` "app-launcher.switch-apps"
-  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/tabs` ×6
     - `apps-core` ×6
     - `primitives/data-view` ×4
     - `hints` ×3
     - `network/live/live-state` ×3
+    - `primitives/css/ui-kit` ×3
     - `apps-core/app-icon` ×2
     - `audience/developer-mark` ×2
     - `primitives/app-shell` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/theme-boundary` ×2
-    - `primitives/css/ui-kit` ×2
     - `primitives/link-gesture` ×2
     - `reorder` ×2
     - `apps-core/chrome-theme.chromeThemeScope`

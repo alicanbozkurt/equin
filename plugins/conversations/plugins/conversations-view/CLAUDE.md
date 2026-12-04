@@ -7,8 +7,8 @@
 - Description: Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open in this surface marked, each still opening as its row does.
 - Web:
   - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×4
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×5
     - `conversations/conversation-ui/item` ×3
     - `primitives/pane` ×2
     - `conversations/close.useCloseConversation`

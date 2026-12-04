@@ -38,6 +38,14 @@ export const sidebarMetricsGroup = defineTokenGroup("sidebar-metrics", {
   // content) pay and its row pills sit in by (`rail-owe-sidebar`). Default =
   // the `sm` step it always was.
   sidebarRail: { default: "var(--space-sm)", label: "Sidebar rail" },
+  // The icon rail's one glyph box (`data-rail-cell`, ui-kit
+  // `sidebar-rail-cell.tsx`): every glyph in the rail sits in a square this
+  // size, centred on the rail's axis — its hover and active pill too.
+  // Default = the nav row's height, the 32px square the rail always drew.
+  sidebarRailCell: {
+    default: "var(--sidebar-row-height)",
+    label: "Sidebar rail glyph box",
+  },
   // The brand heading the sidebar (`AppShell.Brand`'s header form): the
   // launcher mark's size, the gap after the launcher, and the app name
   // button's inline padding. Defaults = the 24px mark, `2xs` gap and `md`

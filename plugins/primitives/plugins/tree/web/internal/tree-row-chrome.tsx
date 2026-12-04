@@ -1,5 +1,8 @@
 import type { Gesture } from "@plugins/primitives/plugins/link-gesture/core";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  cn,
+  railCellProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { ReactNode, Ref } from "react";
 import type {
   DraggableAttributes,
@@ -16,6 +19,12 @@ import { treeRowIndentStyle } from "./tree-indent";
 import { TREE_ROW_GROUP } from "./tree-disclosure-toggle";
 
 export type TreeRowChromeProps = {
+  /**
+   * In an app sidebar's icon rail: the row's glyph (`"glyph"`, the default —
+   * a rail cell), or not drawn there (`"none"`: an action of the full
+   * sidebar, "New tag").
+   */
+  rail?: "glyph" | "none";
   /**
    * The node's id, stamped as `data-tree-id` on the row element so the tree's
    * keyboard navigation can find (and focus) the row a key moves to.
@@ -124,6 +133,7 @@ export function TreeRowChrome({
   dragAttributes,
   dragListeners,
   guides = false,
+  rail = "glyph",
 }: TreeRowChromeProps) {
   const gestures = treeRowGestures({
     onSelect,
@@ -143,13 +153,15 @@ export function TreeRowChrome({
       {...gestures}
       {...dragAttributes}
       {...dragListeners}
+      // In an app sidebar's icon rail the row is its glyph: a rail cell (the
+      // rail sizes and places it; its indent, an inline inset, is not drawn).
+      {...(rail === "glyph" ? railCellProps : {})}
       // Bespoke named-group (group/tree-row) hover scoping: Row's bare-group
       // slots would leak the reveal under ancestor groups, so this row composes
       // Stack directly rather than the Row primitive. `rowActionsAnchor` adds a
       // SECOND, separate group (`group/row-actions`) plus the positioning
       // context the pinned action cluster anchors to — the chevron/disclosure
       // reveal keeps reading `group/tree-row`.
-      // eslint-disable-next-line layout/no-adhoc-layout -- `rail:justify-center` below: the icon rail's centring is a container query on the sidebar (`rail:`), which Stack's static `justify` cannot say
       className={cn(
         // Row height, cell gap, lead inset and per-depth indent are density
         // tokens (`treeRowH`, `treeRowGap`, `treeRowPadStart`, `treeIndent`),
@@ -160,10 +172,10 @@ export function TreeRowChrome({
         // drag), never a text selection; an inline editor inside the row is a
         // form control and keeps its own.
         "select-none",
-        // In an icon rail (a narrow `nav-rail` sidebar) the row is its glyph,
-        // centred: no indent, no lead inset (the indent style reads these),
-        // no chevron box (`ChevronCell`), no actions.
-        "rail:justify-center rail:rounded-lg rail:px-none rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px]",
+        rail === "none" && "rail:hidden",
+        // In an icon rail the row is its glyph: no indent, which the indent
+        // guides' width reads too (the rail zeroes the padding itself).
+        "rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px]",
         // A focusable row (one with an open gesture) is walked with the arrow
         // keys, so the row the keys are on must show it.
         onOpen && "focus-ring",

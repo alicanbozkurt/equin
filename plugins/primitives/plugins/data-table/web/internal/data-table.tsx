@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   SingleLineProvider,
+  railCellProps,
   useSidewaysScroll,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useDragGesture } from "@plugins/primitives/plugins/dom/plugins/movable/web";
@@ -247,12 +248,9 @@ const ROW_LOOK: Record<
   },
   // The hover tint applies only to a row that is not selected, so a selected
   // row does not hover to a different tone. In an app sidebar's icon rail
-  // (`rail:`) the row is its glyph, as a tree row is: no per-depth indent
-  // (the row's pill step and its head's both read these), no lead inset, no
-  // inline padding (an inline style — `OUTLINE_INSET` — hence important),
-  // so the glyph centres in the rail.
+  // the row is its glyph, a rail cell (see the row), as a tree row is.
   outline: {
-    base: "col-span-full grid grid-cols-subgrid items-center rounded-md min-h-tree-row text-body rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px] rail:px-none!",
+    base: "col-span-full grid grid-cols-subgrid items-center rounded-md min-h-tree-row text-body rail:[--tree-indent:0px] rail:[--tree-pill-indent:0px] rail:[--tree-row-pad-start:0px]",
     hover: "hover:bg-accent hover:[--scrim:var(--accent)]",
     selected:
       "bg-selected-fill text-selected-foreground [--scrim:var(--selected-fill)] [--row-meta:var(--selected-meta-foreground)]",
@@ -1308,6 +1306,10 @@ function DataTableRowImpl<TRow>({
       // A soft row's hairline shows only below another soft row.
       data-soft-row={soft ? "" : undefined}
       data-part={parts?.row}
+      // An outline row in an app sidebar's icon rail is its first cell's
+      // glyph: a rail cell (the rail sizes and places it, its indent and
+      // inset not drawn).
+      {...(outline ? railCellProps : null)}
       // eslint-disable-next-line layout/no-adhoc-layout -- CSS subgrid row inheriting the outer grid's column tracks (no Frame/Grid equivalent for subgrid)
       className={cn(
         look.base,

@@ -170,8 +170,8 @@ footer's Add signature puts it back.
   - Contributes:
     - `IdKinds.Kind` "mdraft"
     - `ConfigV2.WebRegister` "mail-compose"
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×4
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×5
     - `config_v2` ×3
     - `page/document-field` ×3
     - `primitives/css/fill` ×2

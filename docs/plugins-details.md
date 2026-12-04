@@ -6749,21 +6749,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "config"
               - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
               - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-            - Uses: 40 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
-              - `primitives/css/ui-kit` ×6
+            - Uses: 39 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
+              - `primitives/css/ui-kit` ×7
               - `primitives/data-view` ×6
               - `apps/file-explorer/browser` ×5
               - `apps/file-explorer/shell` ×4
               - `config_v2` ×3
               - `primitives/css/meter` ×2
-              - `primitives/css/spacing` ×2
               - `infra/endpoints.EndpointError`
               - `infra/paths/file-systems.useFileSystems`
               - `network/live/live-state.foldResource`
               - `network/live.useLive`
               - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
-              - `primitives/css/center.Center`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
               - `primitives/link-gesture.activationProps`
@@ -7740,8 +7739,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `IdKinds.Kind` "mdraft"
               - `ConfigV2.WebRegister` "mail-compose"
-            - Uses: 33 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
-              - `primitives/css/ui-kit` ×4
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
+              - `primitives/css/ui-kit` ×5
               - `config_v2` ×3
               - `page/document-field` ×3
               - `primitives/css/fill` ×2
@@ -8896,9 +8895,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailShell.Provider` → `MailViewsScope`
               - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 84 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 86 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×17
-              - `primitives/css/ui-kit` ×9
+              - `primitives/css/ui-kit` ×11
               - `primitives/pane` ×6
               - `network/live/live-state` ×5
               - `apps/mail/compose` ×3
@@ -9195,7 +9194,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/sidebar-metrics --sidebar-icon-size`
-              - `ui/tokens/sidebar-metrics --sidebar-row-height`
               - `ui/tokens/type-scale --font-scale`
               - `ui/tokens/type-scale --font-size-label`
               - `ui/tokens/type-scale --font-weight-label`
@@ -16653,18 +16651,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FieldPresentation.Register` "collection:apps.installed-app"
           - `Fields.Identity` "app-icon"
           - `Hints.Hint` "app-launcher.switch-apps"
-        - Uses: 52 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
+        - Uses: 53 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
           - `apps-core/tabs` ×6
           - `apps-core` ×6
           - `primitives/data-view` ×4
           - `hints` ×3
           - `network/live/live-state` ×3
+          - `primitives/css/ui-kit` ×3
           - `apps-core/app-icon` ×2
           - `audience/developer-mark` ×2
           - `primitives/app-shell` ×2
           - `primitives/css/fill` ×2
           - `primitives/css/theme-boundary` ×2
-          - `primitives/css/ui-kit` ×2
           - `primitives/link-gesture` ×2
           - `reorder` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
@@ -25895,8 +25893,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`conversations-view`** — Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open in this surface marked, each still opening as its row does.
       - Web:
         - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
-        - Uses: 26 symbols — full list in [`plugins/conversations/plugins/conversations-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/REFERENCE.md)
-          - `primitives/css/ui-kit` ×4
+        - Uses: 27 symbols — full list in [`plugins/conversations/plugins/conversations-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/REFERENCE.md)
+          - `primitives/css/ui-kit` ×5
           - `conversations/conversation-ui/item` ×3
           - `primitives/pane` ×2
           - `conversations/close.useCloseConversation`
@@ -26740,8 +26738,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Shell.Sidebar` "Claude account" → `ClaudeAccountFoot`
           - `ConfigV2.WebRegister` "runtime-sdk-auto-resume"
           - `ConfigV2.WebRegister` "runtime-sdk-context-nudge"
-        - Uses: 64 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
-          - `primitives/css/ui-kit` ×7
+        - Uses: 65 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
+          - `primitives/css/ui-kit` ×8
           - `network/live/live-state` ×5
           - `infra/claude-cli/availability` ×4
           - `infra/endpoints` ×4
@@ -55754,11 +55752,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 46 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+        - Uses: 45 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
           - `primitives/css/ui-kit` ×18
           - `primitives/pane` ×5
           - `primitives/collapsible` ×3
-          - `primitives/css/spacing` ×3
+          - `primitives/css/spacing` ×2
           - `primitives/css/status-dot` ×2
           - `primitives/slot-render` ×2
           - `ui/icons` ×2
@@ -56286,11 +56284,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 206 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+            - Imported by: 207 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
               - `apps` ×43
               - `debug` ×42
               - `conversations` ×31
-              - `reports` ×20
+              - `reports` ×21
               - `tasks` ×14
               - `primitives` ×11
               - `plugin-meta` ×8
@@ -56373,8 +56371,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 157 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×52
+            - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×51
               - `primitives` ×31
               - `page` ×18
               - `conversations` ×13
@@ -56772,10 +56770,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `InlineProps`
             - Exports (values): `Inline`
           - Cross-plugin:
-            - Imported by: 124 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
+            - Imported by: 125 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
               - `apps` ×23
               - `debug` ×22
-              - `reports` ×21
+              - `reports` ×22
               - `primitives` ×14
               - `conversations` ×9
               - `page` ×6
@@ -57218,6 +57216,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
               - `primitives/css/ui-kit.cn`
+              - `primitives/css/ui-kit.railCellProps`
               - `primitives/css/ui-kit.Separator`
               - `primitives/css/ui-kit.useMenuSurface`
               - `primitives/dom/scroll-reveal.focusElement`
@@ -57984,6 +57983,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PopoverWidth`
               - `PortalForwardedAttrs`
               - `PortalForwardScopeValue`
+              - `RailCellFault`
               - `SheetDetent`
               - `SidebarToggleGlyph`
               - `SidebarToggleIcons`
@@ -58049,6 +58049,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PortalForwardProvider`
               - `PortalForwardScope`
               - `PortalThemeScopeProvider`
+              - `railCellFaultSink`
+              - `railCellProps`
               - `ScrollArea`
               - `ScrollBar`
               - `Select`
@@ -58091,6 +58093,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SidebarMenuSubItem`
               - `SidebarProvider`
               - `SidebarRail`
+              - `SidebarRailCell`
+              - `SidebarRailRule`
               - `SidebarSeparator`
               - `SidebarTrigger`
               - `SidewaysScrollProvider`
@@ -58122,22 +58126,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useSingleLine`
               - `WithTooltip`
           - Cross-plugin:
-            - Uses tokens: 399 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses tokens: 400 vars — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `ui/tokens/data-view` ×106
               - `ui/tokens/density` ×92
               - `ui/tokens/color-palette` ×64
               - `ui/tokens/type-scale` ×44
               - `ui/tokens/overlay` ×16
               - `ui/tokens/shape` ×16
+              - `ui/tokens/sidebar-metrics` ×13
               - `ui/tokens/shadow` ×12
-              - `ui/tokens/sidebar-metrics` ×12
               - `ui/tokens/categorical` ×11
               - `ui/tokens/sidebar-palette` ×9
               - `ui/tokens/material` ×7
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 505 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 506 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
               - `primitives` ×117
               - `conversations` ×55
@@ -58162,6 +58166,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints` ×3
               - `backup` ×2
               - `layouts` ×2
+              - `reports` ×2
               - `screenshot` ×2
               - `search` ×2
               - `stats` ×2
@@ -58173,7 +58178,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player`
               - `music/chord-box`
               - `network/live/live-state`
-              - `reports/popover-anchor-lost`
               - `tag-tree/picker`
               - `upstream`
           - Exemptions:
@@ -58368,8 +58372,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 41 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
-          - `primitives/css/ui-kit` ×11
+        - Uses: 42 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+          - `primitives/css/ui-kit` ×12
           - `primitives/multi-select` ×5
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
@@ -58472,9 +58476,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 170 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 171 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
-          - `primitives/css/ui-kit` ×18
+          - `primitives/css/ui-kit` ×19
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
@@ -64010,8 +64014,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useNow`
     - **`report-sink`** — Web presence for the report-sink primitive; the runtime-agnostic factories live in ./core so both web and server can import them. defineReportSink() is fire-and-forget and holds reports emitted before a handler registers (bounded), replaying them on register; defineRequestSink() returns the handler's answer and never holds. emit() never throws — it is called on error paths. drain(sink, handler) is how a browser collector of another plugin's sink is spelled (a reports.collectors Collector contribution), attached ref-counted per sink.
       - Cross-plugin:
-        - Imported by: 48 plugins — full list in [`plugins/primitives/plugins/report-sink/REFERENCE.md`](../plugins/primitives/plugins/report-sink/REFERENCE.md)
-          - `reports` ×22
+        - Imported by: 49 plugins — full list in [`plugins/primitives/plugins/report-sink/REFERENCE.md`](../plugins/primitives/plugins/report-sink/REFERENCE.md)
+          - `reports` ×23
           - `primitives` ×10
           - `infra` ×4
           - `network` ×3
@@ -65390,8 +65394,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Slots: `Tree.Disclosure`
         - Slot contributors: `Tree.Disclosure` ← `ui.tree-disclosure`
-        - Uses: 32 symbols — full list in [`plugins/primitives/plugins/tree/REFERENCE.md`](../plugins/primitives/plugins/tree/REFERENCE.md)
-          - `primitives/css/ui-kit` ×6
+        - Uses: 33 symbols — full list in [`plugins/primitives/plugins/tree/REFERENCE.md`](../plugins/primitives/plugins/tree/REFERENCE.md)
+          - `primitives/css/ui-kit` ×7
           - `primitives/latest-ref` ×5
           - `primitives/css/spacing` ×2
           - `primitives/dom/scroll-reveal` ×2
@@ -65561,6 +65565,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/launch-fix`
           - `reports/main-thread-stall`
           - `reports/popover-anchor-lost`
+          - `reports/rail-cell-fault`
           - `reports/render-loop`
           - `tasks/task-source-url`
           - `tasks/task-title`
@@ -66276,8 +66281,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Inset`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.cn`
-              - `primitives/css/ui-kit.Separator`
               - `primitives/css/ui-kit.SidebarMenu`
+              - `primitives/css/ui-kit.SidebarRailRule`
               - `primitives/css/ui-kit.useInSidebarPanel`
               - `reorder/node-types.ReorderNodes`
           - Cross-plugin:
@@ -66340,8 +66345,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`reports`** — Reports uncaught browser errors to the server, and registers the reports engine's fan-out ceiling config (per-window distinct-fingerprint budget, window, storm roster cap) for Settings → Config. The reports table and its live read (reports.list), the ReportKind / ReportNoiseRule slots every kind and rule contributes to, and the fan-out ceiling config; recording is the engine's (reports/plugins/engine).
   - Web:
     - Slots: `Reports.KindView`
-    - Slot contributors: 53 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
-      - `Reports.KindView` ×53
+    - Slot contributors: 54 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+      - `Reports.KindView` ×54
     - Contributes:
       - `IdKinds.Kind` "report|crash"
       - `ConfigV2.WebRegister` "reports"
@@ -66500,8 +66505,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewExplains`
       - `withoutFitNote`
   - Cross-plugin:
-    - Imported by: 101 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
-      - `reports` ×34
+    - Imported by: 102 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+      - `reports` ×35
       - `debug` ×23
       - `conversations` ×7
       - `infra` ×7
@@ -66633,51 +66638,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`collectors`** — The browser's sink collectors, opted into as a set: owns ReportSinks.Collector — a companion keyed by its producer's plugin id (`from`), so a collector ships only where this plugin (named by the reporters pack) AND the producer whose sink it drains both ship — and the host that attaches every collector it sees, at the page root and inside every plugin scope.
       - Web:
         - Slots: `ReportSinks.Collector`
-        - Slot contributors:
-          - `ReportSinks.Collector` ← `reports.adaptive-bar`
-          - `ReportSinks.Collector` ← `reports.caret-flight`
-          - `ReportSinks.Collector` ← `reports.collab-hydration`
-          - `ReportSinks.Collector` ← `reports.crash`
-          - `ReportSinks.Collector` ← `reports.endpoint-errors`
-          - `ReportSinks.Collector` ← `reports.icon-family-gap`
-          - `ReportSinks.Collector` ← `reports.icon-missing-glyph`
-          - `ReportSinks.Collector` ← `reports.live-state-stale-drop`
-          - `ReportSinks.Collector` ← `reports.optimistic-divergence`
-          - `ReportSinks.Collector` ← `reports.optimistic-rejection`
-          - `ReportSinks.Collector` ← `reports.page-undo-conflict`
-          - `ReportSinks.Collector` ← `reports.panel-overflow`
-          - `ReportSinks.Collector` ← `reports.plugin-load-errors`
-          - `ReportSinks.Collector` ← `reports.popover-anchor-lost`
-          - `ReportSinks.Collector` ← `reports.resource-errors`
-          - `ReportSinks.Collector` ← `reports.scoped-out-dispatch`
-          - `ReportSinks.Collector` ← `reports.theme-resolution`
-          - `ReportSinks.Collector` ← `reports.tool-input-drift`
-          - `ReportSinks.Collector` ← `reports.viewport-escape`
-          - `ReportSinks.Collector` ← `reports.web-storage`
+        - Slot contributors: 21 contributors — full list in [`plugins/reports/plugins/collectors/REFERENCE.md`](../plugins/reports/plugins/collectors/REFERENCE.md)
+          - `ReportSinks.Collector` ×21
         - Contributes: `Core.Root` → `SinkCollectors`
         - Exports (values): `ReportSinks`
       - Cross-plugin:
-        - Imported by:
-          - `reports/adaptive-bar`
-          - `reports/caret-flight`
-          - `reports/collab-hydration`
-          - `reports/crash`
-          - `reports/endpoint-errors`
-          - `reports/icon-family-gap`
-          - `reports/icon-missing-glyph`
-          - `reports/live-state-stale-drop`
-          - `reports/optimistic-divergence`
-          - `reports/optimistic-rejection`
-          - `reports/page-undo-conflict`
-          - `reports/panel-overflow`
-          - `reports/plugin-load-errors`
-          - `reports/popover-anchor-lost`
-          - `reports/resource-errors`
-          - `reports/scoped-out-dispatch`
-          - `reports/theme-resolution`
-          - `reports/tool-input-drift`
-          - `reports/viewport-escape`
-          - `reports/web-storage`
+        - Imported by: 21 plugins — full list in [`plugins/reports/plugins/collectors/REFERENCE.md`](../plugins/reports/plugins/collectors/REFERENCE.md)
+          - `reports` ×21
     - **`crash`** — Crash report kind: browser crash collector and the Debug → Reports summary view. Crash report kind: validates crash payloads, fingerprints by error + stack, and renders per-crash tasks.
       - Web:
         - Contributes:
@@ -67306,6 +67273,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `popoverAnchorLostFingerprint`
           - `PopoverAnchorLostPayloadSchema`
+    - **`rail-cell-fault`** — Rail-cell-fault collector: drains ui-kit's railCellFaultSink into a deduped report whenever an app sidebar's icon rail draws a glyph off its axis — a rail cell whose centre is off the rail's axis, or a glyph drawn outside any cell — naming the element (lineage, source line, owner), plus the Debug → Reports summary view. Rail-cell-fault report kind: validates ui-kit's icon-rail fault payloads (a rail cell off the rail's axis, or a glyph drawn in the rail outside any cell), fingerprints by cause + the element's source line, and renders a task naming it. Re-arms every 6h.
+      - Web:
+        - Contributes:
+          - `ReportSinks.Collector` "primitives.css.ui-kit"
+          - `Reports.KindView` → `RailCellFaultKindView`
+        - Uses:
+          - `primitives/css/badge.Badge`
+          - `primitives/css/inline.Inline`
+          - `primitives/css/ui-kit.railCellFaultSink`
+          - `primitives/report-sink.drain`
+          - `primitives/ui-context.collectMeta`
+          - `reports.report`
+          - `reports.Reports`
+          - `reports/collectors.ReportSinks`
+      - Server:
+        - Contributes: `report-kind` "rail-cell-fault"
+        - Uses: `reports.ReportKind`
+      - Core:
+        - Exports (types): `RailCellFaultPayload`
+        - Exports (values):
+          - `railCellFaultFingerprint`
+          - `RailCellFaultPayloadSchema`
     - **`reload-loss`** — Reload-loss collector: for a developer (Developer mode on), a Core.Root controller runs kept-state's dev unmount detector (watchStateLoss) and files each piece of React state a remount throws away — a page-level place unmounting with useState / useReducer the user changed that is neither kept nor useTransient — as a deduped reload-loss report, and with its scroll watch (watchScrollLoss) each pane's main <Scroll> the user scrolled that nothing keeps (origin scroll), plus the Debug → Reports summary view. Reload-loss report kind: validates the payload of a piece of React state a remount threw away (component, which state hook, the first element it renders, the value's shape) or of a pane's main scroller nothing keeps (owner stamp, element, offset), fingerprints by origin + component + state index + source line (or origin + owner stamp + element), and renders a task saying how to classify it (kept work, kept view, or useTransient). Re-arms daily.
       - Web:
         - Contributes:

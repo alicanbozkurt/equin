@@ -23,6 +23,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailCell,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useNow } from "@plugins/primitives/plugins/relative-time/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -152,9 +153,8 @@ function WeekRing({
     : week;
   return (
     <SidebarMenuItem className="hidden rail:block">
-      {/* The rail glyph's box (a rail row is `size-8`), so the ring sits on
-          the glyph column above the avatar. */}
-      <Center className="size-8">
+      {/* A rail cell: the ring sits on the rail's axis above the avatar. */}
+      <SidebarRailCell>
         <RingMeter
           value={used}
           label="Week usage"
@@ -167,7 +167,7 @@ function WeekRing({
           title={`${account.name}: ${label}`}
           className="size-sidebar-icon"
         />
-      </Center>
+      </SidebarRailCell>
     </SidebarMenuItem>
   );
 }
@@ -176,8 +176,9 @@ function WeekRing({
  * The foot, in the full sidebar and in the icon rail alike (`rail: "self"`,
  * app-shell "The icon rail"): ONE trigger and ONE menu, so Manage accounts in
  * the health report opens the one menu whichever form shows. In the rail the
- * trigger is the account's avatar alone (its name, week bar and chevron
- * `rail:hidden`), with the week as a ring above it ({@link WeekRing}).
+ * trigger is a rail cell, the account's avatar alone (its name, week bar and
+ * chevron out of the layout), with the week as a ring above it
+ * ({@link WeekRing}).
  */
 export function ClaudeAccountFoot() {
   const result = useClaudeCodeRowInputs();
@@ -201,7 +202,10 @@ export function ClaudeAccountFoot() {
       return (
         <SidebarMenu>
           <SidebarMenuItem>
-            <Loading variant="block" className="h-12 w-full rail:size-8" />
+            {/* A rail cell in the rail, the block filling it. */}
+            <SidebarRailCell>
+              <Loading variant="block" className="h-12 w-full rail:size-full" />
+            </SidebarRailCell>
           </SidebarMenuItem>
         </SidebarMenu>
       );
@@ -218,12 +222,14 @@ export function ClaudeAccountFoot() {
             />
           </div>
           <div className="hidden rail:contents">
-            <ResourceErrorInline
-              variant="icon"
-              subject="the Claude account"
-              error={result.error}
-              refetch={result.refetch}
-            />
+            <SidebarRailCell>
+              <ResourceErrorInline
+                variant="icon"
+                subject="the Claude account"
+                error={result.error}
+                refetch={result.refetch}
+              />
+            </SidebarRailCell>
           </div>
         </>
       );
@@ -258,9 +264,9 @@ export function ClaudeAccountFoot() {
                 aria-label="Claude account"
                 className="gap-smd py-xsm"
               >
-                {/* In the rail the row is a bare glyph box (`size-8`, no
-                    padding): the avatar alone, centred in it. */}
-                <Center className={cn(rigidClass(), "rail:size-8")}>
+                {/* In the rail the row is a rail cell: the avatar alone (the
+                    button's other children leave the layout there). */}
+                <Center className={rigidClass()}>
                   <ControlSizeProvider size="sm">
                     <Avatar
                       fallbackGlyph={active.name}
@@ -268,7 +274,7 @@ export function ClaudeAccountFoot() {
                     />
                   </ControlSizeProvider>
                 </Center>
-                <Fill className="rail:hidden">
+                <Fill>
                   <Stack gap="xs">
                     <Text variant="label" tone="strong">
                       {active.name}
@@ -279,7 +285,7 @@ export function ClaudeAccountFoot() {
                 <Icon
                   icon={chevronIcon}
                   className={cn(
-                    "text-faint-foreground transition-transform rail:hidden",
+                    "text-faint-foreground transition-transform",
                     open && "rotate-180",
                   )}
                 />

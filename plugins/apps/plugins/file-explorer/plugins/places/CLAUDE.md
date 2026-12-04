@@ -20,21 +20,20 @@
     - `ConfigV2.WebRegister` "config"
     - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
     - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×6
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×7
     - `primitives/data-view` ×6
     - `apps/file-explorer/browser` ×5
     - `apps/file-explorer/shell` ×4
     - `config_v2` ×3
     - `primitives/css/meter` ×2
-    - `primitives/css/spacing` ×2
     - `infra/endpoints.EndpointError`
     - `infra/paths/file-systems.useFileSystems`
     - `network/live/live-state.foldResource`
     - `network/live.useLive`
     - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
-    - `primitives/css/center.Center`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
     - `primitives/link-gesture.activationProps`

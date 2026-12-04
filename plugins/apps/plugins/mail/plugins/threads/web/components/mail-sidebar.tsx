@@ -19,7 +19,8 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import {
   DropdownMenuItem,
-  Separator,
+  SidebarRailCell,
+  SidebarRailRule,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
@@ -148,13 +149,14 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
     // header row — the active view shows as the highlighted row, its edits
     // as the row's dot): the views scroll, Compose and the account stay.
     <Stack gap="none" className={`${fillClasses("y")} text-sidebar-foreground`}>
-      {/* In the sidebar's icon rail (`rail:`, the prototype's 800px) Compose
-          is its pen, the rows their glyphs, the headings hairlines and the
-          account its avatar — the shell peeks the full sidebar on hover. */}
-      <Inset l="smd" r="smd" y="smd" className={`${rigidClass()} rail:px-xsm`}>
+      {/* In the sidebar's icon rail (the prototype's 800px) Compose is its
+          pen, the rows their glyphs, the headings hairlines and the account
+          its avatar — each a rail cell, placed by the rail — and the shell
+          peeks the full sidebar on hover. */}
+      <Inset l="smd" r="smd" y="smd" className={rigidClass()}>
         <ComposeButton className="w-full" />
       </Inset>
-      <Scroll fill className="pr-smd pb-lg rail:px-xsm">
+      <Scroll fill className="pr-smd pb-lg">
         <Stack gap="none">
           <DataViewViewList
             surface={THREADS_VIEW}
@@ -167,7 +169,8 @@ function ReadySidebar({ viewModel }: { viewModel: ReadyViewModel }) {
           <Row
             size="nav"
             // The rail lists places to go; More is the full sidebar's.
-            className="rounded-nav-row rail:hidden"
+            rail="none"
+            className="rounded-nav-row"
             icon={<Icon icon={more ? collapseIcon : expandIcon} />}
             aria-expanded={more}
             onClick={toggleMore}
@@ -215,9 +218,7 @@ function SectionHeading({ children }: { children: string }) {
           {children}
         </Text>
       </Line>
-      <Inset y="sm" className="hidden rail:block">
-        <Separator />
-      </Inset>
+      <SidebarRailRule />
     </>
   );
 }
@@ -230,11 +231,12 @@ function AccountFooter() {
   if (status.data.kind === "none") return null;
   const address = status.data.address;
   return (
-    // In the icon rail, the avatar alone, centred on the rail's glyphs.
+    // In the icon rail, the avatar alone, in a rail cell.
     <Line
-      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()} rail:px-smd`}
+      className={`h-12 gap-smd px-sidebar-row pr-smd ${rigidClass()}`}
       title={address}
     >
+      <SidebarRailCell>
       <Center
         axis="both"
         aria-hidden
@@ -245,6 +247,7 @@ function AccountFooter() {
           {address.slice(0, 1).toUpperCase()}
         </Text>
       </Center>
+      </SidebarRailCell>
       <Text variant="caption" tone="faint" className="truncate rail:hidden">
         {address}
       </Text>

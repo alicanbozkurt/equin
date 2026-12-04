@@ -223,6 +223,7 @@ genuine transient-chrome list escapes with
     - `primitives/css/fill.Fill`
     - `primitives/css/line.Line`
     - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.railCellProps`
     - `primitives/css/ui-kit.Separator`
     - `primitives/css/ui-kit.useMenuSurface`
     - `primitives/dom/scroll-reveal.focusElement`

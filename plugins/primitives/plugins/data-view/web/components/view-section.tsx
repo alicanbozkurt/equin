@@ -1,9 +1,6 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   Sticky,
   stickyOffsetPx,
@@ -21,7 +18,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/control-panel/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
-  Separator,
+  SidebarRailRule,
   WithTooltip,
   useSidebarRailAtRest,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -137,12 +134,10 @@ export function ViewSection(props: {
         open={!presentation.collapsed || railAtRest}
         onOpenChange={(open) => setCollapsed(!open)}
       >
-        {/* In an app sidebar's icon rail (`rail:`) the header is a hairline
-            between the sections' glyph columns: its name, `⋯`, `+` and fold
-            are the peek's. */}
-        <Inset y="sm" className="hidden rail:block">
-          <Separator />
-        </Inset>
+        {/* In an app sidebar's icon rail the header is a hairline between
+            the sections' glyph columns: its name, `⋯`, `+` and fold are the
+            peek's. */}
+        <SidebarRailRule />
         <Sticky
           edge="top"
           mask

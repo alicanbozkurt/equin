@@ -30,7 +30,11 @@ import {
 import { appLauncherAnchor, appLauncherHint, installedApp } from "../../core";
 import { useHintAnchor, useHintMoment } from "@plugins/hints/web";
 import { HoverPopover } from "@plugins/primitives/plugins/overlay/plugins/hover-popover/web";
-import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  cn,
+  railCellProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -221,6 +225,9 @@ export function AppLauncher({
             aria-label="All apps"
             ref={anchorRef}
             {...galleryLink}
+            // In an app sidebar's icon rail the launcher is the brand's
+            // glyph: a rail cell.
+            {...railCellProps}
             className="aria-expanded:bg-hover-fill"
           >
             <LauncherMark

@@ -43,15 +43,48 @@ keeps its drawer.
   leave, and `PopupOpenScope` holds it too. A click's leftover focus does not
   hold it (pointer modality).
 - **One tree, restyled, never remounted.** The sidebar's inner box is the
-  `nav-rail` container the `rail:` variant queries (`app.css`): narrower than
-  5rem — the rail at rest — rows draw their glyph alone; peeking, the box is
-  the full width and they draw in full. `SidebarMenu*` carry `rail:` twins of
-  shadcn's icon look. The sidebar root carries `data-rail="rest" | "peek"`; the
+  `nav-rail` container (`data-nav-rail`) the `rail:` variant queries
+  (`app.css`): narrower than 5rem — the rail at rest — it draws its rail
+  cells (below); peeking, the box is the full width and everything
+  draws in full. The sidebar root carries `data-rail="rest" | "peek"`; the
   peek widens the container (`group-data-[rail=peek]:`), never the gap.
+- **The rail owns its geometry: rail cells** (ui-kit
+  `components/sidebar-rail-cell.tsx`, rules in `app.css` "THE ICON RAIL'S
+  GEOMETRY"). At rest, every glyph is a rail cell (`data-rail-cell`): one
+  square of `--sidebar-rail-cell` (sidebar-metrics, default the row height)
+  centred in its line (auto margins), its content centred in it (a grid),
+  its corners and so its pill (the hover / active fill) that square. No box
+  in the rail has an inline padding, margin or border (one rule over the
+  whole rail, `!important` in `base`), so no class, wrapper or region padding
+  can move a cell off the axis or change a pill's size. What CSS cannot
+  forbid — a visible box beside a cell, a wrapper shrunk to it at the start
+  of its line, a glyph drawn outside any cell — `useRailAxisGuard` measures
+  on every layout and content change of a resting rail and files as a
+  `rail-cell-fault` report (`reports/rail-cell-fault`).
+  - Cells come from the primitives: `SidebarMenuButton`, `Row size="nav"`,
+    `TreeRowChrome` (tree, list and tag-picker rows), data-table outline rows,
+    the app launcher. Each takes `rail="none"` (Row, TreeRowChrome) for a
+    full-sidebar action that is not a place to go ("More", "+ New view",
+    "New tag"), which also hides it there. Inside a cell, the primitive says
+    how its own content reads (`rail:sr-only` names, `rail:hidden` chevrons
+    and actions); `SidebarMenuButton` takes every child after its first glyph
+    out of the layout.
+  - What is not a glyph (a heading's words, an empty state, an address next
+    to an avatar) is `rail:hidden`.
+  - A custom glyph: spread `railCellProps` on the element that is its pill (a
+    button: Mail's Compose), or wrap a pill-less glyph (an avatar, a meter, a
+    loading or error mark) in `SidebarRailCell`.
+  - A heading or group break: `SidebarRailRule`, a cell-wide hairline in the
+    rail, nothing in the full sidebar.
+  - Never write `rail:` padding, width, justify or radius on a region or a
+    row: the rail overrides them, by design.
+  - Why not "only cells draw" in CSS: it needs an unanchored `:has()` (every
+    box on the way to a cell), which `css:no-unanchored-has` refuses for its
+    restyle cost; the report is that half.
 - **Every framing** (`ui/sidebar-framing` flush / floating / inset) gets it:
   it lives in ui-kit's `Sidebar`.
-- **The brand** is its `header` form throughout; in the rail its name is
-  `rail:hidden`, the launcher alone. The `"icon"` rail glyph is out of the tab
+- **The brand** is its `header` form throughout; in the rail the launcher
+  alone (a rail cell; the name is `rail:hidden`). The `"icon"` rail glyph is out of the tab
   order: keyboard focus peeks the rail, which would hide a focused glyph.
 
 ### Every custom region declares its rail form (`rail`, required)
@@ -63,14 +96,14 @@ not type-check:
 
 | `rail` | Drawn in the rail |
 |---|---|
-| `"self"` | the `component` itself — its rows are `Row size="nav"`, tree rows, the tag picker (all draw their glyph alone under `rail:`), and its own chrome says how it reads there with `rail:` (`rail:hidden`, `rail:sr-only`, a heading's hairline). Claim it only after looking at the region in the rail. Mail's sidebar. |
+| `"self"` | the `component` itself — its glyphs are rail cells (its `Row size="nav"`, tree rows, the tag picker's rows, anything with `railCellProps` / `SidebarRailCell`), its headings `SidebarRailRule`, the rest `rail:hidden`. Claim it only after looking at the region in the rail (a `rail-cell-fault` report names what is off). Mail's sidebar. |
 | a component | that component INSTEAD (the full one stays mounted, hidden, so the peek swaps them without a remount) |
 | `"icon"` | **the starting point**: the contribution's `icon` as a rail row whose click peeks the sidebar open. Honest, but a placeholder — replace it with a real design. |
 
 Helpers for a region's rail form:
 
-- `SidebarPaneSection` draws its heading as a hairline in the rail (its words
-  and "+" are the peek's); its rows are the region's.
+- `SidebarPaneSection` draws its heading as a `SidebarRailRule` in the rail
+  (its words and "+" are the peek's); its rows are the region's.
 - `SidebarStatusMark({ name, tone, label })` is the lead of a row for a record
   with a status (a Deploy site or server): its status dot in the full sidebar,
   its monogram wearing that dot in the rail — a bare dot would not say which
@@ -136,11 +169,11 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×18
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
-    - `primitives/css/spacing` ×3
+    - `primitives/css/spacing` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/slot-render` ×2
     - `ui/icons` ×2

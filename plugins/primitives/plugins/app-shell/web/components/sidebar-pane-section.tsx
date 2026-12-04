@@ -1,13 +1,12 @@
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
 import {
-  Separator,
+  SidebarRailRule,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
   useSidebarRailAtRest,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { type ComponentType, type ReactNode } from "react";
 import {
   useCollapsible,
@@ -49,9 +48,9 @@ export function SidebarPaneSection({
     // glyph column, under one another) rather than sharing the height.
     // eslint-disable-next-line layout/no-adhoc-layout -- shadcn SidebarGroup is the flex-column clip container for a collapsible section; flex/min-h-0/overflow-hidden configure the third-party component's own box, not a primitive boundary
     <SidebarGroup className="flex min-h-0 flex-1 flex-col overflow-hidden rail:flex-none">
-      <Inset y="sm" className="hidden rail:block">
-        <Separator />
-      </Inset>
+      {/* In the icon rail the heading is a hairline (its words, "+" and
+          fold are the peek's). */}
+      <SidebarRailRule />
       <SidebarGroupLabel
         // eslint-disable-next-line layout/no-adhoc-layout -- shrink-0 keeps the label row rigid inside shadcn SidebarGroup's flex column
         className="group/label shrink-0 cursor-pointer gap-sm select-none hover:text-sidebar-foreground rail:hidden"

@@ -12,6 +12,7 @@ import {
 import {
   cn,
   useMenuSurface,
+  railCellProps,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import {
@@ -28,9 +29,9 @@ import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-rev
 /**
  * `nav`: a sidebar's place to go — the sidebar-metrics row (its height,
  * inline padding, glyph size and glyph-to-name gap) in the label role. In an
- * icon rail (a `nav-rail` container narrower than a rail, the `rail:`
- * variant) it draws its glyph alone, centred: its name, count and actions
- * stay in the DOM for its accessible name, out of the layout.
+ * icon rail its box is a rail cell (ui-kit `railCellProps`: the rail places
+ * and sizes it, its glyph centred in it); its name, count and actions stay in
+ * the DOM for its accessible name, out of the layout.
  */
 export type RowSize = "sm" | "md" | "nav";
 
@@ -131,6 +132,12 @@ export interface RowProps extends RowControlProps, Passthrough {
   selected?: boolean;
   /** Text+gap density: sm=caption gap-xs, md=body gap-sm (PADDING p-row); nav=the sidebar-metrics row (its own height, padding, glyph and gap). Default "md". */
   size?: RowSize;
+  /**
+   * A `nav` row in a sidebar's icon rail: its glyph (`"glyph"`, the default
+   * — a rail cell), or not drawn there (`"none"`: an action of the full
+   * sidebar, "More", "+ New view"). Means nothing on another size.
+   */
+  rail?: "glyph" | "none";
   /** Adds a `border` (bordered chip-rows). */
   bordered?: boolean;
   /** Tree depth px → style paddingLeft (overrides p-row's left). */
@@ -240,6 +247,7 @@ export interface RowProps extends RowControlProps, Passthrough {
 export function Row({
   selected,
   size = "md",
+  rail = "glyph",
   bordered,
   indent,
   icon,
@@ -406,7 +414,7 @@ export function Row({
     // A place to go reads in its sidebar's ink, brightening under the pointer.
     size === "nav" && "gap-sidebar-icon text-label",
     size === "nav" && !selected && "hover:text-foreground",
-    size === "nav" && "rail:justify-center rail:px-none rail:rounded-lg",
+    size === "nav" && rail === "none" && "rail:hidden",
     // Each tint co-publishes itself as `--scrim` — the color the pinned action
     // cluster's mask paints so it hides the row instead of letting the label
     // show through the action icons. Same contract as a Surface publishing
@@ -447,6 +455,9 @@ export function Row({
   // caller `style` is a dnd transform that has nothing to do with padding.
   const rowStyle =
     indent !== undefined ? { ...style, paddingLeft: indent } : style;
+  // The box is the row's rail cell: in an icon rail the rail sizes and
+  // places it, never the row.
+  const railCell = size === "nav" && rail === "glyph" ? railCellProps : {};
 
   // The trailing cluster is the `row-actions` primitive — the ONE implementation
   // of a row-action cluster, owning the reveal, the popup-hold, the click +
@@ -548,6 +559,7 @@ export function Row({
         className={cn(chromeClass, "isolate")}
         style={rowStyle}
         {...boxProps}
+        {...railCell}
       >
         {leadCell}
         <Tag
@@ -594,6 +606,7 @@ export function Row({
         className={cn(chromeClass, "isolate")}
         style={rowStyle}
         {...boxProps}
+        {...railCell}
       >
         {leadCell}
         <Tag
@@ -653,6 +666,7 @@ export function Row({
       // owns, so a passthrough can never displace them.
       {...boxProps}
       {...controlProps}
+      {...railCell}
       ref={setBoxAndControl}
       type={isButton ? "button" : undefined}
       disabled={isButton ? disabled : undefined}

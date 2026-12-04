@@ -32,6 +32,10 @@ import {
   type RailPeek,
   type SidebarForm,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sidebar-rail";
+import {
+  railCellProps,
+  useRailAxisGuard,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web/components/sidebar-rail-cell";
 import { onLinkFollowed } from "@plugins/primitives/plugins/link-gesture/web";
 import {
   useSurfaceShortcuts,
@@ -354,13 +358,59 @@ function Sidebar({
   // the provider's box (`@max-[800px]/sidebar-surface:` below — the literal
   // of SIDEBAR_RAIL_BELOW_PX, pinned by sidebar-rail.test.ts): at rest the gap
   // and the container are a glyph wide, whatever the panel's own open state,
-  // so a narrow surface paints the rail from its first frame. Rows draw their
-  // glyph alone through `rail:` (the inner box is the `nav-rail` container).
+  // so a narrow surface paints the rail from its first frame. Each glyph is a
+  // rail cell, placed by the rail (`sidebar-rail-cell.tsx`; the inner box is
+  // the `nav-rail` container).
   // JS only adds the PEEK (`data-rail="peek"`: the container widens over the
   // content while the gap stays a rail wide) and the behaviour — never the
   // resting geometry, which a late measurement would move after paint.
   const isRail = form === "rail";
   const railRest = isRail && !rail.open;
+  return (
+    <SidebarDesktop
+      state={state}
+      collapsible={collapsible}
+      variant={variant}
+      side={side}
+      isRail={isRail}
+      railRest={railRest}
+      rail={rail}
+      className={className}
+      props={props}
+    >
+      {children}
+    </SidebarDesktop>
+  );
+}
+
+/** The desktop sidebar (the panel, or the icon rail and its peek). */
+function SidebarDesktop({
+  state,
+  collapsible,
+  variant,
+  side,
+  isRail,
+  railRest,
+  rail,
+  className,
+  props,
+  children,
+}: {
+  state: "expanded" | "collapsed";
+  collapsible: "offcanvas" | "icon" | "none";
+  variant: "sidebar" | "floating" | "inset";
+  side: "left" | "right";
+  isRail: boolean;
+  railRest: boolean;
+  rail: SidebarContextProps["rail"];
+  className: string | undefined;
+  props: React.ComponentProps<"div">;
+  children: React.ReactNode;
+}) {
+  // The rail's own box: its axis is what every rail cell is centred on
+  // (`sidebar-rail-cell.tsx`); a check files any glyph off it.
+  const [railBox, setRailBox] = React.useState<HTMLDivElement | null>(null);
+  useRailAxisGuard(railBox, railRest);
   return (
     <div
       className="group peer block text-sidebar-foreground"
@@ -417,16 +467,20 @@ function Sidebar({
         {...mergeProps<"div">(props, isRail ? rail.containerProps : {})}
       >
         {/* The `nav-rail` container every `rail:` style queries: narrower
-            than a rail is wide, its rows draw their glyph alone (the rail at
+            than a rail is wide, its glyphs are rail cells (the rail at
             rest); peeking, it is the full width and they draw in full —
             one tree, restyled, never remounted. */}
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
+          // The rail's geometry (app.css, "THE ICON RAIL'S GEOMETRY") is
+          // scoped to this box: at rest its glyphs are rail cells, centred.
+          data-nav-rail=""
           className="@container/nav-rail flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:inset-ring group-data-[variant=floating]:inset-ring-sidebar-border"
-          ref={(el) =>
-            el && isRail ? onLinkFollowed(el, rail.close) : undefined
-          }
+          ref={(el) => {
+            setRailBox(el);
+            return el && isRail ? onLinkFollowed(el, rail.close) : undefined;
+          }}
         >
           <InSidebarPanelContext.Provider value>
             {/* Always the same element tree, whatever the form, so crossing
@@ -652,13 +706,7 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      // In the icon rail the group adds no inline padding: its menu's own
-      // rail inset (`rail-follow`) already puts the glyphs on the rail's
-      // column, as a nav entry's (not in a group) are.
-      className={cn(
-        "relative flex w-full min-w-0 flex-col p-sm rail:px-none",
-        className,
-      )}
+      className={cn("relative flex w-full min-w-0 flex-col p-sm", className)}
       {...props}
     />
   );
@@ -675,7 +723,7 @@ function SidebarGroupLabel({
       {
         // eslint-disable-next-line spacing/no-adhoc-spacing -- KEPT: -mt-8 only in icon-collapsed mode pulls the h-8 label out of flow (animated via transition-[margin]) so the rail closes up; variant-conditional on a group data attribute, not expressible as container gap/padding
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 rail:-mt-8 rail:opacity-0 focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-8 shrink-0 items-center rounded-md px-sm text-label text-sidebar-foreground/70 transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 rail:hidden focus-ring [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -758,7 +806,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button flex w-full items-center gap-sidebar-icon overflow-hidden rounded-md px-sidebar-row py-sm text-left transition-[width,height,padding] [[data-sidebar=menu-item]:has([data-sidebar=menu-action])_&]:pr-2xl group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-sm! rail:size-8! rail:p-sm! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-sidebar-icon [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  "peer/menu-button group/menu-button flex w-full items-center gap-sidebar-icon overflow-hidden rounded-md px-sidebar-row py-sm text-left transition-[width,height,padding] [[data-sidebar=menu-item]:has([data-sidebar=menu-action])_&]:pr-2xl group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-sm! rail:[&>*:not(:first-child)]:sr-only hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-sidebar-icon [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
     variants: {
       variant: {
@@ -769,7 +817,7 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-sidebar-row text-label",
         sm: "h-7 text-caption",
-        lg: "h-12 text-body group-data-[collapsible=icon]:p-none! rail:p-none!",
+        lg: "h-12 text-body group-data-[collapsible=icon]:p-none!",
       },
     },
     defaultVariants: {
@@ -808,6 +856,8 @@ function SidebarMenuButton({
       // Last, so a trigger's props cannot drop it: ButtonGroup counts only
       // marked segments (see button-group.tsx).
       "data-button-group-segment": "",
+      // A nav entry is its glyph in the icon rail: one rail cell.
+      ...railCellProps,
     },
     render: !tooltip ? render : <TooltipTrigger render={render} />,
     state: {

@@ -61,6 +61,7 @@ export const SKEW_PROOF: Record<
   "client-viewport-escape": "none",
   "client-panel-overflow": "none",
   "client-popover-anchor-lost": "none",
+  "client-rail-cell-fault": "none",
   "client-scoped-out-dispatch": "none",
   "client-tool-input-drift": "none",
   "client-collab-hydration": "none",
