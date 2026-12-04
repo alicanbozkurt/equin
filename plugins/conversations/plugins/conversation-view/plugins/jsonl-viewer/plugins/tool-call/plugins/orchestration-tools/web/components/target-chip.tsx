@@ -1,12 +1,9 @@
-import { ConvChip } from "@plugins/active-data/plugins/conv/web";
-import { TaskLinkChip } from "@plugins/active-data/plugins/task-link/web";
+import { IdChip } from "@plugins/active-data/plugins/id-chip/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-
-const NO_ATTRS = {};
 
 /** A task's chip (its live title and status, opens its detail). */
 export function TaskChip({ taskId }: { taskId: string }) {
-  return <TaskLinkChip content={taskId} attrs={NO_ATTRS} />;
+  return <IdChip id={taskId} />;
 }
 
 /** `message_agent`'s recipient, opening the conversation the message went to
@@ -24,7 +21,7 @@ export function AgentChip({
 }) {
   const conversationId = sentTo ?? (to.startsWith("task-") ? null : to);
   if (conversationId === null) return <TaskChip taskId={to} />;
-  return <ConvChip content={conversationId} attrs={NO_ATTRS} />;
+  return <IdChip id={conversationId} />;
 }
 
 /** The tool's refusal, in its own words. */

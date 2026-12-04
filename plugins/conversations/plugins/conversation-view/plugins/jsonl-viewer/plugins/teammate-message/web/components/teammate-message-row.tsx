@@ -3,7 +3,7 @@ import { CollapsibleCard } from "@plugins/conversations/plugins/conversation-vie
 import { Avatar } from "@plugins/primitives/plugins/avatar/web";
 import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { AttemptChip } from "@plugins/active-data/plugins/attempt/web";
+import { IdChip } from "@plugins/active-data/plugins/id-chip/web";
 import { attemptIdKind } from "@plugins/tasks/plugins/task-ids/core";
 
 type TeammateMessageEvent = Extract<JsonlEvent, { kind: "teammate-message" }>;
@@ -97,11 +97,7 @@ function CrossSessionMessageRow({
           ? "Message from another session"
           : `Message from ${session.name}`
       }
-      aside={
-        attemptId !== undefined ? (
-          <AttemptChip content={attemptId} attrs={{}} />
-        ) : undefined
-      }
+      aside={attemptId !== undefined ? <IdChip id={attemptId} /> : undefined}
       note={sessionNote(session)}
       defaultOpen
     >

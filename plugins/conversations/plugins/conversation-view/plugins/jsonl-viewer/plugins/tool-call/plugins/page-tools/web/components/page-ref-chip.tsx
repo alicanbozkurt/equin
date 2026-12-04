@@ -1,7 +1,7 @@
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { pageData, pagesTree } from "@plugins/page/plugins/editor/core";
 import { pageDetailPane } from "@plugins/apps/plugins/pages/plugins/page-tree/web";
 import { PageIcon } from "@plugins/page/plugins/editor/web";
@@ -49,8 +49,6 @@ export function PageRefChip({
   // (or empty) id reads nothing.
   const byPage = useLive(pagesTree, { id: pageId || null });
   const byBlock = useLive(pagesTree, { id: blockId || null });
-  const openPane = useOpenPane();
-
   const id = pageId || blockId;
   // No id at all means the call carried no target — an empty chip would be
   // chrome standing in for information the row does not have.
@@ -63,20 +61,16 @@ export function PageRefChip({
   const { title: rawTitle, icon } = pageData(page);
   const title = rawTitle || "Untitled";
   return (
-    <LinkChip
+    <PaneChip
       leading={
         <Center as="span" className="size-3.5">
           <PageIcon icon={icon} className="size-3.5" />
         </Center>
       }
       tooltip={title}
-      activation={openPane.to(
-        pageDetailPane,
-        { pageId: page.id },
-        { mode: "push" },
-      )}
+      target={paneTarget(pageDetailPane, { pageId: page.id })}
     >
       {title}
-    </LinkChip>
+    </PaneChip>
   );
 }

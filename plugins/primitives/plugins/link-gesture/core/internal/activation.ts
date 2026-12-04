@@ -101,6 +101,7 @@ export function afterOpen(
       effect();
     },
     href: () => activation.href(),
+    current: activation.current,
   };
 }
 
@@ -126,5 +127,6 @@ export function beforeOpen(
       activation.open(gesture);
     },
     href: () => activation.href(),
+    current: activation.current,
   };
 }

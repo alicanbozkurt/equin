@@ -14,8 +14,7 @@
     - `renderer` "list_agents$" → `ParsedToolView`
     - `renderer` "message_agent$" → `ParsedToolView`
   - Uses:
-    - `active-data/conv.ConvChip`
-    - `active-data/task-link.TaskLinkChip`
+    - `active-data/id-chip.IdChip`
     - `conversations/conversation-view.useConversationOpener`
     - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
     - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`

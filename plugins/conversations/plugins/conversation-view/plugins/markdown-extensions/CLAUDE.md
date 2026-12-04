@@ -33,16 +33,16 @@ one path → file-peek target builder.
     - `MarkdownEnhancerSlot`
     - `MarkdownEnhancerSlot`
     - `InlineTextWalkerSlot`
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/markdown` ×5
     - `primitives/inline-text` ×4
     - `primitives/file-links` ×3
     - `primitives/overlay/image-viewer` ×2
+    - `primitives/pane` ×2
     - `primitives/text-editor/paste-images` ×2
     - `conversations/conversation-view/code/file-pane.filePeekPane`
     - `primitives/css/link-chip.LinkChip`
     - `primitives/link-gesture.activationProps`
-    - `primitives/pane.useOpenPane`
     - `primitives/slot-render.defineDispatchSlot`
   - Exports (types): `WebLinkProps`
   - Exports (values): `MarkdownExtensions`

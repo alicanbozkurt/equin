@@ -114,7 +114,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Contributes:
           - `IdKinds.Presenter` "att"
-          - `InlineChip.Tag` "att" → `AttemptChip`
+          - `InlineChip.Tag` "att" → `GenericIdChip`
         - Uses:
           - `active-data/id-chip.idChip`
           - `conversations/conversation-view.conversationPane`
@@ -123,18 +123,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.useLive`
           - `network/live/live-state.foldResource`
           - `network/live/live-state.mapResource`
-          - `network/live/live-state.matchResource`
           - `network/live/live-state.ResourceResult`
           - `network/live/live-state.useCombinedResources`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/css/status-dot.StatusDot`
           - `primitives/pane.paneTarget`
           - `primitives/pane.PaneTarget`
-          - `primitives/pane.usePaneToggle`
           - `tasks/attempt-status.ATTEMPT_STATUS_META`
-          - `tasks/attempt-status.attemptStatusLabel`
           - `tasks/attempt-view.attemptPane`
-        - Exports (values): `AttemptChip`
       - Server:
         - Contributes:
           - `resource.declare` "attempt-chip.referents:rows"
@@ -159,7 +154,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `attemptChipReferents`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
-        - Imported by: `conversations/conversation-view/jsonl-viewer/teammate-message`
     - **`before-after`** — Renders raw `ba-<id>` strings inline as clickable chips (the generic id chip: the pair's title) that open the pair in the Before / after pane beside the text, and presents the before / after id kind to the id registry. Models emit the bare id an agent was handed by register_before_after. The before / after pair id chip's server half (idChipServer): resolves a `ba-<id>` to its pair's title for the id registry and for model-read text, and registers the page-editor inline token so a page block holding the chip stays agent-readable.
       - Web:
         - Contributes:
@@ -231,7 +225,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `code-explorer/commit-detail.useCommitInfo`
           - `primitives/css/link-chip.LinkChip`
           - `primitives/overlay/hover-card.WithHoverCard`
-          - `primitives/pane.useOpenPane`
+          - `primitives/pane.paneTarget`
+          - `primitives/pane/pane-chip.PaneChip`
           - `primitives/relative-time.formatRelativeTime`
           - `ui/icons.Icon`
       - Cross-plugin:
@@ -240,21 +235,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Contributes:
           - `IdKinds.Presenter` "conv"
-          - `InlineChip.Tag` "conv" → `ConvChip`
+          - `InlineChip.Tag` "conv" → `GenericIdChip`
         - Uses:
           - `active-data/id-chip.idChip`
           - `conversations.useConversationById`
           - `conversations/conversation-ui/item.ConversationItem`
-          - `conversations/conversation-ui/item.convStatusDot`
           - `conversations/conversation-view.conversationPane`
-          - `conversations/conversation-view.useConversationOpener`
           - `network/live.rowOrStale`
           - `network/live.useLive`
-          - `primitives/css/link-chip.LinkChip`
-          - `primitives/css/status-dot.StatusDot`
           - `primitives/pane.paneTarget`
           - `primitives/pane.PaneTarget`
-        - Exports (values): `ConvChip`
       - Server:
         - Contributes:
           - `resource.declare` "conversation-chip.referents:rows"
@@ -279,8 +269,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `CONV_CHIP_SURFACES`
           - `conversationChipReferents`
-      - Cross-plugin:
-        - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
     - **`event-source`** — Renders a bare `evs-<id>` in a transcript as the generic id chip (the source's name) that opens the event source's detail pane, and presents the event-source id kind to the id registry. The event-source id chip's server half (idChipServer): resolves an `evs-<id>` to the source's name for the id registry and for model-read text.
       - Web:
         - Contributes:
@@ -313,10 +301,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data.CodeClaim`
           - `active-data.codeTag`
           - `active-data.declined`
-          - `apps/file-explorer/folder-peek.useFolderPeekTarget`
+          - `apps/file-explorer/folder-peek.folderPeekTarget`
           - `network/live.useLive`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/file-links.useFileLinksWorkspace`
+          - `primitives/pane/pane-chip.PaneChip`
           - `ui/icons.Icon`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
@@ -368,7 +356,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Test helpers:
         - Web: `@plugins/active-data/plugins/go/web/testing`
           - `goPlugin`
-    - **`id-chip`** — Id chips, web half: idChip({ presenter, surfaces, component? }) mints a kind's IdKinds.Presenter together with its inline chip — the pattern derived from the kind (never re-typed), a generic title + icon chip unless the family brings its own component, optionally carrying a first-meeting hint (declared to the hints engine, anchored on and requested by every resolved chip). rowReferent folds a live by-id row read into a presenter's referent state. Id chips, server half: idChipServer({ kind, surfaces, resolve }) contributes the kind's IdKinds.Referent, the InlineTokenReferentSource that hands a model the referent's title, and — for a chip that belongs in documents — the Editor.InlineToken that keeps a page block holding it agent-readable.
+    - **`id-chip`** — Id chips, web half: idChip({ presenter, surfaces, qualifier?, hint? }) mints a kind's IdKinds.Presenter together with its inline chip — the pattern derived from the kind (never re-typed), ONE chip for every kind (the referent's title, its look — leading / label / trailing — from useReferent, opened through PaneChip: current while its pane is open, a second click closes it; an inert aria-busy chip while loading; the text as written when missing), optionally carrying a first-meeting hint (declared to the hints engine, anchored on and requested by every resolved chip). rowReferent folds a live by-id row read into a presenter's referent state. <IdChip id/> draws any registered id's chip outside the inline-chip hosts, finding its presenter by kind. Id chips, server half: idChipServer({ kind, surfaces, resolve }) contributes the kind's IdKinds.Referent, the InlineTokenReferentSource that hands a model the referent's title, and — for a chip that belongs in documents — the Editor.InlineToken that keeps a page block holding it agent-readable.
       - Web:
         - Uses:
           - `hints.Hints`
@@ -377,14 +365,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ids.IdKinds`
           - `ids.IdPresenter`
           - `primitives/css/link-chip.LinkChip`
-          - `primitives/pane.PaneTarget`
-          - `primitives/pane.usePaneToggle`
+          - `primitives/pane/pane-chip.PaneChip`
           - `primitives/text-editor/inline-chip.inlineChip`
           - `primitives/text-editor/inline-chip.InlineChip`
+          - `primitives/text-editor/inline-chip.renderInlineChip`
           - `ui/icons.Icon`
         - Exports (types): `IdChipQualifier`
         - Exports (values):
           - `idChip`
+          - `IdChip`
           - `rowReferent`
       - Server:
         - Uses:
@@ -416,26 +405,25 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data/song`
           - `active-data/task-link`
           - `apps/mail/thread-chip`
+          - `conversations/conversation-view/jsonl-viewer/teammate-message`
+          - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
           - `tasks/decisions/inbox`
-    - **`page-link`** — Renders raw `block-<id>` strings inline as clickable chips that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail pane (that block as a page of its own). Transcript only. Presents the block id kind to the id registry. Models emit the bare id, no tag wrapping needed. The block id chip's server half (idChipServer): resolves a bare `block-<id>` to what its chip shows — the page's title, or '<page title> › <block type>' for a content block — for the id registry and for model-read text. Transcript-only, so no page-editor token.
+    - **`page-link`** — Renders raw `block-<id>` strings inline as clickable chips (led by the page's own icon) that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail pane (that block as a page of its own). Transcript only. Presents the block id kind to the id registry. Models emit the bare id, no tag wrapping needed. The block id chip's server half (idChipServer): resolves a bare `block-<id>` to what its chip shows — the page's title, or '<page title> › <block type>' for a content block — for the id registry and for model-read text. Transcript-only, so no page-editor token.
       - Web:
         - Contributes:
           - `IdKinds.Presenter` "block"
-          - `InlineChip.Tag` "block" → `PageLinkChip`
+          - `InlineChip.Tag` "block" → `GenericIdChip`
         - Uses:
           - `active-data/id-chip.idChip`
           - `apps/pages/page-tree.blockDetailPane`
           - `apps/pages/page-tree.pageDetailPane`
           - `apps/pages/page-tree.useBlockTarget`
-          - `apps/pages/page-tree.useBlockTargetLink`
           - `apps/pages/page-tree.useBlockTargetTitle`
           - `network/live.rowOrStale`
           - `network/live.useLive`
           - `page/editor.PageIcon`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/pane.paneTarget`
           - `primitives/pane.PaneTarget`
-        - Exports (values): `PageLinkChip`
       - Server:
         - Contributes:
           - `ids.referent` "block"
@@ -465,11 +453,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `plugin-meta/plugin-view.PluginDetailForId`
           - `plugin-meta/plugin-view.pluginViewPane`
           - `plugin-meta/plugin-view.usePluginDisplayName`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/pane.defineRoute`
           - `primitives/pane.Pane`
           - `primitives/pane.PaneChrome`
-          - `primitives/pane.useOpenPane`
+          - `primitives/pane.paneTarget`
+          - `primitives/pane/pane-chip.PaneChip`
           - `ui/icons.Icon`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
@@ -585,13 +573,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations.useConversationById`
           - `infra/endpoints.useFetchEndpoint`
           - `primitives/css/card.Card`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.Button`
           - `primitives/launch.LaunchControl`
           - `primitives/loading.Loading`
-          - `primitives/pane.useOpenPane`
+          - `primitives/pane/pane-chip.PaneChip`
+          - `primitives/pane.paneTarget`
           - `primitives/text-editor.TextEditor`
           - `tasks/attempt-status.AttemptStatusBadge`
           - `tasks/task-detail.taskDetailPane`
@@ -605,25 +593,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/font-family --font-mono`
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/task-card.tsx` (debt)
-    - **`task-link`** — Renders raw `task-<id>` strings inline as clickable chips that open the task detail pane, and presents the task id kind (title + open) to the id registry. Models emit the bare id, no tag wrapping needed. The task id chip's server half (idChipServer): resolves a `task-<id>` to its task's title for the id registry and for model-read text, and registers the page-editor inline token so a page block holding the chip stays agent-readable.
+    - **`task-link`** — Renders raw `task-<id>` strings inline as clickable chips (the task's status dot and title) that open the task detail pane, and presents the task id kind (title + open) to the id registry. Models emit the bare id, no tag wrapping needed. The task id chip's server half (idChipServer): resolves a `task-<id>` to its task's title for the id registry and for model-read text, and registers the page-editor inline token so a page block holding the chip stays agent-readable.
       - Web:
         - Contributes:
           - `IdKinds.Presenter` "task"
-          - `InlineChip.Tag` "task" → `TaskLinkChip`
+          - `InlineChip.Tag` "task" → `GenericIdChip`
         - Uses:
           - `active-data/id-chip.idChip`
           - `network/live.mapRow`
           - `network/live.useLive`
           - `network/live/live-state.foldResource`
-          - `network/live/live-state.matchResource`
-          - `primitives/css/link-chip.LinkChip`
           - `primitives/css/status-dot.StatusDot`
           - `primitives/pane.paneTarget`
           - `primitives/pane.PaneTarget`
-          - `primitives/pane.usePaneToggle`
           - `tasks/task-detail.taskDetailPane`
           - `tasks/task-status.STATUS_META`
-        - Exports (values): `TaskLinkChip`
       - Server:
         - Contributes:
           - `resource.declare` "task-chip.referents:rows"
@@ -644,9 +628,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values):
           - `TASK_CHIP_SURFACES`
           - `taskChipReferents`
-      - Cross-plugin:
-        - Uses tokens: `ui/tokens/font-family --font-mono`
-        - Imported by: `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
 
 - **`apps`** — Container for the installed apps (agent-manager, pages, settings, …). The switcher infrastructure lives in apps-core.
   - Plugins:
@@ -6670,7 +6651,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `plugin-meta/plugin-view/file-tree`
           - Exemptions:
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/lenses.tsx`, `web/internal/move-into.ts` (debt)
-        - **`folder-peek`** — A folder of any browsable file system browsed as a side pane through the Files browser (the browser's header — back / forward / up, the path bar as the title, the filter, the toggles — as the pane header; tree, the file opened from it previewed in a column of its own beside it): the folder/<dir>[;fs=<system>] pane (no ;fs: the computer's disk), homed in Files and opened beside any surface — useFolderPeekTarget()(fs, dir) is its link, folderLocationParams(fs, dir) its params — with Expand opening Files at the pane's location.
+        - **`folder-peek`** — A folder of any browsable file system browsed as a side pane through the Files browser (the browser's header — back / forward / up, the path bar as the title, the filter, the toggles — as the pane header; tree, the file opened from it previewed in a column of its own beside it): the folder/<dir>[;fs=<system>] pane (no ;fs: the computer's disk), homed in Files and opened beside any surface — folderPeekTarget(fs, dir) is its PaneTarget (for PaneChip), folderLocationParams(fs, dir) its params — with Expand opening Files at the pane's location.
           - Web:
             - Contributes: `Pane.Register` "folder-peek"
             - Uses:
@@ -6688,11 +6669,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane.PaneChrome`
               - `primitives/pane.PaneExpandTarget`
               - `primitives/pane.PaneMessage`
+              - `primitives/pane.paneTarget`
+              - `primitives/pane.PaneTarget`
               - `primitives/pane.useOpenPane`
             - Exports (values):
               - `folderLocationParams`
               - `folderPeekPane`
-              - `useFolderPeekTarget`
+              - `folderPeekTarget`
           - Cross-plugin:
             - Imported by:
               - `active-data/folder-link`
@@ -9416,11 +9399,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `pageDetailPane.Actions` "page-menu" → `PageMenuAction`
               - `PageTree.RowActions` "delete" → `DeletePageAction`
               - `PageTree.RowActions` "add-below" → `AddPageBelowAction`
-            - Uses: 104 symbols — full list in [`plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md)
+            - Uses: 107 symbols — full list in [`plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/page-tree/REFERENCE.md)
               - `primitives/css/ui-kit` ×9
+              - `primitives/pane` ×9
               - `page/editor` ×8
               - `primitives/data-view` ×8
-              - `primitives/pane` ×6
               - `infra/endpoints` ×4
               - `network/live/live-state` ×4
               - `page/page-reference` ×4
@@ -9475,6 +9458,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PageSeedBlock`
             - Exports (values):
               - `blockDetailPane`
+              - `blockTargetPane`
               - `createPageWithSeed`
               - `PageDetail`
               - `pageDetailPane`
@@ -9527,8 +9511,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.useLive`
               - `page/prompt/link.usePromptTaskLink`
               - `primitives/css/cluster.Cluster`
-              - `primitives/css/link-chip.LinkChip`
-              - `primitives/pane.useOpenPane`
+              - `primitives/pane.paneTarget`
+              - `primitives/pane/pane-chip.PaneChip`
               - `tasks/task-detail.TaskDetailSlots`
               - `ui/icons.Icon`
         - **`shell`** — App shell for Pages. Registers the /pages app entry — its brand the workspace (the user's initial tile as the launcher mark, and "<first name>'s pages" from the user's profile name — "My pages" and the pages glyph when the user shows no name) — defines the Pages.Sidebar slot, and contributes the app's own theme (Ink), which Pages selects.
@@ -21287,8 +21271,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `beforeAfterPane.Actions` "full-screen" → `FullScreenAction`
           - `renderer` "register_before_after$" → `ParsedToolView`
           - `ConversationArtifacts.Kind` "Before / after"
-        - Uses: 50 symbols — full list in [`plugins/conversations/plugins/before-after/REFERENCE.md`](../plugins/conversations/plugins/before-after/REFERENCE.md)
-          - `primitives/pane` ×7
+        - Uses: 52 symbols — full list in [`plugins/conversations/plugins/before-after/REFERENCE.md`](../plugins/conversations/plugins/before-after/REFERENCE.md)
+          - `primitives/pane` ×9
           - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
           - `primitives/data-view` ×3
           - `primitives/diff-view/swipe-compare` ×3
@@ -22150,8 +22134,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `network/live.rowOrStale`
                   - `primitives/css/badge.Badge`
                   - `primitives/css/cluster.Cluster`
-                  - `primitives/css/link-chip.LinkChip`
-                  - `primitives/pane.useOpenPane`
+                  - `primitives/pane.paneTarget`
+                  - `primitives/pane/pane-chip.PaneChip`
               - Server:
                 - Contributes: `conversations.artifacts.extractor` "skill"
                 - Uses: `conversations/conversation-view/artifacts.ConversationArtifactExtractor`
@@ -23907,7 +23891,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes: `JsonlViewer.EventRenderer` "teammate-message" → `TeammateMessageRow`
                 - Uses:
-                  - `active-data/attempt.AttemptChip`
+                  - `active-data/id-chip.IdChip`
                   - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
                   - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
                   - `primitives/avatar.Avatar`
@@ -24015,12 +23999,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `network/live.rowOrStale`
                       - `network/live.useLive`
                       - `primitives/css/badge.Badge`
-                      - `primitives/css/link-chip.LinkChip`
                       - `primitives/css/rigid.rigidClass`
                       - `primitives/css/spacing.Stack`
                       - `primitives/css/text.Text`
                       - `primitives/markdown.Markdown`
-                      - `primitives/pane.useOpenPane`
+                      - `primitives/pane.paneTarget`
+                      - `primitives/pane/pane-chip.PaneChip`
                       - `tasks/supervisor-roles/pane.SupervisorRoleBadge`
                       - `tasks/task-detail.taskDetailPane`
                       - `tasks/task-status.StatusIcon`
@@ -24264,8 +24248,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `renderer` "list_agents$" → `ParsedToolView`
                       - `renderer` "message_agent$" → `ParsedToolView`
                     - Uses:
-                      - `active-data/conv.ConvChip`
-                      - `active-data/task-link.TaskLinkChip`
+                      - `active-data/id-chip.IdChip`
                       - `conversations/conversation-view.useConversationOpener`
                       - `conversations/conversation-view/jsonl-viewer/tool-call.JsonlViewerTool`
                       - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallCard`
@@ -24305,9 +24288,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/css/badge.Badge`
                       - `primitives/css/center.Center`
                       - `primitives/css/cluster.Cluster`
-                      - `primitives/css/link-chip.LinkChip`
                       - `primitives/css/scroll.Scroll`
-                      - `primitives/pane.useOpenPane`
+                      - `primitives/pane.paneTarget`
+                      - `primitives/pane/pane-chip.PaneChip`
                       - `primitives/syntax-highlight.HighlightedCode`
                     - Exports (values):
                       - `PageMarkdown`
@@ -24501,7 +24484,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `network/live.rowOrStale`
                       - `primitives/css/link-chip.LinkChip`
                       - `primitives/css/text.Text`
-                      - `primitives/pane.useOpenPane`
+                      - `primitives/pane.paneTarget`
+                      - `primitives/pane/pane-chip.PaneChip`
                       - `ui/icons.Icon`
                   - Cross-plugin:
                     - Uses tokens: `ui/tokens/color-palette --muted-foreground`
@@ -24993,16 +24977,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MarkdownEnhancerSlot`
               - `MarkdownEnhancerSlot`
               - `InlineTextWalkerSlot`
-            - Uses: 21 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/markdown-extensions/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/markdown-extensions/REFERENCE.md)
+            - Uses: 22 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/markdown-extensions/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/markdown-extensions/REFERENCE.md)
               - `primitives/markdown` ×5
               - `primitives/inline-text` ×4
               - `primitives/file-links` ×3
               - `primitives/overlay/image-viewer` ×2
+              - `primitives/pane` ×2
               - `primitives/text-editor/paste-images` ×2
               - `conversations/conversation-view/code/file-pane.filePeekPane`
               - `primitives/css/link-chip.LinkChip`
               - `primitives/link-gesture.activationProps`
-              - `primitives/pane.useOpenPane`
               - `primitives/slot-render.defineDispatchSlot`
             - Exports (types): `WebLinkProps`
             - Exports (values): `MarkdownExtensions`
@@ -39795,6 +39779,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `IdKinds.Presenter` ×12
     - Exports (types):
       - `IdPresenter`
+      - `IdReferentLook`
       - `IdReferentState`
     - Exports (values):
       - `IdKinds`
@@ -53961,8 +53946,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Contributions.RowActivation` ← `plugin-meta.facets.structure.render-contributions`
         - Uses:
           - `plugin-meta/plugin-view.pluginViewPane`
-          - `primitives/css/link-chip.LinkChip`
-          - `primitives/pane.useOpenPane`
+          - `primitives/pane.paneTarget`
+          - `primitives/pane/pane-chip.PaneChip`
         - Exports (types):
           - `ContributionsFacetTable`
           - `ContributionsRowActivation`
@@ -56910,16 +56895,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-label`
               - `ui/tokens/type-scale --line-height-caption`
               - `ui/tokens/type-scale --line-height-label`
-            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/link-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/link-chip/REFERENCE.md)
-              - `active-data` ×10
-              - `conversations` ×6
-              - `apps` ×4
-              - `primitives` ×3
-              - `page` ×2
-              - `plugin-meta` ×2
+            - Imported by:
+              - `active-data/commit-link`
+              - `active-data/id-chip`
+              - `active-data/show-me`
+              - `apps/deploy/composition`
+              - `apps/plugin-studio/compositions`
+              - `apps/plugin-studio/compositions/release/release-artifact`
               - `build/serve-composition`
               - `code-explorer/commit-detail`
+              - `conversations/before-after`
+              - `conversations/conversation-view/jsonl-viewer/tool-call/skill`
+              - `conversations/conversation-view/markdown-extensions`
               - `debug/trace/engine`
+              - `page/inline-date`
+              - `page/inline-page-link`
+              - `plugin-meta/plugin-view/inclusion`
+              - `primitives/file-links`
+              - `primitives/pane/pane-chip`
+              - `primitives/text-editor/paste-images`
+              - `primitives/ui-context/element-picker`
         - **`meter`** — Linear meter / progress-bar primitive: <Meter value label tone size marker role> draws a fully-rounded track filling its container's width, filled to a 0..1 fraction (clamped) in a tone (default accent text colour, warning, destructive, muted) with a smooth width transition, plus an optional target/pace tick overhanging the bar. role meter (a measurement) or progressbar (a task's progress), with the aria value attributes.
           - Web:
             - Uses:
@@ -57472,14 +57467,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 55 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
               - `conversations` ×11
               - `debug` ×9
               - `tasks` ×5
-              - `active-data` ×3
               - `primitives` ×3
               - `shell` ×3
+              - `active-data` ×2
               - `build` ×2
               - `infra` ×2
               - `companions/panel`
@@ -61700,8 +61695,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `openInBrowserTab`
       - Cross-plugin:
         - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
-          - `conversations` ×22
-          - `primitives` ×19
+          - `conversations` ×21
+          - `primitives` ×20
           - `apps` ×18
           - `tasks` ×8
           - `page` ×4
@@ -63405,9 +63400,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps` ×83
           - `conversations` ×33
           - `debug` ×29
-          - `active-data` ×14
+          - `active-data` ×13
           - `tasks` ×12
-          - `primitives` ×9
+          - `primitives` ×10
           - `apps-core` ×7
           - `plugin-meta` ×6
           - `companions` ×4
@@ -63507,6 +63502,28 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane`
           - Exemptions:
             - Exempts itself from: `apps-core/no-raw-history-nav` — `web/internal/back-claims.ts` (sanctioned)
+        - **`pane-chip`** — PaneChip — the chip that opens a pane beside the text holding it: LinkChip's props with a PaneTarget (paneTarget(pane, params)) instead of an activation, opened through usePaneToggle, so every such chip is marked current while its pane is open, closes it on a second click and opens the pane on its own on ⌘/middle-click. Optional afterOpen (close the popover it sits in).
+          - Web:
+            - Uses:
+              - `primitives/css/link-chip.LinkChip`
+              - `primitives/css/link-chip.LinkChipProps`
+              - `primitives/pane.PaneTarget`
+              - `primitives/pane.usePaneToggle`
+            - Exports (types): `PaneChipProps`
+            - Exports (values): `PaneChip`
+          - Cross-plugin:
+            - Imported by:
+              - `active-data/commit-link`
+              - `active-data/folder-link`
+              - `active-data/id-chip`
+              - `active-data/plugin-link`
+              - `active-data/task`
+              - `apps/pages/prompt-origin`
+              - `conversations/conversation-view/artifacts/skill`
+              - `conversations/conversation-view/jsonl-viewer/tool-call/add-task`
+              - `conversations/conversation-view/jsonl-viewer/tool-call/page-tools`
+              - `conversations/conversation-view/jsonl-viewer/tool-call/skill`
+              - `plugin-meta/contributions-table`
         - **`route-prefix`** — Route prefixes: a leading address-bar segment owned by a surface mode rather than an app (the desktop's /desktop, written before the focused window's URL). The known prefixes every read strips (splitRoutePrefix, used by pane's currentRoutePath) and the active prefix the current mode writes (withActiveRoutePrefix, used by the shell history adapter and openInBrowserTab). Also the address root (setAddressRoot, from the composition's homeAtRoot): the base path of the app a released composition serves at / — put back by every read, dropped by every write (core: addressPathOf / routePathOf, the pure mapping every side shares). A leaf, so both the pane primitive and link-gesture read it.
           - Cross-plugin:
             - Imported by:
@@ -75143,7 +75160,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 167 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 166 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×39
               - `apps` ×27
               - `plugin-meta` ×23
@@ -75155,11 +75172,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks` ×5
               - `page` ×3
               - `ui` ×3
-              - `active-data` ×2
               - `auth` ×2
               - `build` ×2
               - `code-explorer` ×2
               - `config_v2` ×2
+              - `active-data/task`
               - `hints`
               - `music/chord-box`
               - `stats/cost`

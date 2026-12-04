@@ -74,8 +74,8 @@ recording a registration (the website demo's seed) reads as the tool's.
     - `beforeAfterPane.Actions` "full-screen" → `FullScreenAction`
     - `renderer` "register_before_after$" → `ParsedToolView`
     - `ConversationArtifacts.Kind` "Before / after"
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×7
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×9
     - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
     - `primitives/data-view` ×3
     - `primitives/diff-view/swipe-compare` ×3

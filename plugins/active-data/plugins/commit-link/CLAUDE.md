@@ -44,7 +44,8 @@ plugin name). What an unresolvable sha renders as is the host's call.
     - `code-explorer/commit-detail.useCommitInfo`
     - `primitives/css/link-chip.LinkChip`
     - `primitives/overlay/hover-card.WithHoverCard`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `primitives/relative-time.formatRelativeTime`
     - `ui/icons.Icon`
 - Cross-plugin:

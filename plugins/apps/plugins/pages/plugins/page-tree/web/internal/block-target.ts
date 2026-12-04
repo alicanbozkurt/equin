@@ -1,7 +1,11 @@
 import { useCallback } from "react";
 import { useLive } from "@plugins/network/plugins/live/web";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import {
+  paneTarget,
+  usePaneToggle,
+  type PaneTarget,
+} from "@plugins/primitives/plugins/pane/web";
 import {
   blockLocations,
   pageData,
@@ -63,30 +67,30 @@ export function useBlockTarget(blockId: string): BlockTarget {
 }
 
 /**
+ * The pane that shows a resolved target: the page, or the block view (that
+ * block as a page of its own) for a content block.
+ */
+export function blockTargetPane(
+  target: Extract<BlockTarget, { kind: "page" | "block" }>,
+): PaneTarget {
+  return target.kind === "page"
+    ? paneTarget(pageDetailPane, { pageId: target.pageId })
+    : paneTarget(blockDetailPane, { blockId: target.blockId });
+}
+
+/**
  * The link to a resolved target in the pane that shows it, as a column to the
- * RIGHT of the current surface (`push`) — so the transcript, or the page, the
- * id was found in stays beside it. A link, so ⌘/middle-click opens it in a new
- * browser tab.
+ * RIGHT of the current surface — so the transcript, or the page, the id was
+ * found in stays beside it. Through `usePaneToggle`: marked current while that
+ * pane is open, a second click closes it, ⌘/middle-click opens the pane on its
+ * own in a new browser tab. A chip takes `blockTargetPane` into `PaneChip`
+ * instead.
  */
 export function useBlockTargetLink(): (
   target: Extract<BlockTarget, { kind: "page" | "block" }>,
 ) => LinkTarget {
-  const openPane = useOpenPane();
-  return useCallback(
-    (target) =>
-      target.kind === "page"
-        ? openPane.to(
-            pageDetailPane,
-            { pageId: target.pageId },
-            { mode: "push" },
-          )
-        : openPane.to(
-            blockDetailPane,
-            { blockId: target.blockId },
-            { mode: "push" },
-          ),
-    [openPane],
-  );
+  const toggle = usePaneToggle();
+  return useCallback((target) => toggle(blockTargetPane(target)), [toggle]);
 }
 
 /**

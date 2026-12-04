@@ -23,7 +23,8 @@ Expanded: shows the full args text block + the injected skill context (the SKILL
     - `network/live.rowOrStale`
     - `primitives/css/link-chip.LinkChip`
     - `primitives/css/text.Text`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --muted-foreground`

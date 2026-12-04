@@ -32,8 +32,8 @@ tooltip says why, never a clickable chip that would land on "file not found".
     - `network/live.rowOrStale`
     - `primitives/css/badge.Badge`
     - `primitives/css/cluster.Cluster`
-    - `primitives/css/link-chip.LinkChip`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
 - Server:
   - Contributes: `conversations.artifacts.extractor` "skill"
   - Uses: `conversations/conversation-view/artifacts.ConversationArtifactExtractor`

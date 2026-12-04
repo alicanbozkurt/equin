@@ -1,6 +1,7 @@
 import { commitDetailPane } from "@plugins/code-explorer/plugins/commit-detail/web";
 import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { formatRelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { WithHoverCard } from "@plugins/primitives/plugins/overlay/plugins/hover-card/web";
 import type { CommitRow } from "@plugins/primitives/plugins/commit-list/core";
@@ -28,8 +29,6 @@ export function CommitLinkChip({
   content: string;
   value: CommitRow;
 }) {
-  const openPane = useOpenPane();
-
   return (
     <WithHoverCard
       card={{
@@ -41,19 +40,18 @@ export function CommitLinkChip({
         ],
       }}
     >
-      <LinkChip
+      <PaneChip
         // The FULL sha, not the abbreviation the author typed — the pane's
         // route param should name the object unambiguously.
-        activation={openPane.to(
-          commitDetailPane,
-          { worktree: COMMIT_WORKTREE, sha: value.sha },
-          { mode: "push" },
-        )}
+        target={paneTarget(commitDetailPane, {
+          worktree: COMMIT_WORKTREE,
+          sha: value.sha,
+        })}
         leading={<Icon icon={commitIcon} className="text-muted-foreground" />}
         mono
       >
         {content}
-      </LinkChip>
+      </PaneChip>
     </WithHoverCard>
   );
 }

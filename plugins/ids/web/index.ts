@@ -2,7 +2,7 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { IdKinds as IdKindsSlots } from "./slots";
 
 export { IdKinds } from "./slots";
-export type { IdPresenter, IdReferentState } from "./slots";
+export type { IdPresenter, IdReferentLook, IdReferentState } from "./slots";
 export { useIdKinds, useIdPresenters } from "./hooks";
 
 export default {

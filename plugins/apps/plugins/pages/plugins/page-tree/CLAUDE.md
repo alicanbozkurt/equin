@@ -195,11 +195,11 @@ it, so an id means the same thing wherever it is clicked.
     - `pageDetailPane.Actions` "page-menu" → `PageMenuAction`
     - `PageTree.RowActions` "delete" → `DeletePageAction`
     - `PageTree.RowActions` "add-below" → `AddPageBelowAction`
-  - Uses: 104 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 107 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×9
+    - `primitives/pane` ×9
     - `page/editor` ×8
     - `primitives/data-view` ×8
-    - `primitives/pane` ×6
     - `infra/endpoints` ×4
     - `network/live/live-state` ×4
     - `page/page-reference` ×4
@@ -254,6 +254,7 @@ it, so an id means the same thing wherever it is clicked.
     - `PageSeedBlock`
   - Exports (values):
     - `blockDetailPane`
+    - `blockTargetPane`
     - `createPageWithSeed`
     - `PageDetail`
     - `pageDetailPane`

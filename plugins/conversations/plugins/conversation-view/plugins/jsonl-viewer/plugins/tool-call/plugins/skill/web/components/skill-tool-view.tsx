@@ -10,7 +10,8 @@ import { conversationPane } from "@plugins/conversations/plugins/conversation-vi
 import { useConversationById } from "@plugins/conversations/web";
 import { filePeekPane } from "@plugins/conversations/plugins/conversation-view/plugins/code/plugins/file-pane/web";
 import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -31,30 +32,29 @@ export function SkillToolView({ event, input }: ToolViewProps<SkillInput>) {
 
   const { convId } = conversationPane.useParams();
   const conversation = rowOrStale(useConversationById(convId));
-  const openPane = useOpenPane();
 
   // Project skills live at `.claude/skills/<name>/SKILL.md` (git-tracked, so the
   // file-peek pane's fuzzy resolver finds them). Clicking the chip opens the
   // markdown file view in a side pane. Inert until the conversation (and so
   // its worktree) is known.
   const skillFilePath = `.claude/skills/${skillName}/SKILL.md`;
-  const skillFile = conversation
-    ? openPane.to(
-        filePeekPane,
-        { worktree: conversation.attemptId, filePath: skillFilePath },
-        { mode: "push" },
-      )
-    : undefined;
-
-  const skillChip = (
-    <LinkChip
-      activation={skillFile}
-      mono
-      leading={<Icon icon={descriptionIcon} />}
-      tooltip={`Open ${skillFilePath}`}
+  const chipLook = {
+    mono: true,
+    leading: <Icon icon={descriptionIcon} />,
+    tooltip: `Open ${skillFilePath}`,
+  };
+  const skillChip = conversation ? (
+    <PaneChip
+      {...chipLook}
+      target={paneTarget(filePeekPane, {
+        worktree: conversation.attemptId,
+        filePath: skillFilePath,
+      })}
     >
       {skillName}
-    </LinkChip>
+    </PaneChip>
+  ) : (
+    <LinkChip {...chipLook}>{skillName}</LinkChip>
   );
 
   const summary = args ? (

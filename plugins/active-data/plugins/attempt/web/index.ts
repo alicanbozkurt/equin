@@ -2,13 +2,7 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { idChip } from "@plugins/active-data/plugins/id-chip/web";
 import { attemptIdKind } from "@plugins/tasks/plugins/task-ids/core";
 import { ATTEMPT_CHIP_SURFACES } from "../core";
-import {
-  AttemptChip,
-  useAttemptReferent,
-  useAttemptPane,
-} from "./components/attempt-chip";
-
-export { AttemptChip };
+import { useAttemptReferent, useAttemptPane } from "./internal/presenter";
 
 export default {
   description:
@@ -21,7 +15,6 @@ export default {
         usePane: useAttemptPane,
       },
       surfaces: ATTEMPT_CHIP_SURFACES,
-      component: AttemptChip,
     }),
   ],
 } satisfies PluginDefinition;

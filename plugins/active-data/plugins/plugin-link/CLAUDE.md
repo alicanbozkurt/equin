@@ -39,11 +39,11 @@ candidate on the token forever.
     - `plugin-meta/plugin-view.PluginDetailForId`
     - `plugin-meta/plugin-view.pluginViewPane`
     - `plugin-meta/plugin-view.usePluginDisplayName`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`
     - `primitives/pane.PaneChrome`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --muted-foreground`

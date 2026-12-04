@@ -1,7 +1,7 @@
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { pageData, pagesTree } from "@plugins/page/plugins/editor/core";
 import { usePromptTaskLink } from "@plugins/page/plugins/prompt/plugins/link/web";
 import { pageDetailPane } from "@plugins/apps/plugins/pages/plugins/page-tree/web";
@@ -52,23 +52,17 @@ export function usePromptOriginAvailable({
 /** "Origin" section of the task detail: a chip linking back to the source page. */
 export function PromptOriginSection({ taskId }: { taskId: string }) {
   const page = useOriginPage(taskId);
-  const openPane = useOpenPane();
-
   if (!page) return null;
 
   return (
     <Cluster>
-      <LinkChip
+      <PaneChip
         leading={<Icon icon={descriptionIcon} />}
         tooltip={page.title}
-        activation={openPane.to(
-          pageDetailPane,
-          { pageId: page.pageId },
-          { mode: "push" },
-        )}
+        target={paneTarget(pageDetailPane, { pageId: page.pageId })}
       >
         {page.title}
-      </LinkChip>
+      </PaneChip>
     </Cluster>
   );
 }

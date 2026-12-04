@@ -2,13 +2,10 @@ import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { idChip } from "@plugins/active-data/plugins/id-chip/web";
 import { conversationIdKind } from "@plugins/tasks/plugins/task-ids/core";
 import { CONV_CHIP_SURFACES } from "../core";
-import { ConvChip } from "./components/conv-chip";
 import {
   useConversationReferent,
   useConversationPane,
 } from "./internal/presenter";
-
-export { ConvChip };
 
 export default {
   description:
@@ -21,7 +18,6 @@ export default {
         usePane: useConversationPane,
       },
       surfaces: CONV_CHIP_SURFACES,
-      component: ConvChip,
     }),
   ],
 } satisfies PluginDefinition;

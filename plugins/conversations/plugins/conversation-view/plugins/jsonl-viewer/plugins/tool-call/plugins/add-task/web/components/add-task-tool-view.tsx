@@ -1,5 +1,6 @@
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { taskDetailPane } from "@plugins/tasks/plugins/task-detail/web";
 import { taskRows } from "@plugins/tasks/plugins/tasks-core/core";
 import { StatusIcon } from "@plugins/tasks/plugins/task-status/web";
@@ -17,7 +18,6 @@ import { ToolCallCard } from "@plugins/conversations/plugins/conversation-view/p
 import { modelDisplayLabel } from "@plugins/conversations/plugins/model-provider/core";
 import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -71,7 +71,6 @@ export function AddTaskToolView({ event, input }: ToolViewProps<AddTaskInput>) {
       : (input.model ?? input.autostart ?? null));
   const track = TRACK_META[input.track ?? DEFAULT_TASK_TRACK];
 
-  const openPane = useOpenPane();
   // Loading shows the bare task id (known from the call, never revised); a
   // failed read keeps the task as last seen, else the same bare id.
   const task = rowOrStale(useLive(taskRows, { id: taskId ?? null }));
@@ -110,17 +109,13 @@ export function AddTaskToolView({ event, input }: ToolViewProps<AddTaskInput>) {
           </div>
         )}
         {taskId && (
-          <LinkChip
-            activation={openPane.to(
-              taskDetailPane,
-              { taskId },
-              { mode: "push" },
-            )}
+          <PaneChip
+            target={paneTarget(taskDetailPane, { taskId })}
             leading={task ? <StatusIcon status={task.status} /> : undefined}
             tooltip={task ? `${task.title} · ${taskId}` : taskId}
           >
             {task?.title ?? <span className="font-mono">{taskId}</span>}
-          </LinkChip>
+          </PaneChip>
         )}
         {event.result?.isError && (
           <Text as="p" variant="caption" className="text-destructive">

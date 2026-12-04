@@ -13,12 +13,12 @@
     - `network/live.rowOrStale`
     - `network/live.useLive`
     - `primitives/css/badge.Badge`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/markdown.Markdown`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `tasks/supervisor-roles/pane.SupervisorRoleBadge`
     - `tasks/task-detail.taskDetailPane`
     - `tasks/task-status.StatusIcon`

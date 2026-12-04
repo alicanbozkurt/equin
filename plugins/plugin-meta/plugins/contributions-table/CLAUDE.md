@@ -40,8 +40,8 @@ wires rows by matching a table's `facetId` to a `RowActivation` resolver.
     - `Contributions.RowActivation` ← `plugin-meta.facets.structure.render-contributions`
   - Uses:
     - `plugin-meta/plugin-view.pluginViewPane`
-    - `primitives/css/link-chip.LinkChip`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
   - Exports (types):
     - `ContributionsFacetTable`
     - `ContributionsRowActivation`

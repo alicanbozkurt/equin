@@ -7334,6 +7334,10 @@
       "name": "@equin/plugin-primitives-pane-back-claim",
       "version": "0.0.1",
     },
+    "plugins/primitives/plugins/pane/plugins/pane-chip": {
+      "name": "@equin/plugin-primitives-pane-pane-chip",
+      "version": "0.0.1",
+    },
     "plugins/primitives/plugins/pane/plugins/route-prefix": {
       "name": "@equin/plugin-primitives-pane-route-prefix",
       "version": "0.0.1",
@@ -12298,6 +12302,8 @@
     "@equin/plugin-primitives-pane": ["@equin/plugin-primitives-pane@workspace:plugins/primitives/plugins/pane"],
 
     "@equin/plugin-primitives-pane-back-claim": ["@equin/plugin-primitives-pane-back-claim@workspace:plugins/primitives/plugins/pane/plugins/back-claim"],
+
+    "@equin/plugin-primitives-pane-pane-chip": ["@equin/plugin-primitives-pane-pane-chip@workspace:plugins/primitives/plugins/pane/plugins/pane-chip"],
 
     "@equin/plugin-primitives-pane-route-prefix": ["@equin/plugin-primitives-pane-route-prefix@workspace:plugins/primitives/plugins/pane/plugins/route-prefix"],
 

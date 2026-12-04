@@ -5,18 +5,31 @@ family spreads into its barrels:
 
 ```ts
 // web/index.ts
-contributions: [...idChip({ presenter: { kind, icon?, useReferent, usePane }, surfaces, component? })]
+contributions: [...idChip({ presenter: { kind, icon?, useReferent, usePane }, surfaces, qualifier?, hint? })]
 // server/index.ts
 contributions: [...idChipServer({ kind, surfaces, resolve })]
 ```
 
 - `idChip` mints the kind's `IdKinds.Presenter` and its `InlineChip.Tag(inlineChip(…))`
   — chip id = the kind's prefix, pattern = `idChipPattern(kind)`
-  (`inlineBoundary(kind.pattern)`), `modelText: "resolved"`. Without `component`
-  the chip is the generic one: the referent's title led by the kind's icon,
-  opening `usePane`'s pane as a column beside the text through
-  `usePaneToggle` (a second click closes it; a link: ⌘/middle-click opens a
-  browser tab); every not-found arm renders the raw id as written.
+  (`inlineBoundary(kind.pattern)`), `modelText: "resolved"`. There is ONE
+  chip for every kind: the referent's title led by the kind's icon, opening
+  `usePane`'s pane through `PaneChip` (`primitives/pane/pane-chip`: marked
+  current while the pane is open beside the text, a second click closes it,
+  ⌘/middle-click opens the pane on its own in a browser tab). While the
+  referent loads it is the same chip, inert and `aria-busy`, holding the id
+  as written; a missing or failed referent is the raw id as written.
+- **A family changes how a found referent LOOKS, never how the chip
+  behaves**: `useReferent` returns `IdReferentLook` on its found arm —
+  `leading` (in place of the kind icon: task / attempt status dot, a page's
+  own icon), `label` (in place of the title text: a conversation's inline
+  item) and `trailing` (an attempt's conversation count). There is no
+  `component` option: it used to be the escape hatch for a status dot, and
+  every family that took it re-implemented opening — and half opened with a
+  raw `openPane.to(push)`, never marked current and never closing.
+- `<IdChip id />` draws any registered id's chip outside the inline-chip
+  hosts (a tool call's target, a teammate message), finding the presenter by
+  `kind.is(id)` — the consumer names no family.
 - `idChipServer` contributes the kind's `IdKinds.Referent`, the
   `InlineTokenReferentSource` over the same pattern (tag = the kind's label), and
   — when `surfaces` includes `"document"` — the `Editor.InlineToken` (markdown
@@ -31,8 +44,7 @@ two halves cannot disagree.
   qualifier)` (the id, then the qualifier optionally); `splitIdChipToken`
   splits a token back into id and qualifier. Web: `qualifier.usePane(id,
   written)` is the pane it opens and `qualifier.label(written)` is added to the
-  title. Server: every token is resolved by its id. Generic chip only (a
-  custom `component` reads the token itself).
+  title. Server: every token is resolved by its id.
 - `idChipServer({ referentTag })` names the tag a model reads the resolved id
   as; it defaults to the kind's label lowercased. `page-link` passes `"page"`
   (a `block-…` resolves to its page) so model-facing text stayed byte-identical
@@ -54,7 +66,7 @@ derives from the kind; nothing here names a family.
 
 ## Plugin reference
 
-- Description: Id chips, web half: idChip({ presenter, surfaces, component? }) mints a kind's IdKinds.Presenter together with its inline chip — the pattern derived from the kind (never re-typed), a generic title + icon chip unless the family brings its own component, optionally carrying a first-meeting hint (declared to the hints engine, anchored on and requested by every resolved chip). rowReferent folds a live by-id row read into a presenter's referent state. Id chips, server half: idChipServer({ kind, surfaces, resolve }) contributes the kind's IdKinds.Referent, the InlineTokenReferentSource that hands a model the referent's title, and — for a chip that belongs in documents — the Editor.InlineToken that keeps a page block holding it agent-readable.
+- Description: Id chips, web half: idChip({ presenter, surfaces, qualifier?, hint? }) mints a kind's IdKinds.Presenter together with its inline chip — the pattern derived from the kind (never re-typed), ONE chip for every kind (the referent's title, its look — leading / label / trailing — from useReferent, opened through PaneChip: current while its pane is open, a second click closes it; an inert aria-busy chip while loading; the text as written when missing), optionally carrying a first-meeting hint (declared to the hints engine, anchored on and requested by every resolved chip). rowReferent folds a live by-id row read into a presenter's referent state. <IdChip id/> draws any registered id's chip outside the inline-chip hosts, finding its presenter by kind. Id chips, server half: idChipServer({ kind, surfaces, resolve }) contributes the kind's IdKinds.Referent, the InlineTokenReferentSource that hands a model the referent's title, and — for a chip that belongs in documents — the Editor.InlineToken that keeps a page block holding it agent-readable.
 - Web:
   - Uses:
     - `hints.Hints`
@@ -63,14 +75,15 @@ derives from the kind; nothing here names a family.
     - `ids.IdKinds`
     - `ids.IdPresenter`
     - `primitives/css/link-chip.LinkChip`
-    - `primitives/pane.PaneTarget`
-    - `primitives/pane.usePaneToggle`
+    - `primitives/pane/pane-chip.PaneChip`
     - `primitives/text-editor/inline-chip.inlineChip`
     - `primitives/text-editor/inline-chip.InlineChip`
+    - `primitives/text-editor/inline-chip.renderInlineChip`
     - `ui/icons.Icon`
   - Exports (types): `IdChipQualifier`
   - Exports (values):
     - `idChip`
+    - `IdChip`
     - `rowReferent`
 - Server:
   - Uses:
@@ -102,6 +115,8 @@ derives from the kind; nothing here names a family.
     - `active-data/song`
     - `active-data/task-link`
     - `apps/mail/thread-chip`
+    - `conversations/conversation-view/jsonl-viewer/teammate-message`
+    - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
     - `tasks/decisions/inbox`
 
 <!-- AUTOGENERATED:END -->

@@ -16,7 +16,7 @@ const SKIP_TYPES = new Set(["code", "pre", "a"]);
 // blocks or existing links aren't double-handled. Custom components (non-HTML
 // element types) are also left opaque — they manage their own children and
 // rewriting them can corrupt the props the component depends on (e.g. the
-// active-data ConvChip relies on its children being the raw conv-id string).
+// id chip relies on its `content` being the raw id string).
 //
 // Public entry: guards the silent-no-op footgun (a custom-component *root* is
 // left opaque, so nothing inside is linkified — the sanctioned path is

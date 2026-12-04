@@ -37,10 +37,10 @@ settled decline, never pending (a pending claim stops the chain).
     - `active-data.CodeClaim`
     - `active-data.codeTag`
     - `active-data.declined`
-    - `apps/file-explorer/folder-peek.useFolderPeekTarget`
+    - `apps/file-explorer/folder-peek.folderPeekTarget`
     - `network/live.useLive`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/file-links.useFileLinksWorkspace`
+    - `primitives/pane/pane-chip.PaneChip`
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --muted-foreground`

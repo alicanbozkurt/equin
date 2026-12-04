@@ -2,18 +2,15 @@ import { mapRow, rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import {
   foldResource,
   mapResource,
-  matchResource,
   useCombinedResources,
   type ResourceResult,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type { IdReferentState } from "@plugins/ids/web";
 import {
   paneTarget,
-  usePaneToggle,
   type PaneTarget,
 } from "@plugins/primitives/plugins/pane/web";
 import { StatusDot } from "@plugins/primitives/plugins/css/plugins/status-dot/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { attemptPane } from "@plugins/tasks/plugins/attempt-view/web";
 import {
@@ -23,10 +20,7 @@ import {
   type ConversationSummary,
   type TaskRow,
 } from "@plugins/tasks/plugins/tasks-core/core";
-import {
-  ATTEMPT_STATUS_META,
-  attemptStatusLabel,
-} from "@plugins/tasks/plugins/attempt-status/web";
+import { ATTEMPT_STATUS_META } from "@plugins/tasks/plugins/attempt-status/web";
 
 // The dot tint and its wording come from attempt-status, the one owner of
 // AttemptStatus display metadata. This chip used to author its own map, which
@@ -68,65 +62,11 @@ function useAttemptWithTask(attemptId: string): ResourceResult<{
   );
 }
 
-export function AttemptChip({
-  content,
-}: {
-  content: string;
-  attrs: Record<string, string>;
-}) {
-  const attemptId = content.trim();
-  const result = useAttemptWithTask(attemptId);
-  const activation = usePaneToggle()(useAttemptPane(attemptId));
-
-  if (!attemptId) return null;
-
-  // The degraded raw-id chip: shown while loading, and for an attempt the
-  // index doesn't hold, so the chip never disappears.
-  const rawChip = (
-    <LinkChip
-      activation={activation}
-      tooltip={attemptId}
-      leading={<StatusDot tone="faint" />}
-      mono
-    >
-      {attemptId}
-    </LinkChip>
-  );
-
-  return matchResource(result, {
-    loading: () => rawChip,
-    ready: (found) => {
-      if (!found) return rawChip;
-      const { attempt, task } = found;
-      const conv = firstConversation(attempt);
-      // Named after the conversation it opens; the task title covers the
-      // window before that conversation has a title (or when it has none).
-      const name = conv?.title?.trim() || task?.title.trim() || undefined;
-      const count = attempt.conversations.length;
-      return (
-        <LinkChip
-          activation={activation}
-          tooltip={[name, attemptStatusLabel(attempt.status), attemptId]
-            .filter(Boolean)
-            .join(" · ")}
-          leading={
-            <StatusDot tone={ATTEMPT_STATUS_META[attempt.status].tone} />
-          }
-          mono={!name}
-        >
-          {name ?? attemptId}
-          {count > 1 && (
-            <span className="text-muted-foreground/70">{count}</span>
-          )}
-        </LinkChip>
-      );
-    },
-  });
-}
-
 /**
  * The attempt presenter's referent read — what the chip names it: its first
- * conversation's title, else its task's title, else the id itself.
+ * conversation's title, else its task's title, else the id itself; led by the
+ * attempt's status dot, followed by its conversation count when it has more
+ * than one.
  */
 export function useAttemptReferent(attemptId: string): IdReferentState {
   const result = useAttemptWithTask(attemptId);
@@ -140,7 +80,16 @@ export function useAttemptReferent(attemptId: string): IdReferentState {
         firstConversation(attempt)?.title?.trim() ||
         task?.title.trim() ||
         attemptId;
-      return { status: "found", title };
+      const count = attempt.conversations.length;
+      return {
+        status: "found",
+        title,
+        leading: <StatusDot tone={ATTEMPT_STATUS_META[attempt.status].tone} />,
+        trailing:
+          count > 1 ? (
+            <span className="text-muted-foreground/70">{count}</span>
+          ) : undefined,
+      };
     },
   });
 }

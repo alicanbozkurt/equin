@@ -34,13 +34,13 @@ gets a `useId()`-derived Lexical namespace.
     - `conversations.useConversationById`
     - `infra/endpoints.useFetchEndpoint`
     - `primitives/css/card.Card`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
     - `primitives/launch.LaunchControl`
     - `primitives/loading.Loading`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane/pane-chip.PaneChip`
+    - `primitives/pane.paneTarget`
     - `primitives/text-editor.TextEditor`
     - `tasks/attempt-status.AttemptStatusBadge`
     - `tasks/task-detail.taskDetailPane`

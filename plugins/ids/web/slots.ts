@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { defineSlot } from "@plugins/framework/plugins/web-sdk/core";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
 import type { IconRef } from "@plugins/ui/plugins/icons/core";
@@ -11,9 +12,24 @@ import { kindLabel, type AnyIdKind } from "../core";
  */
 export type IdReferentState =
   | { status: "loading" }
-  | { status: "found"; title: string }
+  | ({ status: "found"; title: string } & IdReferentLook)
   | { status: "missing" }
   | { status: "failed"; error: Error };
+
+/**
+ * How a found referent looks in a chip, beyond its title — what a family used
+ * to write a whole chip component for. The chip itself (opening the pane, the
+ * current mark, the tooltip, the not-loaded state) stays the generic one's, so
+ * no family re-implements it.
+ */
+export interface IdReferentLook {
+  /** Leads the chip in place of the kind's icon (a status dot, a page's own icon). */
+  leading?: ReactNode;
+  /** Drawn in place of the title text (a conversation's inline item); `title` stays the plain-text name. */
+  label?: ReactNode;
+  /** After the label (a count). */
+  trailing?: ReactNode;
+}
 
 /**
  * How one kind's ids are SHOWN and OPENED in the browser — the generic "what

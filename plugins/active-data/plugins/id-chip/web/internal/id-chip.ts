@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import type { Contribution } from "@plugins/framework/plugins/web-sdk/core";
 import type { Hint } from "@plugins/hints/core";
 import { Hints } from "@plugins/hints/web";
@@ -11,11 +10,6 @@ import {
 } from "@plugins/primitives/plugins/text-editor/plugins/inline-chip/web";
 import { idChipPattern, type IdChipSurface } from "../../core";
 import { genericIdChip } from "../components/generic-id-chip";
-
-type ChipComponent = ComponentType<{
-  content: string;
-  attrs: Record<string, string>;
-}>;
 
 /** What a chip may write after its id — see `idChip`'s `qualifier`. */
 export interface IdChipQualifier {
@@ -49,8 +43,11 @@ export interface IdChipQualifier {
  * the kind's prefix, and the model reads a resolved id (`modelText:
  * "resolved"`), whose server half is `idChipServer`.
  *
- * `component` overrides the generic chip (title + icon, opening
- * `usePane`'s pane) for a family with richer chrome (a status dot, a count).
+ * There is ONE chip for every kind: a family with richer chrome (a status
+ * dot, a count, its own icon) returns it from `useReferent` as the found
+ * referent's look (`IdReferentLook`) — it never writes a chip of its own, so
+ * how a chip opens its pane, marks itself current and draws its not-loaded
+ * state cannot differ between kinds.
  *
  * `qualifier` lets a chip name a VIEW of its referent after the id
  * (`proto-…?pane=floating` — one variant of a prototype): the chip's pattern
@@ -66,16 +63,10 @@ export interface IdChipQualifier {
 export function idChip(spec: {
   presenter: IdPresenter;
   surfaces: readonly IdChipSurface[];
-  component?: ChipComponent;
   qualifier?: IdChipQualifier;
   hint?: Hint;
 }): Contribution[] {
   const { presenter, surfaces, hint, qualifier } = spec;
-  if (spec.component !== undefined && qualifier !== undefined) {
-    throw new Error(
-      `idChip(${presenter.kind.prefix}): a qualifier is read by the generic chip — a family bringing its own component reads the token itself.`,
-    );
-  }
   return [
     ...(hint ? [Hints.Hint({ hint })] : []),
     IdKinds.Presenter(presenter),
@@ -85,7 +76,7 @@ export function idChip(spec: {
         pattern: idChipPattern(presenter.kind, qualifier?.pattern),
         surfaces,
         modelText: "resolved",
-        component: spec.component ?? genericIdChip(presenter, hint, qualifier),
+        component: genericIdChip(presenter, hint, qualifier),
       }),
     ),
   ];

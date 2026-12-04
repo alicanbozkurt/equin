@@ -1,13 +1,14 @@
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import {
   Pane,
   PaneChrome,
   defineRoute,
+  paneTarget,
   useOpenPane,
   type PaneExpandTarget,
+  type PaneTarget,
   PaneMessage,
 } from "@plugins/primitives/plugins/pane/web";
-import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { fileExplorerApp } from "@plugins/apps/plugins/file-explorer/plugins/shell/core";
 import {
   isBrowsableFileSystem,
@@ -137,22 +138,16 @@ function FolderPeekBrowser({ fs }: { fs: BrowsableFileSystem }): ReactNode {
 }
 
 /**
- * A folder's link: the folder browsed in a side pane pushed beside the
- * surface holding the link (⌘/middle-click opens it in a new browser tab).
+ * A folder's pane: the folder browsed in a side pane beside the surface
+ * holding the link — a chip opens it with `PaneChip` (current while open, a
+ * second click closes it, ⌘/middle-click opens it in a new browser tab).
  * `dir` is in `fs`'s absolute spelling.
  */
-export function useFolderPeekTarget(): (
+export function folderPeekTarget(
   fs: BrowsableFileSystem,
   dir: string,
-) => LinkTarget {
-  const openPane = useOpenPane();
-  return useMemo(
-    () => (fs: BrowsableFileSystem, dir: string) =>
-      openPane.to(folderPeekPane, routeParamsOf({ fs, dir, open: null }), {
-        mode: "push",
-      }),
-    [openPane],
-  );
+): PaneTarget {
+  return paneTarget(folderPeekPane, routeParamsOf({ fs, dir, open: null }));
 }
 
 /**

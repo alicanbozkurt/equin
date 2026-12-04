@@ -16,9 +16,9 @@
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/css/scroll.Scroll`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `primitives/syntax-highlight.HighlightedCode`
   - Exports (values):
     - `PageMarkdown`

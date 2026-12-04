@@ -29,6 +29,7 @@ export {
   useBlockTargetTitle,
   useBlockTypeLabel,
   useBlockTargetLink,
+  blockTargetPane,
   type BlockTarget,
 } from "./internal/block-target";
 export {

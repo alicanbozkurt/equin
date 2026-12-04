@@ -109,14 +109,14 @@ same paint through `statusDotPaintClass(paint)`.
     - `ui/tokens/density --status-dot-sm`
     - `ui/tokens/density --status-dot-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 56 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 55 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×13
     - `conversations` ×11
     - `debug` ×9
     - `tasks` ×5
-    - `active-data` ×3
     - `primitives` ×3
     - `shell` ×3
+    - `active-data` ×2
     - `build` ×2
     - `infra` ×2
     - `companions/panel`

@@ -93,7 +93,9 @@ a list:
   BOTH runtimes (`ids:kind-both-runtimes`); `useIdKinds()` / `getIdKinds()` read
   them at call time.
 - **`IdKinds.Presenter`** (web): how a kind's ids are shown and opened — `icon?`,
-  `useReferent(id)` → `loading | found{title} | missing | failed`, `usePane(id)` →
+  `useReferent(id)` → `loading | found{title, leading?, label?, trailing?} | missing | failed`
+  (the found arm's `IdReferentLook` is how the one generic chip LOOKS for this
+  kind — a status dot, a page's icon, a count — never a chip of its own), `usePane(id)` →
   `PaneTarget` (`pane/web`'s `paneTarget(pane, params)`: the pane that shows the
   referent, per id so it may read its referent). A presenter names a PANE, never
   a link: the chip opens it as a column beside the text (`usePaneToggle`), so no
@@ -151,6 +153,7 @@ is reported by the schema file that exports it, which is where its plugin's
     - `IdKinds.Presenter` ×12
   - Exports (types):
     - `IdPresenter`
+    - `IdReferentLook`
     - `IdReferentState`
   - Exports (values):
     - `IdKinds`

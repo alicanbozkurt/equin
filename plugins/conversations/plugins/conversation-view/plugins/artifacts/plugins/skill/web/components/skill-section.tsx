@@ -1,9 +1,8 @@
 import { rowOrStale } from "@plugins/network/plugins/live/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Cluster } from "@plugins/primitives/plugins/css/plugins/cluster/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { afterOpen } from "@plugins/primitives/plugins/link-gesture/core";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
 import { useConversationById } from "@plugins/conversations/web";
 import { conversationPane } from "@plugins/conversations/plugins/conversation-view/web";
 import { filePeekPane } from "@plugins/conversations/plugins/conversation-view/plugins/code/plugins/file-pane/web";
@@ -31,7 +30,6 @@ export const SKILL_ICON = boltIcon;
 export function SkillSection({ items }: { items: ArtifactItem[] }) {
   const { convId } = conversationPane.useParams();
   const conversation = rowOrStale(useConversationById(convId));
-  const openPane = useOpenPane();
   const close = useCloseArtifacts();
 
   const worktree = conversation?.attemptId;
@@ -64,21 +62,15 @@ export function SkillSection({ items }: { items: ArtifactItem[] }) {
         }
 
         return (
-          <LinkChip
+          <PaneChip
             key={item.key}
             mono
             tooltip={`Open ${path}`}
-            activation={afterOpen(
-              openPane.to(
-                filePeekPane,
-                { worktree, filePath: path },
-                { mode: "push" },
-              ),
-              close,
-            )}
+            target={paneTarget(filePeekPane, { worktree, filePath: path })}
+            afterOpen={close}
           >
             {item.key}
-          </LinkChip>
+          </PaneChip>
         );
       })}
     </Cluster>

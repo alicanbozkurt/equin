@@ -7,7 +7,11 @@ import {
 } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import {
+  paneTarget,
+  useOpenPane,
+  usePaneToggle,
+} from "@plugins/primitives/plugins/pane/web";
 import { SwipeCompare } from "@plugins/primitives/plugins/diff-view/plugins/swipe-compare/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
@@ -133,6 +137,11 @@ function PairPreview({ pair }: { pair: BeforeAfterPair }): ReactNode {
     { pair: pair.id },
     { mode: "push" },
   );
+  // The chip is the pair's pane chip: through the toggle, so it is marked
+  // current while this pair's pane is open beside the conversation.
+  const chipLink = usePaneToggle()(
+    paneTarget(beforeAfterPane, { pair: pair.id }),
+  );
   const boxAspect = Math.max(pair.width / pair.height, PREVIEW_MIN_ASPECT);
   return (
     <PreviewFrame>
@@ -148,7 +157,11 @@ function PairPreview({ pair }: { pair: BeforeAfterPair }): ReactNode {
               )}
             </Text>
           </Fill>
-          <PairIdChip id={pair.id} activation={open} tooltip="Open in pane" />
+          <PairIdChip
+            id={pair.id}
+            activation={chipLink}
+            tooltip="Open in pane"
+          />
           <IconButton
             icon={openInPaneIcon}
             label="Open in pane"

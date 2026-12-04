@@ -43,8 +43,8 @@ at all.
     - `network/live.useLive`
     - `page/prompt/link.usePromptTaskLink`
     - `primitives/css/cluster.Cluster`
-    - `primitives/css/link-chip.LinkChip`
-    - `primitives/pane.useOpenPane`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane/pane-chip.PaneChip`
     - `tasks/task-detail.TaskDetailSlots`
     - `ui/icons.Icon`
 

@@ -28,7 +28,7 @@ normal user message.
 - Web:
   - Contributes: `JsonlViewer.EventRenderer` "teammate-message" → `TeammateMessageRow`
   - Uses:
-    - `active-data/attempt.AttemptChip`
+    - `active-data/id-chip.IdChip`
     - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
     - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
     - `primitives/avatar.Avatar`

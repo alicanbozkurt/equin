@@ -20,7 +20,7 @@ import {
   foldResource,
   ResourceErrorInline,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { ConversationRow } from "@plugins/conversations/plugins/conversation-ui/plugins/row/web";
 import { taskRows } from "@plugins/tasks/plugins/tasks-core/core";
@@ -28,7 +28,7 @@ import { useTaskAttempts } from "@plugins/tasks/plugins/tasks-core/web";
 import { createTask as createTaskEndpoint } from "@plugins/tasks/core";
 import { AttemptStatusBadge } from "@plugins/tasks/plugins/attempt-status/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
@@ -265,7 +265,6 @@ function TaskChip({ taskId }: { taskId: string }) {
   const { convId } = conversationPane.useParams();
   const conversation = rowOrStale(useConversationById(convId));
   const taskResult = useLive(taskRows, { id: taskId });
-  const openPane = useOpenPane();
   if (!conversation) return null;
   if (taskResult.status === "loading") return null;
   if (taskResult.status === "error") {
@@ -281,12 +280,12 @@ function TaskChip({ taskId }: { taskId: string }) {
   const task = taskResult.found ? taskResult.row : undefined;
   const title = task?.title.trim() || "Untitled task";
   return (
-    <LinkChip
-      activation={openPane.to(taskDetailPane, { taskId }, { mode: "push" })}
+    <PaneChip
+      target={paneTarget(taskDetailPane, { taskId })}
       leading={<span className="text-muted-foreground">✓</span>}
       tooltip={title}
     >
       {title}
-    </LinkChip>
+    </PaneChip>
   );
 }

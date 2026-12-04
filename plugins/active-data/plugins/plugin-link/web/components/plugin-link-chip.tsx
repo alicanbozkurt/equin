@@ -1,5 +1,5 @@
-import { useOpenPane } from "@plugins/primitives/plugins/pane/web";
-import { LinkChip } from "@plugins/primitives/plugins/css/plugins/link-chip/web";
+import { paneTarget } from "@plugins/primitives/plugins/pane/web";
+import { PaneChip } from "@plugins/primitives/plugins/pane/plugins/pane-chip/web";
 import type { PluginNode } from "@plugins/plugin-meta/plugins/plugin-view/web";
 import { pluginViewPane } from "@plugins/plugin-meta/plugins/plugin-view/web";
 import { useJsonlConversationId } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/web";
@@ -25,29 +25,20 @@ export function PluginLinkChip({
   // Drawn in a conversation's transcript, the plugin opens as a narrow side
   // column beside it; anywhere else, as the full plugin view.
   const inTranscript = useJsonlConversationId() !== null;
-  const openPane = useOpenPane();
   const resolvedId = value.id;
 
   return (
-    <LinkChip
-      activation={
+    <PaneChip
+      target={
         inTranscript
-          ? openPane.to(
-              pluginConvSidePane,
-              { pluginId: resolvedId },
-              { mode: "push" },
-            )
-          : openPane.to(
-              pluginViewPane,
-              { pluginId: resolvedId },
-              { mode: "push" },
-            )
+          ? paneTarget(pluginConvSidePane, { pluginId: resolvedId })
+          : paneTarget(pluginViewPane, { pluginId: resolvedId })
       }
       tooltip={value.description ?? resolvedId}
       leading={<Icon icon={widgetsIcon} className="text-muted-foreground" />}
       mono
     >
       {content}
-    </LinkChip>
+    </PaneChip>
   );
 }

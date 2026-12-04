@@ -39,25 +39,22 @@ read-surface chip for a bare id written anywhere active-data renders.
 
 ## Plugin reference
 
-- Description: Renders raw `block-<id>` strings inline as clickable chips that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail pane (that block as a page of its own). Transcript only. Presents the block id kind to the id registry. Models emit the bare id, no tag wrapping needed. The block id chip's server half (idChipServer): resolves a bare `block-<id>` to what its chip shows — the page's title, or '<page title> › <block type>' for a content block — for the id registry and for model-read text. Transcript-only, so no page-editor token.
+- Description: Renders raw `block-<id>` strings inline as clickable chips (led by the page's own icon) that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail pane (that block as a page of its own). Transcript only. Presents the block id kind to the id registry. Models emit the bare id, no tag wrapping needed. The block id chip's server half (idChipServer): resolves a bare `block-<id>` to what its chip shows — the page's title, or '<page title> › <block type>' for a content block — for the id registry and for model-read text. Transcript-only, so no page-editor token.
 - Web:
   - Contributes:
     - `IdKinds.Presenter` "block"
-    - `InlineChip.Tag` "block" → `PageLinkChip`
+    - `InlineChip.Tag` "block" → `GenericIdChip`
   - Uses:
     - `active-data/id-chip.idChip`
     - `apps/pages/page-tree.blockDetailPane`
     - `apps/pages/page-tree.pageDetailPane`
     - `apps/pages/page-tree.useBlockTarget`
-    - `apps/pages/page-tree.useBlockTargetLink`
     - `apps/pages/page-tree.useBlockTargetTitle`
     - `network/live.rowOrStale`
     - `network/live.useLive`
     - `page/editor.PageIcon`
-    - `primitives/css/link-chip.LinkChip`
     - `primitives/pane.paneTarget`
     - `primitives/pane.PaneTarget`
-  - Exports (values): `PageLinkChip`
 - Server:
   - Contributes:
     - `ids.referent` "block"
