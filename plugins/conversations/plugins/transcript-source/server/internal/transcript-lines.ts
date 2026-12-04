@@ -88,7 +88,10 @@ export class TranscriptLines {
     return this.consumedByFile.get(file) ?? 0;
   }
 
-  /** The held lines, in chain order — as of the catch-ups that have settled. */
+  /**
+   * The held lines, in chain order: complete lines only, a prefix of the chain
+   * — read mid-catch-up (another reader's), it may stop inside that chunk.
+   */
   lines(): readonly Record<string, unknown>[] {
     return this.held;
   }
@@ -111,11 +114,22 @@ export class TranscriptLines {
     });
   }
 
-  /** The transcript's events, built from the held lines (once per change). */
+  /**
+   * The transcript's events, built from the held lines (once per change). A
+   * build that failed is not kept: the next call builds again rather than
+   * hand every reader of the chain the same failure until a line lands.
+   */
   events(): Promise<JsonlEvent[]> {
     return this.lock.run(CHAIN, () => {
       if (this.built?.version !== this.version) {
-        this.built = { version: this.version, events: this.build() };
+        const built = {
+          version: this.version,
+          events: this.build().catch((err: unknown) => {
+            if (this.built === built) this.built = null;
+            throw err;
+          }),
+        };
+        this.built = built;
       }
       return this.built.events;
     });

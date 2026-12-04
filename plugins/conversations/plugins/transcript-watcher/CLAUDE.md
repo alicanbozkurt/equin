@@ -47,6 +47,14 @@ write.
 
 **Restart recovery**: room creation triggers an immediate seed read, so any events that landed during server downtime are delivered to subscribers on reconnect.
 
+**One read per chain, whoever asks.** `readChain(paths)` continues the live
+read of the same files when the files allow it (`parse-jsonl.ts`'s `liveReads`,
+held weakly: a read lives as long as a room or an in-flight read holds it), so
+the room's seed read, the `jsonl-events` memo's compute and any other reader of
+one chain share one `TranscriptLines` — bytes are decoded once and events built
+once per change. Without it, opening a conversation parses its chain twice at
+once, the two parses alternating on the `transcript-turn` queue.
+
 ## Following appends only: `watchTranscriptAppends`
 
 A follower that reacts only to what happens NEXT — the turn-emitter, which

@@ -259,6 +259,23 @@ describe("a prompt carrying its attached images", () => {
     ).toEqual(["text", "image", "text"]);
   });
 
+  test("a failed build is not kept: the next read builds again", async () => {
+    let failing = true;
+    const held = new TranscriptLines((path) =>
+      failing ? Promise.reject(new Error("image read failed")) : reader(path),
+    );
+    const bytes = new TextEncoder().encode(JSON.stringify(promptLine) + "\n");
+    await held.catchUp("a.jsonl", bytes.length, wholeBytes(bytes));
+    expect(held.events()).rejects.toThrow("image read failed");
+    await held.events().catch((err: unknown) => {
+      if (!(err instanceof Error) || err.message !== "image read failed")
+        throw err;
+    });
+    failing = false;
+    const events = await held.events();
+    expect(events.some((e) => e.kind === "user-text")).toBe(true);
+  });
+
   test("an image block the text could not draw is still drawn", async () => {
     const events = await eventsOf([promptLine], () => Promise.resolve(null));
     expect(events.filter((e) => e.kind === "user-image")).toHaveLength(1);

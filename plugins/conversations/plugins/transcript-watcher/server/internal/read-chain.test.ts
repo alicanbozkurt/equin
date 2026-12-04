@@ -3,8 +3,10 @@ import { appendFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-source/core";
+import { TranscriptLines } from "@plugins/conversations/plugins/transcript-source/server";
 import {
   readChain,
+  readChainLines,
   readJsonlEventsFromChain,
   type ChainRead,
 } from "./parse-jsonl";
@@ -132,8 +134,19 @@ const LINES: Record<string, unknown>[] = [
 const jsonl = (lines: Record<string, unknown>[]) =>
   lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
 
+/**
+ * The reference: a full read of `paths` into lines of its own. Not
+ * `readChain` — that would join the very read under test (a live read of the
+ * same files is shared) and compare it with itself. No prompt here references
+ * an image file, so no image reader is needed.
+ */
 async function fullRead(paths: string[]): Promise<JsonlEvent[]> {
-  return readJsonlEventsFromChain(paths);
+  const lines = new TranscriptLines(() => Promise.resolve(null));
+  for (const path of paths) {
+    const bytes = await Bun.file(path).bytes();
+    await lines.catchUp(path, bytes.length, async () => bytes);
+  }
+  return lines.events();
 }
 
 /** Write `text` to `path` in the given chunk sizes (bytes), reading after each. */
@@ -248,6 +261,51 @@ describe("readChain — incremental equals full", () => {
     const after = await readChain([a, b], before);
     expect(after).not.toBe(before);
     expect(await after.lines.events()).toEqual(await fullRead([a, b]));
+  });
+});
+
+describe("readChain — one read per chain", () => {
+  test("readers of the same files at once share one read, and its events", async () => {
+    const path = tmpPath();
+    await Bun.write(path, jsonl(LINES));
+    // As a cold open: the watch's first read and the memo's compute together.
+    const [a, b] = await Promise.all([
+      readChain([path]),
+      readJsonlEventsFromChain([path]),
+    ]);
+    expect(a.lines.lines()).toHaveLength(LINES.length - 1);
+    expect(b).toBe(await a.lines.events());
+    expect(b).toEqual(await fullRead([path]));
+  });
+
+  test("a later reader continues the live read: an append is read once", async () => {
+    const path = tmpPath();
+    await Bun.write(path, jsonl(LINES.slice(0, 5)));
+    const held = await readChain([path]);
+    await appendFile(path, jsonl(LINES.slice(5)));
+    const events = await readJsonlEventsFromChain([path]);
+    expect(held.lines.consumed(path)).toBe(Bun.file(path).size);
+    expect(events).toEqual(await fullRead([path]));
+    // The holder's own next read finds nothing left to read.
+    expect(await readChain([path], held)).toBe(held);
+  });
+
+  test("other files are another read", async () => {
+    const a = tmpPath();
+    const b = tmpPath();
+    await Bun.write(a, jsonl(LINES));
+    await Bun.write(b, jsonl(LINES));
+    expect(await readChain([a])).not.toBe(await readChain([b]));
+    expect(await readChain([a])).not.toBe(await readChain([a, b]));
+  });
+
+  test("readChainLines hands a copy, not the held lines", async () => {
+    const path = tmpPath();
+    await Bun.write(path, jsonl(LINES.slice(0, 3)));
+    const held = await readChain([path]);
+    const copy = await readChainLines([path]);
+    expect(copy).not.toBe(held.lines.lines());
+    expect(copy).toEqual(held.lines.lines());
   });
 });
 
