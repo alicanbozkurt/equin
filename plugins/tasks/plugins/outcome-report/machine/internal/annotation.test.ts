@@ -71,6 +71,7 @@ describe("idleAfterHandBack", () => {
     waitingFor: null,
     handedBackAt: at,
     userSpokeAt: null,
+    closeRequested: false,
   };
   test("open, at rest, nobody spoke since the hand-back: idle", () => {
     expect(idleAfterHandBack(base)).toBe(true);
@@ -85,5 +86,11 @@ describe("idleAfterHandBack", () => {
     expect(idleAfterHandBack({ ...base, status: "done" })).toBe(false);
     expect(idleAfterHandBack({ ...base, status: "working" })).toBe(false);
     expect(idleAfterHandBack({ ...base, waitingFor: "question" })).toBe(false);
+  });
+  test("exit requested (exit_clean / close_task, not yet done): closing, not idle", () => {
+    expect(idleAfterHandBack({ ...base, closeRequested: true })).toBe(false);
+    expect(
+      idleAfterHandBack({ ...base, status: "gone", closeRequested: true }),
+    ).toBe(false);
   });
 });

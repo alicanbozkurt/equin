@@ -69,8 +69,9 @@ Decisions (`tasks/decisions`) are the supervisor root's, not a worker's.
   rest, has a hand-back marker — the message itself reached the watcher in
   its `reported` event), read `handed back — idle, still open: close it
   (close_task) or reply` while that conversation is still open and waiting
-  on nothing: a worker that reported but never exited
-  (task-1796182026-lhks9h sat two days so). `close_task` (push-and-exit/close-task) is
+  on nothing, its close not requested (`closeRequested`, which `exit_clean`
+  / `close_task` write before the hand-back event goes out): a worker that
+  reported but never exited (task-1796182026-lhks9h sat two days so). `close_task` (push-and-exit/close-task) is
   the supervisor's one call to close it as `exit_clean` would. Read from the recorded
   declaration, never inferred from "not handed back yet" (a stop the gate
   let through undeclared, a crash, a held turn would all read alike). A supervisor's

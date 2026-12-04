@@ -66,6 +66,8 @@ export async function closeTask(
 
 /** Why the latest conversation cannot be closed for its worker, or null. */
 async function notClosable(c: Conversation): Promise<string | null> {
+  if (c.closeRequested)
+    return "its close is already under way (it called `exit_clean`, or was closed) — you hear its `settled` event.";
   if (c.waitingFor === QUESTION_WAITING_FOR)
     return "its agent is asking the user a question.";
   const [handedBackAt, turnAt, answerAt] = await Promise.all([
@@ -87,6 +89,7 @@ async function notClosable(c: Conversation): Promise<string | null> {
       waitingFor: c.waitingFor,
       handedBackAt,
       userSpokeAt,
+      closeRequested: c.closeRequested,
     })
   )
     return userSpokeAt !== null && userSpokeAt > handedBackAt

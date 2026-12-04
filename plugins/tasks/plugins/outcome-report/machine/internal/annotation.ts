@@ -91,6 +91,7 @@ async function taskWords(
       taskId: _attempts.taskId,
       status: _conversations.status,
       waitingFor: _conversations.waitingFor,
+      closeRequested: _conversations.closeRequested,
       createdAt: _conversations.createdAt,
       to: _turnAddressees.to,
       awaiting: _turnAddressees.awaiting,
@@ -143,6 +144,7 @@ async function taskWords(
           waitingFor: c.waitingFor,
           handedBackAt: c.handedBackAt,
           userSpokeAt,
+          closeRequested: c.closeRequested,
         })
       )
         out.set(c.taskId, HANDED_BACK_IDLE);
