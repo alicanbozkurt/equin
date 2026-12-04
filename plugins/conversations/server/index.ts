@@ -75,6 +75,7 @@ export type {
   RuntimeInspection,
   RuntimeSignal,
   ConversationRuntime,
+  AnswerPromptOptions,
   OutgoingTurn,
   RunningAccount,
   StopResult,

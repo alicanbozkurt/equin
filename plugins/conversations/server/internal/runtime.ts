@@ -68,6 +68,18 @@ export interface OutgoingTurn {
   text: string;
 }
 
+/** How {@link ConversationRuntime.answerPrompt} sends its turn. */
+export interface AnswerPromptOptions {
+  /**
+   * The turn is something else said in place of an answer (not an answer
+   * turn): when a question was really withdrawn, the runtime tells the agent
+   * so in the turn — an interrupting deny makes Claude Code write its fixed
+   * "the user doesn't want to proceed … STOP" text, which reads as a refusal.
+   * Never on an answer turn: its text is parsed back as the answer.
+   */
+  explainWithdrawal: boolean;
+}
+
 /** What {@link ConversationRuntime.stop} did with the stopped turn. */
 export interface StopResult {
   /** The transcript line uuid of the turn taken back, or null when it stays. */
@@ -164,8 +176,13 @@ export interface ConversationRuntime {
    * answer, as ONE operation: dismiss the question, then send `turn` as a
    * normal turn — exactly as {@link send}. Implementers MUST NOT send while the
    * question is still open: the agent would read the text as its answer.
+   * `opts.explainWithdrawal`: see {@link AnswerPromptOptions}.
    */
-  answerPrompt(conversationId: string, turn: OutgoingTurn): Promise<void>;
+  answerPrompt(
+    conversationId: string,
+    turn: OutgoingTurn,
+    opts: AnswerPromptOptions,
+  ): Promise<void>;
   /**
    * Wait, bounded, until the session can take a turn — for a session that was
    * just started, until the agent answers. Resolves
@@ -267,8 +284,8 @@ export function serializeLifecycle(
     // `moveToLaunchAccount`), and either way must not reach a process that is
     // mid-start or mid-stop.
     send: (id, turn) => agentLifecycles.run(id, () => runtime.send(id, turn)),
-    answerPrompt: (id, turn) =>
-      agentLifecycles.run(id, () => runtime.answerPrompt(id, turn)),
+    answerPrompt: (id, turn, opts) =>
+      agentLifecycles.run(id, () => runtime.answerPrompt(id, turn, opts)),
   };
 }
 

@@ -232,9 +232,9 @@ and without it no tool set can be computed.
     - `mcpPromptsConfig`
     - `mcpRequest`
 - Cross-plugin:
-  - Imported by: 32 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 33 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×9
     - `tasks` ×9
-    - `conversations` ×8
     - `debug` ×6
     - `apps` ×4
     - `infra` ×2

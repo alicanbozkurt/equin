@@ -509,6 +509,8 @@ async function typeInto(turn: TurnRow): Promise<void> {
   const { waitingFor, runtime } = await conversationRuntime(id);
   const outgoing: OutgoingTurn = { turnId: turn.id, text: turn.typedText };
   if (turn.kind === "answer" || waitingFor === QUESTION_WAITING_FOR)
-    return runtime.answerPrompt(id, outgoing);
+    return runtime.answerPrompt(id, outgoing, {
+      explainWithdrawal: turn.kind !== "answer",
+    });
   return runtime.send(id, outgoing);
 }

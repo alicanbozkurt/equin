@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Nested tasks with attempts linking to conversations; registers the Task filing instructions config (Settings → Config). Nested tasks with attempts linking to conversations: the task CRUD, chain, dependency and auto-start routes, and the edit_task / drop_task MCP tools (scoped to the tasks the caller OWNS — what it filed, a supervisor's tree; starting and retracking need the tasks.manage grant; edit_task hands a task to a supervisor's backlog; a person's grant on a task — switched only from a browser, never for a task an agent owns — lifts the ownership refusal for that task's own conversation, each such action recorded on the task it changes), the open-sidequests exit gate (exit_clean refused while a sidequest the caller filed still waits), portable (arming a task wakes the launcher through the tasks.autoStartArmed trigger event). Launching, the repo info, the add_task MCP tool and the auto-start catch-up are the machine half's. Registers the Task filing instructions config (the tasks.file Mandate line and the grant clauses add_task describes it with).
+- Description: Nested tasks with attempts linking to conversations; registers the Task filing instructions config (Settings → Config). Nested tasks with attempts linking to conversations: the task CRUD, chain, dependency and auto-start routes, and the edit_task / drop_task MCP tools (scoped to the tasks the caller OWNS — what it filed, a supervisor's tree; starting and retracking need the tasks.manage grant; edit_task hands a task to a supervisor's backlog; a person's grant on a task — switched only from a browser, never for a task an agent owns — lifts the ownership refusal for that task's own conversation, each such action recorded on the task it changes; taskOwnerAnswer exposes that ownership to push-and-exit's close_task), the open-sidequests exit gate (exit_clean refused while a sidequest the caller filed still waits), portable (arming a task wakes the launcher through the tasks.autoStartArmed trigger event). Launching, the repo info, the add_task MCP tool and the auto-start catch-up are the machine half's. Registers the Task filing instructions config (the tasks.file Mandate line and the grant clauses add_task describes it with).
 - Web:
   - Contributes: `ConfigV2.WebRegister` "agent-instructions"
   - Uses:
@@ -58,7 +58,9 @@
     - `tasks/task-category.setTaskCategory`
     - `tasks/task-source-url.setTaskSourceUrl`
     - `tasks/task-title.scheduleTaskTitleUpdate`
-  - Exports (values): `armTaskAutoStart`
+  - Exports (values):
+    - `armTaskAutoStart`
+    - `taskOwnerAnswer`
   - Register:
     - `mcpTool('edit_task')`
     - `mcpTool('drop_task')`
@@ -144,9 +146,9 @@
     - `updateTask`
     - `UpdateTaskBodySchema`
 - Cross-plugin:
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks` ×16
-    - `conversations` ×6
+    - `conversations` ×7
     - `active-data/task`
     - `hints/ask`
     - `primitives/launch`

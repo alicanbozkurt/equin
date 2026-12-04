@@ -20624,6 +20624,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `tasks/task-preprompt.getTaskPreprompt`
     - DB schema: `plugins/conversations/server/internal/tables-turn-completed-event.ts`
     - Exports (types):
+      - `AnswerPromptOptions`
       - `ConversationRuntime`
       - `ConversationTurnCompletedPayload`
       - `IfAlreadyStarted`
@@ -20790,8 +20791,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `SYSTEM_CATEGORY_ID`
       - `withdrawConversationTurn`
   - Cross-plugin:
-    - Imported by: 94 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
-      - `conversations` ×62
+    - Imported by: 95 plugins — full list in [`plugins/conversations/REFERENCE.md`](../plugins/conversations/REFERENCE.md)
+      - `conversations` ×63
       - `tasks` ×12
       - `apps` ×6
       - `infra` ×3
@@ -25471,7 +25472,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --success-solid-foreground`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-control-strong`
-            - Imported by: `conversations/conversation-view/push-and-exit/handoff`
+            - Imported by:
+              - `conversations/conversation-view/push-and-exit/close-task`
+              - `conversations/conversation-view/push-and-exit/handoff`
           - Exemptions:
             - Exempts itself from:
               - `turn-send-safety/no-adhoc-turn-send` — `web/internal/delivery.ts` (sanctioned)
@@ -25523,6 +25526,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/automations`
                   - `tasks/mandate-presets`
                   - `upstream`
+            - **`close-task`** — The close_task MCP tool, for a supervisor (tasks.manage): closes a finished worker of its own tree through exit_clean's path (push-and-exit's requestCleanExit — same preconditions, same settlement), so a worker that reported but never exited is one call to clear. It acts on the task's latest conversation only, and is refused, nothing written, while another conversation of the task is open, the worker is not idle since its hand-back (outcome-report's idleAfterHandBack: busy, waiting on something, or the user spoke to it since), or its attempt's work has not landed (attempt-work's standing). Ownership is tasks' (taskOwnerAnswer).
+              - Server:
+                - Uses:
+                  - `conversations/conversation-view/push-and-exit.requestCleanExit`
+                  - `conversations/question-relay.latestAnswerAt`
+                  - `conversations/turn-ledger.latestPersonTurnAt`
+                  - `infra/mcp.Mcp`
+                  - `tasks.taskOwnerAnswer`
+                  - `tasks/attempt-work.decideOnStanding`
+                  - `tasks/orchestration/mandate.granted`
+                  - `tasks/outcome-report.latestHandBackAt`
+                  - `tasks/tasks-core.getConversation`
+                  - `tasks/tasks-core.listConversationsForDisplay`
+                - Register: `mcpTool('close_task')`
             - **`exit-precondition`** — What must hold before an agent may close with exit_clean: the ExitClean.Precondition collection (each owning plugin contributes its check) and exitCleanRefusals, which exit_clean runs before closing. A leaf, so contributors need not import push-and-exit.
               - Cross-plugin:
                 - Imported by:
@@ -26673,6 +26690,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RelayStateSchema`
       - Cross-plugin:
         - Imported by:
+          - `conversations/conversation-view/push-and-exit/close-task`
           - `conversations/runtime-sdk`
           - `tasks/outcome-report`
     - **`recover`** — Sidebar entry + pane listing recently-closed conversations with restore buttons.
@@ -27652,6 +27670,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
           - `conversations/conversation-view/pending-turn`
           - `conversations/conversation-view/push-and-exit`
+          - `conversations/conversation-view/push-and-exit/close-task`
           - `conversations/runtime-sdk`
           - `conversations/self-compact`
           - `conversations/stop-gate`
@@ -44577,9 +44596,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `mcpPromptsConfig`
           - `mcpRequest`
       - Cross-plugin:
-        - Imported by: 32 plugins — full list in [`plugins/infra/plugins/mcp/REFERENCE.md`](../plugins/infra/plugins/mcp/REFERENCE.md)
+        - Imported by: 33 plugins — full list in [`plugins/infra/plugins/mcp/REFERENCE.md`](../plugins/infra/plugins/mcp/REFERENCE.md)
+          - `conversations` ×9
           - `tasks` ×9
-          - `conversations` ×8
           - `debug` ×6
           - `apps` ×4
           - `infra` ×2
@@ -69399,7 +69418,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/prototypes/gallery`
           - `fields/tags/inline`
 
-- **`tasks`** — Nested tasks with attempts linking to conversations; registers the Task filing instructions config (Settings → Config). Nested tasks with attempts linking to conversations: the task CRUD, chain, dependency and auto-start routes, and the edit_task / drop_task MCP tools (scoped to the tasks the caller OWNS — what it filed, a supervisor's tree; starting and retracking need the tasks.manage grant; edit_task hands a task to a supervisor's backlog; a person's grant on a task — switched only from a browser, never for a task an agent owns — lifts the ownership refusal for that task's own conversation, each such action recorded on the task it changes), the open-sidequests exit gate (exit_clean refused while a sidequest the caller filed still waits), portable (arming a task wakes the launcher through the tasks.autoStartArmed trigger event). Launching, the repo info, the add_task MCP tool and the auto-start catch-up are the machine half's. Registers the Task filing instructions config (the tasks.file Mandate line and the grant clauses add_task describes it with).
+- **`tasks`** — Nested tasks with attempts linking to conversations; registers the Task filing instructions config (Settings → Config). Nested tasks with attempts linking to conversations: the task CRUD, chain, dependency and auto-start routes, and the edit_task / drop_task MCP tools (scoped to the tasks the caller OWNS — what it filed, a supervisor's tree; starting and retracking need the tasks.manage grant; edit_task hands a task to a supervisor's backlog; a person's grant on a task — switched only from a browser, never for a task an agent owns — lifts the ownership refusal for that task's own conversation, each such action recorded on the task it changes; taskOwnerAnswer exposes that ownership to push-and-exit's close_task), the open-sidequests exit gate (exit_clean refused while a sidequest the caller filed still waits), portable (arming a task wakes the launcher through the tasks.autoStartArmed trigger event). Launching, the repo info, the add_task MCP tool and the auto-start catch-up are the machine half's. Registers the Task filing instructions config (the tasks.file Mandate line and the grant clauses add_task describes it with).
   - Web:
     - Contributes: `ConfigV2.WebRegister` "agent-instructions"
     - Uses:
@@ -69453,7 +69472,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `tasks/task-category.setTaskCategory`
       - `tasks/task-source-url.setTaskSourceUrl`
       - `tasks/task-title.scheduleTaskTitleUpdate`
-    - Exports (values): `armTaskAutoStart`
+    - Exports (values):
+      - `armTaskAutoStart`
+      - `taskOwnerAnswer`
     - Register:
       - `mcpTool('edit_task')`
       - `mcpTool('drop_task')`
@@ -69539,9 +69560,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `updateTask`
       - `UpdateTaskBodySchema`
   - Cross-plugin:
-    - Imported by: 25 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
+    - Imported by: 26 plugins — full list in [`plugins/tasks/REFERENCE.md`](../plugins/tasks/REFERENCE.md)
       - `tasks` ×16
-      - `conversations` ×6
+      - `conversations` ×7
       - `active-data/task`
       - `hints/ask`
       - `primitives/launch`
@@ -69673,6 +69694,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-view/commits-graph`
           - `conversations/conversation-view/drop-and-exit`
           - `conversations/conversation-view/push-and-exit`
+          - `conversations/conversation-view/push-and-exit/close-task`
           - `network/live`
     - **`auto-start`** — Owns the tasks_ext_auto_start side-table via the entity-extensions primitive; the model picker over it is the launch-option sub-plugin. Owns the tasks_ext_auto_start side-table via the entity-extensions primitive. CAS mutations for setTaskAutoStart/claimAutoStart, and the tasks.autoStartArmed trigger event whatever launches agents subscribes to, and the job and host-scoped boot warm-up that clear the marker of every task whose status decides `disarm` (AUTO_START_DECISIONS: dropped, done, or an agent running).
       - Web:
@@ -70665,6 +70687,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `conversations/conversation-view/push-and-exit`
+              - `conversations/conversation-view/push-and-exit/close-task`
               - `conversations/conversation-view/push-and-exit/handoff`
               - `conversations/self-compact`
               - `tasks`
@@ -71000,7 +71023,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `tasks/mandate-presets`
                   - `tasks/orchestration/watch`
                   - `tasks/supervisor-roles/sessions`
-    - **`outcome-report`** — Outcome reports, web half: registers the report.required Mandate line (a prompt config) for Settings → Config. Nothing is drawn: a handed-back run's report is its agent's last message, already the transcript's last line. Outcome reports — how an agent nobody watches hands its run back: owns outcome_report_handbacks (each conversation's latest hand-back: which message, when) and outcome_report_turn_addressees (whom an agent said its latest turn is for, `user` or `supervisor`), registers the report.required Mandate line (a prompt config, Settings → Config), and declares the outcomeReport.handedBack event a hand-back emits (the agent's last message). The hand-back at the turn's end, the turn_for MCP tool and its stop gate, the question bell and the watch sources are the machine half.
+    - **`outcome-report`** — Outcome reports, web half: registers the report.required Mandate line (a prompt config) for Settings → Config. Nothing is drawn: a handed-back run's report is its agent's last message, already the transcript's last line. Outcome reports — how an agent nobody watches hands its run back: owns outcome_report_handbacks (each conversation's latest hand-back: which message, when) and outcome_report_turn_addressees (whom an agent said its latest turn is for, `user` or `supervisor`), registers the report.required Mandate line (a prompt config, Settings → Config), and declares the outcomeReport.handedBack event a hand-back emits (the agent's last message); latestHandBackAt reads a conversation's latest hand-back. The hand-back at the turn's end, the turn_for MCP tool and its stop gate, the question bell and the watch sources are the machine half.
       - Web:
         - Contributes: `ConfigV2.WebRegister` "agent-instructions"
         - Uses: `config_v2.ConfigV2`
@@ -71019,6 +71042,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `treeDigestAnnotation` "outcome-report"
         - Uses:
           - `config_v2.ConfigV2`
+          - `database.db`
           - `database/sql-column.parsedText`
           - `infra/events.defineTriggerEvent`
           - `tasks/tasks-core._conversations`
@@ -71028,6 +71052,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types): `OutcomeReportHandedBackPayload`
         - Exports (values):
           - `_outcomeReportHandedBackTriggers`
+          - `latestHandBackAt`
           - `outcomeReportHandedBack`
         - Register: `defineTriggerEvent('outcomeReport.handedBack')`
       - Machine:
@@ -71043,9 +71068,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/prompts.promptField`
         - Exports (types): `TurnAddressee`
         - Exports (values):
+          - `idleAfterHandBack`
           - `outcomeReportPromptsConfig`
           - `TURN_ADDRESSEES`
           - `TurnAddresseeSchema`
+      - Cross-plugin:
+        - Imported by: `conversations/conversation-view/push-and-exit/close-task`
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - Plugins:
@@ -73419,8 +73447,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×53
+        - Imported by: 136 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×54
           - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5

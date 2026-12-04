@@ -141,6 +141,7 @@ moves on and the transcript card takes it over.
     - `RelayStateSchema`
 - Cross-plugin:
   - Imported by:
+    - `conversations/conversation-view/push-and-exit/close-task`
     - `conversations/runtime-sdk`
     - `tasks/outcome-report`
 

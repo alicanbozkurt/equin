@@ -2700,6 +2700,10 @@
       "name": "@equin/plugin-conversations-conversation-view-push-and-exit-capabilities",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/close-task": {
+      "name": "@equin/plugin-conversations-conversation-view-push-and-exit-close-task",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/exit-precondition": {
       "name": "@equin/plugin-conversations-conversation-view-push-and-exit-exit-precondition",
       "version": "0.0.1",
@@ -10132,6 +10136,8 @@
     "@equin/plugin-conversations-conversation-view-push-and-exit": ["@equin/plugin-conversations-conversation-view-push-and-exit@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit"],
 
     "@equin/plugin-conversations-conversation-view-push-and-exit-capabilities": ["@equin/plugin-conversations-conversation-view-push-and-exit-capabilities@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/capabilities"],
+
+    "@equin/plugin-conversations-conversation-view-push-and-exit-close-task": ["@equin/plugin-conversations-conversation-view-push-and-exit-close-task@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/close-task"],
 
     "@equin/plugin-conversations-conversation-view-push-and-exit-exit-precondition": ["@equin/plugin-conversations-conversation-view-push-and-exit-exit-precondition@workspace:plugins/conversations/plugins/conversation-view/plugins/push-and-exit/plugins/exit-precondition"],
 

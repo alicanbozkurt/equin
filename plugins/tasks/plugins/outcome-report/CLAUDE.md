@@ -67,7 +67,11 @@ Decisions (`tasks/decisions`) are the supervisor root's, not a worker's.
   `user`, the user silent since) or `asking the user` (on its
   AskUserQuestion); otherwise `handed back` (its latest conversation, at
   rest, has a hand-back marker — the message itself reached the watcher in
-  its `reported` event). Read from the recorded
+  its `reported` event), read `handed back — idle, still open: close it
+  (close_task) or reply` while that conversation is still open and waiting
+  on nothing: a worker that reported but never exited
+  (task-1796182026-lhks9h sat two days so). `close_task` (push-and-exit/close-task) is
+  the supervisor's one call to close it as `exit_clean` would. Read from the recorded
   declaration, never inferred from "not handed back yet" (a stop the gate
   let through undeclared, a crash, a held turn would all read alike). A supervisor's
   `quiet` turn carries the digest, so it tells "the user is
@@ -84,7 +88,7 @@ and in the watcher's `reported` event. No UI draws it separately.
 
 ## Plugin reference
 
-- Description: Outcome reports, web half: registers the report.required Mandate line (a prompt config) for Settings → Config. Nothing is drawn: a handed-back run's report is its agent's last message, already the transcript's last line. Outcome reports — how an agent nobody watches hands its run back: owns outcome_report_handbacks (each conversation's latest hand-back: which message, when) and outcome_report_turn_addressees (whom an agent said its latest turn is for, `user` or `supervisor`), registers the report.required Mandate line (a prompt config, Settings → Config), and declares the outcomeReport.handedBack event a hand-back emits (the agent's last message). The hand-back at the turn's end, the turn_for MCP tool and its stop gate, the question bell and the watch sources are the machine half.
+- Description: Outcome reports, web half: registers the report.required Mandate line (a prompt config) for Settings → Config. Nothing is drawn: a handed-back run's report is its agent's last message, already the transcript's last line. Outcome reports — how an agent nobody watches hands its run back: owns outcome_report_handbacks (each conversation's latest hand-back: which message, when) and outcome_report_turn_addressees (whom an agent said its latest turn is for, `user` or `supervisor`), registers the report.required Mandate line (a prompt config, Settings → Config), and declares the outcomeReport.handedBack event a hand-back emits (the agent's last message); latestHandBackAt reads a conversation's latest hand-back. The hand-back at the turn's end, the turn_for MCP tool and its stop gate, the question bell and the watch sources are the machine half.
 - Web:
   - Contributes: `ConfigV2.WebRegister` "agent-instructions"
   - Uses: `config_v2.ConfigV2`
@@ -103,6 +107,7 @@ and in the watcher's `reported` event. No UI draws it separately.
     - `treeDigestAnnotation` "outcome-report"
   - Uses:
     - `config_v2.ConfigV2`
+    - `database.db`
     - `database/sql-column.parsedText`
     - `infra/events.defineTriggerEvent`
     - `tasks/tasks-core._conversations`
@@ -112,6 +117,7 @@ and in the watcher's `reported` event. No UI draws it separately.
   - Exports (types): `OutcomeReportHandedBackPayload`
   - Exports (values):
     - `_outcomeReportHandedBackTriggers`
+    - `latestHandBackAt`
     - `outcomeReportHandedBack`
   - Register: `defineTriggerEvent('outcomeReport.handedBack')`
 - Machine:
@@ -127,9 +133,12 @@ and in the watcher's `reported` event. No UI draws it separately.
     - `config_v2/prompts.promptField`
   - Exports (types): `TurnAddressee`
   - Exports (values):
+    - `idleAfterHandBack`
     - `outcomeReportPromptsConfig`
     - `TURN_ADDRESSEES`
     - `TurnAddresseeSchema`
+- Cross-plugin:
+  - Imported by: `conversations/conversation-view/push-and-exit/close-task`
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
 - Sub-plugins:

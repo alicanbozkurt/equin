@@ -99,7 +99,9 @@
     - `ui/tokens/color-palette --success-solid-foreground`
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-control-strong`
-  - Imported by: `conversations/conversation-view/push-and-exit/handoff`
+  - Imported by:
+    - `conversations/conversation-view/push-and-exit/close-task`
+    - `conversations/conversation-view/push-and-exit/handoff`
 - Exemptions:
   - Exempts itself from:
     - `turn-send-safety/no-adhoc-turn-send` — `web/internal/delivery.ts` (sanctioned)
@@ -111,6 +113,7 @@
     - `startPushAndExit`
 - Sub-plugins:
   - **`capabilities`** — Registers the push / exit agent-instructions config for Settings → Config and every browser reader (the upstream update row's {{pushPolicy}}). Registers the push / exit agent-instructions config…
+  - **`close-task`** — The close_task MCP tool, for a supervisor (tasks.manage): closes a finished worker of its own tree through exit_clean's path (push-and-exit's requestCleanExit — same preconditions, same settlement)…
   - **`exit-precondition`** — What must hold before an agent may close with exit_clean: the ExitClean.Precondition collection (each owning plugin contributes its check) and exitCleanRefusals, which exit_clean runs before…
   - **`flag-categories`** — What a raised flag's item asks of the user, as plain data: the closed category set (broken | decide | fyi | other), each with its chip's label and colour and the line the agent reads when choosing…
   - **`handoff`** — The handoff MCP tool, granted by session.handoff (every supervisor's root): closes the conversation through exit_clean's path (push-and-exit's requestCleanExit — refused while an exit precondition…

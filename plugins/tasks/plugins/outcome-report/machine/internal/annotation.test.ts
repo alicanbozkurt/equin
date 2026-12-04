@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { idleAfterHandBack } from "../../core";
 import {
   ASKING_USER,
   firstSentence,
@@ -58,5 +59,31 @@ describe("restingOnUser", () => {
     expect(restingOnUser({ ...base, waitingFor: "stuck-turn" })).toBeNull();
     expect(restingOnUser({ ...base, status: "working" })).toBeNull();
     expect(restingOnUser({ ...base, status: "done" })).toBeNull();
+  });
+});
+
+describe("idleAfterHandBack", () => {
+  const at = new Date("2026-12-02T10:00:00Z");
+  const before = new Date("2026-12-02T09:00:00Z");
+  const after = new Date("2026-12-02T11:00:00Z");
+  const base = {
+    status: "waiting" as const,
+    waitingFor: null,
+    handedBackAt: at,
+    userSpokeAt: null,
+  };
+  test("open, at rest, nobody spoke since the hand-back: idle", () => {
+    expect(idleAfterHandBack(base)).toBe(true);
+    expect(idleAfterHandBack({ ...base, status: "gone" })).toBe(true);
+    expect(idleAfterHandBack({ ...base, userSpokeAt: before })).toBe(true);
+  });
+  test("the user spoke after the hand-back: theirs, not idle", () => {
+    expect(idleAfterHandBack({ ...base, userSpokeAt: after })).toBe(false);
+  });
+  test("never handed back, closed, busy, or waiting on something: not idle", () => {
+    expect(idleAfterHandBack({ ...base, handedBackAt: null })).toBe(false);
+    expect(idleAfterHandBack({ ...base, status: "done" })).toBe(false);
+    expect(idleAfterHandBack({ ...base, status: "working" })).toBe(false);
+    expect(idleAfterHandBack({ ...base, waitingFor: "question" })).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { BootStep } from "@plugins/framework/plugins/server-core/core";
 import { awakeClock } from "@plugins/packages/plugins/deadline/core";
 import type {
+  AnswerPromptOptions,
   ConversationRuntime,
   OutgoingTurn,
   RuntimeInspection,
@@ -655,6 +656,18 @@ async function launchRewound(
   }
 }
 
+/**
+ * Ends the turn that withdrew a question (one a dismiss really withdrew — not
+ * one already answered). An interrupting deny makes the CLI
+ * write its fixed "The user doesn't want to proceed … STOP … wait for the
+ * user" text (the deny's own message is dropped), so the agent read a
+ * supervisor's `message_agent` sent over its question as the user refusing
+ * and stopped (att-1796408328-umy8nf, 2026-12-04). The turn itself says what
+ * happened. No flaw of ours: the CLI's wording is not configurable.
+ */
+const QUESTION_WITHDRAWN_NOTE =
+  "<question-withdrawn>Your AskUserQuestion was withdrawn because the message above came in its place (it may answer it). The \"user doesn't want to proceed … STOP\" text before it is Claude Code's fixed wording for a withdrawn question, not a refusal: act on the message above.</question-withdrawn>";
+
 async function sendTurn(id: string, turn: OutgoingTurn): Promise<void> {
   await moveToLaunchAccount(id);
   await commandAgent(
@@ -824,18 +837,30 @@ export const sdkRuntime: ConversationRuntime = {
     }
   },
 
-  async answerPrompt(id: string, turn: OutgoingTurn) {
+  async answerPrompt(
+    id: string,
+    turn: OutgoingTurn,
+    { explainWithdrawal }: AnswerPromptOptions,
+  ) {
     // Withdraw every question the agent holds (denied, the turn interrupted),
     // then the text goes as a normal turn.
     const hello = await helloAgent(id);
+    let withdrew = false;
     for (const request of hello.openRequests) {
-      await commandAgent(
+      const { dismissed } = await commandAgent(
         id,
         { type: "dismiss", requestId: request.requestId },
         DismissReplySchema,
       );
+      withdrew ||= dismissed;
     }
-    await sendTurn(id, turn);
+    // Appended, so the message keeps its own first line.
+    await sendTurn(
+      id,
+      withdrew && explainWithdrawal
+        ? { ...turn, text: `${turn.text}\n\n${QUESTION_WITHDRAWN_NOTE}` }
+        : turn,
+    );
   },
 
   waitUntilReady,

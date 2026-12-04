@@ -128,6 +128,7 @@ automations define theirs through `defineAutomation({ mandate })`.
 - Cross-plugin:
   - Imported by:
     - `conversations/conversation-view/push-and-exit`
+    - `conversations/conversation-view/push-and-exit/close-task`
     - `conversations/conversation-view/push-and-exit/handoff`
     - `conversations/self-compact`
     - `tasks`

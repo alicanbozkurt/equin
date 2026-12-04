@@ -139,6 +139,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `tasks/task-preprompt.getTaskPreprompt`
   - DB schema: `plugins/conversations/server/internal/tables-turn-completed-event.ts`
   - Exports (types):
+    - `AnswerPromptOptions`
     - `ConversationRuntime`
     - `ConversationTurnCompletedPayload`
     - `IfAlreadyStarted`
@@ -305,8 +306,8 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
     - `SYSTEM_CATEGORY_ID`
     - `withdrawConversationTurn`
 - Cross-plugin:
-  - Imported by: 94 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×62
+  - Imported by: 95 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations` ×63
     - `tasks` ×12
     - `apps` ×6
     - `infra` ×3
@@ -344,7 +345,7 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   - **`conversation-preprompt`** — Header chip showing the preprompt the conversation's task was launched with; a popover reveals the full instruction text. Sidebar rows show the preprompt's icon (resolved live from the library, with…
   - **`conversation-progress`** [exempt] — 4-step progress bar (started → designed → implemented → pushed) in the conversation toolbar and sidebar chip. Tracks each conversation through four phases (research → design → implementation →…
   - **`conversation-ui`** [3 sub-plugins] — Umbrella for visual primitives that render a Conversation. Sub-plugins ship the actual components (item rows/chips, future cards/mentions/etc.).
-  - **`conversation-view`** [exempt] [139 sub-plugins] — Conversation pane host. The header is the pane's own Actions slot (title plus chips); the prompt bar is slot-driven.
+  - **`conversation-view`** [exempt] [140 sub-plugins] — Conversation pane host. The header is the pane's own Actions slot (title plus chips); the prompt bar is slot-driven.
   - **`conversations-view`** [5 sub-plugins] — Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open…
   - **`effort-provider`** — Registry mapping thinking-mode (effort) levels to Claude CLI delivery (--effort flag / --settings ultracode) and display metadata. Reusable EffortSelect picker.
   - **`hibernation`** — Records conversation selection so idle hibernation can reset the idle timer and transparently resume. Idle-conversation hibernation, portable half: the global hibernation config, and the viewed…

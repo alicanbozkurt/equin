@@ -352,6 +352,7 @@ withdrawn).
     - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
     - `conversations/conversation-view/pending-turn`
     - `conversations/conversation-view/push-and-exit`
+    - `conversations/conversation-view/push-and-exit/close-task`
     - `conversations/runtime-sdk`
     - `conversations/self-compact`
     - `conversations/stop-gate`

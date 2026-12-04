@@ -9,7 +9,7 @@ import {
 import { TreeDigest } from "@plugins/tasks/plugins/orchestration/plugins/tree-digest/server";
 import { latestPersonTurnAt } from "@plugins/conversations/plugins/turn-ledger/server";
 import { latestAnswerAt } from "@plugins/conversations/plugins/question-relay/server";
-import type { TurnAddressee } from "../../core";
+import { idleAfterHandBack, type TurnAddressee } from "../../core";
 import { _handBacks, _turnAddressees } from "../../server/internal/tables";
 import { latest } from "./run-state";
 
@@ -36,6 +36,11 @@ export function firstSentence(body: string): string {
 export const ASKING_USER = "asking the user";
 export const WAITING_ON_USER = "waiting on the user";
 export const HANDED_BACK = "handed back";
+/** Handed back and idle since ({@link idleAfterHandBack}): a worker that
+ * reported but never exited (task-1796182026-lhks9h sat two days so, reading
+ * as a plain `handed back`). */
+export const HANDED_BACK_IDLE =
+  "handed back — idle, still open: close it (close_task) or reply";
 
 /** One task's latest conversation, with its recorded `turn_for` if any. */
 export interface RestingCandidate {
@@ -108,18 +113,20 @@ async function taskWords(
     if (seen === undefined || c.createdAt > seen.createdAt)
       latestByTask.set(c.taskId, c);
   }
-  // Only a question, or a `user` declaration, can rest on the user; the
-  // user's latest word is read for those alone.
+  // Only a question, or a `user` declaration, can rest on the user, and
+  // only an open handed-back run can be idle: the user's latest word is read
+  // for those alone.
   const candidates = [...latestByTask.values()].filter(
     (c) =>
       !isAgentBusy(c.status) &&
       c.status !== "done" &&
       (c.waitingFor === QUESTION_WAITING_FOR ||
-        (c.waitingFor === null && c.to === "user")),
+        (c.waitingFor === null &&
+          (c.to === "user" || c.handedBackAt !== null))),
   );
   const out = new Map<string, string>();
   // Its latest conversation, at rest, handed its run back: the word unless
-  // it rests on the user since (set below, over it).
+  // it rests on the user, or sits idle, since (set below, over it).
   for (const c of latestByTask.values())
     if (c.handedBackAt !== null && !isAgentBusy(c.status))
       out.set(c.taskId, HANDED_BACK);
@@ -129,6 +136,16 @@ async function taskWords(
         latestPersonTurnAt(c.id),
         latestAnswerAt(c.id),
       ]);
+      const userSpokeAt = latest(turnAt, answerAt);
+      if (
+        idleAfterHandBack({
+          status: c.status,
+          waitingFor: c.waitingFor,
+          handedBackAt: c.handedBackAt,
+          userSpokeAt,
+        })
+      )
+        out.set(c.taskId, HANDED_BACK_IDLE);
       const word = restingOnUser({
         status: c.status,
         waitingFor: c.waitingFor,
@@ -136,7 +153,7 @@ async function taskWords(
           c.to === null || c.declaredAt === null
             ? null
             : { to: c.to, awaiting: c.awaiting, declaredAt: c.declaredAt },
-        userSpokeAt: latest(turnAt, answerAt),
+        userSpokeAt,
       });
       if (word !== null) out.set(c.taskId, word);
     }),
@@ -146,7 +163,8 @@ async function taskWords(
 
 /** On every digested task whose agent rests on the user: `waiting on the
  * user: …` / `asking the user` ({@link restingOnUser}); otherwise `handed
- * back` once its latest conversation handed its run back — the message
+ * back` once its latest conversation handed its run back (`handed back —
+ * idle…` while it sits idle since: {@link idleAfterHandBack}) — the message
  * itself reached the watcher in its `reported` event. */
 export const outcomeReportDigestAnnotation = TreeDigest.Annotation({
   id: "outcome-report",
