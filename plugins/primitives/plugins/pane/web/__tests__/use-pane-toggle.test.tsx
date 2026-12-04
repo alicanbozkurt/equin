@@ -157,6 +157,16 @@ describe("usePaneToggle", () => {
     expect(items()).toEqual(["b"]);
   });
 
+  it("marks the link whose pane and params are open here as current", () => {
+    expect(linkFor("a").current).toBe(false);
+    click(linkFor("a"));
+    expect(linkFor("a").current).toBe(true);
+    expect(linkFor("b").current).toBe(false);
+    click(linkFor("b"));
+    expect(linkFor("a").current).toBe(false);
+    expect(linkFor("b").current).toBe(true);
+  });
+
   it("links to the pane expanded, never the column or the close", () => {
     expect(linkFor("a").href()).toBe("/tog/item/a");
     click(linkFor("a"));

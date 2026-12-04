@@ -36,7 +36,8 @@ export function paneTarget<Params>(
  * The toggle for pane targets, bound to the caller's place: for each target,
  * the link that opens it as a column beside the surface holding the caller
  * (`push`) — or closes it, when this surface already has that exact pane and
- * params open.
+ * params open. That same test is the link's `current`, so a control drawing
+ * it (LinkChip) marks the one whose pane is open.
  *
  * Its `href` — what a ⌘/middle-click opens in a new browser tab, never a
  * close — is the pane EXPANDED, not the column: the new tab has nothing to sit
@@ -87,9 +88,12 @@ export function usePaneToggle(): (target: PaneTarget) => LinkTarget {
         target.pane._internal,
       );
       const push = openPane.to(target.pane, target.params, { mode: "push" });
+      const current =
+        opened !== null && sameParams(opened.params, target.params);
       return {
+        current,
         open: (gesture) => {
-          if (opened && sameParams(opened.params, target.params)) {
+          if (current) {
             resolveStore().close(
               target.pane._internal,
               opened.instanceId,

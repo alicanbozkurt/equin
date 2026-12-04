@@ -17,6 +17,14 @@ export interface LinkTarget {
    */
   open(gesture: Gesture): void;
   href(): string;
+  /**
+   * What this link opens is already open HERE (a pane toggle whose pane and
+   * params stand beside the caller — the same test that makes its click a
+   * close). Set by the opener, never by the control drawing the link, so a
+   * control marks the current link (`aria-current`, the selected look)
+   * without a prop of its own to pass. Absent: not known to be open.
+   */
+  readonly current?: boolean;
 }
 
 /**

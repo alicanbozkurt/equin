@@ -56845,7 +56845,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing` (0 debt)
               - `primitives/css/text` (0 debt)
               - `primitives/data-table` (0 debt)
-        - **`link-chip`** — Inline, clickable navigational chip — a clickable Badge drawn as an outlined tile (bg-muted, hairline border, hover:bg-accent) rather than as underlined link text, its label sitting on the baseline of the sentence holding it. A proportional label takes one text rung above a plain Badge so it holds up beside body copy; a monospace label keeps Badge's own rung, the size markdown gives inline code in the same prose, because the mono face already sets wider at any given rung. Its passthrough lands on the chip's own button, so it can be an overlay trigger.
+        - **`link-chip`** — Inline, clickable navigational chip — a clickable Badge drawn as an outlined tile (bg-muted, hairline border, hover:bg-accent) rather than as underlined link text, its label sitting on the baseline of the sentence holding it. A proportional label takes one text rung above a plain Badge so it holds up beside body copy; a monospace label keeps Badge's own rung, the size markdown gives inline code in the same prose, because the mono face already sets wider at any given rung. Its passthrough lands on the chip's own button, so it can be an overlay trigger. A chip whose activation is a LinkTarget marked current (its destination already open here — a pane toggle's pane standing beside the text) wears the current paint (a primary border and wash) and aria-current, so in a list of chips opened one by one the open one stands out.
           - Web:
             - Uses:
               - `primitives/css/badge.Badge`
@@ -56864,6 +56864,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --border`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --muted`
+              - `ui/tokens/color-palette --primary`
               - `ui/tokens/type-scale --font-scale`
               - `ui/tokens/type-scale --font-size-caption`
               - `ui/tokens/type-scale --font-size-label`

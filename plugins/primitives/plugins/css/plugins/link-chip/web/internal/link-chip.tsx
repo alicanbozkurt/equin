@@ -78,9 +78,26 @@ export interface LinkChipProps
  * pointer. The pointer cursor carries the weight the underline used to, and it
  * is not written here — the base layer gives it to every `<button>`, which is
  * what the chip is.
+ *
+ * The paint (border, fill and text colour) is the chip's `colorClass`, not
+ * this chrome: a CURRENT chip (its link's destination already open here)
+ * swaps it for {@link CURRENT_PAINT}, and a colour here would win over it.
  */
-const CHIP_CHROME =
-  "border border-border text-foreground hover:bg-accent transition-colors";
+const CHIP_CHROME = "border hover:bg-accent transition-colors";
+
+/** A chip at rest: the outlined muted tile. */
+const REST_PAINT = paintClass("border-border bg-muted text-foreground");
+
+/**
+ * A chip whose destination is already open here: the primary accent as a line
+ * and a wash (ToggleChip's `tinted` on look), the label kept at full
+ * foreground. Not the selected-row fill: on a theme whose `--selected` equals
+ * `--muted` (the default dark one) that fill changes nothing, and a chip in a
+ * table of chips opened one by one must stand out from its neighbours.
+ */
+const CURRENT_PAINT = paintClass(
+  "border-primary bg-primary/20 text-foreground",
+);
 
 export function LinkChip({
   activation,
@@ -105,6 +122,13 @@ export function LinkChip({
   // mono label therefore keeps Badge's own rung, which is exactly the size
   // markdown gives inline `code` in the same prose: the two now match.
   const density = useControlSize();
+  // A link whose destination is already open here (a pane toggle's pane
+  // stands beside the text) wears the current paint, so in a long list of
+  // chips opened one by one the open one stands out.
+  const current =
+    activation !== undefined &&
+    typeof activation !== "function" &&
+    activation.current === true;
   const textClass = mono
     ? undefined
     : textStepFor(density)
@@ -120,8 +144,9 @@ export function LinkChip({
       // A chip names a record whose name can be any length; it reads as a
       // reference, never as the record's whole title — the tooltip has that.
       bounded
-      colorClass={paintClass("bg-muted")}
+      colorClass={current ? CURRENT_PAINT : REST_PAINT}
       className={cn(CHIP_CHROME, textClass, className)}
+      aria-current={current ? "true" : undefined}
       {...rest}
       {...withChainedHandlers(activationProps(activation, { isolate: true }), {
         onClick: rest.onClick,
