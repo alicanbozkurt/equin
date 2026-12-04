@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   cn,
+  useInSidebarPanel,
   useMenuSurface,
   railCellProps,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -31,7 +32,9 @@ import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-rev
  * inline padding, glyph size and glyph-to-name gap) in the label role. In an
  * icon rail its box is a rail cell (ui-kit `railCellProps`: the rail places
  * and sizes it, its glyph centred in it); its name, count and actions stay in
- * the DOM for its accessible name, out of the layout.
+ * the DOM for its accessible name, out of the layout. Every other size has
+ * that rail form too when drawn in a sidebar panel (a DataView list in a
+ * sidebar region), so a list there needs no second rail copy.
  */
 export type RowSize = "sm" | "md" | "nav";
 
@@ -133,9 +136,10 @@ export interface RowProps extends RowControlProps, Passthrough {
   /** Text+gap density: sm=caption gap-xs, md=body gap-sm (PADDING p-row); nav=the sidebar-metrics row (its own height, padding, glyph and gap). Default "md". */
   size?: RowSize;
   /**
-   * A `nav` row in a sidebar's icon rail: its glyph (`"glyph"`, the default
-   * — a rail cell), or not drawn there (`"none"`: an action of the full
-   * sidebar, "More", "+ New view"). Means nothing on another size.
+   * A row in a sidebar's icon rail (`nav`, or any size drawn in a sidebar
+   * panel): its glyph (`"glyph"`, the default — a rail cell), or not drawn
+   * there (`"none"`: an action of the full sidebar, "More", "+ New view").
+   * Means nothing outside a sidebar.
    */
   rail?: "glyph" | "none";
   /** Adds a `border` (bordered chip-rows). */
@@ -400,6 +404,12 @@ export function Row({
   // (`cp-row`) wears, defaulting to this `rounded-md` step — so a theme rounds
   // every row in its popovers at once.
   const onPanel = useMenuSurface();
+  // Whether the row has an icon-rail form: a `nav` row, or ANY row drawn in
+  // a sidebar panel (a DataView list in a sidebar region) — so a list in a
+  // sidebar is its own rail form, with no second copy drawn for the rail.
+  // Elsewhere the DOM is unchanged.
+  const inSidebar = useInSidebarPanel();
+  const railForm = size === "nav" || inSidebar;
   const chromeClass = cn(
     "group w-full text-left transition-colors",
     size === "nav"
@@ -414,7 +424,7 @@ export function Row({
     // A place to go reads in its sidebar's ink, brightening under the pointer.
     size === "nav" && "gap-sidebar-icon text-label",
     size === "nav" && !selected && "hover:text-foreground",
-    size === "nav" && rail === "none" && "rail:hidden",
+    railForm && rail === "none" && "rail:hidden",
     // Each tint co-publishes itself as `--scrim` — the color the pinned action
     // cluster's mask paints so it hides the row instead of letting the label
     // show through the action icons. Same contract as a Surface publishing
@@ -457,7 +467,7 @@ export function Row({
     indent !== undefined ? { ...style, paddingLeft: indent } : style;
   // The box is the row's rail cell: in an icon rail the rail sizes and
   // places it, never the row.
-  const railCell = size === "nav" && rail === "glyph" ? railCellProps : {};
+  const railCell = railForm && rail === "glyph" ? railCellProps : {};
 
   // The trailing cluster is the `row-actions` primitive — the ONE implementation
   // of a row-action cluster, owning the reveal, the popup-hold, the click +
@@ -483,15 +493,14 @@ export function Row({
   //
   // Either way they paint above the split path's `z-under` hit-area, so their
   // buttons stay clickable.
-  // A nav row's body (name, count, marks) as one box: in an icon rail it
-  // leaves the layout (`sr-only`, so it still names the row); else it is no
-  // box at all (`contents`), its children laid out in the row's own line.
-  const railBody =
-    size === "nav" ? (
-      <span className="contents rail:block rail:sr-only">{children}</span>
-    ) : (
-      children
-    );
+  // A rail-form row's body (name, count, marks) as one box: in an icon rail
+  // it leaves the layout (`sr-only`, so it still names the row); else it is
+  // no box at all (`contents`), its children laid out in the row's own line.
+  const railBody = railForm ? (
+    <span className="contents rail:block rail:sr-only">{children}</span>
+  ) : (
+    children
+  );
 
   const actionsCluster = actions ? (
     <RowActions
@@ -499,7 +508,7 @@ export function Row({
       alwaysVisible={actionsAlwaysVisible}
       className={cn(
         actionsAlwaysVisible && "ml-auto shrink-0",
-        size === "nav" && "rail:hidden",
+        railForm && "rail:hidden",
       )}
     >
       {actions}

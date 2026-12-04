@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the places are their glyphs (by group, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
+- Description: The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the same list is its glyphs (the DataView's rail form: sections as hairlines, the user's order kept, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
 - Web:
   - Slots: `row-actions`
   - Slot contributors: `row-actions` ← `apps.file-explorer.places`
@@ -20,10 +20,10 @@
     - `ConfigV2.WebRegister` "config"
     - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
     - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×7
+  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×6
     - `apps/file-explorer/browser` ×5
+    - `primitives/css/ui-kit` ×5
     - `apps/file-explorer/shell` ×4
     - `config_v2` ×3
     - `primitives/css/meter` ×2
@@ -31,13 +31,10 @@
     - `infra/paths/file-systems.useFileSystems`
     - `network/live/live-state.foldResource`
     - `network/live.useLive`
-    - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
-    - `primitives/link-gesture.activationProps`
-    - `primitives/loading.Loading`
     - `ui/icons.Icon`
 - Server:
   - Contributes:

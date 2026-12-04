@@ -68,7 +68,9 @@ export function InfiniteScrollFooter({
         </Center>
       )}
       {truncated !== false && (
-        <Center axis="horizontal">
+        // In an app sidebar's icon rail (`rail:`) the notice is the peek's:
+        // the rail lists glyphs.
+        <Center axis="horizontal" className="rail:hidden">
           <Inset pad="sm">
             <Placeholder>
               {`Showing the first ${truncated.shown} — ${truncated.hint}.`}

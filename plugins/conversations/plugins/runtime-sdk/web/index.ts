@@ -35,7 +35,6 @@ export default {
       component: ClaudeAccountFoot,
       // In the icon rail: the account's avatar (the same trigger and menu),
       // its week as a ring above it.
-      rail: "self",
     }),
     ConfigV2.WebRegister({ descriptor: autoResumeConfig }),
     ConfigV2.WebRegister({ descriptor: contextNudgeConfig }),

@@ -93,7 +93,6 @@ export default {
       component: SitesSidebarSection,
       // In the icon rail: its heading a hairline, each row its monogram
       // wearing its status dot (SidebarStatusMark).
-      rail: "self",
     }),
     // The site page's own tabs — Overview (a grid over SiteOverview.Card and
     // SiteCheck) and Settings (the DeploymentDetail sections) — contributed

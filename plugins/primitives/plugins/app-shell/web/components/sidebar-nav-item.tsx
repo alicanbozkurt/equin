@@ -3,10 +3,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useInSidebarPanel,
-  useSidebar,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import type { IconRef } from "@plugins/ui/plugins/icons/core";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -23,11 +20,10 @@ import type {
 
 /**
  * A sidebar row's glyph inside a `SidebarMenuButton`: `--sidebar-icon` at
- * rest, the row's text colour while hovered or active. The shell's nav rows
- * wear it, and so does a region's own row of glyphs (File explorer's places
- * rail), so the two cannot drift.
+ * rest, the row's text colour while hovered or active — the shell's nav
+ * rows' icon.
  */
-export const SIDEBAR_NAV_ICON_CLASS =
+const SIDEBAR_NAV_ICON_CLASS =
   "size-sidebar-icon text-sidebar-icon group-hover/menu-button:text-current group-data-active/menu-button:text-current";
 
 /**
@@ -35,55 +31,17 @@ export const SIDEBAR_NAV_ICON_CLASS =
  * row, a custom region as its component. `AppShellLayout` renders its sidebar
  * slot through this, and so must any other host that paints a sidebar slot
  * (e.g. the Pages tree pane) — so an entry looks the same wherever it appears.
+ *
+ * A region is drawn as itself in every form: in the icon rail its own tree is
+ * restyled by the `rail:` variant (app-shell CLAUDE.md, "The icon rail").
  */
 export function SidebarItem(item: AppShellSidebarItem) {
-  // Only a sidebar panel can be a rail; a host painting the slot elsewhere
-  // (a pane) draws the full form alone.
-  const inSidebar = useInSidebarPanel();
   if (item.component) {
     const Comp = item.component;
-    if (item.rail === "self" || !inSidebar) return <Comp />;
-    // Both forms mounted, the `rail:` variant (a container query on the
-    // sidebar's width) picks: the peek widens the sidebar and swaps them
-    // with no remount.
-    const Rail = item.rail === "icon" ? null : item.rail;
-    return (
-      <>
-        <div className="contents rail:hidden">
-          <Comp />
-        </div>
-        <div className="hidden rail:contents">
-          {Rail === null ? (
-            <SidebarRailIcon icon={item.icon} title={item.title} />
-          ) : (
-            <Rail />
-          )}
-        </div>
-      </>
-    );
+    return <Comp />;
   }
   if (item.opens) return <SidebarNavOpensItem {...item} target={item.opens} />;
   return <SidebarNavRow {...item} onClick={item.onClick} isActive={false} />;
-}
-
-/**
- * A region's starting-point rail form (`rail: "icon"`): its contribution icon
- * as a rail row whose click peeks the full sidebar open, where the region is.
- */
-function SidebarRailIcon({ icon, title }: { icon: IconRef; title: string }) {
-  const { rail } = useSidebar();
-  return (
-    <SidebarNavRow
-      icon={icon}
-      title={title}
-      isActive={false}
-      onClick={rail.peekNow}
-      // Out of the tab order: keyboard focus anywhere in the rail peeks it,
-      // which hides this glyph — focus landing here would be dropped. Tab
-      // reaches the region's full form once peeking.
-      tabIndex={-1}
-    />
-  );
 }
 
 /**
@@ -141,13 +99,12 @@ function SidebarNavRow({
   onClick,
   onAuxClick,
   onMouseDown,
-  tabIndex,
 }: Pick<AppShellSidebarNav, "icon" | "title" | "badge" | "trail"> &
   // The row's click gesture: a plain `onClick`, or a pane link's click /
   // aux-click / mousedown trio (see primitives/link-gesture).
   Pick<
     React.ComponentProps<"button">,
-    "onClick" | "onAuxClick" | "onMouseDown" | "tabIndex"
+    "onClick" | "onAuxClick" | "onMouseDown"
   > & {
     isActive: boolean;
   }) {
@@ -159,7 +116,6 @@ function SidebarNavRow({
           onClick={onClick}
           onAuxClick={onAuxClick}
           onMouseDown={onMouseDown}
-          tabIndex={tabIndex}
           isActive={isActive}
         >
           {Badge ? (

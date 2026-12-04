@@ -64,7 +64,6 @@ export default {
       component: ServersSidebarSection,
       // In the icon rail: its heading a hairline, each row its monogram
       // wearing its status dot (SidebarStatusMark).
-      rail: "self",
     }),
   ],
 } satisfies PluginDefinition;

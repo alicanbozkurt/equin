@@ -6751,7 +6751,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: 33 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/isle-building/REFERENCE.md)
               - `apps/isle/buildings` ×33
             - Exports (values): `filingChest`
-        - **`places`** — The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the places are their glyphs (by group, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
+        - **`places`** — The file explorer's Places sidebar: the places of every FileExplorer.Places source (its own: Home — of every file system this host serves —, Downloads, the equin checkout, the user's pinned favorites, the startup volume, Trash; each a folder of a file system) as a DataView list in Favorites / Worktrees / Locations sections with the current folder's place active, and the startup volume's storage meter at its foot. In the narrow sidebar's icon rail the same list is its glyphs (the DataView's rail form: sections as hairlines, the user's order kept, the active one marked, each still opening its place) and the meter a ring. Files dragged onto Favorites (FILE_LOCATIONS_MIME, any file system) are pinned there — a folder opens itself, a file its folder with the file previewed — kept in the file-explorer places config; a pin's row offers Remove from Favorites, and the browser's row ⋯ menu Add to Favorites. The file explorer's places, portable half: registers the pinned-favorites config.
           - Web:
             - Slots: `row-actions`
             - Slot contributors: `row-actions` ← `apps.file-explorer.places`
@@ -6767,10 +6767,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ConfigV2.WebRegister` "config"
               - `row-actions` "remove-favorite" → `RemoveFavoriteAction`
               - `FileBrowserSlots.RowActions` "add-to-favorites" → `AddToFavoritesAction`
-            - Uses: 39 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
-              - `primitives/css/ui-kit` ×7
+            - Uses: 34 symbols — full list in [`plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md`](../plugins/apps/plugins/file-explorer/plugins/places/REFERENCE.md)
               - `primitives/data-view` ×6
               - `apps/file-explorer/browser` ×5
+              - `primitives/css/ui-kit` ×5
               - `apps/file-explorer/shell` ×4
               - `config_v2` ×3
               - `primitives/css/meter` ×2
@@ -6778,13 +6778,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/paths/file-systems.useFileSystems`
               - `network/live/live-state.foldResource`
               - `network/live.useLive`
-              - `primitives/app-shell.SIDEBAR_NAV_ICON_CLASS`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
-              - `primitives/link-gesture.activationProps`
-              - `primitives/loading.Loading`
               - `ui/icons.Icon`
           - Server:
             - Contributes:
@@ -21862,7 +21859,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/dependencies`
               - `conversations/conversation-view/dependent-count`
               - `conversations/conversation-view/op-status`
-              - `conversations/conversations-view`
               - `conversations/conversations-view/data-view`
               - `tasks/attempt-view`
               - `tasks/decisions/item-count`
@@ -25285,7 +25281,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/prompt-templates`
               - `conversations/conversation-view/push-and-exit`
               - `conversations/conversation-view/status`
-              - `conversations/conversations-view`
               - `conversations/conversations-view/data-view`
           - Exemptions:
             - Exempts itself from: `turn-send-safety/no-adhoc-turn-send` — `web/internal/delivery.ts` (sanctioned)
@@ -25948,30 +25943,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/action-bar.Conversation`
               - `network/live.rowOrStale`
               - `primitives/pane.PaneIconAction`
-    - **`conversations-view`** — Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open in this surface marked, each still opening as its row does.
+    - **`conversations-view`** — Sidebar list of all conversations. In the narrow sidebar's icon rail the same list (the DataView's rail form, its order, sections and folds kept): every conversation its avatar wearing its status dot, the one open in this surface marked, each still opening as its row does.
       - Web:
         - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
-        - Uses: 27 symbols — full list in [`plugins/conversations/plugins/conversations-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/REFERENCE.md)
-          - `primitives/css/ui-kit` ×5
-          - `conversations/conversation-ui/item` ×3
-          - `primitives/pane` ×2
+        - Uses:
           - `conversations/close.useCloseConversation`
-          - `conversations/conversation-view/pending-turn.useOptimisticConversationStatus`
           - `conversations/conversation-view.conversationPane`
           - `conversations/conversations-view/data-view.ConversationsSidebarDataView`
           - `conversations/pane-restore.loadRouteForConversation`
           - `infra/endpoints.getEndpointErrorMessage`
-          - `network/live/live-state.ResourceErrorInline`
-          - `network/live.useLive`
-          - `primitives/avatar.Avatar`
-          - `primitives/css/scroll.Scroll`
-          - `primitives/css/status-dot.statusDotPaintClass`
-          - `primitives/dom/auto-scroll.findScrollParent`
-          - `primitives/dom/in-view.useNear`
-          - `primitives/link-gesture.activationProps`
-          - `primitives/loading.Loading`
-          - `shell/notifications.useToast`
+          - `primitives/pane.useOpenPane`
+          - `primitives/pane.usePaneStore`
           - `shell.Shell`
+          - `shell/notifications.useToast`
       - Plugins:
         - **`data-view`** — Umbrella for the DataView conversation-list sidebar: owns the merged multi-source DataView surface (one config, one unified switcher) mounted directly by the conversations-view mount point. Per-source sub-plugins (Queue, History) contribute into SidebarSources and name their rows through SidebarConversationItem, which reads the Conversation list title setting (conversation / task / short task title). Registers the conversation list's config (which title each row shows) so the Settings → Config value persists.
           - Web:
@@ -25980,20 +25964,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SidebarSources` ← `conversations.conversations-view.data-view.history`
               - `SidebarSources` ← `conversations.conversations-view.data-view.queue`
             - Contributes: `ConfigV2.WebRegister` "config"
-            - Uses: 23 symbols — full list in [`plugins/conversations/plugins/conversations-view/plugins/data-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/plugins/data-view/REFERENCE.md)
-              - `conversations/conversation-ui/item` ×5
-              - `primitives/css/ui-kit` ×3
+            - Uses: 30 symbols — full list in [`plugins/conversations/plugins/conversations-view/plugins/data-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/plugins/data-view/REFERENCE.md)
+              - `conversations/conversation-ui/item` ×7
+              - `primitives/css/ui-kit` ×4
               - `primitives/data-view` ×3
               - `config_v2` ×2
               - `primitives/css/spacing` ×2
               - `conversations/conversation-view/pending-turn.useOptimisticConversationStatus`
               - `hints.useHintAnchor`
+              - `primitives/avatar.Avatar`
               - `primitives/css/center.Center`
               - `primitives/css/fill.Fill`
               - `primitives/css/line.Line`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/status-dot.statusDotPaintClass`
               - `primitives/css/sticky.Sticky`
+              - `primitives/dom/auto-scroll.findScrollParent`
+              - `primitives/dom/in-view.useNear`
             - Exports (types): `ConversationSidebarProps`
             - Exports (values):
               - `ConversationsSidebarDataView`
@@ -26030,6 +26018,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `conversations/conversations-view/data-view.ConversationSidebarProps`
                   - `conversations/conversations-view/data-view.SIDEBAR_VIEW`
+                  - `conversations/conversations-view/data-view.SidebarConversationDot`
                   - `conversations/conversations-view/data-view.SidebarConversationItem`
                   - `conversations/conversations-view/data-view.SidebarSources`
                   - `conversations/rename.RenameConversationAction`
@@ -48427,9 +48416,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 386 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×104
-          - `conversations` ×76
+          - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
           - `infra` ×25
@@ -48850,9 +48839,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 345 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 344 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×95
-              - `conversations` ×50
+              - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
               - `ui` ×27
@@ -55815,8 +55804,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 45 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `primitives/css/ui-kit` ×18
+        - Uses: 43 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `primitives/css/ui-kit` ×16
           - `primitives/pane` ×5
           - `primitives/collapsible` ×3
           - `primitives/css/spacing` ×2
@@ -55846,13 +55835,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `FramingContribution`
           - `SidebarFramingProps`
           - `SidebarNavTarget`
-          - `SidebarRailForm`
         - Exports (values):
           - `AppShell`
           - `AppShellBrand`
           - `AppShellLayout`
           - `opensPane`
-          - `SIDEBAR_NAV_ICON_CLASS`
           - `SidebarItem`
           - `SidebarPaneSection`
           - `SidebarStatusMark`
@@ -55872,8 +55859,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/sidebar-palette --sidebar-accent`
           - `ui/tokens/sidebar-palette --sidebar-foreground`
           - `ui/tokens/sidebar-palette --sidebar-icon`
-        - Imported by: 35 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `apps` ×25
+        - Imported by: 34 plugins — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `apps` ×24
           - `tasks` ×4
           - `apps-core` ×2
           - `conversations` ×2
@@ -55922,7 +55909,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-category`
           - `conversations/conversation-ui/item`
           - `conversations/conversation-view/jsonl-viewer/teammate-message`
-          - `conversations/conversations-view`
+          - `conversations/conversations-view/data-view`
           - `conversations/prompt-snippets`
           - `conversations/runtime-sdk`
           - `fields/avatar/config`
@@ -57281,6 +57268,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.railCellProps`
               - `primitives/css/ui-kit.Separator`
+              - `primitives/css/ui-kit.useInSidebarPanel`
               - `primitives/css/ui-kit.useMenuSurface`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/hover-reveal.hoverRevealClass`
@@ -57353,8 +57341,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 108 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
-              - `conversations` ×31
+            - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+              - `conversations` ×30
               - `apps` ×24
               - `primitives` ×19
               - `debug` ×10
@@ -58185,7 +58173,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `usePortalThemeScope`
               - `useRegionForwardedAttrs`
               - `useSidebar`
-              - `useSidebarRailAtRest`
+              - `useSidebarRailForm`
               - `useSidewaysScroll`
               - `useSingleLine`
               - `WithTooltip`
@@ -58205,10 +58193,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 506 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 505 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
               - `primitives` ×117
-              - `conversations` ×55
+              - `conversations` ×54
               - `page` ×27
               - `debug` ×25
               - `ui` ×22
@@ -58540,9 +58528,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 171 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 170 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
-          - `primitives/css/ui-kit` ×19
+          - `primitives/css/ui-kit` ×18
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
@@ -61800,10 +61788,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 93 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
-          - `conversations` ×22
+        - Imported by: 91 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+          - `conversations` ×21
           - `primitives` ×20
-          - `apps` ×19
+          - `apps` ×18
           - `tasks` ×8
           - `page` ×4
           - `apps-core` ×3
@@ -61886,9 +61874,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 253 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×78
-          - `conversations` ×27
+        - Imported by: 251 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×77
+          - `conversations` ×26
           - `ui` ×25
           - `primitives` ×21
           - `debug` ×20
@@ -73458,8 +73446,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 136 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×54
+        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×53
           - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5

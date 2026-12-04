@@ -10,9 +10,8 @@ import { useCloseConversation } from "@plugins/conversations/plugins/close/web";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
 
 /**
- * What the sidebar's conversations are drawn with, in the full list and in the
- * icon rail alike: the conversation active in THIS surface, where a row goes,
- * and the close a row offers.
+ * What the sidebar's conversations are drawn with: the conversation active in
+ * THIS surface, where a row goes, and the close a row offers.
  */
 export function useConversationLinks(): {
   activeId: string | null;

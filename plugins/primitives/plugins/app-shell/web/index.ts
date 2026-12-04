@@ -7,15 +7,11 @@ export type {
   AppShellSidebarItem,
   AppShellSidebarNav,
   AppShellSidebarComponent,
-  SidebarRailForm,
   AppShellToolbarItem,
   AppShellToolbarAction,
   AppShellToolbarComponent,
 } from "./components/app-shell-layout";
-export {
-  SidebarItem,
-  SIDEBAR_NAV_ICON_CLASS,
-} from "./components/sidebar-nav-item";
+export { SidebarItem } from "./components/sidebar-nav-item";
 export { AppShellBrand } from "./components/app-shell-brand";
 export {
   useBrandDrawnOn,

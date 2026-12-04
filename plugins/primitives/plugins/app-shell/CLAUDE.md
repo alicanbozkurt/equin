@@ -84,54 +84,72 @@ keeps its drawer.
 - **Every framing** (`ui/sidebar-framing` flush / floating / inset) gets it:
   it lives in ui-kit's `Sidebar`.
 - **The brand** is its `header` form throughout; in the rail the launcher
-  alone (a rail cell; the name is `rail:hidden`). The `"icon"` rail glyph is out of the tab
-  order: keyboard focus peeks the rail, which would hide a focused glyph.
+  alone (a rail cell; the name is `rail:hidden`).
 
-### Every custom region declares its rail form (`rail`, required)
+### One rail path: a region is its own rail form
 
 Nav entries (`AppShellSidebarNav`) collapse to their icon by themselves. A
-custom region (`AppShellSidebarComponent`) cannot be shrunk by the shell, so
-its `rail: SidebarRailForm` is **required** — a contribution without one does
-not type-check:
+custom region (`AppShellSidebarComponent`) is drawn as **its own tree in both
+forms**. There is no field to give a second component for the rail, so a
+region's rail can never be a copy of its list with its own read, order or
+grouping that drifts from the full sidebar. Places' and Conversations' rails
+did until 2026-12-04: research/2026-12-04-primitives-sidebar-rail-one-path.md.
+Its glyphs are rail cells, its headings `SidebarRailRule`, the rest
+`rail:hidden` (the rail-cell model above).
 
-| `rail` | Drawn in the rail |
-|---|---|
-| `"self"` | the `component` itself — its glyphs are rail cells (its `Row size="nav"`, tree rows, the tag picker's rows, anything with `railCellProps` / `SidebarRailCell`), its headings `SidebarRailRule`, the rest `rail:hidden`. Claim it only after looking at the region in the rail (a `rail-cell-fault` report names what is off). Mail's sidebar. |
-| a component | that component INSTEAD (the full one stays mounted, hidden, so the peek swaps them without a remount) |
-| `"icon"` | **the starting point**: the contribution's `icon` as a rail row whose click peeks the sidebar open. Honest, but a placeholder — replace it with a real design. |
+The primitives a region is built from carry its rail form:
 
-Helpers for a region's rail form:
+- **Rows.** A `Row` drawn in a sidebar panel is a rail cell — `size="nav"`,
+  or any size in a DataView list there. Its body is `sr-only` (it still names
+  the row) and its actions are hidden. `rail="none"` hides it in the rail.
+- **Lists are DataViews**, and a DataView in a sidebar is its own rail form:
+  - a section head is a `SidebarRailRule` (`ViewSection`);
+  - a list row is its lead glyph;
+  - an outline table is one column of its first cell's glyph (data-table;
+    its header is not drawn);
+  - the fold line, the empty states and the paging notice are not drawn.
 
-- `SidebarPaneSection` draws its heading as a `SidebarRailRule` in the rail
-  (its words and "+" are the peek's); its rows are the region's.
-- `SidebarStatusMark({ name, tone, label })` is the lead of a row for a record
-  with a status (a Deploy site or server): its status dot in the full sidebar,
-  its monogram wearing that dot in the rail — a bare dot would not say which
-  record it is.
+  The user's order, sections, filters and folds are the list's, by
+  construction. Rows need a lead glyph (a `lead` field, an `icon`,
+  `renderLeading`); without one they would be empty pills.
+- **Sections.** `SidebarPaneSection` draws its heading as a `SidebarRailRule`
+  in the rail (its words and "+" are the peek's).
+- **The fold is the list's in both forms.** A section folded in the full
+  sidebar is its rule alone in the rail (`ViewSection`, `SidebarPaneSection`).
+  So the rail is never longer than the list it draws: whatever brings a row
+  up in the full sidebar brings it up in the rail (folding the sections above
+  it, filing it, a view or a filter).
+- **A record with a status** leads with a mark that changes form under
+  `rail:`. In the full sidebar it is the dot. In the rail it is a glyph that
+  says WHICH record, wearing that dot, because a bare dot would not:
+  - `SidebarStatusMark`: a Deploy site or server, as its monogram;
+  - the Conversations list's `SidebarConversationDot`: the conversation's
+    avatar.
+- **Non-list content** says how it reads in the rail with `rail:` on its own
+  pieces, in one component. Words are `rail:hidden`. A rail look is drawn
+  beside the full one under `hidden rail:contents`, from the same read, in a
+  `SidebarRailCell`. Examples:
+  - File explorer's storage meter: its bar, and a `RingMeter` in the rail;
+  - the Claude account foot: its avatar alone, its week as a ring above it.
 
-Examples: Deploy's Sites and Servers are `"self"` (the two helpers above);
-File explorer's Places draws a glyph column by group (`PlacesRail`) and its
-Storage meter a ring (meter's `RingMeter`). The agent manager's Conversations
-draws every live conversation as its status-dot avatar, running first
-(`ConversationsRail`), and its Claude account foot is `"self"`: the avatar
-alone, its week as a ring above it.
+Rows stay in the tab order. Keyboard focus inside peeks the rail, and the
+focused row is the same element in both forms, so the focus stays on it as
+the sidebar widens.
 
-A component rail form keeps its rows out of the tab order (`tabIndex={-1}`,
-as the `"icon"` glyph): keyboard focus in the rail peeks it, which hides the
-rail form and would drop the focus; Tab reaches the full form once peeking.
+**Checked, not declared.** A region that draws a label of its own and does
+not adapt it shows up as a glyph outside any cell. `useRailAxisGuard` (above)
+files it as a `rail-cell-fault` report, whatever spelling the region used. So
+a collapsed form needs no field to claim it: the layout is what is checked.
 
-Pages is `"self"` throughout: its Search field and its New page / Trash rows
-are `Row size="nav"` (a click still acts: the search dialog opens, a page is
-created), and its page tree is a DataView in sections. A DataView whose rows
-lead with a glyph (a `lead` field: the page icon) is its own rail form: a
-section head is a hairline and a folded section still lists its glyphs at
-rest (`ViewSection`), a list row is its glyph (list-view, over
-`TreeRowChrome`), an outline table one column of its first cell's glyph
-(data-table; its header not drawn), the fold line not drawn. Rows with no
-leading glyph would be empty pills: give them one before claiming `"self"`.
-
-No region is left on `"icon"` (2026-12-04); find any new one with
-`rg 'rail: "icon"'`.
+Examples:
+- Mail's sidebar: nav Rows and the tag picker.
+- Deploy's Sites and Servers: `SidebarPaneSection` + `SidebarStatusMark`.
+- Pages: its Search field and New page / Trash rows are `Row size="nav"`, so
+  a click in the rail still acts; its page tree is a DataView in sections.
+- File explorer's Places: a DataView list.
+- The agent manager's Conversations: the DataView switcher. Queue and History
+  rows lead with the conversation's avatar in the rail; the view-switcher
+  header is `rail:hidden`.
 
 ## The brand: one `AppShell.Brand`, never a `header` prop
 
@@ -169,8 +187,8 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×18
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×16
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
     - `primitives/css/spacing` ×2
@@ -200,13 +218,11 @@ reads what is on screen rather than a per-app flag.
     - `FramingContribution`
     - `SidebarFramingProps`
     - `SidebarNavTarget`
-    - `SidebarRailForm`
   - Exports (values):
     - `AppShell`
     - `AppShellBrand`
     - `AppShellLayout`
     - `opensPane`
-    - `SIDEBAR_NAV_ICON_CLASS`
     - `SidebarItem`
     - `SidebarPaneSection`
     - `SidebarStatusMark`
@@ -226,8 +242,8 @@ reads what is on screen rather than a per-app flag.
     - `ui/tokens/sidebar-palette --sidebar-accent`
     - `ui/tokens/sidebar-palette --sidebar-foreground`
     - `ui/tokens/sidebar-palette --sidebar-icon`
-  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×25
+  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×24
     - `tasks` ×4
     - `apps-core` ×2
     - `conversations` ×2

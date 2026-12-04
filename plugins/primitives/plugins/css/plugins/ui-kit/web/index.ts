@@ -165,7 +165,7 @@ export {
   SidebarTrigger,
   useSidebar,
   useInSidebarPanel,
-  useSidebarRailAtRest,
+  useSidebarRailForm,
   type SidebarToggleGlyph,
   type SidebarToggleIcons,
 } from "./components/ui/sidebar";

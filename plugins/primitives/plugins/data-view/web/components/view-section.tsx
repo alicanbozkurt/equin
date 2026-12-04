@@ -20,7 +20,6 @@ import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import {
   SidebarRailRule,
   WithTooltip,
-  useSidebarRailAtRest,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { SearchInput } from "@plugins/primitives/plugins/search/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
@@ -122,16 +121,14 @@ export function ViewSection(props: {
   const searching = query.length > 0;
   const { description } = presentation;
   const name = instance.instance.name;
-  // At rest in an app sidebar's icon rail the header (the fold trigger) is
-  // the peek's, a hairline here: a section folded in the full sidebar still
-  // lists its rows' glyphs; the peek shows the fold as the user left it (as
-  // app-shell's `SidebarPaneSection`).
-  const railAtRest = useSidebarRailAtRest();
 
   return (
     <Stack gap="none">
       <CollapsibleProvider
-        open={!presentation.collapsed || railAtRest}
+        // The fold is the list's in every form: a section folded in the full
+        // sidebar is its hairline alone in the icon rail, so the rail is
+        // never longer than the list it draws (app-shell, "The icon rail").
+        open={!presentation.collapsed}
         onOpenChange={(open) => setCollapsed(!open)}
       >
         {/* In an app sidebar's icon rail the header is a hairline between

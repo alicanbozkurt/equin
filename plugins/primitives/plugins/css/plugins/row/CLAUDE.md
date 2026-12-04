@@ -225,6 +225,7 @@ genuine transient-chrome list escapes with
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.railCellProps`
     - `primitives/css/ui-kit.Separator`
+    - `primitives/css/ui-kit.useInSidebarPanel`
     - `primitives/css/ui-kit.useMenuSurface`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/hover-reveal.hoverRevealClass`

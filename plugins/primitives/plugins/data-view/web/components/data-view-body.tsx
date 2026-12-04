@@ -1467,14 +1467,14 @@ function DataViewBodyInner<TRow>(
     : null;
   const foldLines: DataViewFoldLines | undefined =
     fold && fold.by === undefined
-    ? {
-        open: openFolds,
-        setOpen: setFoldOpen,
-        // The keep tree in the same words the filter control's tooltip uses:
-        // "Folding all but the first 10 of: Updated is within past 30 days +1".
-        summary: describeFold(fold, foldKeepSummary),
-      }
-    : undefined;
+      ? {
+          open: openFolds,
+          setOpen: setFoldOpen,
+          // The keep tree in the same words the filter control's tooltip uses:
+          // "Folding all but the first 10 of: Updated is within past 30 days +1".
+          summary: describeFold(fold, foldKeepSummary),
+        }
+      : undefined;
 
   // Where grouped sections come from: declared by a sectioned origin, else
   // partitioned from the rows (by appearance when the server orders by the
@@ -1829,14 +1829,18 @@ function DataViewBodyInner<TRow>(
         const trimmedQuery = activeState.query.trim();
         const viewEmptyState =
           trimmedQuery !== "" || filterController.ruleCount > 0 ? (
-            <NarrowedEmptyState
-              query={trimmedQuery}
-              filtered={filterController.ruleCount > 0}
-              onClearSearch={() => onQueryChange("")}
-              onClearFilter={() => viewModel.setFilter(activeViewId, null)}
-            />
-          ) : (
-            emptyState
+            <div className="contents rail:hidden">
+              <NarrowedEmptyState
+                query={trimmedQuery}
+                filtered={filterController.ruleCount > 0}
+                onClearSearch={() => onQueryChange("")}
+                onClearFilter={() => viewModel.setFilter(activeViewId, null)}
+              />
+            </div>
+          ) : emptyState === undefined ? undefined : (
+            // In an app sidebar's icon rail (`rail:`) an empty list is no
+            // glyphs: what it says is the peek's.
+            <div className="contents rail:hidden">{emptyState}</div>
           );
 
         // The host passes RAW rows; each view applies the processing matching its own

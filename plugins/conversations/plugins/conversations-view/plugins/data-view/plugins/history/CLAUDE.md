@@ -15,6 +15,7 @@
   - Uses:
     - `conversations/conversations-view/data-view.ConversationSidebarProps`
     - `conversations/conversations-view/data-view.SIDEBAR_VIEW`
+    - `conversations/conversations-view/data-view.SidebarConversationDot`
     - `conversations/conversations-view/data-view.SidebarConversationItem`
     - `conversations/conversations-view/data-view.SidebarSources`
     - `conversations/rename.RenameConversationAction`

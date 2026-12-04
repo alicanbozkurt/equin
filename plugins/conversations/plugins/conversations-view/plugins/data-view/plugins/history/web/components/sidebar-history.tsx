@@ -14,6 +14,7 @@ import {
   type ConversationListLiveRow,
 } from "@plugins/conversations/plugins/all-conversations/core";
 import {
+  SidebarConversationDot,
   SidebarConversationItem,
   type ConversationSidebarProps,
   SIDEBAR_VIEW,
@@ -89,8 +90,14 @@ export function HistorySource({
           list: {
             // Kept: the shared ConversationItem (optimistic status, title mode,
             // hint anchor, close control) — not values of fields.
+            // The status dot is the list's leading glyph rather than the
+            // item's (as the Queue's): in the icon rail the row is its lead
+            // alone, the conversation's avatar wearing the dot.
             renderRow: (c: ConversationListLiveRow) => (
-              <SidebarConversationItem conv={c} />
+              <SidebarConversationItem conv={c} dot={false} />
+            ),
+            renderLeading: (c: ConversationListLiveRow) => (
+              <SidebarConversationDot conv={c} />
             ),
             size: "sm",
           },

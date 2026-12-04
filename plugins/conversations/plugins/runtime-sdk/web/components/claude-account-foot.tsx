@@ -173,7 +173,7 @@ function WeekRing({
 }
 
 /**
- * The foot, in the full sidebar and in the icon rail alike (`rail: "self"`,
+ * The foot, in the full sidebar and in the icon rail alike (one tree,
  * app-shell "The icon rail"): ONE trigger and ONE menu, so Manage accounts in
  * the health report opens the one menu whichever form shows. In the rail the
  * trigger is a rail cell, the account's avatar alone (its name, week bar and

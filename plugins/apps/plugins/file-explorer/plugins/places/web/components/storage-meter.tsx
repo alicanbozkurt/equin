@@ -58,57 +58,53 @@ function useStartupVolume(): VolumeReading | null {
 
 /**
  * The startup volume's storage, at the foot of the Places sidebar: its name,
- * a bar filled to the used fraction, and "X GB free of Y GB".
+ * a bar filled to the used fraction, and "X GB free of Y GB". In the icon rail
+ * the same reading is a glyph-sized ring on the rail's glyph column, its
+ * words in the tooltip (one component, restyled by `rail:`; the peek shows
+ * the bar).
  */
 export function StorageMeter(): ReactNode {
   const reading = useStartupVolume();
   if (reading === null) return null;
   const { name, total, free, used, fraction } = reading;
+  const label = `${name} storage used`;
+  const valueText = `${formatSize(used)} of ${formatSize(total)}`;
   return (
-    // A compact region: its captions take the small rung (`2xs`).
-    <ControlSizeProvider size="xs">
-      <Stack gap="none" className="pt-sm pb-lg" style={METER_INSET}>
-        <Text variant="caption" tone="faint">
-          {name}
-        </Text>
-        <div className="py-xs">
-          <Meter
-            value={fraction}
-            label={`${name} storage used`}
-            valueText={`${formatSize(used)} of ${formatSize(total)}`}
-          />
-        </div>
-        <Text variant="caption" tone="faint">
-          {formatSize(free)} free of {formatSize(total)}
-        </Text>
-      </Stack>
-    </ControlSizeProvider>
-  );
-}
-
-/**
- * The storage meter's icon-rail form: the same reading as a glyph-sized ring
- * on the rail's glyph column, its words in the tooltip (the peek shows the
- * full meter).
- */
-export function StorageRing(): ReactNode {
-  const reading = useStartupVolume();
-  if (reading === null) return null;
-  const { name, total, free, used, fraction } = reading;
-  return (
-    <SidebarMenu className="pb-lg">
-      <SidebarMenuItem>
-        {/* A rail cell: the ring sits on the rail's axis. */}
-        <SidebarRailCell>
-          <RingMeter
-            value={fraction}
-            label={`${name} storage used`}
-            valueText={`${formatSize(used)} of ${formatSize(total)}`}
-            title={`${name}: ${formatSize(free)} free of ${formatSize(total)}`}
-            className="size-sidebar-icon"
-          />
-        </SidebarRailCell>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <>
+      {/* A compact region: its captions take the small rung (`2xs`). */}
+      <ControlSizeProvider size="xs">
+        <Stack
+          gap="none"
+          className="pt-sm pb-lg rail:hidden"
+          style={METER_INSET}
+        >
+          <Text variant="caption" tone="faint">
+            {name}
+          </Text>
+          <div className="py-xs">
+            <Meter value={fraction} label={label} valueText={valueText} />
+          </div>
+          <Text variant="caption" tone="faint">
+            {formatSize(free)} free of {formatSize(total)}
+          </Text>
+        </Stack>
+      </ControlSizeProvider>
+      <div className="hidden rail:contents">
+        <SidebarMenu className="pb-lg">
+          <SidebarMenuItem>
+            {/* A rail cell: the ring sits on the rail's axis. */}
+            <SidebarRailCell>
+              <RingMeter
+                value={fraction}
+                label={label}
+                valueText={valueText}
+                title={`${name}: ${formatSize(free)} free of ${formatSize(total)}`}
+                className="size-sidebar-icon"
+              />
+            </SidebarRailCell>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </div>
+    </>
   );
 }

@@ -14,7 +14,6 @@ export default {
       component: PagesSearch,
       // In the icon rail: the search glyph alone, still opening the search
       // dialog in one click (`rail:` classes on the field-shaped row).
-      rail: "self",
     }),
   ],
 } satisfies PluginDefinition;

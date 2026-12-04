@@ -120,18 +120,17 @@ function useInSidebarPanel(): boolean {
 }
 
 /**
- * Whether this is drawn in a sidebar panel resting as its icon rail (the
- * form `rail`, not peeking) — false anywhere else, a host painting sidebar
- * content outside a sidebar included. For BEHAVIOUR the rail changes (a
- * folded section shows its rows there, its fold trigger being the peek's);
- * the look is `rail:` CSS, from the first frame.
+ * Whether this is drawn in a sidebar panel that is an icon rail — at rest or
+ * peeking; false anywhere else, a host painting sidebar content outside a
+ * sidebar included. For BEHAVIOUR the rail form needs (what mounts only for
+ * it: a row's per-record avatar, the shell's rail guard); the look is `rail:`
+ * CSS, from the first frame. It does not flip on a peek, so a hover never
+ * tears down and remounts what it gates.
  */
-function useSidebarRailAtRest(): boolean {
+function useSidebarRailForm(): boolean {
   const inPanel = React.useContext(InSidebarPanelContext);
   const sidebar = React.useContext(SidebarContext);
-  return (
-    inPanel && sidebar !== null && sidebar.form === "rail" && !sidebar.rail.open
-  );
+  return inPanel && sidebar !== null && sidebar.form === "rail";
 }
 
 function SidebarProvider({
@@ -1057,5 +1056,5 @@ export {
   SidebarTrigger,
   useSidebar,
   useInSidebarPanel,
-  useSidebarRailAtRest,
+  useSidebarRailForm,
 };

@@ -1022,9 +1022,9 @@ Pinned by `on-screen-pending.test.tsx`.
     - `unresolved`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: 345 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 344 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×95
-    - `conversations` ×50
+    - `conversations` ×49
     - `debug` ×31
     - `tasks` ×30
     - `ui` ×27

@@ -5,7 +5,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  useSidebarRailAtRest,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { type ComponentType, type ReactNode } from "react";
 import {
@@ -18,8 +17,9 @@ import {
  * A collapsible sidebar section: its heading (icon, title, an optional extra
  * such as a "+", the fold chevron) over its rows. In the icon rail (`rail:`)
  * the heading is a hairline — the rail lists places to go, its rows draw
- * their glyph alone (folded or not), and the heading's words, "+" and fold
- * are the peek's.
+ * their glyph alone, and the heading's words, "+" and fold are the peek's.
+ * The fold is the same in both forms: a section folded in the full sidebar
+ * is its hairline alone in the rail.
  */
 export function SidebarPaneSection({
   icon,
@@ -39,10 +39,6 @@ export function SidebarPaneSection({
     // A sidebar's sections have distinct titles: the title names the fold.
     keep: `sidebar-section:${title}`,
   });
-  // At rest in the icon rail the fold trigger is the peek's (a hairline here),
-  // so a section folded in the full sidebar still lists its rows' glyphs; the
-  // peek shows the fold as the user left it.
-  const railAtRest = useSidebarRailAtRest();
   return (
     // In the icon rail the sections stack at their content's height (a
     // glyph column, under one another) rather than sharing the height.
@@ -63,7 +59,6 @@ export function SidebarPaneSection({
       </SidebarGroupLabel>
       <FoldMotion
         {...contentProps}
-        open={contentProps.open || railAtRest}
         // eslint-disable-next-line layout/no-adhoc-layout -- the fold box is the section's flexible cell in SidebarGroup's flex column (the fold caps its height, so its siblings take the room back as it closes); the body inside fills it
         className="flex min-h-0 flex-1 flex-col"
       >

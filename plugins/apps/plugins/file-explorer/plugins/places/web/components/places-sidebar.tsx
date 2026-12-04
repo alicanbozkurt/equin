@@ -1,16 +1,6 @@
 import { absolutePath } from "@plugins/infra/plugins/host-account/core";
-import { Fragment, useMemo, type CSSProperties, type ReactNode } from "react";
-import {
-  cn,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarRailCell,
-  SidebarRailRule,
-} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { Loading } from "@plugins/primitives/plugins/loading/web";
-import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
-import { SIDEBAR_NAV_ICON_CLASS } from "@plugins/primitives/plugins/app-shell/web";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import {
   DataView,
   defineDataView,
@@ -94,7 +84,13 @@ function placeFields(activeId: string | undefined): FieldDef<PlaceRow>[] {
         <span
           title={r.message ?? undefined}
           className={cn(
-            r.id === activeId ? "text-sidebar-primary" : tone(r, activeId),
+            r.path === null
+              ? // A failed place: nowhere to go (the row has no activation),
+                // its glyph muted in the list and in the icon rail alike.
+                "text-muted-foreground"
+              : r.id === activeId
+                ? "text-sidebar-primary"
+                : tone(r, activeId),
           )}
           style={NAV_ICON_GAP}
         >
@@ -155,7 +151,9 @@ const SIDEBAR_SELECTION = {
  * filters on `group`). The place the surface is showing is the active row:
  * the one whose folder (of the same file system) the explorer shows.
  * The list grows to fill the sidebar, so the storage meter after it sits at
- * the bottom.
+ * the bottom. In the icon rail it is the same list (a DataView in a sidebar
+ * is its own rail form): every place its glyph, the sections hairlines, the
+ * user's order and folds kept.
  */
 export function PlacesSidebar(): ReactNode {
   return (
@@ -361,91 +359,6 @@ function PlacesList({
           viewOptions={listOptions(activeId)}
         />
       </div>
-    </Scroll>
-  );
-}
-
-/**
- * The Places sidebar's icon-rail form: every place as its glyph, in the list's
- * groups (Favorites, then Locations) split by a hairline, the active place
- * marked and every glyph opening its place — the rail is still a way to go
- * there. Its label is the row's (clipped in the rail, read by assistive tech)
- * and its tooltip. A place that failed is its muted glyph, saying why on
- * hover. Drag-to-pin and the row menus are the full list's (the peek).
- *
- * The order is the sources' and the groups are `PlaceGroup`'s: a manual
- * order the user dragged into the list's Favorites, and its config-authored
- * sections, live in the DataView, which exposes no read of them.
- */
-export function PlacesRail(): ReactNode {
-  return (
-    <ResolvePlaces>
-      {(resolved) => {
-        const { rows, pending } = placeRows(resolved);
-        return <PlacesRailRows rows={rows} pending={pending} />;
-      }}
-    </ResolvePlaces>
-  );
-}
-
-function PlacesRailRows({
-  rows,
-  pending,
-}: {
-  rows: PlaceRow[];
-  pending: boolean;
-}): ReactNode {
-  const { readiness, activeId } = usePlacesActive(rows, pending);
-  const folderTarget = useExplorerFolderTarget();
-  // A rail cell: the loading mark on the rail's axis.
-  if (readiness.status !== "ready")
-    return (
-      <SidebarRailCell>
-        <Loading variant="rows" count={1} />
-      </SidebarRailCell>
-    );
-  const groups = GROUP_OPTIONS.map((g) =>
-    rows.filter((r) => r.group === g.value),
-  ).filter((g) => g.length > 0);
-  return (
-    <Scroll fill>
-      {groups.map((group, i) => (
-        <Fragment key={group[0]!.group}>
-          {i > 0 ? <SidebarRailRule /> : null}
-          <SidebarMenu>
-            {group.map((r) => (
-              <SidebarMenuItem key={r.id}>
-                <SidebarMenuButton
-                  isActive={r.id === activeId}
-                  title={r.message ?? r.label}
-                  // A failed place: nowhere to go (its glyph muted below).
-                  aria-disabled={r.path === null || undefined}
-                  // Out of the tab order: keyboard focus in the rail peeks
-                  // it, which hides this form and would drop the focus. Tab
-                  // reaches the full list once peeking.
-                  tabIndex={-1}
-                  {...activationProps(
-                    r.fs === null || r.path === null
-                      ? undefined
-                      : folderTarget(r.fs, r.path, r.open ?? undefined),
-                  )}
-                >
-                  <Icon
-                    icon={r.icon}
-                    active={r.id === activeId}
-                    className={
-                      r.path === null
-                        ? "size-sidebar-icon text-muted-foreground"
-                        : SIDEBAR_NAV_ICON_CLASS
-                    }
-                  />
-                  <span>{r.label}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </Fragment>
-      ))}
     </Scroll>
   );
 }

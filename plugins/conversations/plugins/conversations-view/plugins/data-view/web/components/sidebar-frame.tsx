@@ -33,7 +33,15 @@ function SidebarFrame({
 }: HostedToolbarParts): ReactNode {
   return (
     <>
-      <Sticky edge="top" mask layer="nav" ref={stickyRef}>
+      {/* In the sidebar's icon rail (`rail:`) the header is the peek's: the
+          rows below are the rail's glyph column. */}
+      <Sticky
+        edge="top"
+        mask
+        layer="nav"
+        ref={stickyRef}
+        className="rail:hidden"
+      >
         {/* No block padding of its own: the switcher row's `p-row` already
             makes the line one row tall, the same pitch as the rows below. */}
         <Line className="gap-xs rail-follow">

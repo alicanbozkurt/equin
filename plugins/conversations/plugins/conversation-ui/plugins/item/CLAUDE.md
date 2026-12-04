@@ -113,7 +113,6 @@ directly — it is no longer re-exported here.)
     - `conversations/conversation-view/dependencies`
     - `conversations/conversation-view/dependent-count`
     - `conversations/conversation-view/op-status`
-    - `conversations/conversations-view`
     - `conversations/conversations-view/data-view`
     - `tasks/attempt-view`
     - `tasks/decisions/item-count`
