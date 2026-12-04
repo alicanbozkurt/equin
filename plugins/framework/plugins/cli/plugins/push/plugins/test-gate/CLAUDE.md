@@ -40,6 +40,16 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    or HEAD's backend failing to boot here. Side effect: the push leaves the
    worktree's backend on HEAD's code while its web dist stays the last
    build's.
+   **Only when a test to run can drive that database** (`cli/internal/db-reach.ts`):
+   its import closure — static and dynamic — loads `db`
+   (`WORKTREE_DB_MODULE`, the database plugin's driver module; the gate throws
+   if it moved). A `createTestDb` throwaway or a suite opening a named
+   database does not need it. Otherwise the schema is neither checked nor set
+   up: on 12-04 three pushes from worktrees never built were refused here,
+   one over a single guard test (task-1796417536-ht7b21); about 1 test file
+   in 10 loads `db`. The same rule holds the merge-base run's fork check
+   (step 6). Blind spot: a process a test spawns can reach the database
+   without its file loading `db` (the digest's blind spot too).
 5. **One `./equin test <files>`** over the rest. Its results are read back from
    the harvest (`test-runs` records), never from its exit code: the new records
    whose `treeHash` is HEAD's tree (the run it led, or the identical in-flight
@@ -81,7 +91,8 @@ Agents run the tests they think of; nothing ran the tests the change reached.
      own database do not fail there for want of one; its namespace is stamped
      first, so a killed push leaves it to the worktree reaper. That fork holds
      main's last boot's ledger: when it lacks a migration of the merge base
-     (main's build has not applied it yet, or failed), the run is not made —
+     (main's build has not applied it yet, or failed) and a file to run there
+     loads `db` (step 4), the run is not made —
      a failure of the base's schema would settle a break this change made as
      "already failing" — and the push is refused, saying to re-run once main's
      build succeeded. Still no

@@ -3,6 +3,7 @@ import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
 import {
   commitSnapshot,
   repoSnapshotNow,
+  type RepoSnapshot,
 } from "@plugins/framework/plugins/tooling/core";
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
@@ -43,6 +44,7 @@ import {
 } from "@plugins/debug/plugins/tests/plugins/failing-report/cli";
 import { withScratchCheckout } from "./scratch-checkout";
 import { describePending, schemaStateOf, settleWorktreeSchema } from "./schema";
+import { worktreeDbReach, type WorktreeDbReach } from "./db-reach";
 import {
   affectedTests,
   describeIntermittence,
@@ -126,14 +128,16 @@ async function runTests(
  * holds the merge base's migrations unless main's build has not applied them
  * yet (or failed to). A run on a database missing some would read a failure
  * of the base's SCHEMA as the base's code failing — settling a break this
- * change made as "already failing" — so it is not made.
+ * change made as "already failing" — so it is not made, unless none of the
+ * files loads that database (`reach`, ./schema.ts).
  */
 async function runAtCommit(
   root: AppPath,
   commit: string,
   files: readonly string[],
+  reach: WorktreeDbReach,
 ): Promise<{ ran: true; slug: string } | { ran: false; why: string }> {
-  return inCommitCheckout(root, commit, async (dir, slug) => {
+  return inCommitCheckout(root, commit, reach, async (dir, slug) => {
     const r = await runTests(dir, files);
     return r.ran ? { ran: true, slug } : r;
   });
@@ -141,16 +145,19 @@ async function runAtCommit(
 
 /**
  * `fn` in a scratch checkout of `commit` (see {@link runAtCommit}), given its
- * namespace — unless its database lacks the commit's migrations, which makes
- * no run there evidence of the commit's code.
+ * namespace — unless its database lacks the commit's migrations and the
+ * files run there load it (`reach`), which makes no run there evidence of
+ * the commit's code.
  */
 async function inCommitCheckout<T>(
   root: AppPath,
   commit: string,
+  reach: WorktreeDbReach,
   fn: (dir: AppPath, slug: string) => Promise<T | { ran: false; why: string }>,
 ): Promise<T | { ran: false; why: string }> {
   return withScratchCheckout(root, commit, async (dir) => {
     const slug = await checkoutNamespace(dir);
+    if (reach.kind === "none") return fn(dir, slug);
     const schema = await schemaStateOf(dir);
     if (schema.kind === "behind")
       return {
@@ -176,10 +183,11 @@ async function rerunAtCommit(
   files: readonly string[],
   runsOf: (file: string) => number,
   casesOf: (file: string) => readonly string[],
+  reach: WorktreeDbReach,
 ): Promise<
   { ran: true; byFile: Map<string, BaseReruns> } | { ran: false; why: string }
 > {
-  return inCommitCheckout(root, commit, async (dir, slug) => {
+  return inCommitCheckout(root, commit, reach, async (dir, slug) => {
     const byFile = new Map<string, BaseReruns>();
     for (const f of files) {
       const wanted = new Set(casesOf(f));
@@ -281,6 +289,11 @@ interface Failing {
   };
 }
 
+/** Those of `files` the snapshot holds (a file new on the branch is not at the base). */
+function onlyAt(snapshot: RepoSnapshot, files: readonly string[]): string[] {
+  return files.filter((f) => snapshot.has(f));
+}
+
 /**
  * The push's test gate (see this plugin's CLAUDE.md): every test file whose
  * digest moved between the merge base with `main` and HEAD is run — unless a
@@ -343,12 +356,22 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   if (toRun.length === 0) return { ok: true };
 
   // The tests that drive this checkout's database must see HEAD's schema,
-  // not the one its last build left (./schema.ts).
-  const schema = await settleWorktreeSchema(root);
-  if (!schema.ok)
-    return refuseUnrun(
-      `this checkout's database lacks migrations of the code being pushed, so its tests would run on an older schema: ${schema.why}`,
+  // not the one its last build left (./schema.ts) — when any does: a run
+  // that never loads `db` needs no database set up, and a worktree never
+  // built has no backend to set one up.
+  const headReach = await worktreeDbReach(headSnap, store, toRun);
+  if (headReach.kind === "none")
+    console.log(
+      "Test gate: none of them loads the worktree database (`db`) — its schema is not checked.",
     );
+  else {
+    const schema = await settleWorktreeSchema(root);
+    if (!schema.ok)
+      return refuseUnrun(
+        `this checkout's database lacks migrations of the code being pushed, and ${headReach.chain[0]} drives it ` +
+          `(${headReach.chain.join(" → ")}), so it would run on an older schema: ${schema.why}`,
+      );
+  }
   const first = await runTests(root, toRun);
   if (!first.ran) return refuseUnrun(first.why);
   const firstRun = await newRunsAt(headTree, opIdsOf(records), mainSlug);
@@ -388,10 +411,12 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
       `\nTest gate: ${unsettled.length} failing file(s) are not known to fail at the merge base's code on this host now — ` +
         `running them at ${mergeBase.slice(0, 10)} in a scratch checkout, to tell whether this change broke them.`,
     );
+    const unsettledFiles = unsettled.map((f) => f.file);
     const atBase = await runAtCommit(
       root,
       mergeBase,
-      unsettled.map((f) => f.file),
+      unsettledFiles,
+      await worktreeDbReach(baseSnap, store, onlyAt(baseSnap, unsettledFiles)),
     );
     if (!atBase.ran) return refuseUnrun(atBase.why);
     // Only the run just made, in the scratch checkout: an older verdict at
@@ -537,6 +562,14 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
           const c = allFailed.find((x) => x.file === f)!;
           return c.casesOnlyHere ?? c.headCases;
         },
+        await worktreeDbReach(
+          baseSnap,
+          store,
+          onlyAt(
+            baseSnap,
+            allFailed.map((c) => c.file),
+          ),
+        ),
       );
       if (!atBase.ran) return refuseUnrun(atBase.why);
       for (const c of allFailed) {
