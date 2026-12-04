@@ -28886,31 +28886,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `migrationsReady`
           - `pendingMigrationFiles`
           - `planSchemaSteps`
+          - `readAppliedMigrations`
           - `recordSchemaLayerStamp`
           - `SCHEMA_STAMPED_CHANNEL`
           - `schemaGeneration`
           - `SchemaStampPart`
           - `verifySchemaLayer`
       - Core:
-        - Uses:
-          - `database/migrations/phases.snapshotLineage`
-          - `database/migrations/phases.SnapshotLineage`
-          - `infra/host-fs/user-path.AppPath`
-          - `infra/host-fs/user-path.joinAppPath`
-          - `infra/spawn.spawnCaptured`
-          - `infra/spawn.spawnExpectOk`
+        - Uses: 21 symbols — full list in [`plugins/database/plugins/migrations/REFERENCE.md`](../plugins/database/plugins/migrations/REFERENCE.md)
+          - `packages/timed-fs` ×7
+          - `database/migrations/phases` ×5
+          - `infra/host-fs/user-path` ×2
+          - `infra/spawn` ×2
+          - `packages/owned-fd` ×2
           - `packages/macrotask-yield.yieldMacrotask`
-          - `packages/owned-fd.openOwnedFdSync`
-          - `packages/owned-fd.OwnedFd`
           - `packages/semaphore.createSemaphore`
           - `packages/string-hash.hashHex`
-          - `packages/timed-fs.existsSync`
-          - `packages/timed-fs.open`
-          - `packages/timed-fs.readdir`
-          - `packages/timed-fs.readdirSync`
-          - `packages/timed-fs.readFile`
-          - `packages/timed-fs.readFileSync`
-          - `packages/timed-fs.scanGlob`
         - Exports (types):
           - `ContractOp`
           - `DrizzleGenerateOptions`
@@ -28921,6 +28912,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `HistoryOnly`
           - `MigrationData`
           - `MigrationFileSet`
+          - `OrphanedMigration`
+          - `OrphanedMigrationsInput`
+          - `OrphanedMigrationsVerdict`
           - `PhasedStatements`
           - `PublishedMergeBase`
           - `PublishedMigrationViolation`
@@ -28956,6 +28950,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isMigrationShadowOf`
           - `isSchemaMigration`
           - `isSnapshotFactsFile`
+          - `judgeOrphanedMigrations`
           - `judgeSchemaSnapshot`
           - `LEGACY_SNAPSHOTS_FILE`
           - `legacySnapshotFiles`
@@ -28973,7 +28968,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MissingSnapshotBodyError`
           - `NO_SNAPSHOT_FACTS`
           - `NULL_SNAPSHOT_ID`
+          - `orphanedAppliedMigrations`
           - `parseMigrationShadowName`
+          - `pendingBranchSchemaMigrations`
           - `phaseStatements`
           - `probeSchema`
           - `PUBLISHED_MIGRATION_HINT`
@@ -29013,6 +29010,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/migrations/bundled-source`
           - `database/migrations/schema-question`
           - `framework/browser-server/bun-host`
+          - `framework/cli/build`
           - `framework/cli/migrations`
           - `framework/cli/push/test-gate`
           - `framework/cli/regen-migrations`
@@ -29072,6 +29070,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderSnapshotHeader`
               - `resolveMigrationRefs`
               - `snapshotLineage`
+              - `supersededHashes`
           - Cross-plugin:
             - Imported by:
               - `database/migrations`
@@ -36402,7 +36401,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `INSTALL_VERB`
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
-            - Uses: 76 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
+            - Uses: 77 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
               - `framework/cli/op-runtime` ×30
               - `installer` ×5
               - `framework/cli/bootstrap` ×4
@@ -36420,6 +36419,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `build/run-ledger.createBuildRunRecorder`
               - `build/step-baseline.judgeBuildSteps`
               - `framework/cli/build/build-steps.runBuildSteps`
+              - `framework/cli/db/refork.forkFromMain`
               - `framework/cli/doctor.assertPrerequisites`
               - `framework/cli/git-artifacts.registerMergeDrivers`
               - `framework/tooling/checks/type-check.readTypeCheckTree`
@@ -36548,8 +36548,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`db`** — `./equin db` — database operations: `db fork`, which gives a hand-made `git worktree add` checkout the DB fork it never got, and `db upgrade`, which moves the machine's embedded cluster to the PostgreSQL major main declares.
           - Cli:
             - Uses:
-              - `framework/server-core.installDeclaredListEntries`
+              - `framework/cli/db/refork.forkFromMain`
               - `infra/jobs/supervised-job.cliExecContext`
+          - Plugins:
+            - **`refork`** — Fork main's database into a checkout's (forkFromMain), replacing it when asked: the declared fork exclusions read first by a namespace-less probe, the backend held down before its database is dropped and left held for the caller's deploy start. Shared by `./equin db fork [--replace]` and the build's orphaned-migration re-fork.
+              - Cli:
+                - Uses: `framework/server-core.installDeclaredListEntries`
+                - Exports (types): `ForkFromMain`
+                - Exports (values): `forkFromMain`
+              - Cross-plugin:
+                - Imported by:
+                  - `framework/cli/build`
+                  - `framework/cli/db`
         - **`deploy`** — `./equin deploy converge|ship|restart|check-edge` — converge a host to serve a composition (run user, dirs, env, Caddy, systemd, firewall), ship release bundles to it behind a health gate, restart its installed service behind the same gate, and check a live site's caches against the code.
         - **`doctor`** — The prerequisite doctor: doctor.sh names every missing prerequisite (Xcode CLT/git, mise active, the locked toolchain) in one run, with its fix, and advises on Claude Code (installed and signed in) without failing on it. Run as `mise run doctor` and at the end of every `mise install`; assertPrerequisites() runs it as the first step of `start` and `build`.
           - Cross-plugin:
@@ -44437,8 +44447,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderGatewayPortRecord`
               - `servedGatewayPort`
           - Cross-plugin:
-            - Imported by: 44 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
-              - `framework` ×9
+            - Imported by: 45 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
+              - `framework` ×10
               - `debug` ×7
               - `apps` ×6
               - `infra` ×5
@@ -45958,9 +45968,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `spawnToFile`
           - `watchChildKills`
       - Cross-plugin:
-        - Imported by: 119 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
+        - Imported by: 120 plugins — full list in [`plugins/infra/plugins/spawn/REFERENCE.md`](../plugins/infra/plugins/spawn/REFERENCE.md)
           - `infra` ×35
-          - `framework` ×33
+          - `framework` ×34
           - `apps` ×11
           - `database` ×7
           - `debug` ×5
@@ -46402,6 +46412,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `database/embedded/major-upgrade`
               - `debug/worktree-cleanup`
               - `framework/cli/db`
+              - `framework/cli/db/refork`
               - `framework/cli/push/test-gate`
               - `infra/worktree/reclaim`
           - Exemptions:

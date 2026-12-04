@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-framework-cli-db-refork",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Fork main's database into a checkout's (forkFromMain), replacing it when asked: the declared fork exclusions read first by a namespace-less probe, the backend held down before its database is dropped and left held for the caller's deploy start. Shared by `./equin db fork [--replace]` and the build's orphaned-migration re-fork."
+}

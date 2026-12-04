@@ -33,6 +33,7 @@ CLI and snapshot tooling, which need the computer.
     - `renderSnapshotHeader`
     - `resolveMigrationRefs`
     - `snapshotLineage`
+    - `supersededHashes`
 - Cross-plugin:
   - Imported by:
     - `database/migrations`

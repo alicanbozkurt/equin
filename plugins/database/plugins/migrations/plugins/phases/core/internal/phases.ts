@@ -112,6 +112,18 @@ export interface Supersession {
   inherited: readonly { hash: string; replaced: readonly string[] }[];
 }
 
+// Every hash a lineage names: its direct entries and every inherited one —
+// what a database that applied any of them may hold, so what a file carrying
+// this lineage accounts for (the runner's plan, the build's orphan read).
+export function supersededHashes(s: Supersession): Set<string> {
+  const all = new Set(s.direct);
+  for (const e of s.inherited) {
+    all.add(e.hash);
+    for (const r of e.replaced) all.add(r);
+  }
+  return all;
+}
+
 export interface PhasedMigration {
   expand: string;
   contract: string;

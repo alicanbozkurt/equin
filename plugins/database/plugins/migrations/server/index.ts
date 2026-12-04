@@ -9,6 +9,7 @@ export {
   isMigrationFileName,
   migrationsFrom,
   planSchemaSteps,
+  readAppliedMigrations,
   schemaGeneration,
 } from "./internal/runner";
 export type {

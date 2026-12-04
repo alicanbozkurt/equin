@@ -26,6 +26,7 @@ import {
 import {
   resolveMigrationRefs,
   parseMigration,
+  supersededHashes,
   type Supersession,
 } from "@plugins/database/plugins/migrations/plugins/phases/core";
 import { MIGRATIONS_TABLE_NAME } from "@plugins/database/plugins/derived-views/core";
@@ -128,6 +129,26 @@ async function getAppliedLedger(
   db: NodePgDatabase | Tx,
   { inLayer }: { inLayer: boolean },
 ): Promise<AppliedLedger> {
+  return readLedger(db, { inLayer, create: true });
+}
+
+/**
+ * What this database's ledger says it applied: hash → the file name it was
+ * applied under. A pure read — no ledger table is an empty map, and nothing is
+ * created or altered. For a process outside the schema layer that must judge
+ * a database against the files on disk before its backend boots
+ * (`./equin build`'s orphaned-migration reconcile).
+ */
+export async function readAppliedMigrations(
+  db: NodePgDatabase,
+): Promise<ReadonlyMap<string, string>> {
+  return (await readLedger(db, { inLayer: false, create: false })).files;
+}
+
+async function readLedger(
+  db: NodePgDatabase | Tx,
+  { inLayer, create }: { inLayer: boolean; create: boolean },
+): Promise<AppliedLedger> {
   // What the ledger already is, in one catalog read: the DDL below runs only
   // for what is missing. It used to run every boot — a CREATE and an ALTER
   // that are no-ops on every ledger but the first, the ALTER still taking the
@@ -145,6 +166,7 @@ async function getAppliedLedger(
     label: "migrations: ledger shape",
   });
   if (shape?.present !== true) {
+    if (!create) return { files: new Map(), contractPending: new Set() };
     await db.execute(drizzleSql`
       CREATE TABLE IF NOT EXISTS ${drizzleSql.raw(MIGRATIONS_TABLE_NAME)} (
         hash text PRIMARY KEY,
@@ -206,16 +228,6 @@ export function generationsKnowing(
   return migrations.slice(index).map(schemaGeneration);
 }
 
-// Every hash a lineage names: its direct entries and every inherited one.
-function lineageHashes(s: Supersession): Set<string> {
-  const all = new Set(s.direct);
-  for (const e of s.inherited) {
-    all.add(e.hash);
-    for (const r of e.replaced) all.add(r);
-  }
-  return all;
-}
-
 // How much of a superseding file's lineage this database applied:
 //   - "adopted": every direct entry is covered — in the ledger, or (for a file
 //     that was itself replaced before any database applied it) every hash IT
@@ -238,7 +250,7 @@ function lineageState(
     const children = replaced.get(h);
     return children !== undefined && children.every(covered);
   };
-  const applied = [...lineageHashes(s)].filter((h) => appliedHashes.has(h));
+  const applied = [...supersededHashes(s)].filter((h) => appliedHashes.has(h));
   if (applied.length === 0) return { kind: "none" };
   const uncovered = s.direct.filter((h) => !covered(h));
   if (uncovered.length === 0) return { kind: "adopted", via: applied };
@@ -426,7 +438,7 @@ export function planSchemaSteps(
   for (const m of migrations) {
     const p = parsed.get(m)!;
     if (p.kind !== "phased" || p.supersedes === null) continue;
-    for (const h of lineageHashes(p.supersedes)) superseded.add(h);
+    for (const h of supersededHashes(p.supersedes)) superseded.add(h);
     const targets: Migration[] = [m];
     if (p.adopts.length > 0) {
       targets.length = 0;
@@ -489,7 +501,7 @@ export function planSchemaSteps(
     const lineagePending =
       p.supersedes === null
         ? []
-        : [...lineageHashes(p.supersedes)].filter((h) =>
+        : [...supersededHashes(p.supersedes)].filter((h) =>
             contractPending.has(h),
           );
     const ownPending = !own && contractPending.has(m.hash);
@@ -617,7 +629,8 @@ function reportPlan(
           : "") +
         `. ` +
         `If it is on main and this branch is behind, rebase (\`git rebase origin/main\`). ` +
-        `If this branch authored it and later rewrote it, this database keeps its effects, and a pending migration that redoes them will fail to apply — ${REFORK_HINT}`,
+        `If this branch authored it and later rewrote it, this database keeps its effects, and a pending migration that redoes them will fail to apply — ` +
+        `\`./equin build\` tells the two apart and re-forks a worktree's own database from main when it is the second (worktree-only data is lost); any other database: \`./equin db fork --replace\`.`,
       "stderr",
     );
   }

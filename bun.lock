@@ -4087,6 +4087,10 @@
       "name": "@equin/plugin-framework-cli-db",
       "version": "0.0.1",
     },
+    "plugins/framework/plugins/cli/plugins/db/plugins/refork": {
+      "name": "@equin/plugin-framework-cli-db-refork",
+      "version": "0.0.1",
+    },
     "plugins/framework/plugins/cli/plugins/deploy": {
       "name": "@equin/plugin-framework-cli-deploy",
       "version": "0.0.1",
@@ -10804,6 +10808,8 @@
     "@equin/plugin-framework-cli-cli-name": ["@equin/plugin-framework-cli-cli-name@workspace:plugins/framework/plugins/cli/plugins/cli-name"],
 
     "@equin/plugin-framework-cli-db": ["@equin/plugin-framework-cli-db@workspace:plugins/framework/plugins/cli/plugins/db"],
+
+    "@equin/plugin-framework-cli-db-refork": ["@equin/plugin-framework-cli-db-refork@workspace:plugins/framework/plugins/cli/plugins/db/plugins/refork"],
 
     "@equin/plugin-framework-cli-deploy": ["@equin/plugin-framework-cli-deploy@workspace:plugins/framework/plugins/cli/plugins/deploy"],
 

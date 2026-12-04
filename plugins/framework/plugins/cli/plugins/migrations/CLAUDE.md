@@ -33,7 +33,10 @@ asks `resetAdoption` for the published run carrying the deleted delta and writes
 an adoption file naming it. What the reset deletes includes HEAD's own schema
 migrations that an earlier, interrupted reset already removed from the tree
 (`strandedResetMigrations`); when there are any, every generate runs as a reset,
-so a failed normalize can no longer strand a database. See
+so a failed normalize can no longer strand a database. When no header can
+be proved, `warnUnsuperseded` says so; the worktree's own database is then
+re-forked by the build itself if it applied the deleted files (`build`'s
+`cli/internal/orphaned-migrations.ts`), never by hand. See
 `database/migrations/CLAUDE.md` → **Supersession**.
 
 A regen merges the branch's migrations into one diff, which can ask

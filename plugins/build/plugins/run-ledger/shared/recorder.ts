@@ -93,8 +93,23 @@ export interface BuildRunRecorder {
     target: AttemptTarget,
     commit: string,
   ): Promise<LastClosedRun>;
+  /**
+   * Run `across` — an operation that replaces this namespace's database (the
+   * build's re-fork of a worktree database that applied a migration its
+   * branch rewrote) — and carry run `id`'s open row over it: read before,
+   * written back after with its own id, trigger, commit, targets, pid and
+   * start, so the run that replaced the database is still the one recorded
+   * in flight in it. No open row (none minted, or no ledger) carries nothing.
+   * See {@link readOpenRunOn} / {@link restoreOpenRunOn}.
+   */
+  carryRunAcross<T>(id: string, across: () => Promise<T>): Promise<T>;
   /** Release the pool. */
   close(): Promise<void>;
+}
+
+/** An open run's own columns, as {@link readOpenRunOn} reads them. */
+export interface OpenRunRow extends InsertRunRow {
+  startedAt: Date;
 }
 
 /**
@@ -458,4 +473,63 @@ export async function inflightRunOn(
     if (isMissingLedger(err)) return { kind: "missing-ledger" };
     throw err;
   }
+}
+
+/**
+ * Run `id`'s row while it is still open, or `null` (no such open row, or no
+ * ledger). What `carryRunAcross` reads before the database is replaced. Hand
+ * SQL, naming only the columns the CLI itself writes.
+ */
+export async function readOpenRunOn(
+  db: NodePgDatabase,
+  id: string,
+): Promise<OpenRunRow | null> {
+  try {
+    const rows = await executeRows(db, {
+      label: "build_runs: open run to carry",
+      row: z.object({
+        id: z.string(),
+        trigger: z.enum(["manual", "auto"]),
+        commit_hash: z.string().nullable(),
+        targets: z.array(z.string()),
+        pid: z.number().int(),
+        started_at: z.coerce.date(),
+      }),
+      query: sql`
+        select "id", "trigger", "commit_hash", "targets", "pid", "started_at" from "build_runs"
+        where "id" = ${buildRunIdKind.key(id)} and "finished_at" is null
+      `,
+    });
+    const row = rows[0];
+    if (row === undefined) return null;
+    return {
+      id: row.id,
+      trigger: row.trigger,
+      commitHash: row.commit_hash,
+      targets: row.targets,
+      pid: row.pid,
+      startedAt: row.started_at,
+    };
+  } catch (err) {
+    if (isMissingLedger(err)) return null;
+    throw err;
+  }
+}
+
+/**
+ * Write a carried open row back into a replaced database, under its own id
+ * and start. The replacement is a fresh fork of main, whose rows are main's
+ * namespace's — none holds this namespace's in-flight slot, so a
+ * `build_runs_inflight_uniq` violation here is a real fault and propagates.
+ */
+export async function restoreOpenRunOn(
+  db: NodePgDatabase,
+  namespace: Namespace,
+  r: OpenRunRow,
+): Promise<void> {
+  // sql-writes:hand-written — the CLI's ledger write against the previous build's schema, naming only its own columns
+  await db.execute(sql`
+    insert into "build_runs" ("id", "trigger", "commit_hash", "namespace", "targets", "pid", "started_at")
+    values (${r.id}, ${r.trigger}, ${r.commitHash}, ${namespace}, ${sql.param(r.targets)}, ${r.pid}, ${r.startedAt})
+  `);
 }

@@ -157,6 +157,20 @@ export {
   PUBLISHED_MIGRATION_HINT,
 } from "./internal/published-immutable";
 export type { PublishedMigrationViolation } from "./internal/published-immutable";
+// What a database applied that this branch's files cannot account for and
+// only this branch could have put there, and whether a pending schema
+// migration would redo it: `./equin build` re-forks the worktree's database
+// then (Supersession, CLAUDE.md).
+export {
+  judgeOrphanedMigrations,
+  orphanedAppliedMigrations,
+  pendingBranchSchemaMigrations,
+} from "./internal/orphaned-applied";
+export type {
+  OrphanedMigration,
+  OrphanedMigrationsInput,
+  OrphanedMigrationsVerdict,
+} from "./internal/orphaned-applied";
 // Where a migration dry run may happen: a migration shadow (a disposable fork
 // of main, shared per published migration set and day) or a throwaway test
 // database — never a database something serves. `dryRunPendingMigrations`

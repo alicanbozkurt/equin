@@ -353,8 +353,9 @@ migrations' tip snapshot, 3-way-merged with what the published tip changed
 since the branch forked (`snapshot-merge.ts`), must equal the snapshot it just
 generated. They differ when `schema.ts` changed after the last generation (the
 new file then carries DDL the deleted ones never ran) or when the branch carries
-a merge node; the build then warns that a database which applied the deleted
-files must be re-forked (`./equin db fork --replace`).
+a merge node; the build then notes that a database which applied the deleted
+files cannot apply the new one — see **The build re-forks an orphaned
+worktree database** below for what happens to the worktree's own.
 
 **The deleted tip's body may be nowhere** — a branch migration that was never
 committed, in a tree whose `schema.snapshot.json` is main's (a stash re-applied
@@ -365,8 +366,8 @@ catches exactly it and records the deleted files' own statements instead
 (`schema.kind: "ddl"`), and `resetLineage` writes the header when the
 regenerated migration's phases hold exactly those statements, in order (the
 DDL a database that applied them already ran). Anything else — other
-statements, an unphased deleted file — gets no header and the usual re-fork
-warning; a reset that regenerates nothing cannot prove an adoption without the
+statements, an unphased deleted file — gets no header (and the re-fork
+below); a reset that regenerates nothing cannot prove an adoption without the
 body and says so. Every other missing body stays a loud throw.
 
 **A reset that dies halfway keeps its lineage.** A reset deletes first and
@@ -418,7 +419,43 @@ schema migration.
 **An applied hash with no file** that no file on disk supersedes is logged with
 both possible readings — the branch is behind main (rebase), or the branch
 rewrote its own migration without a header (re-fork) — because the runner has no
-git to tell them apart. A failure anywhere in the plan or its SQL is written to
+git to tell them apart.
+
+**The build re-forks an orphaned worktree database.** `./equin build` has git,
+so it can. After stage 2 (migration generation) it reads the checkout's own
+database's ledger and main's (`readAppliedMigrations`, server — SELECTs only)
+and asks `judgeOrphanedMigrations` (`core/internal/orphaned-applied.ts`, pure).
+An applied hash is **orphaned** when it is not a file on disk, not in any
+file's supersedes lineage (inherited lines included), not published (a
+published one means the branch is behind main — harmless, left to the log
+above), not in **main's own ledger** (a re-fork copies that ledger, so such a
+hash — main built from an uncommitted or rewound migration — would come back
+and every build would re-fork again) and not a re-hashed branch data migration
+(same claim id on disk: it re-applies by design). An orphan only breaks the
+boot when a **pending branch-local schema migration with DDL** (a snapshot
+header and non-empty sections — not a merge node, not an adoption file, not a
+data migration) would redo what it left (`relation … already exists`,
+2026-12-01 and 2026-12-04). So the verdict is:
+
+- `clean` — nothing to do;
+- `harmless` — orphans, nothing pending would redo them (a built-then-deleted
+  `--custom-migration`, a re-stamped merge node): a note, the database is kept;
+- `refork` — orphans and a pending schema migration: the build prints both and
+  re-forks the database from main (`forkFromMain`, `framework/cli/db/refork` —
+  what `./equin db fork --replace` runs) right there, before the checks (which
+  read this database: `orphaned-db-tables` fails on an orphan's leftover
+  table). Worktree-only rows are dropped, the open `build_runs` row is carried
+  across, and the backend is held down until the build's restart starts it on
+  the fork (after a failed build, until the next build's). It then judges again
+  and **throws** if anything is still orphaned, so it can never loop.
+
+State-based, so a plain build heals a worktree already stuck. Only a
+worktree's own app: main's database is nobody's copy, and a composition's is an
+empty database (one this branch deployed needs its Reset). Under `--no-restart`
+it only warns. A partly applied lineage is not orphaned (its hashes are
+superseded): the runner's throw above still names `db fork --replace`.
+
+A failure anywhere in the plan or its SQL is written to
 the `migrations` log (`logs/migrations.jsonl`) before it propagates; the
 gateway additionally returns the dead backend's last stderr lines in the
 restart error `./equin build` prints.
@@ -724,31 +761,22 @@ only agreement that matters.
     - `migrationsReady`
     - `pendingMigrationFiles`
     - `planSchemaSteps`
+    - `readAppliedMigrations`
     - `recordSchemaLayerStamp`
     - `SCHEMA_STAMPED_CHANNEL`
     - `schemaGeneration`
     - `SchemaStampPart`
     - `verifySchemaLayer`
 - Core:
-  - Uses:
-    - `database/migrations/phases.snapshotLineage`
-    - `database/migrations/phases.SnapshotLineage`
-    - `infra/host-fs/user-path.AppPath`
-    - `infra/host-fs/user-path.joinAppPath`
-    - `infra/spawn.spawnCaptured`
-    - `infra/spawn.spawnExpectOk`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `packages/timed-fs` ×7
+    - `database/migrations/phases` ×5
+    - `infra/host-fs/user-path` ×2
+    - `infra/spawn` ×2
+    - `packages/owned-fd` ×2
     - `packages/macrotask-yield.yieldMacrotask`
-    - `packages/owned-fd.openOwnedFdSync`
-    - `packages/owned-fd.OwnedFd`
     - `packages/semaphore.createSemaphore`
     - `packages/string-hash.hashHex`
-    - `packages/timed-fs.existsSync`
-    - `packages/timed-fs.open`
-    - `packages/timed-fs.readdir`
-    - `packages/timed-fs.readdirSync`
-    - `packages/timed-fs.readFile`
-    - `packages/timed-fs.readFileSync`
-    - `packages/timed-fs.scanGlob`
   - Exports (types):
     - `ContractOp`
     - `DrizzleGenerateOptions`
@@ -759,6 +787,9 @@ only agreement that matters.
     - `HistoryOnly`
     - `MigrationData`
     - `MigrationFileSet`
+    - `OrphanedMigration`
+    - `OrphanedMigrationsInput`
+    - `OrphanedMigrationsVerdict`
     - `PhasedStatements`
     - `PublishedMergeBase`
     - `PublishedMigrationViolation`
@@ -794,6 +825,7 @@ only agreement that matters.
     - `isMigrationShadowOf`
     - `isSchemaMigration`
     - `isSnapshotFactsFile`
+    - `judgeOrphanedMigrations`
     - `judgeSchemaSnapshot`
     - `LEGACY_SNAPSHOTS_FILE`
     - `legacySnapshotFiles`
@@ -811,7 +843,9 @@ only agreement that matters.
     - `MissingSnapshotBodyError`
     - `NO_SNAPSHOT_FACTS`
     - `NULL_SNAPSHOT_ID`
+    - `orphanedAppliedMigrations`
     - `parseMigrationShadowName`
+    - `pendingBranchSchemaMigrations`
     - `phaseStatements`
     - `probeSchema`
     - `PUBLISHED_MIGRATION_HINT`
@@ -851,6 +885,7 @@ only agreement that matters.
     - `database/migrations/bundled-source`
     - `database/migrations/schema-question`
     - `framework/browser-server/bun-host`
+    - `framework/cli/build`
     - `framework/cli/migrations`
     - `framework/cli/push/test-gate`
     - `framework/cli/regen-migrations`

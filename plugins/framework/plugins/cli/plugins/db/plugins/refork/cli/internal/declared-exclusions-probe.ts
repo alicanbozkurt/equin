@@ -3,7 +3,7 @@ import { readNamespaceArgv } from "@plugins/infra/plugins/runtime-identity/core"
 import { installDeclaredListEntries } from "@plugins/framework/plugins/server-core/cli";
 import { forkExclusions } from "@plugins/database/plugins/admin/server";
 
-// Spawned by `../fork.ts` (never imported): reads the fork exclusions the
+// Spawned by `./fork-from-main.ts` (never imported): reads the fork exclusions the
 // checkout of `--namespace <ns>` declares — two data lists, so from what the
 // build wrote down for that namespace's registry, as every host reads them,
 // with no plugin loaded — and writes them, as JSON, to `--out <file>`.
@@ -23,7 +23,7 @@ const outAt = process.argv.indexOf("--out");
 const out = outAt === -1 ? undefined : process.argv[outAt + 1];
 if (namespace === undefined || out === undefined) {
   throw new Error(
-    "declared-exclusions-probe: usage: --namespace <ns> --out <file> (spawned by `./equin db fork`).",
+    "declared-exclusions-probe: usage: --namespace <ns> --out <file> (spawned by forkFromMain).",
   );
 }
 await installDeclaredListEntries(namespace);

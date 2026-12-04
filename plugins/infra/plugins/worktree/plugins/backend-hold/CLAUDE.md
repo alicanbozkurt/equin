@@ -42,6 +42,7 @@ Callers: composition reset (`build/serve-composition`), namespace reclaim
     - `database/embedded/major-upgrade`
     - `debug/worktree-cleanup`
     - `framework/cli/db`
+    - `framework/cli/db/refork`
     - `framework/cli/push/test-gate`
     - `infra/worktree/reclaim`
 - Exemptions:

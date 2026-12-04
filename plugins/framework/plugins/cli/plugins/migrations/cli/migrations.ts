@@ -1210,16 +1210,19 @@ function writeAdoptionMigration(
 }
 
 // A reset deleted migrations a database may have applied, and the new file
-// does not supersede them: such a database (this worktree's, if it built them)
-// will fail to apply the new file. Say so now, with the way out, rather than
-// leaving the next boot to discover it.
+// does not supersede them: such a database will fail to apply the new file.
+// This worktree's own is handled by the build itself — its orphaned-migration
+// read (build/cli/internal/orphaned-migrations.ts) re-forks it from main
+// before the restart when it did apply them — so this says what happens, and
+// what any OTHER database that applied them (a composition deployed from this
+// branch) still needs.
 function warnUnsuperseded(prior: ResetPrior, reason: string): void {
   console.warn(
-    `\nWarning: the reset deleted ${prior.deleted.map((d) => d.file).join(", ")}, and the regenerated migration\n` +
+    `\nNote: the reset deleted ${prior.deleted.map((d) => d.file).join(", ")}, and the regenerated migration\n` +
       `does not supersede them: ${reason}.\n` +
-      "A database that applied them (this worktree's, if it built them) will fail to apply\n" +
-      "the regenerated migration. Re-fork it from main after this build or push:\n" +
-      "  ./equin db fork --replace\n",
+      "If this worktree's database applied them, `./equin build` re-forks it from main before\n" +
+      "it restarts the backend (worktree-only rows are dropped). Any other database that applied\n" +
+      "them is not: a composition this branch deployed needs a Reset (its Serve live panel).\n",
   );
 }
 

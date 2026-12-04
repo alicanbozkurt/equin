@@ -169,6 +169,11 @@ import {
 import { runAttached } from "@plugins/infra/plugins/jobs/plugins/supervised-job/cli";
 import { runBuildSteps } from "@plugins/framework/plugins/cli/plugins/build/plugins/build-steps/cli";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
+import { forkFromMain } from "@plugins/framework/plugins/cli/plugins/db/plugins/refork/cli";
+import {
+  describeOrphanedMigrations,
+  judgeDatabaseMigrations,
+} from "./internal/orphaned-migrations";
 
 // Wedge-breaker for the local `git` metadata reads in this file — orders of
 // magnitude above what any of them take. A CLI command owns no deadline of its
@@ -1587,6 +1592,91 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
         },
         hooks,
       });
+
+      // 2c'. The worktree's own database against the migrations stage 2 just
+      //      settled: a migration it applied that this branch rewrote (a reset
+      //      that could not prove the new file supersedes it) is ORPHANED — no
+      //      file, no supersedes line, not on main's refs nor in main's own
+      //      ledger — and when a pending branch schema migration is there to
+      //      redo its DDL, the backend this build restarts fails to boot (with
+      //      none pending, the runner only logs it: a note, nothing dropped).
+      //      The fix is the one
+      //      `./equin db fork --replace` used to be run for by hand: a fresh
+      //      fork of main (`forkFromMain`), its backend held down until this
+      //      build's restart — a deploy start — ends the hold.
+      //
+      //      HERE, before the checks, not at the deploy's database step: the
+      //      checks read this database (`orphaned-db-tables`, `fork-schema-drift`)
+      //      and an orphan's leftovers fail them, so a re-fork after them never
+      //      came. The cost is that the app is held down for the rest of the
+      //      build — and, should the build fail, until the next one restarts it
+      //      (its old backend could not have booted these files anyway).
+      //
+      //      Never on main (its database is nobody's copy) and never a
+      //      composition's (an empty database the boot migrator fills, from
+      //      these files alone). State-based, so a plain build heals a worktree
+      //      already stuck.
+      const ownTargetPlanned = targets.find((t) => t.isMainComposition);
+      if (checkout.kind !== "main" && ownTargetPlanned !== undefined) {
+        const database = ownTargetPlanned.namespace;
+        endSpan = buildProfilerStart(
+          "orphanedMigrations",
+          "build:database",
+          "orphaned migrations",
+        );
+        const verdict = await judgeDatabaseMigrations(root, database);
+        endSpan();
+        if (verdict.kind === "harmless") {
+          // Nothing pending would redo them (a built-then-deleted data
+          // migration, a re-stamped merge node): the runner only logs them,
+          // and wiping the worktree's rows would buy nothing.
+          console.warn(
+            `\nNote: ${describeOrphanedMigrations(database, verdict.orphaned)}\n` +
+              `No pending schema migration here would redo them, so the database is kept ` +
+              `(the backend logs them at boot).\n`,
+          );
+        } else if (verdict.kind === "refork" && !opts.restart) {
+          console.warn(
+            `\nWarning: ${describeOrphanedMigrations(database, verdict.orphaned)}\n` +
+              `and ${verdict.pending.join(", ")} would redo their DDL on the next boot. ` +
+              `--no-restart: the database is left as it is, and its backend will fail to ` +
+              `apply this branch's migrations on its next start. A build without ` +
+              `--no-restart re-forks it from main.\n`,
+          );
+        } else if (verdict.kind === "refork") {
+          console.warn(
+            `\n${describeOrphanedMigrations(database, verdict.orphaned)}\n` +
+              `This branch rewrote a migration its database had applied (a reset that could not ` +
+              `prove the new file supersedes it), and ${verdict.pending.join(", ")} would redo ` +
+              `its DDL on the next boot.\n` +
+              `Re-forking "${database}" from main now: every row only that database has is ` +
+              `DROPPED, and its backend is held down until this build restarts it.`,
+          );
+          endSpan = buildProfilerStart(
+            "reforkDatabase",
+            "build:database",
+            "re-fork database from main",
+          );
+          // This invocation's build_runs row lives in the database being
+          // replaced: carried across, so the run still reads as in flight.
+          await recorder.carryRunAcross(buildId, async () => {
+            await forkFromMain({ root, name: database, replace: true });
+          });
+          // A fresh fork holds only main's ledger, which the judgment never
+          // counts as orphaned — so anything still orphaned means the read
+          // and the fork disagree, and another build would re-fork (and wipe)
+          // again. Fail here, never loop.
+          const after = await judgeDatabaseMigrations(root, database);
+          if (after.kind !== "clean") {
+            throw new Error(
+              `[build] re-forked "${database}" from main, and it still has orphaned migrations — ` +
+                `the fork did not copy main's ledger as read:\n` +
+                describeOrphanedMigrations(database, after.orphaned),
+            );
+          }
+          endSpan();
+        }
+      }
 
       // 4b'. Every generated artifact has now been re-derived from this tree's
       //      sources, so any merge marker a rebase left behind is answered — a

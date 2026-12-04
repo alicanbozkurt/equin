@@ -6,6 +6,7 @@ export {
   renderPhasedMigration,
   renderSnapshotHeader,
   snapshotLineage,
+  supersededHashes,
 } from "./internal/phases";
 // Every claim and adoption over a migration set, validated: the runner's
 // planner and the migration-phases-valid check share it.

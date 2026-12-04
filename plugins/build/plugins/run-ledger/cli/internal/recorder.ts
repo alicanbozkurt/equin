@@ -6,8 +6,10 @@ import {
   closeRunOn,
   insertRunOn,
   lastClosedRunOn,
+  readOpenRunOn,
   recentClosedRunsOn,
   recordRunCommitOn,
+  restoreOpenRunOn,
   type BuildRunRecorder,
 } from "../../shared/recorder";
 
@@ -40,6 +42,13 @@ export function createBuildRunRecorder(namespace: Namespace): BuildRunRecorder {
       recentClosedRunsOn((await open()).db, namespace, target, limit),
     lastClosedRunOf: async (target, commit) =>
       lastClosedRunOn((await open()).db, namespace, target, commit),
+    carryRunAcross: async (id, across) => {
+      const carried = await readOpenRunOn((await open()).db, id);
+      const result = await across();
+      if (carried !== null)
+        await restoreOpenRunOn((await open()).db, namespace, carried);
+      return result;
+    },
     close: async () => {
       if (opened === null) return;
       await (await opened).pool.end();
