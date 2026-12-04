@@ -882,7 +882,9 @@ still waiting. The answer comes from what is drawn, never from the read:
 - `useBoxOnScreen(ref)` is an IntersectionObserver on a box (clips and
   `display: none` included), on screen until its first observation.
 - Placed by: each app tab (apps-core surface / tab-surface: the tab shown),
-  each transcript event row (jsonl-viewer `EventRow`). A DataView row's own
+  each transcript event row (jsonl-viewer `EventRow`), the health report's
+  headless probes (`StatusProbes`, the Email row's `EmailHopProbes`: always
+  off — the dot draws its own "Checking…"). A DataView row's own
   reads are not scoped yet (task-1795743274-oyeezx).
 
 Pinned by `on-screen-pending.test.tsx`.
@@ -1031,8 +1033,8 @@ Pinned by `on-screen-pending.test.tsx`.
     - `unresolved`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: 344 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×95
+  - Imported by: 345 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×96
     - `conversations` ×49
     - `debug` ×31
     - `tasks` ×30

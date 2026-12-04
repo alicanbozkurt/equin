@@ -173,7 +173,11 @@ the merge reads no order.
 `sets`: each ready row set's items, in order) and mounts one headless probe per
 status row and row set. Each probe calls its row's hook unconditionally (one
 component per contribution, so every hook call is rules-of-hooks clean) and
-publishes into the store; unmounting removes the entry. A set's probe publishes
+publishes into the store; unmounting removes the entry. The probes run
+under an off-screen `OnScreenScope` (live-state), so a check still loading
+holds no page load: the dot draws its own "Checking…", and the page a person
+opened is ready without it. A probe of your own mounted elsewhere (the Email
+row's `EmailHopProbes`) does the same. A set's probe publishes
 with `withStatusesUnder`, which replaces everything under the set's id — its
 own entry and every `${id}/${key}` — in one write, so a vanished item is
 dropped with it; `reportedStatusesOf` is the one read of what a row feeds the
@@ -209,14 +213,14 @@ probes, is mounted per page.
   - Slot contributors: 22 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `HealthReport.Row` ×22
   - Contributes: `ActionBar.Lead` → `HealthReportButton`
-  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/slot-render` ×7
     - `primitives/collapsible` ×4
     - `primitives/css/activity-ring` ×3
     - `primitives/css/ui-kit` ×3
+    - `network/live/live-state` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/error-boundary` ×2
-    - `network/live/live-state.ResourceErrorInline`
     - `primitives/action-presentation.PanelActionRow`
     - `primitives/css/center.Center`
     - `primitives/css/fill.Fill`

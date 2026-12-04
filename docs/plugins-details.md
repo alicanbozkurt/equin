@@ -8069,6 +8069,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Core.Root` → `EmailHopProbes`
               - `HealthReport.Row` "Email" → `EmailFlowDetail`
             - Uses:
+              - `network/live/live-state.OnScreenScope`
               - `primitives/css/fill.Fill`
               - `primitives/css/spacing.Inset`
               - `primitives/css/spacing.Stack`
@@ -48981,8 +48982,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 344 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×95
+            - Imported by: 345 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×96
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
@@ -68534,14 +68535,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors: 22 contributors — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `HealthReport.Row` ×22
         - Contributes: `ActionBar.Lead` → `HealthReportButton`
-        - Uses: 37 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
+        - Uses: 38 symbols — full list in [`plugins/shell/plugins/health-report/REFERENCE.md`](../plugins/shell/plugins/health-report/REFERENCE.md)
           - `primitives/slot-render` ×7
           - `primitives/collapsible` ×4
           - `primitives/css/activity-ring` ×3
           - `primitives/css/ui-kit` ×3
+          - `network/live/live-state` ×2
           - `primitives/css/status-dot` ×2
           - `primitives/error-boundary` ×2
-          - `network/live/live-state.ResourceErrorInline`
           - `primitives/action-presentation.PanelActionRow`
           - `primitives/css/center.Center`
           - `primitives/css/fill.Fill`

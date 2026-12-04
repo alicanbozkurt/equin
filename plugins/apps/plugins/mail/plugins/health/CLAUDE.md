@@ -53,6 +53,7 @@ level).
     - `Core.Root` → `EmailHopProbes`
     - `HealthReport.Row` "Email" → `EmailFlowDetail`
   - Uses:
+    - `network/live/live-state.OnScreenScope`
     - `primitives/css/fill.Fill`
     - `primitives/css/spacing.Inset`
     - `primitives/css/spacing.Stack`

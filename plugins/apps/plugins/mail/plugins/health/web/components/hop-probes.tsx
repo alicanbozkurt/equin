@@ -1,6 +1,7 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { boundaryReportSink } from "@plugins/primitives/plugins/error-boundary/web";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
+import { OnScreenScope } from "@plugins/network/plugins/live/plugins/live-state/web";
 import type { EmailHopId, EmailHopStatus } from "../../core";
 import { EmailFlow } from "../slots";
 import { publishHop } from "../internal/store";
@@ -79,16 +80,21 @@ class ProbeBoundary extends Component<
  * Mounted once per page (`Core.Root`): one probe per contributed step, each
  * publishing its verdict into the page's step store, which the Email row
  * reads. A step added later (a deferred plugin tier) adds a probe.
+ *
+ * Like the health report's own probes, they hold no page (live-state's
+ * `OnScreenScope`): the Email row they feed draws its own pending state, so
+ * a page is ready without them (main, 2026-12-04: page loads "still not done
+ * after 5 s — waiting for site-mail-flow.state×5", one per step's probe).
  */
 export function EmailHopProbes(): ReactNode {
   const hops = EmailFlow.Hop.useContributions();
   return (
-    <>
+    <OnScreenScope onScreen={false}>
       {hops.map((h) => (
         <ProbeBoundary key={h.hop} hop={h.hop} label={h._pluginId ?? h.hop}>
           <HopProbe hop={h.hop} useHop={h.useHop} />
         </ProbeBoundary>
       ))}
-    </>
+    </OnScreenScope>
   );
 }

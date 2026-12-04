@@ -10,6 +10,7 @@ import {
   withoutStatus,
 } from "../internal/store";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
+import { OnScreenScope } from "@plugins/network/plugins/live/plugins/live-state/web";
 
 /** Why a check whose hook threw is unknown. */
 const CRASHED_SUMMARY = "This check crashed";
@@ -150,12 +151,21 @@ class ProbeBoundary extends Component<
  * Mounts one probe per registered status row and row set. A row added later (a
  * deferred plugin tier loading) simply adds a probe; a row whose plugin goes
  * away takes its entries with it.
+ *
+ * The probes hold no page (live-state's `OnScreenScope`): they draw nothing,
+ * and what they feed — the dot — draws its own not-known-yet state (grey,
+ * pulsing, "Checking…"). The page a person opened is ready without them; a
+ * check's read is the report's, not the page's. Before, every page load
+ * waited on every check: main, 2026-12-04, four automated page loads were
+ * "still not done after 5 s" on `site-mail-flow.state` / `deploy.site-health`
+ * alone, each answered by the server in 9–26 ms but asked 3.5–4.7 s into the
+ * load. A slow check's read is still a slow op of its own.
  */
 export function StatusProbes(): ReactNode {
   const rows = HealthReport.Row.useContributions();
   const slot = HealthReport.Row.id;
   return (
-    <>
+    <OnScreenScope onScreen={false}>
       {rows.map((row) => {
         const label = row._pluginId ?? row.id;
         switch (row.kind) {
@@ -185,6 +195,6 @@ export function StatusProbes(): ReactNode {
             return null;
         }
       })}
-    </>
+    </OnScreenScope>
   );
 }
