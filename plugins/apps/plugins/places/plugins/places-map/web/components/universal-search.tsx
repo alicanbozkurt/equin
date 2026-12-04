@@ -49,14 +49,22 @@ const EXAMPLE_QUESTIONS = [
   "cheap dinner for 6 with kids tonight",
 ] as const;
 
-/** Your places listed by name; the rest are on the map. */
+/** Your places listed by name in the popover; the rest are on the map. */
 const PLACES_SHOWN = 4;
+/** In the side panel, which has room: then "Show N more". */
+const PLACES_SHOWN_PANEL = 8;
 /** The phone's search page, nothing typed: your newest places. */
 const RECENT_SHOWN = 3;
 /** Google cards before "Show more". */
 const GOOGLE_SHOWN = 5;
 
 export interface UniversalSearchPanelProps {
+  /**
+   * `popover` (default): under the bar, with nothing typed too. `panel`: the
+   * side panel's body while a query is typed (`SearchResultsPanel`) — more
+   * of your places, then "Show N more".
+   */
+  form?: "popover" | "panel";
   places: readonly Place[];
   tags: readonly PlaceTag[];
   query: string;
@@ -133,7 +141,8 @@ export function UniversalSearchPanel(props: UniversalSearchPanelProps) {
           {question ? (
             <AskRow query={typed} hot blocked={askBlocked} onAsk={onAsk} />
           ) : null}
-          <YourPlaces {...props} />
+          {/* A new query lists from the top again ("Show N more" closed). */}
+          <YourPlaces key={typed} {...props} />
           <GoogleSection {...props} />
           {question ? null : (
             <AskRow
@@ -255,10 +264,12 @@ function PlaceRow({
 }
 
 function YourPlaces({
+  form,
   places,
   tags,
   onOpenPlace,
 }: UniversalSearchPanelProps): ReactNode {
+  const [showAll, setShowAll] = useState(false);
   // The view's own pipeline (its filter and its search), as the tag sidebar's
   // count reads it: the panel lists exactly what the map shows.
   const { fields, activeState, filter } = useDataViewControls();
@@ -269,7 +280,13 @@ function YourPlaces({
     filter.resolveOperatorSet,
     placeSearchText,
   );
-  const more = matches.length - PLACES_SHOWN;
+  const panel = form === "panel";
+  const limit = panel
+    ? showAll
+      ? matches.length
+      : PLACES_SHOWN_PANEL
+    : PLACES_SHOWN;
+  const more = matches.length - limit;
   return (
     <ControlPanel.Section
       label={
@@ -285,7 +302,7 @@ function YourPlaces({
         <ControlPanel.Empty>None of your places match.</ControlPanel.Empty>
       ) : (
         <>
-          {matches.slice(0, PLACES_SHOWN).map((place) => (
+          {matches.slice(0, limit).map((place) => (
             <PlaceRow
               key={place.id}
               place={place}
@@ -293,9 +310,13 @@ function YourPlaces({
               onOpenPlace={onOpenPlace}
             />
           ))}
-          {more > 0 ? (
+          {more <= 0 ? null : panel ? (
+            <ControlPanel.Row onSelect={() => setShowAll(true)}>
+              {`Show ${more} more`}
+            </ControlPanel.Row>
+          ) : (
             <ControlPanel.Empty>{`+${more} more on the map`}</ControlPanel.Empty>
-          ) : null}
+          )}
         </>
       )}
     </ControlPanel.Section>

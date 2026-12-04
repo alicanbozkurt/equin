@@ -101,6 +101,7 @@ import { UniversalSearchPanel } from "./universal-search";
 import { PlaceCard } from "./place-card";
 import { PANEL_WIDTH, PLACE_CARD_WIDTH, type CardFrame } from "./card-frame";
 import { PlacesPanel } from "./places-panel";
+import { SearchResultsPanel } from "./search-results-panel";
 import { useCameraRestStore } from "../internal/camera-rest-store";
 import {
   PAGE_OVERLAY_UNREPORTED,
@@ -357,7 +358,15 @@ function PlacesSurface({
   const [panelScope, setPanelScope] = useDraft(panelScopeStore, "in-view");
   // A page laid over the map takes the side panel's spot with its own panel,
   // always shown.
-  const panelOpen = pageId !== null || panelLayout !== "hidden";
+  // On a phone the card and the results are the sheet's and the search page's.
+  const phone = useIsPhone();
+  // A typed query's results are the side panel's (desktop), in place of the
+  // list or the page's places — never a popover a click on the map closes —
+  // so the panel shows while one is typed, hidden or not.
+  const typedQuery = query.trim();
+  const searchInPanel = !phone && typedQuery !== "";
+  const panelOpen =
+    searchInPanel || pageId !== null || panelLayout !== "hidden";
   const pageItems = useMemo(
     (): readonly PageOverlayItem[] =>
       overlay?.kind === "page" ? overlay.items : [],
@@ -603,8 +612,7 @@ function PlacesSurface({
   const cardOpen = showCard || showDetail;
   // On a phone the card is the phone sheet's content (`PlacesPhoneChrome`),
   // the map live above it — never a 340px column, and never drilled into the
-  // side panel.
-  const phone = useIsPhone();
+  // side panel (`phone`, above).
   // What the phone's chips and sheet cover of the map (the probe's insets).
   const [phoneCover, setPhoneCover] = useState<PhoneCover>({
     top: 0,
@@ -731,8 +739,9 @@ function PlacesSurface({
           // Above other app-wide Esc shortcuts: the card is the nearer thing
           // to close. A popover open in the card owns its Esc.
           precedence: 1,
-          // The open search panel owns its own Esc.
-          when: () => cardOpen && !searchOpen,
+          // The open search popover owns its own Esc (results in the side
+          // panel are no popover).
+          when: () => cardOpen && !(searchOpen && !searchInPanel),
           handler: closeCards,
         },
         {
@@ -744,7 +753,7 @@ function PlacesSurface({
           handler: () => setPinPick(null),
         },
       ],
-      [cardOpen, pinPick, searchOpen, closeCards],
+      [cardOpen, pinPick, searchOpen, searchInPanel, closeCards],
     ),
   );
 
@@ -1118,6 +1127,34 @@ function PlacesSurface({
       />
     );
 
+  // The search's results: under the bar (nothing typed yet, and on a phone
+  // its search page), or the side panel's body while a query is typed.
+  const searchPanel = (form: "popover" | "panel"): ReactNode => (
+    <UniversalSearchPanel
+      form={form}
+      places={places}
+      tags={tags}
+      query={query}
+      google={google}
+      savedByGoogleId={savedByGoogleId}
+      googleHover={googleHover}
+      onOpenPlace={openPlace}
+      onOpenHit={(hit) => openHit(hit, null)}
+      onSave={saveCard}
+      saveNotConfigured={saveNotConfigured}
+      onDropCustom={(name) => {
+        setSearchOpen(false);
+        setPinPick({ kind: "drop", name });
+      }}
+      onAsk={askQuestion}
+      askBlocked={ask.blocked}
+      onOpenRun={(id) => {
+        setSearchOpen(false);
+        ask.open(id);
+      }}
+    />
+  );
+
   return (
     <div ref={containerRef} className="relative h-full">
       {/* The probe: an invisible box inset exactly as the chrome covers the
@@ -1166,32 +1203,13 @@ function PlacesSurface({
                 ),
               }),
           suggestions: {
-            open: searchOpen && pinPick === null,
+            // Once a query is typed on the desktop, its results are the side
+            // panel's (`searchInPanel`), not this popover's.
+            open: searchOpen && pinPick === null && !searchInPanel,
             onOpenChange: setSearchOpen,
-            content: (
-              <UniversalSearchPanel
-                places={places}
-                tags={tags}
-                query={query}
-                google={google}
-                savedByGoogleId={savedByGoogleId}
-                googleHover={googleHover}
-                onOpenPlace={openPlace}
-                onOpenHit={(hit) => openHit(hit, null)}
-                onSave={saveCard}
-                saveNotConfigured={saveNotConfigured}
-                onDropCustom={(name) => {
-                  setSearchOpen(false);
-                  setPinPick({ kind: "drop", name });
-                }}
-                onAsk={askQuestion}
-                askBlocked={ask.blocked}
-                onOpenRun={(id) => {
-                  setSearchOpen(false);
-                  ask.open(id);
-                }}
-              />
-            ),
+            // Not drawn while the side panel has them: a closed popover's
+            // content stays mounted, a second copy of every result.
+            content: searchInPanel ? null : searchPanel("popover"),
           },
         }}
         views={["map"]}
@@ -1288,8 +1306,17 @@ function PlacesSurface({
           : floatingCard
             ? {}
             : {
-                asideEnd:
-                  overlayRead !== null ? (
+                asideEnd: searchInPanel ? (
+                  <SearchResultsPanel
+                    query={typedQuery}
+                    // Back from a result's card returns to the results.
+                    drill={cardOpen ? drilledCard : null}
+                    onBack={closeCards}
+                    onClear={() => setQuery("")}
+                  >
+                    {searchPanel("panel")}
+                  </SearchResultsPanel>
+                ) : overlayRead !== null ? (
                     <PageOverlayPanel
                       overlay={overlayRead}
                       tags={tags}

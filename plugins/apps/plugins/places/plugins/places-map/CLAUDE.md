@@ -462,8 +462,18 @@ search field, controlled (`search={{ query, onQueryChange, suggestions }}`):
 - The panel's last row, *Drop a custom pin*, starts pick mode for a place
   Google does not know, named with the query.
 
-The panel opens on focus or typing and closes on Esc, an outside press, a
-pick, or pick mode; closing keeps the query (the filter and the ghosts stay).
+With nothing typed the panel is a popover under the bar (opens on focus,
+closes on Esc, an outside press, a pick, or pick mode). **Once a query is
+typed on the desktop, the results are the side panel's**
+(`SearchResultsPanel`, `web/components/search-results-panel.tsx`): they
+replace the preset's places (or a page's) in the `asideEnd` — shown even
+while the list is hidden — under "Results for “…”" and × (clears the query), with up
+to 8 of your places then "Show N more". A click on the map no longer loses
+them. Opening a result (a place, a Google hit) drills its card into the
+panel under "← Results for “…”", so Back returns to the results. Clearing
+the query (× in the panel, or emptying the bar) brings the list back. On a phone the
+results stay data-view's search page. The query is kept on a pick (the
+filter and the ghosts stay).
 
 ## Ask Sonnet (`web/components/ask-thread.tsx`, `web/internal/use-ask.ts`)
 
