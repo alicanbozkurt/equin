@@ -433,7 +433,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `primitives` (0 debt)
     - `reorder` (1 debt)
     - `reports` (1 debt)
-    - `review` (1 debt)
+    - `review` (6 debt)
     - `screenshot` (1 debt)
     - `search` (1 debt)
     - `shell` (1 debt)

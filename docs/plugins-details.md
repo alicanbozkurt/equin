@@ -57917,7 +57917,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives` (0 debt)
               - `reorder` (1 debt)
               - `reports` (1 debt)
-              - `review` (1 debt)
+              - `review` (6 debt)
               - `screenshot` (1 debt)
               - `search` (1 debt)
               - `shell` (1 debt)
@@ -67781,7 +67781,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `review/code-review`
       - `review/plugin-changes`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/code-review/web/components/code-review-section.tsx`, `plugins/code-review/web/components/review-file-row.tsx`, `plugins/plugin-changes/plugins/file-changes/web/components/file-changes-section.tsx`, `plugins/plugin-changes/web/components/plugin-change-card.tsx`, `web/panes.tsx`, `web/source.tsx` (debt)
   - Plugins:
     - **`code-review`** — File-by-file code review section for the review pane.
       - Web:

@@ -45,7 +45,7 @@ function ConvReviewBody() {
 
   const body = <Review.Host conversationId={convId} source={source} />;
   return (
-    <PaneChrome pane={convReviewPane}>
+    <PaneChrome pane={convReviewPane} layout="fill">
       <RowView
         row={conversation}
         subject="the conversation"
