@@ -63,6 +63,8 @@ const script = (hostnames: string[], edge: DeploymentEdge = "direct") =>
     sshPort: 22,
     sshUser: "root",
     secretKeys: ["RESEND_API_KEY"],
+    inspectPublicKey:
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests equin-inspect-srv-test",
   });
 
 /** Run one bash snippet, returning its status and streams. */
@@ -97,6 +99,7 @@ describe("caddySite", () => {
       `equin.dev, www.equin.dev {
 \tlog {
 \t\toutput file /var/log/caddy/website.access.log {
+\t\t\tmode 0640
 \t\t\troll_size 100MiB
 \t\t\troll_keep 30
 \t\t\troll_keep_for 336h
@@ -105,6 +108,14 @@ describe("caddySite", () => {
 \t\t\trequest>headers delete
 \t\t\trequest>tls delete
 \t\t\tresp_headers delete
+\t\t\trequest>remote_ip ip_mask {
+\t\t\t\tipv4 24
+\t\t\t\tipv6 48
+\t\t\t}
+\t\t\trequest>client_ip ip_mask {
+\t\t\t\tipv4 24
+\t\t\t\tipv6 48
+\t\t\t}
 \t\t}
 \t}
 \tencode zstd gzip

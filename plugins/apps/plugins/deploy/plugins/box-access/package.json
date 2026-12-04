@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-box-access",
+  "description": "Agent access to a deployed site's box, tier 1 (read-only): the equin-inspect account converge installs — its key's forced command (inspect-shell: every command audited in journald, bounded), no IP in its slice, polkit refusing it, read ACLs on the edge and app logs, and inspect-sql (psql as the read-only role equin_inspect through one sudoers line) — plus the self-test converge runs as that account, the session protocol `./equin box` speaks, and each server's inspect key (machine-scoped secret, minted by converge). Design: research/2026-11-25-global-box-investigation-access.md.",
+  "private": true,
+  "version": "0.0.1"
+}

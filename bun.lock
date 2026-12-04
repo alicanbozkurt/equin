@@ -407,6 +407,10 @@
       "name": "@equin/plugin-apps-deploy-analytics-sessions",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/deploy/plugins/box-access": {
+      "name": "@equin/plugin-apps-deploy-box-access",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/deploy/plugins/box-link": {
       "name": "@equin/plugin-apps-deploy-box-link",
       "version": "0.0.1",
@@ -4050,6 +4054,10 @@
     },
     "plugins/framework/plugins/cli/plugins/bootstrap": {
       "name": "@equin/plugin-framework-cli-bootstrap",
+      "version": "0.0.1",
+    },
+    "plugins/framework/plugins/cli/plugins/box": {
+      "name": "@equin/plugin-framework-cli-box",
       "version": "0.0.1",
     },
     "plugins/framework/plugins/cli/plugins/build": {
@@ -9023,6 +9031,8 @@
 
     "@equin/plugin-apps-deploy-analytics-sessions": ["@equin/plugin-apps-deploy-analytics-sessions@workspace:plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions"],
 
+    "@equin/plugin-apps-deploy-box-access": ["@equin/plugin-apps-deploy-box-access@workspace:plugins/apps/plugins/deploy/plugins/box-access"],
+
     "@equin/plugin-apps-deploy-box-link": ["@equin/plugin-apps-deploy-box-link@workspace:plugins/apps/plugins/deploy/plugins/box-link"],
 
     "@equin/plugin-apps-deploy-box-link-box": ["@equin/plugin-apps-deploy-box-link-box@workspace:plugins/apps/plugins/deploy/plugins/box-link/plugins/box"],
@@ -10792,6 +10802,8 @@
     "@equin/plugin-framework-cli-await": ["@equin/plugin-framework-cli-await@workspace:plugins/framework/plugins/cli/plugins/await"],
 
     "@equin/plugin-framework-cli-bootstrap": ["@equin/plugin-framework-cli-bootstrap@workspace:plugins/framework/plugins/cli/plugins/bootstrap"],
+
+    "@equin/plugin-framework-cli-box": ["@equin/plugin-framework-cli-box@workspace:plugins/framework/plugins/cli/plugins/box"],
 
     "@equin/plugin-framework-cli-build": ["@equin/plugin-framework-cli-build@workspace:plugins/framework/plugins/cli/plugins/build"],
 

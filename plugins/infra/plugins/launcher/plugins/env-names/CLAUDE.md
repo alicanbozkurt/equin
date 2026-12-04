@@ -27,8 +27,8 @@
     - `setEnvDefault`
     - `unsetEnv`
 - Cross-plugin:
-  - Imported by: 60 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `framework` ×20
+  - Imported by: 61 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×21
     - `infra` ×16
     - `packages` ×6
     - `debug` ×5

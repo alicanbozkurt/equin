@@ -135,6 +135,8 @@ plus `sshKey`.
   - DB schema: `plugins/apps/plugins/deploy/plugins/servers/server/internal/tables.ts`
   - Exports (values):
     - `_deployServers`
+    - `derivePublicKey`
+    - `generateEd25519Keypair`
     - `generateServerSshKey`
     - `getServerSshPrivateKey`
   - Resources:
@@ -176,6 +178,7 @@ plus `sshKey`.
     - `ui/tokens/shape` ×2
     - `ui/tokens/font-family --font-mono`
   - Imported by:
+    - `apps/deploy/box-access`
     - `apps/deploy/box-link/link`
     - `apps/deploy/deployments`
     - `apps/deploy/deployments/runs-arm`
@@ -184,6 +187,7 @@ plus `sshKey`.
     - `apps/deploy/host-query`
     - `apps/deploy/ssh-setup`
     - `debug/read-set`
+    - `framework/cli/box`
     - `framework/cli/deploy`
   - Extended by: `apps/deploy/health` (table `deploy_servers_ext_health`)
 - Exemptions:

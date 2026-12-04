@@ -135,8 +135,8 @@ Design: `research/2026-08-18-global-namespace-identity.md`.
     - `namespaceUrl`
     - `resolveNamespaceAlias`
 - Cross-plugin:
-  - Imported by: 96 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `framework` ×18
+  - Imported by: 97 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `framework` ×19
     - `apps` ×15
     - `debug` ×12
     - `infra` ×12

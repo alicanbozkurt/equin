@@ -144,6 +144,11 @@ ready queries in its Metrics section. → [`plugins/debug/plugins/tests/CLAUDE.m
   → [`plugins/debug/plugins/logs/CLAUDE.md`](../../../plugins/debug/plugins/logs/CLAUDE.md)
 - **Query DB** — `query_db` MCP, read-only SQL (`database` for another worktree /
   `"equin"` for main). → [`plugins/database/plugins/query/CLAUDE.md`](../../../plugins/database/plugins/query/CLAUDE.md)
+- **A deployed site's box (equin.ai's server)** — `./equin box run '<command>'`
+  (journald: `journalctl -u equin@website -u caddy --since …`, `/var/log`, the
+  edge access log, the app's logs, `/proc`) and `./equin box sql '<select>'`
+  (every table, read-only). Read-only, enforced and audited on the box. **Never
+  read the deploy SSH key**: it is root on production. → [`plugins/apps/plugins/deploy/plugins/box-access/CLAUDE.md`](../../../plugins/apps/plugins/deploy/plugins/box-access/CLAUDE.md)
 - **Claude CLI calls** — every `claude --print` with prompt / output / source /
   duration. → [`plugins/debug/plugins/claude-cli-calls/CLAUDE.md`](../../../plugins/debug/plugins/claude-cli-calls/CLAUDE.md)
 - **Verify in the real app** — scripted Playwright (`plugins/framework/plugins/tooling/plugins/e2e-harness/e2e/screenshot.ts`): clicks,

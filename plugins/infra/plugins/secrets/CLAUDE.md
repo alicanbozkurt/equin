@@ -104,6 +104,7 @@ On central's first boot after upgrade, `migrateLegacyAuthTokens` decrypts `~/.eq
     - `SecretWriteSchema`
 - Cross-plugin:
   - Imported by:
+    - `apps/deploy/box-access`
     - `apps/deploy/deploy-secrets/approvals`
     - `apps/deploy/servers`
     - `apps/deploy/site-feeds/syndication`
@@ -112,6 +113,7 @@ On central's first boot after upgrade, `migrateLegacyAuthTokens` decrypts `~/.eq
     - `backup/sources/platform`
     - `backup/sources/secrets`
     - `fields/secret/config`
+    - `framework/cli/box`
     - `framework/cli/deploy`
     - `infra/claude-cli/accounts`
 - Exemptions:

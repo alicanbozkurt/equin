@@ -828,16 +828,16 @@ The server itself is spawned and supervised by the gateway; never start it manua
     - `withNotifyBatch`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/shadow --shadow`
-  - Imported by: 141 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 142 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×28
     - `apps` ×19
     - `debug` ×16
     - `tasks` ×16
     - `conversations` ×14
     - `database` ×10
+    - `framework` ×5
     - `network` ×5
     - `reports` ×5
-    - `framework` ×4
     - `integrations` ×3
     - `page` ×3
     - `primitives` ×3

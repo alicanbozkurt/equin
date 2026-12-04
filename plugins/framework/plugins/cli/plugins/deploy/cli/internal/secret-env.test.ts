@@ -74,6 +74,8 @@ describe("the converge script never carries a value", () => {
       sshPort: 22,
       sshUser: "root",
       secretKeys: ["A_KEY", "B_KEY"],
+      inspectPublicKey:
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForTests equin-inspect-srv-test",
     });
     expect(text).toContain("SECRET_KEYS='A_KEY B_KEY'");
     expect(text).toContain('SECRET_ENV_LINES="$(render_secret_env)"');

@@ -2604,6 +2604,42 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/type-scale` ×2
                   - `ui/tokens/font-family --font-mono`
                   - `ui/tokens/shadow --shadow-lg`
+        - **`box-access`** — Each server's inspect key (the agents' tier-1 credential, a machine-scoped secret): readInspectKey(serverId) answers set or missing; ensureInspectPublicKey(serverId) mints the pair on first use and answers its authorized_keys line — converge's call, the only writer.
+          - Server:
+            - Uses:
+              - `apps/deploy/servers.derivePublicKey`
+              - `apps/deploy/servers.generateEd25519Keypair`
+              - `infra/secrets.getSecret`
+              - `infra/secrets.setSecret`
+            - Exports (values):
+              - `ensureInspectPublicKey`
+              - `readInspectKey`
+          - Core:
+            - Uses: `infra/secrets.defineSecretNamespace`
+            - Exports (types): `ReleasePostgres`
+            - Exports (values):
+              - `BOX_ACCESS_LIB_DIR`
+              - `encodeInspectRequest`
+              - `INSPECT_ACCOUNT`
+              - `INSPECT_DB_ROLE`
+              - `INSPECT_EXIT_TRAILER`
+              - `INSPECT_JOURNAL_ID`
+              - `INSPECT_KEY_NAMESPACE`
+              - `INSPECT_LIMITS`
+              - `INSPECT_SHELL_PATH`
+              - `INSPECT_SQL_PATH`
+              - `inspectAccessConvergeSh`
+              - `inspectPolkitRule`
+              - `inspectSelfTestSh`
+              - `inspectShellScript`
+              - `inspectSliceDropIn`
+              - `inspectSqlScript`
+              - `splitInspectStderr`
+          - Cross-plugin:
+            - Uses tokens: `ui/tokens/shadow --shadow`
+            - Imported by:
+              - `framework/cli/box`
+              - `framework/cli/deploy`
         - **`box-link`** — The permanent link from this computer to each deployed site's box: the NDJSON stream protocol (hello, beat, signal), the link-state union and the deploy.box-links live value; the box half serving the stream and the local half holding one tunnel per server and one stream per deployment.
           - Core:
             - Uses:
@@ -3335,6 +3371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/site-messages/inbox`
               - `apps/deploy/site-mirror/pull`
               - `apps/deploy/site-subscribers/list`
+              - `framework/cli/box`
               - `framework/cli/deploy`
             - Extended by:
               - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)
@@ -3493,6 +3530,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/host-query`
               - `apps/deploy/remote-deploy`
               - `apps/deploy/ssh-setup`
+              - `framework/cli/box`
               - `framework/cli/deploy`
           - Exemptions:
             - Exempts itself from: `investigate:failures-registered` — `shared/resources.ts` (sanctioned)
@@ -3789,6 +3827,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - DB schema: `plugins/apps/plugins/deploy/plugins/servers/server/internal/tables.ts`
             - Exports (values):
               - `_deployServers`
+              - `derivePublicKey`
+              - `generateEd25519Keypair`
               - `generateServerSshKey`
               - `getServerSshPrivateKey`
             - Resources:
@@ -3830,6 +3870,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
             - Imported by:
+              - `apps/deploy/box-access`
               - `apps/deploy/box-link/link`
               - `apps/deploy/deployments`
               - `apps/deploy/deployments/runs-arm`
@@ -3838,6 +3879,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/host-query`
               - `apps/deploy/ssh-setup`
               - `debug/read-set`
+              - `framework/cli/box`
               - `framework/cli/deploy`
             - Extended by: `apps/deploy/health` (table `deploy_servers_ext_health`)
           - Exemptions:
@@ -28185,12 +28227,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reclaimForkTemp`
           - `recreateDatabase`
       - Cross-plugin:
-        - Imported by: 42 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 43 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×10
           - `apps` ×7
           - `infra` ×7
           - `database` ×5
-          - `framework` ×4
+          - `framework` ×5
           - `build` ×2
           - `network` ×2
           - `auth/privileged-access`
@@ -36327,8 +36369,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readMergeMarkers`
           - `resolveGitDir`
       - Cross-plugin:
-        - Imported by: 46 plugins — full list in [`plugins/framework/plugins/cli/REFERENCE.md`](../plugins/framework/plugins/cli/REFERENCE.md)
-          - `framework` ×29
+        - Imported by: 47 plugins — full list in [`plugins/framework/plugins/cli/REFERENCE.md`](../plugins/framework/plugins/cli/REFERENCE.md)
+          - `framework` ×30
           - `infra` ×8
           - `apps` ×3
           - `plugin-meta` ×2
@@ -36399,6 +36441,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `repo-walk-safety/no-adhoc-repo-walk` — `cli/ensure-deps.ts` (sanctioned)
           - Core:
             - Exports (values): `INSTALL_VERB`
+        - **`box`** — `./equin box run|sql` — investigate a deployed site's box as the agents' read-only account (equin-inspect, apps/deploy/box-access): any shell command, or SQL as the read-only database role; every command audited on the box. Never the deploy key.
+          - Cli:
+            - Exports (types): `BoxOptions`
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
             - Uses: 77 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
@@ -37178,9 +37223,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `recordPagePrincipal`
     - **`product-name`** — The product's own name, as data: PRODUCT_NAME (`equin`, always lowercase — what every person and agent reads) and LEGACY_PRODUCT_NAMES (the names it went by before, never written again), enforced by the product-name:legacy check over every tracked file; and LEGACY_IDS, the identifiers built from the old name that are kept for good (stored state, cross-version contracts), the one place they are spelled — enforced by product-name:legacy-id (and its mirrors by product-name:legacy-ids-in-sync). A dependency-free leaf, so a browser bundle, a server or a script can import it.
       - Cross-plugin:
-        - Imported by: 72 plugins — full list in [`plugins/framework/plugins/product-name/REFERENCE.md`](../plugins/framework/plugins/product-name/REFERENCE.md)
+        - Imported by: 73 plugins — full list in [`plugins/framework/plugins/product-name/REFERENCE.md`](../plugins/framework/plugins/product-name/REFERENCE.md)
           - `infra` ×19
-          - `framework` ×12
+          - `framework` ×13
           - `apps` ×10
           - `conversations` ×4
           - `database` ×4
@@ -37421,16 +37466,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withNotifyBatch`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 141 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 142 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×19
           - `debug` ×16
           - `tasks` ×16
           - `conversations` ×14
           - `database` ×10
+          - `framework` ×5
           - `network` ×5
           - `reports` ×5
-          - `framework` ×4
           - `integrations` ×3
           - `page` ×3
           - `primitives` ×3
@@ -41758,7 +41803,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 304 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 305 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×98
           - `conversations` ×37
           - `infra` ×24
@@ -41769,7 +41814,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui` ×8
           - `auth` ×7
           - `reports` ×6
-          - `framework` ×4
+          - `framework` ×5
           - `integrations` ×4
           - `apps-core` ×3
           - `build` ×3
@@ -44309,8 +44354,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `setEnvDefault`
               - `unsetEnv`
           - Cross-plugin:
-            - Imported by: 60 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
-              - `framework` ×20
+            - Imported by: 61 plugins — full list in [`plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/env-names/REFERENCE.md)
+              - `framework` ×21
               - `infra` ×16
               - `packages` ×6
               - `debug` ×5
@@ -44447,8 +44492,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `renderGatewayPortRecord`
               - `servedGatewayPort`
           - Cross-plugin:
-            - Imported by: 45 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
-              - `framework` ×10
+            - Imported by: 46 plugins — full list in [`plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md`](../plugins/infra/plugins/launcher/plugins/gateway-port/REFERENCE.md)
+              - `framework` ×11
               - `debug` ×7
               - `apps` ×6
               - `infra` ×5
@@ -44847,8 +44892,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 96 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
-          - `framework` ×18
+        - Imported by: 97 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+          - `framework` ×19
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
@@ -45881,6 +45926,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SecretWriteSchema`
       - Cross-plugin:
         - Imported by:
+          - `apps/deploy/box-access`
           - `apps/deploy/deploy-secrets/approvals`
           - `apps/deploy/servers`
           - `apps/deploy/site-feeds/syndication`
@@ -45889,6 +45935,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup/sources/platform`
           - `backup/sources/secrets`
           - `fields/secret/config`
+          - `framework/cli/box`
           - `framework/cli/deploy`
           - `infra/claude-cli/accounts`
       - Exemptions:
@@ -46107,6 +46154,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/health`
           - `apps/deploy/host-query`
           - `apps/deploy/ssh-setup`
+          - `framework/cli/box`
           - `framework/cli/deploy`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/session.ts`, `server/internal/upload.ts` (debt)
@@ -75671,8 +75719,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ShadowParamsSchema`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --popover`
-            - Tokens used by: 63 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
-              - `apps` ×24
+            - Tokens used by: 64 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+              - `apps` ×25
               - `primitives` ×13
               - `ui` ×6
               - `framework` ×4

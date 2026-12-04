@@ -42,6 +42,23 @@ import {
 } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
 import { envName } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
 import { HOST_ONLY_PREFIX } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/host-only/core";
+import {
+  inspectAccessConvergeSh,
+  inspectSelfTestSh,
+  type ReleasePostgres,
+} from "@plugins/apps/plugins/deploy/plugins/box-access/core";
+import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
+
+/**
+ * The Postgres a release runs: the cluster's superuser, and its port — the
+ * launcher sets no `PG_PORT` on a box, so it is the embedded default (5433,
+ * `database/embedded` `resolvePgPort`), which names the socket file
+ * `inspect-sql` looks for.
+ */
+const RELEASE_POSTGRES: ReleasePostgres = {
+  superuser: LEGACY_IDS.pgUser,
+  port: 5433,
+};
 
 /** Shell single-quote one value for safe interpolation into the script. */
 export function sq(value: string): string {
@@ -424,6 +441,21 @@ export const GATEWAY_API_PREFIX = "/gateway/";
 export const EDGE_ACCESS_LOG_ROLL_MB = 100;
 export const EDGE_ACCESS_LOG_ROLLS = 30;
 export const EDGE_ACCESS_LOG_KEEP_DAYS = 14;
+
+/**
+ * How much of a visitor's address the access log keeps: the /24 (IPv4) or /48
+ * (IPv6) network, never the whole address — enough to follow one visitor's
+ * requests by time and network, not to identify them. The user's choice
+ * (2026-11-25, decision D6), matching the analytics, which keep the country.
+ * Both the TCP peer (`remote_ip`) and the visitor Caddy reads from the trusted
+ * forwarding header (`client_ip`) are masked.
+ *
+ * The file is 0640 (`mode`): the edge's log dir carries a default ACL giving
+ * the agents' read-only account read access (apps/deploy/box-access), and a
+ * file created 0600 would mask that entry out of every roll.
+ */
+export const EDGE_ACCESS_LOG_IPV4_MASK = 24;
+export const EDGE_ACCESS_LOG_IPV6_MASK = 48;
 
 /**
  * How long a browser remembers to reach the site over HTTPS only (HSTS
@@ -817,6 +849,7 @@ export function caddySite(
   return `${hostnames.join(", ")} {
 \tlog {
 \t\toutput file ${accessLogPath} {
+\t\t\tmode 0640
 \t\t\troll_size ${EDGE_ACCESS_LOG_ROLL_MB}MiB
 \t\t\troll_keep ${EDGE_ACCESS_LOG_ROLLS}
 \t\t\troll_keep_for ${EDGE_ACCESS_LOG_KEEP_DAYS * 24}h
@@ -825,6 +858,14 @@ export function caddySite(
 \t\t\trequest>headers delete
 \t\t\trequest>tls delete
 \t\t\tresp_headers delete
+\t\t\trequest>remote_ip ip_mask {
+\t\t\t\tipv4 ${EDGE_ACCESS_LOG_IPV4_MASK}
+\t\t\t\tipv6 ${EDGE_ACCESS_LOG_IPV6_MASK}
+\t\t\t}
+\t\t\trequest>client_ip ip_mask {
+\t\t\t\tipv4 ${EDGE_ACCESS_LOG_IPV4_MASK}
+\t\t\t\tipv6 ${EDGE_ACCESS_LOG_IPV6_MASK}
+\t\t\t}
 \t\t}
 \t}
 \tencode zstd gzip
@@ -864,6 +905,12 @@ export function convergeScript(opts: {
    * (`SECRET_ENV_SH`), so the generated script cannot contain one.
    */
   secretKeys: readonly string[];
+  /**
+   * The `authorized_keys` line of the server's inspect key — the agents'
+   * read-only tier (apps/deploy/box-access), installed and self-tested by
+   * steps 10 and 11.
+   */
+  inspectPublicKey: string;
 }): string {
   const {
     install,
@@ -873,6 +920,7 @@ export function convergeScript(opts: {
     sshPort,
     sshUser,
     secretKeys,
+    inspectPublicKey,
   } = opts;
   const caddyfile = "/etc/caddy/Caddyfile";
   const keyring = "/usr/share/keyrings/caddy-stable-archive-keyring.gpg";
@@ -922,6 +970,7 @@ CADDYFILE=${sq(caddyfile)}
 CADDY_SITES=${sq(CADDY_SITES_DIR)}
 SITE=${sq(install.caddySitePath)}
 ACCESS_LOG=${sq(install.edgeAccessLogPath)}
+LISTEN_PORT=${sq(String(loopbackPort))}
 CADDY_KEYRING=${sq(keyring)}
 CADDY_LIST=${sq(sourceList)}
 FIREWALL_RULE=${sq(firewallRule)}
@@ -965,7 +1014,7 @@ echo "[=] layout under $INSTALL_DIR"
 #       missing. This runs BEFORE the first \`put\` so the helper's one
 #       dependency (\`cmp\`) is never an assumption.
 missing=""
-for p in curl ca-certificates gnupg ufw diffutils; do
+for p in curl ca-certificates gnupg ufw diffutils acl; do
   dpkg-query -W -f='\${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || missing="$missing $p"
 done
 if [ -n "$missing" ]; then
@@ -1155,6 +1204,9 @@ ${edge === "cloudflare" ? CLOUDFLARE_FIREWALL_SH : DIRECT_FIREWALL_SH}
 ${RESTART_GATE_SH}
 # ── 9. The invalid-packet watch (a temporary measurement — INVALID_WATCH).
 ${edge === "cloudflare" && INVALID_WATCH ? INVALID_WATCH_SH : INVALID_WATCH_REMOVE_SH}
+
+${inspectAccessConvergeSh({ publicKey: inspectPublicKey, installRoot: INSTALL_ROOT, postgres: RELEASE_POSTGRES })}
+${inspectSelfTestSh({ postgres: RELEASE_POSTGRES })}
 echo "[done] converged $C"
 `;
 }

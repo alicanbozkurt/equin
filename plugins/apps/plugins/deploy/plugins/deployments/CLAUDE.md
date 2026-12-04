@@ -703,6 +703,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `apps/deploy/site-messages/inbox`
     - `apps/deploy/site-mirror/pull`
     - `apps/deploy/site-subscribers/list`
+    - `framework/cli/box`
     - `framework/cli/deploy`
   - Extended by:
     - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)

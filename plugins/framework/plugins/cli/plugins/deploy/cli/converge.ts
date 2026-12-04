@@ -23,6 +23,7 @@ import {
 } from "./internal/closure-guards";
 import { convergeScript } from "./internal/converge-script";
 import { approvedSecretEnv, secretEnvStdin } from "./internal/secret-env";
+import { ensureInspectPublicKey } from "@plugins/apps/plugins/deploy/plugins/box-access/server";
 import {
   purgeAfterRun,
   refuseOnPurgeFailures,
@@ -114,6 +115,10 @@ const run: CliAction<[string], { server: string }> = async (
     );
   }
 
+  // The agents' read-only key (tier 1): minted on the first converge of any of
+  // this server's sites, installed (and its denials self-tested) by every one.
+  const inspectPublicKey = await ensureInspectPublicKey(server.id);
+
   await runScript(target, {
     script: convergeScript({
       install,
@@ -123,6 +128,7 @@ const run: CliAction<[string], { server: string }> = async (
       sshPort: server.port,
       sshUser: server.sshUser,
       secretKeys: secrets.map((s) => s.key),
+      inspectPublicKey,
     }),
     remoteName: `equin-converge-${composition}.sh`,
     timeoutMs: CONVERGE_MS,

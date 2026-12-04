@@ -54,6 +54,7 @@ written once). Read that file's header before touching the option block.
     - `apps/deploy/health`
     - `apps/deploy/host-query`
     - `apps/deploy/ssh-setup`
+    - `framework/cli/box`
     - `framework/cli/deploy`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `server/internal/session.ts`, `server/internal/upload.ts` (debt)
