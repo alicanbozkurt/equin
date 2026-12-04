@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import { getPlacesClient } from "@plugins/integrations/plugins/google-maps/machine";
 import { PlacesApiError } from "@plugins/integrations/plugins/google-maps/plugins/places-api/core";
 import {
-  placeFirstPhotoName,
   placePhoto,
+  placePhotoNames,
 } from "@plugins/integrations/plugins/google-maps/plugins/places-api/machine";
 import { mapsBudgetNow } from "@plugins/integrations/plugins/google-maps/plugins/usage/server";
 import { createInflight } from "@plugins/packages/plugins/inflight/core";
-import { GOOGLE_PLACE_ID_PATTERN } from "../../core";
+import { GOOGLE_PLACE_ID_PATTERN, THUMBNAIL_PHOTOS } from "../../core";
 import { placeThumbnailDir } from "../../data-dirs";
 
 /** Thumbnail width: twice a gallery card's cover, for a sharp hi-dpi tile. */
@@ -31,21 +31,45 @@ type Thumbnail =
   | { kind: "photos-paused" }
   | { kind: "maps-not-configured" };
 
-// Concurrent asks for one place (a gallery opened in two tabs) share one fetch.
+// Concurrent asks for one thumbnail (a gallery opened in two tabs) share one
+// fetch, and a search card's photos asked together share one names lookup.
 const inflight = createInflight("place-thumbnail");
+const namesInflight = createInflight("place-thumbnail-names");
+
+/** One cached thumbnail: a place id and which of its photos. */
+interface ThumbKey {
+  id: string;
+  n: number;
+}
 
 /**
- * Serve one Google place's gallery thumbnail from the disk cache, fetching it
- * once on a miss: the photo names (free, IDs Only) then the first photo at
- * `THUMBNAIL_WIDTH` (one Place Photo call — the only billed one, ever, per
- * place). Long-lived browser cache on a hit: the bytes never change.
+ * The cache file stem: `<id>` for the first photo (the gallery cover's name
+ * from before there were several), `<id>.<n>` for the others — `.` is never in
+ * a place id, so no stem can be another's.
+ */
+function stemOf({ id, n }: ThumbKey): string {
+  return n === 0 ? id : `${id}.${n}`;
+}
+
+/**
+ * Serve one Google place's `n`th thumbnail (default its first) from the disk
+ * cache, fetching it once on a miss: the photo names (free, IDs Only) then
+ * that photo at `THUMBNAIL_WIDTH` (one Place Photo call — the only billed one,
+ * ever, per place and photo). Long-lived browser cache on a hit: the bytes
+ * never change.
  */
 export async function handlePlaceThumbnail(req: Request): Promise<Response> {
-  const id = new URL(req.url).searchParams.get("id") ?? "";
+  const q = new URL(req.url).searchParams;
+  const id = q.get("id") ?? "";
   if (!GOOGLE_PLACE_ID_PATTERN.test(id)) {
     return new Response("not a Google place id", { status: 400 });
   }
-  const thumb = await inflight.run(id, () => thumbnail(id));
+  const n = Number(q.get("n") ?? 0);
+  if (!Number.isInteger(n) || n < 0 || n >= THUMBNAIL_PHOTOS) {
+    return new Response("not a thumbnail index", { status: 400 });
+  }
+  const key = { id, n };
+  const thumb = await inflight.run(stemOf(key), () => thumbnail(key));
   switch (thumb.kind) {
     case "image":
       return new Response(thumb.file, {
@@ -66,8 +90,9 @@ export async function handlePlaceThumbnail(req: Request): Promise<Response> {
   }
 }
 
-async function thumbnail(id: string): Promise<Thumbnail> {
-  const cached = await readCached(id);
+async function thumbnail(key: ThumbKey): Promise<Thumbnail> {
+  const { id, n } = key;
+  const cached = await readCached(key);
   if (cached !== null) return cached;
 
   const maps = await getPlacesClient();
@@ -77,8 +102,11 @@ async function thumbnail(id: string): Promise<Thumbnail> {
   }
   let image: Response;
   try {
-    const name = await placeFirstPhotoName(maps.client, id);
-    if (name === null) return await markNoPhoto(id);
+    const names = await namesInflight.run(id, () =>
+      placePhotoNames(maps.client, id),
+    );
+    const name = names[n];
+    if (name === undefined) return await markNoPhoto(key);
     image = await placePhoto(maps.client, name, THUMBNAIL_WIDTH);
   } catch (err) {
     // Google refused the id (it no longer knows the place) or the fresh photo
@@ -88,27 +116,30 @@ async function thumbnail(id: string): Promise<Thumbnail> {
       err.status >= 400 &&
       err.status < 500
     ) {
-      return await markNoPhoto(id);
+      return await markNoPhoto(key);
     }
     throw err;
   }
   const type = (image.headers.get("content-type") ?? "").split(";")[0] ?? "";
   const ext = EXTENSIONS[type];
   if (ext === undefined) {
-    throw new Error(`Place photo for ${id} came back as ${type || "no type"}`);
+    throw new Error(
+      `Place photo ${n} of ${id} came back as ${type || "no type"}`,
+    );
   }
-  const path = placeThumbnailDir.file(`${id}.${ext}`);
+  const path = placeThumbnailDir.file(`${stemOf(key)}.${ext}`);
   await writeAtomic(path, new Uint8Array(await image.arrayBuffer()));
   return { kind: "image", file: Bun.file(path) };
 }
 
-/** The kept answer for `id`, or `null` when there is none (or it has expired). */
-async function readCached(id: string): Promise<Thumbnail | null> {
+/** The kept answer for `key`, or `null` when there is none (or it has expired). */
+async function readCached(key: ThumbKey): Promise<Thumbnail | null> {
+  const stem = stemOf(key);
   for (const ext of Object.values(EXTENSIONS)) {
-    const file = Bun.file(placeThumbnailDir.file(`${id}.${ext}`));
+    const file = Bun.file(placeThumbnailDir.file(`${stem}.${ext}`));
     if (await file.exists()) return { kind: "image", file };
   }
-  const none = Bun.file(placeThumbnailDir.file(`${id}.none`));
+  const none = Bun.file(placeThumbnailDir.file(`${stem}.none`));
   if (
     (await none.exists()) &&
     wallNow("expiry") - none.lastModified < NO_PHOTO_TTL_MS
@@ -117,8 +148,11 @@ async function readCached(id: string): Promise<Thumbnail | null> {
   return null;
 }
 
-async function markNoPhoto(id: string): Promise<Thumbnail> {
-  await writeAtomic(placeThumbnailDir.file(`${id}.none`), new Uint8Array());
+async function markNoPhoto(key: ThumbKey): Promise<Thumbnail> {
+  await writeAtomic(
+    placeThumbnailDir.file(`${stemOf(key)}.none`),
+    new Uint8Array(),
+  );
   return { kind: "no-photo" };
 }
 

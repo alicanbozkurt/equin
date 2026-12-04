@@ -57,13 +57,16 @@ photo's author (Google's terms): `PlacePhoto.authors`.
 
 ## Gallery thumbnails
 
-`GET /api/places/thumbnail?id=<googlePlaceId>` (`placeThumbnail`, raw handler
-in `server/internal/thumbnail.ts`) is the Places gallery's cover: the place's
-first photo at 480 px, **kept on disk** in the host-global
-`cache/places-thumbnails` data dir (`<id>.jpg`; an empty `<id>.none` when
-Google has no photo of it, re-asked after 7 days). A miss costs one free call
-(`placeFirstPhotoName`, the IDs Only `photos` mask) plus one Place Photo call —
-once per place, ever, shared by every checkout; a hit is served with a 30-day
+`GET /api/places/thumbnail?id=<googlePlaceId>[&n=<0..2>]` (`placeThumbnail`,
+raw handler in `machine/internal/thumbnail.ts`) is the place's `n`th photo
+(default 0, Google's own pick — the Places gallery's cover; the search cards'
+strip asks for 0, 1 and 2, `THUMBNAIL_PHOTOS`) at 480 px, **kept on disk** in
+the host-global `cache/places-thumbnails` data dir (`<id>.jpg` for the first,
+`<id>.<n>.jpg` for the others; an empty `.none` beside it when Google has no
+such photo, re-asked after 7 days). A miss costs one free call
+(`placePhotoNames`, the IDs Only `photos` mask — concurrent asks for one place
+share it) plus one Place Photo call — once per place and photo, ever, shared
+by every checkout; a hit is served with a 30-day
 immutable browser cache. Storing photo bytes goes past Google's short-term
 caching terms — a deliberate choice for this one-user instance, so a gallery
 of hundreds of places does not bill hundreds of photos per view. Concurrent
@@ -90,8 +93,8 @@ budget (above).
   - Uses:
     - `infra/endpoints.machineHandler`
     - `integrations/google-maps.getPlacesClient`
-    - `integrations/google-maps/places-api.placeFirstPhotoName`
     - `integrations/google-maps/places-api.placePhoto`
+    - `integrations/google-maps/places-api.placePhotoNames`
     - `integrations/google-maps/places-api.placeRichDetails`
     - `network/live.serveValue`
   - Routes:
@@ -127,6 +130,7 @@ budget (above).
     - `placePhotoAsset`
     - `placeThumbnail`
     - `placeThumbnailAsset`
+    - `THUMBNAIL_PHOTOS`
 - Cross-plugin:
   - Imported by: `apps/places/places-map`
 

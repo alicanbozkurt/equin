@@ -434,9 +434,13 @@ search field, controlled (`search={{ query, onQueryChange, suggestions }}`):
   question) and asked again when the camera rests elsewhere. The previous
   answer stays while the next loads (`refreshing`: the spinner in the section
   label). Hits in view first, then the rest tagged "off the map". Each hit is a
-  `GoogleResultCard` (`web/components/google-result-card.tsx`): the would-be
-  tags' colour and icon (`googleResultVisual`: what Save auto-tags it with),
-  name, `RatingLine`, type · address, `OpenNowLine` (both shared with the
+  `GoogleResultCard` (`web/components/google-result-card.tsx`): a strip of
+  Google's first three photos (prototype `proto-1796382887-bqcjl5` at
+  `layout=strip` — its own pick large, the next two beside it; each cell a
+  `PlacePhotoWash` over `place-details`' thumbnail route, `n` 0–2, kept on
+  disk, so a place costs at most three Place Photo calls ever), each cell the
+  would-be tags' colour and icon until its photo loads or where there is none
+  (`googleResultVisual`: what Save auto-tags it with), name, `RatingLine`, type · address, `OpenNowLine` (both shared with the
   place card); 5, then "Show N more". **Save** saves it (auto-tagged, Want to
   go) and toasts "Saved X · Tagged …" with Undo (deletes it) — no selection, no
   camera move; a hit already saved shows **✓ Saved**, which opens it. The
@@ -491,9 +495,8 @@ starts a background run (`useStartThread`, the `places.ask` profile — see
   hidden). Typing in the bar only searches — the card is untouched.
 - **Results.** The CURRENT result is the newest accepted `places_show_picks`
   call across the whole thread (`useAskResults`; a follow-up turn without
-  picks leaves it current): full `GoogleResultCard`s with `pick` — Google's
-  thumbnail (`PlacePhotoWash`, the gallery cover's photo-over-wash) with the
-  rank, why, about, sources (`PickSources`), Save. Each earlier result is a
+  picks leaves it current): full `GoogleResultCard`s with `pick` — the photo
+  strip with the rank on its corner, why, about, sources (`PickSources`), Save. Each earlier result is a
   one-line summary ("5 picks · Le Barav, …") unfolding (`FoldMotion`) to its
   cards; the unfolded set is screen state per run, so the map shows the
   current result's pins plus every unfolded one's (`mapPicksOf`, tested: a

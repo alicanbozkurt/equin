@@ -11,6 +11,7 @@ export {
   PHOTO_WIDTH,
   placeThumbnail,
   placeThumbnailAsset,
+  THUMBNAIL_PHOTOS,
   GOOGLE_PLACE_ID_PATTERN,
 } from "./internal/photo";
 export { detailsTier } from "./internal/details-tier";

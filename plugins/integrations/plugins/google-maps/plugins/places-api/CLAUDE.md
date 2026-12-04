@@ -158,8 +158,8 @@ is correct here — do not "fix" it later.
     - `autocomplete`
     - `PLACE_DETAILS_FIELD_MASK`
     - `placeDetails`
-    - `placeFirstPhotoName`
     - `placePhoto`
+    - `placePhotoNames`
     - `placeRichDetails`
     - `searchText`
 

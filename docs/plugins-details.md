@@ -9859,8 +9859,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `infra/endpoints.machineHandler`
               - `integrations/google-maps.getPlacesClient`
-              - `integrations/google-maps/places-api.placeFirstPhotoName`
               - `integrations/google-maps/places-api.placePhoto`
+              - `integrations/google-maps/places-api.placePhotoNames`
               - `integrations/google-maps/places-api.placeRichDetails`
               - `network/live.serveValue`
             - Routes:
@@ -9896,6 +9896,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `placePhotoAsset`
               - `placeThumbnail`
               - `placeThumbnailAsset`
+              - `THUMBNAIL_PHOTOS`
           - Cross-plugin:
             - Imported by: `apps/places/places-map`
         - **`places-core`** — Contract layer for the Places app, web half: the live places and tag-tree hooks, the Google Places search read, the search history (read, record, remove), and the place mutations (tag writes are the tag-tree engine's, on placeTagTree). Contract layer for the Places app, portable half: the places / place_tags entities, the starter tag tree seeded on an empty install, the live places and tags collections, custom places (a named pin with no Google place behind it), the user's own title over Google's name, place CRUD, the search history (the Google places opened from a search, newest first, at most 50 — one row per place, carrying the query that found it), the tag tree served through the tag-tree engine (a deleted tag's children and places move to its parent; Been / Want to go cannot be deleted), and the job that picks each new place's Material Symbols icon through the host's PlaceIconPicker (Haiku on the computer; none on a browser host, where a pin keeps its tag's icon).
@@ -46977,8 +46978,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `autocomplete`
               - `PLACE_DETAILS_FIELD_MASK`
               - `placeDetails`
-              - `placeFirstPhotoName`
               - `placePhoto`
+              - `placePhotoNames`
               - `placeRichDetails`
               - `searchText`
         - **`usage`** — Registers the Google Maps usage budgets (per-SKU monthly call budgets inside Google's free allowance) for Settings → Config, and reads them against this month's live counts (useMapsBudget). Contributes the Google Maps 'Usage this month' row of Settings → Accounts: every billed Places SKU's calls against its budget, live, with the month's reset and a link to edit the budgets. Owns google_maps_usage: every Places call counted per billing month (Pacific time, as Google bills) and SKU, by placesMeter — the meter every server-side PlacesClient carries — and served live as this month's counts (google-maps.usage), which a caller holds against the per-SKU budgets (the google-maps-usage config: Google's free allowance minus a margin) to step down to a cheaper call before it is billed; mapsBudgetNow is the same check read on the server (for a caller with no live value, an agent's tool).

@@ -48,8 +48,8 @@ function washBackground(
 }
 
 /**
- * Google's first photo of a place (a thumbnail the server fetches once and
- * keeps), over its colours as a pale wash (a diagonal blend for several) with
+ * Google's first photo of a place, or its `photo`th (a thumbnail the server
+ * fetches once and keeps), over its colours as a pale wash (a diagonal blend for several) with
  * its icon in the darkened main colour — the wash shows while the photo
  * loads, and stays for a custom place (`googlePlaceId: null`) or one Google
  * has no photo of. Fills its box; `children` overlay it.
@@ -57,11 +57,14 @@ function washBackground(
 export function PlacePhotoWash({
   visual,
   googlePlaceId,
+  photo = 0,
   iconClassName,
   children,
 }: {
   visual: Pick<PlaceVisual, "colors" | "mainColor" | "icon">;
   googlePlaceId: string | null;
+  /** Which of Google's photos of it (default its first). */
+  photo?: number;
   /** The watermark icon's size (a cover's, a thumbnail's). */
   iconClassName: ClassName;
   children?: ReactNode;
@@ -81,6 +84,7 @@ export function PlacePhotoWash({
       {googlePlaceId !== null && !noPhoto ? (
         <PlaceThumbnail
           googlePlaceId={googlePlaceId}
+          photo={photo}
           onError={() => setNoPhoto(true)}
         />
       ) : null}
@@ -89,15 +93,17 @@ export function PlacePhotoWash({
   );
 }
 
-/** Google's first photo of a place, once it is loadable here (else the wash shows). */
+/** Google's `photo`th photo of a place, once it is loadable here (else the wash shows). */
 function PlaceThumbnail({
   googlePlaceId,
+  photo,
   onError,
 }: {
   googlePlaceId: string;
+  photo: number;
   onError: () => void;
 }) {
-  const src = usePhotoSrc(placeThumbnailAsset(googlePlaceId));
+  const src = usePhotoSrc(placeThumbnailAsset(googlePlaceId, photo));
   if (src === null) return null;
   return (
     <Layer decorative>

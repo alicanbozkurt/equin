@@ -72,7 +72,7 @@ export const mapsUsageConfig = defineConfig({
       min: 0,
       label: "Place Photos / month",
       description:
-        "Google's free allowance: 1,000. Card photos and new gallery thumbnails; past it no new photo is fetched.",
+        "Google's free allowance: 1,000. Card photos, new gallery thumbnails and new search-result photo strips (up to three per place, each fetched once); past it no new photo is fetched.",
     }),
   },
 });

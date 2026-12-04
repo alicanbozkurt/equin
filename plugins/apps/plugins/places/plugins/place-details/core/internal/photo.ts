@@ -35,18 +35,38 @@ export function placePhotoAsset(name: string, width: number): AssetPath {
 export const GOOGLE_PLACE_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 /**
- * A Google place's gallery thumbnail: its first photo at thumbnail width,
- * fetched once and kept on disk. A raw `blob()` handler. 404 when Google has
- * no photo of the place (or no longer knows it), 503 without a Places key.
+ * How many of a place's photos the thumbnail route serves: `n` is
+ * `0 .. THUMBNAIL_PHOTOS - 1` (Google's order, 0 its own pick). Each one is a
+ * Place Photo call the first time, so this bounds what a place can cost.
+ */
+export const THUMBNAIL_PHOTOS = 3;
+
+/**
+ * A Google place's thumbnail: its `n`th photo (default 0, the first — the
+ * gallery's cover) at thumbnail width, fetched once and kept on disk. A raw
+ * `blob()` handler. 404 when Google has no such photo of the place (or no
+ * longer knows it), 503 without a Places key.
  */
 export const placeThumbnail = defineEndpoint({
   route: "GET /api/places/thumbnail",
-  query: z.object({ id: z.string().regex(GOOGLE_PLACE_ID_PATTERN) }),
+  query: z.object({
+    id: z.string().regex(GOOGLE_PLACE_ID_PATTERN),
+    n: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(THUMBNAIL_PHOTOS - 1)
+      .optional(),
+  }),
   response: blob(),
   needsMachine: PLACE_DETAILS_NEEDS_MACHINE,
 });
 
-/** A Google place's gallery thumbnail, as an element loads it (`useAssetSrc`). */
-export function placeThumbnailAsset(googlePlaceId: string): AssetPath {
-  return assetPath(placeThumbnail, {}, { id: googlePlaceId });
+/** A Google place's `n`th thumbnail (default its first), as an element loads it (`useAssetSrc`). */
+export function placeThumbnailAsset(googlePlaceId: string, n = 0): AssetPath {
+  return assetPath(
+    placeThumbnail,
+    {},
+    n === 0 ? { id: googlePlaceId } : { id: googlePlaceId, n },
+  );
 }

@@ -40,15 +40,15 @@ export async function placePhoto(
 }
 
 /**
- * The name of one place's first photo (Google's own pick, the one its Maps
- * card leads with), or `null` when Google has no photo of it. Asks only for
- * the `photos` tier's mask (IDs Only — free). A refused id throws
- * `PlacesApiError`.
+ * The names of a place's photos, in Google's order (the first is its own pick,
+ * the one its Maps card leads with) — `[]` when Google has no photo of it.
+ * Asks only for the `photos` tier's mask (IDs Only — free). A refused id
+ * throws `PlacesApiError`; a malformed name throws.
  */
-export async function placeFirstPhotoName(
+export async function placePhotoNames(
   client: PlacesClient,
   placeId: string,
-): Promise<string | null> {
+): Promise<string[]> {
   const url = new URL(`${PLACES_BASE}/places/${encodeURIComponent(placeId)}`);
   const body = await placesFetch<{ photos?: { name?: string }[] }>(
     url,
@@ -59,10 +59,10 @@ export async function placeFirstPhotoName(
       fieldMask: RICH_DETAILS_MASKS.photos,
     },
   );
-  const name = body.photos?.[0]?.name;
-  if (name === undefined) return null;
-  if (!PHOTO_NAME_PATTERN.test(name)) {
-    throw new Error(`Google answered a malformed photo name: ${name}`);
-  }
-  return name;
+  return (body.photos ?? []).map(({ name }) => {
+    if (name === undefined || !PHOTO_NAME_PATTERN.test(name)) {
+      throw new Error(`Google answered a malformed photo name: ${name}`);
+    }
+    return name;
+  });
 }
