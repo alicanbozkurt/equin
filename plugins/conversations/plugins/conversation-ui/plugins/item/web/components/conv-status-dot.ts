@@ -57,3 +57,24 @@ export function convStatusDot(conv: ConvStatusFacts): StatusDotPaint {
 export function convStatusOnlyDot(status: ConversationStatus): StatusDotPaint {
   return CONV_STATUS_DOT[status];
 }
+
+const CONV_STATUS_WORDS: Record<ConversationStatus, string> = {
+  starting: "starting",
+  working: "running",
+  waiting: "waiting on you",
+  gone: "disconnected",
+  done: "closed",
+};
+
+/**
+ * A conversation's dot in words — what a screen reader says where the dot is
+ * only colour (a sidebar row names its conversation "title — running").
+ * Read from the same facts as {@link convStatusDot}, so the words and the
+ * colour cannot disagree: an unverified status is "status unknown", never the
+ * last known one claimed as fact; `done` is final.
+ */
+export function convStatusWords(conv: ConvStatusFacts): string {
+  if (conv.statusUnverifiedSince !== null && conv.status !== "done")
+    return "status unknown";
+  return CONV_STATUS_WORDS[conv.status];
+}

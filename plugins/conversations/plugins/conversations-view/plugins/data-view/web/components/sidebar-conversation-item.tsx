@@ -4,6 +4,7 @@ import {
   ConversationItem,
   conversationTitle,
   convStatusDot,
+  convStatusWords,
   ConvStatusDot,
   Item,
   type ConversationItemConv,
@@ -59,6 +60,12 @@ type SidebarConv = ConversationItemConv & {
  * The row's status is the one the conversation header shows: `working` from the
  * instant a turn is sent (`useOptimisticConversationStatus`), so the dot and the
  * chip never disagree while the server catches up.
+ *
+ * The row is named by its body, so the body says the status too ("title —
+ * running"), screen-reader only: the dot is colour alone, in the full list and
+ * in the icon rail (where the body is the row's whole name and the row is the
+ * avatar wearing the dot). Said here, not on the dot, because the dot may sit
+ * in the row's `lead`, outside the control the body names.
  */
 export function SidebarConversationItem({
   conv: row,
@@ -76,14 +83,21 @@ export function SidebarConversationItem({
   // started).
   const anchorRef = useHintAnchor(conversationRowAnchor.at(row.id));
   return (
-    <ConversationItem
-      ref={anchorRef}
-      conv={conv}
-      layout="line"
-      muted={muted}
-      dot={dot}
-      title={resolveListTitle(titleMode, conv, taskShortTitleColumns.read(row))}
-    />
+    <>
+      <ConversationItem
+        ref={anchorRef}
+        conv={conv}
+        layout="line"
+        muted={muted}
+        dot={dot}
+        title={resolveListTitle(
+          titleMode,
+          conv,
+          taskShortTitleColumns.read(row),
+        )}
+      />
+      <span className="sr-only"> — {convStatusWords(conv)}</span>
+    </>
   );
 }
 

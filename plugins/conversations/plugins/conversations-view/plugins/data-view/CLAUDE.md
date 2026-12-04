@@ -11,8 +11,8 @@
     - `SidebarSources` ← `conversations.conversations-view.data-view.history`
     - `SidebarSources` ← `conversations.conversations-view.data-view.queue`
   - Contributes: `ConfigV2.WebRegister` "config"
-  - Uses: 30 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations/conversation-ui/item` ×7
+  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `conversations/conversation-ui/item` ×8
     - `primitives/css/ui-kit` ×4
     - `primitives/data-view` ×3
     - `config_v2` ×2

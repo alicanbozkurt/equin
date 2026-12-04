@@ -87,6 +87,7 @@ directly — it is no longer re-exported here.)
     - `convStatusDot`
     - `ConvStatusDot`
     - `convStatusOnlyDot`
+    - `convStatusWords`
     - `ConvSysBadge`
     - `ConvTitle`
     - `Item`
