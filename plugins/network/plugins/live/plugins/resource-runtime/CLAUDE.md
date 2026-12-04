@@ -574,12 +574,19 @@ both encoders.
   - Rides only frames that fully reconcile: `sub-ack`, `update`, FULL keyed /
     membership deltas, the HTTP body. **A scoped delta never carries one.**
   - Captured BEFORE the loader read, by the single-flight STARTER (joiners adopt
-    its pair).
+    its pair). A gated read takes it before it queues for its read-admit slot
+    (`takeReadFloor`), never inside it: waiting on another flight's shared
+    capture is no use of the slot, so inside it the slot was given back and
+    the first statement re-queued (2026-12-04 restart storm: one re-queue per
+    read, ~155 ms each). The floor is older by the queue wait — still before
+    the first read.
   - A throwing capture is reported and the frame ships without one.
   - **Shared per wave** (`captureSharedWatermark`): a flight joins a capture
     started within `WATERMARK_SHARE_MS` (100 ms) — still taken before its own
-    first read, so a valid (at worst older) floor. A joiner whose shared
-    capture failed captures its own; an older one is superseded, never waited on.
+    first read, so a valid (at worst older) floor. The joiners of a failed
+    capture ask again together — one fresh shared capture, never one each (they
+    hold no read slot to bound them); its failure is final. An older capture
+    is superseded, never waited on.
   - **None for a flight that reads no Postgres** (`readsDb`): a guarded external
     (`notified` / undeclared freshness) with no routing record, while a read
     capture is wired (D5 would have given a DB read a drift record); and any
@@ -790,9 +797,9 @@ frame (Mail's "Done all" / Undo bounce, 2026-12-03).
   declares it on `:rows` with a static `where`, and on an `all` set's
   `:rows`).
   - A gated read finding a same-family tuple still queued for a slot joins
-    it. At the slot: abandoned members drop (`ReadAbandoned`), the rest run
-    ONE watermark + ONE loader call over the union (≤ `maxIds`), each
-    served its own ids' rows.
+    it. The batch takes ONE watermark before it queues; at the slot:
+    abandoned members drop (`ReadAbandoned`), the rest run ONE loader call
+    over the union (≤ `maxIds`), each served its own ids' rows.
   - A lone member loads as an unbatched read. A member with an id no row
     matched is re-read alone in the same slot.
   - Never with follows / loaded routes, `revalidate`, bytes, external,

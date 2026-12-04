@@ -226,6 +226,42 @@ describe("watermark capture — sharing never shares a failure", () => {
     expect(stamped).toHaveLength(1);
     expect(stamped[0]!.watermark).toBe("102");
   });
+
+  test("the joiners of a failed capture ask again together: one fresh capture, not one each", async () => {
+    // The floor is taken before read admission, so nothing else bounds the
+    // joiners' captures: a replay herd's own captures would all run at once.
+    let calls = 0;
+    let fail!: () => void;
+    const h = createHarness({
+      captureWatermark: () => {
+        calls++;
+        if (calls === 1) {
+          return new Promise<string>((_resolve, reject) => {
+            fail = () => reject(new Error("capture failed"));
+          });
+        }
+        return Promise.resolve(`${100 + calls}`);
+      },
+    });
+    const keys = ["a", "b", "c", "d", "e"];
+    for (const key of keys) {
+      h.runtime.defineExternalResource({
+        key,
+        mode: "push",
+        schema: z.string(),
+        loader: async () => key,
+      });
+    }
+    await h.subscribeBatch(keys.map((key) => ({ key })));
+    fail();
+    await tick();
+    await tick();
+    const acks = h.frames.filter((f) => f.kind === "sub-ack");
+    expect(acks).toHaveLength(5);
+    expect(calls).toBe(2);
+    // The starter ships tokenless; the four joiners share the fresh capture.
+    expect(acks.filter((f) => f.watermark === "102")).toHaveLength(4);
+  });
 });
 
 describe("version short-circuit — a notified revalidate resource keeps it", () => {

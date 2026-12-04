@@ -266,15 +266,16 @@ async function subscribe(key: string, params: ResourceParams): Promise<void> {
   handler.message(ws, JSON.stringify({ op: "sub", key, params }));
   await until(
     () =>
-      frames
-        .slice(from)
-        .some(
-          (f) =>
-            f.kind === "sub-ack" &&
-            f.key === key &&
-            JSON.stringify(f.params ?? {}) === JSON.stringify(params),
-        ),
-    () => `sub-ack ${key}`,
+      frames.slice(from).some(
+        // The sub's answer: a `sub-ack`, or `up-to-date` when a push of
+        // the tuple's whole value reached the socket after the sub did
+        // (resource-runtime's `alreadyShipped`) — the view holds it either way.
+        (f) =>
+          (f.kind === "sub-ack" || f.kind === "up-to-date") &&
+          f.key === key &&
+          JSON.stringify(f.params ?? {}) === JSON.stringify(params),
+      ),
+    () => `answer to sub ${key}`,
   );
 }
 

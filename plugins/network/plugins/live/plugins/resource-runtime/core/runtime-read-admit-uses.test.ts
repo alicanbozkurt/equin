@@ -197,6 +197,61 @@ describe("read admission — a slot covers only a read's own DB / fs uses", () =
     expect(h.runtime.readGateStats()).toMatchObject({ active: 0, queued: 0 });
   });
 
+  test("a read's commit-watermark floor is taken before it queues: no slot while the shared capture runs, no take-back before its first statement", async () => {
+    // The restart-storm shape (2026-12-04): seven cold reads share one xmin
+    // capture. Taken INSIDE the slot, every joiner waited on the starter's
+    // capture (no use of its own), gave its slot back, and its first
+    // statement re-queued — one take-back per read (`decisions.list:count`:
+    // 110 subs, ~155 ms each).
+    const capture = deferred<string>();
+    const statement = deferred<string>();
+    let captures = 0;
+    let queued = 0;
+    const h = createHarness({
+      captureWatermark: () => {
+        captures++;
+        return usingSlot("db", () => capture.promise);
+      },
+      readGateWait: {
+        onQueued: () => {
+          queued++;
+          return () => {};
+        },
+        onWait: () => {},
+      },
+    });
+    for (let k = 0; k < 7; k++) {
+      h.runtime.defineExternalResource({
+        key: `cold-${k}`,
+        mode: "push",
+        schema: z.string(),
+        loader: () => usingSlot("db", () => statement.promise),
+      });
+    }
+    for (let k = 0; k < 7; k++) await h.subscribe(`cold-${k}`);
+    await tick();
+    expect(captures).toBe(1);
+    expect(h.runtime.readGateStats()).toMatchObject({ active: 0, queued: 0 });
+    capture.resolve("42");
+    await tick();
+    await tick();
+    // Six statements run; the seventh read queues for admission — once.
+    expect(h.runtime.readGateStats()).toMatchObject({ active: 6, queued: 1 });
+    expect(queued).toBe(1);
+    statement.resolve("v");
+    await tick();
+    await tick();
+    await tick();
+    for (let k = 0; k < 7; k++) {
+      const ack = h.frames.find(
+        (f) => f.kind === "sub-ack" && f.key === `cold-${k}`,
+      );
+      expect(ack?.watermark).toBe("42");
+    }
+    expect(queued).toBe(1);
+    expect(h.runtime.readGateStats()).toMatchObject({ active: 0, queued: 0 });
+  });
+
   test("at most six reads' children run at once, and they never block a DB read", async () => {
     const h = createHarness();
     const started: number[] = [];

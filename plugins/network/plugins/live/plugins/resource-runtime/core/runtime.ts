@@ -4451,11 +4451,16 @@ export function createResourceRuntime(
   // replay herd of N cold flights then costs one round trip per wave, not N.
   // Sharing must not couple failures: a flight joins only a capture started
   // within `WATERMARK_SHARE_MS` (a hung one is superseded, never waited on by
-  // every later read), and a joiner whose shared capture failed captures its
-  // own — the starter's error is the starter's.
+  // every later read), and a joiner whose shared capture failed asks again —
+  // the starter's error is the starter's. Asks again SHARED: every joiner of
+  // the failed capture joins one fresh capture (the failed flight left its key
+  // before its joiners saw the rejection), never one capture each — the floor
+  // is taken before read admission (`takeReadFloor`), so a replay herd's own
+  // captures would all run at once. The fresh capture's failure is final.
   const watermarkFlight = createInflight("resource-watermark");
   async function captureSharedWatermark(
     capture: () => Promise<string>,
+    askAgain = true,
   ): Promise<string> {
     let started = false;
     const shared = watermarkFlight.run(
@@ -4469,9 +4474,57 @@ export function createResourceRuntime(
     try {
       return await shared;
     } catch (err) {
-      if (started) throw err;
-      return capture();
+      if (started || !askAgain) throw err;
+      return captureSharedWatermark(capture, false);
     }
+  }
+
+  // A read's floor — its commit watermark — taken BEFORE it queues for read
+  // admission, never inside its slot. Rule B holds: the
+  // floor is captured before the loader's first read, so it is valid (at
+  // worst older by the queue wait: an older floor only over-replays at
+  // catch-up and confirms less). Taken inside the slot, a read joining
+  // another flight's shared capture waited on something that is no use of
+  // its own, so its use-scoped slot was given back and its first statement
+  // re-queued for it (restart storm, 2026-12-04: `decisions.list:count`, 110
+  // subs, each re-queued exactly once, ~155 ms each). Before admission, the
+  // admitted body runs its first statement at once. Never rejects: a failed
+  // capture is reported and the read ships tokenless. Synchronous when the
+  // entry captures no watermark, so such a read queues in its caller's step.
+  //
+  // `readStartedAt` is NOT taken here: it is stamped as the admitted body
+  // starts (`handOverOvertaken` asks whether a notify merged after the read
+  // began; a stamp before the queue wait would count notifies during it).
+  interface ReadFloor {
+    watermark: string | undefined;
+  }
+  function takeReadFloor(entry: RegistryEntry): ReadFloor | Promise<ReadFloor> {
+    const capture = opts.captureWatermark;
+    if (!capture || !readsDb(entry)) return { watermark: undefined };
+    return captureSharedWatermark(capture).then(
+      (watermark) => ({ watermark }),
+      (err: unknown) => {
+        // Tokenless degrade — the value still ships; the client just cannot
+        // causally deny against this frame. Loud via the report hook.
+        reportLoaderError(`watermark capture failed for ${entry.key}`, err);
+        return { watermark: undefined };
+      },
+    );
+  }
+  // `then` under the entry's floor. Never throws synchronously: a throw while
+  // taking the floor rejects the returned promise, so a caller's rejection
+  // handler (a point batch failing its members) always runs.
+  function withReadFloor<T>(
+    entry: RegistryEntry,
+    then: (floor: ReadFloor) => Promise<T>,
+  ): Promise<T> {
+    let floor: ReadFloor | Promise<ReadFloor>;
+    try {
+      floor = takeReadFloor(entry);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    return floor instanceof Promise ? floor.then(then) : then(floor);
   }
 
   // Whether a captured `relation` is one the entry's declaration covers — the
@@ -4836,26 +4889,21 @@ export function createResourceRuntime(
     // caller's reported wait includes the starter's time queueing for a slot,
     // charged as coalesce-wait in the joiner's own context — never gate-wait
     // (only the starter reports `readGateWait`, in its own context, because
-    // inflight runs the starter's factory synchronously in its call frame).
+    // inflight runs the starter's factory in its call frame — admission after
+    // the floor, in a continuation of that frame's async context).
     // Push-path callers (`gated` undefined) start UNGATED flights exactly as before;
     // a gated read joining one rides the coalesce wait with no slot either way.
-    // The flight factory: watermark capture FIRST (Rule B — the floor is valid
-    // only if captured before the loader's first read), then the loader. Runs
-    // only in the STARTER's frame; joiners coalesce onto the resolved object.
-    const load = async (signal?: AbortSignal): Promise<FlightValue> => {
-      // Before the watermark capture, which reads nothing the value is built
-      // from: a lower bound on the loader's first read.
+    // The flight factory: the floor FIRST (Rule B — valid only if captured
+    // before the loader's first read; a gated read takes it before it queues
+    // for its slot, `takeReadFloor`), then the loader. Runs only in the
+    // STARTER's frame; joiners coalesce onto the resolved object.
+    const load = async (
+      { watermark }: ReadFloor,
+      signal?: AbortSignal,
+    ): Promise<FlightValue> => {
+      // As the body starts (after its slot, for a gated read): a lower bound
+      // on the loader's first read.
       const readStartedAt = performance.now();
-      let watermark: string | undefined;
-      if (opts.captureWatermark && readsDb(entry)) {
-        try {
-          watermark = await captureSharedWatermark(opts.captureWatermark);
-        } catch (err) {
-          // Tokenless degrade — the value still ships; the client just cannot
-          // causally deny against this frame. Loud via the report hook.
-          reportLoaderError(`watermark capture failed for ${entry.key}`, err);
-        }
-      }
       // `ackTx: seedAckTx` — the STARTER's seed; joiners adopt it wholesale
       // (like the etag/watermark), so a stamped ackTx always describes the
       // flight that produced the value it rides with.
@@ -4909,11 +4957,15 @@ export function createResourceRuntime(
                   seedEtag,
                   seedAckTx,
                 })
-              : admitRead(entry, { params, pk, probe: false }, wanted, () =>
-                  cuttableLoad(flightKey, entry, pk, inFlight, load),
+              : withReadFloor(entry, (floor) =>
+                  admitRead(entry, { params, pk, probe: false }, wanted, () =>
+                    cuttableLoad(flightKey, entry, pk, inFlight, (signal) =>
+                      load(floor, signal),
+                    ),
+                  ),
                 );
           }
-        : () => load(),
+        : () => withReadFloor(entry, (floor) => load(floor)),
       {
         onJoin: opts.onCoalesceJoin,
         // Undefined for every read caller ⇒ join any live flight, exactly as
@@ -5168,38 +5220,34 @@ export function createResourceRuntime(
     };
     // A rejection the members did not see yet (the loader's, the gate's)
     // settles every one; a settled member ignores it.
-    void admitRead(
-      entry,
-      { params: null, pk: firstPk, probe: false },
-      wanted,
-      () => runPointBatch(entry, point, batch.members),
+    // The floor before the batch queues (`takeReadFloor`): taken before the
+    // union read, so valid for every member, whenever it joined.
+    void withReadFloor(entry, (floor) =>
+      admitRead(
+        entry,
+        { params: null, pk: firstPk, probe: false },
+        wanted,
+        () => runPointBatch(entry, point, batch.members, floor),
+      ),
     ).then(undefined, (err: unknown) => {
       if (openPointBatches.get(slot) === batch) openPointBatches.delete(slot);
       for (const m of batch.members) m.reject(err);
     });
   }
 
-  // The batch's one load, in its slot: the watermark first (Rule B — captured
-  // before the loader's first read, so it is a valid floor for every member),
-  // then the loader. A lone member loads exactly as an unbatched read does;
+  // The batch's one load, in its slot, under the floor taken before it queued
+  // (Rule B — captured before the loader's first read, so a valid floor for
+  // every member). A lone member loads exactly as an unbatched read does;
   // several load the union of their ids as a scoped read, each served its own
   // ids' rows in the loader's order.
   async function runPointBatch(
     entry: RegistryEntry,
     point: PointBatch,
     members: readonly PointBatchMember[],
+    { watermark }: ReadFloor,
   ): Promise<void> {
     pointBatchStatsOf(entry.key).runs++;
     const readStartedAt = performance.now();
-    let watermark: string | undefined;
-    if (opts.captureWatermark && readsDb(entry)) {
-      try {
-        watermark = await captureSharedWatermark(opts.captureWatermark);
-      } catch (err) {
-        // Tokenless degrade, as `getResourceValue`'s flight.
-        reportLoaderError(`watermark capture failed for ${entry.key}`, err);
-      }
-    }
     const first = members[0]!;
     const sink: { raw: unknown; heldFollows?: boolean } = { raw: undefined };
     if (members.length === 1) {
