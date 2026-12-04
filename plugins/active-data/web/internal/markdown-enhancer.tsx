@@ -14,6 +14,7 @@ import {
 import { ActiveData } from "../slots";
 import { INLINE_TAG_ELEMENT, remarkInlineTags } from "./remark-inline-tags";
 import { ActiveDataInlineTag } from "./inline-tag";
+import { useActiveDataVoice } from "./voice";
 
 // A custom element name is not a key of react-markdown's `Components` (typed
 // over the intrinsic elements), so the map is built loose and widened once.
@@ -29,10 +30,17 @@ export function ActiveDataMarkdownEnhancer({
   const linkify = useActiveDataLinkify();
   const candidates = useActiveDataCodeCandidates();
   const contributions = ActiveData.Tag.useContributions();
+  const voice = useActiveDataVoice();
+  // An agent's inline tags are its offers; a user's text pairs only the tags
+  // it can write back (`echo`) — any other stays the characters typed.
   // Joined to a string so the plugin list keeps its identity (it is part of the
   // markdown renderer's memo key) until the SET of inline tags changes.
   const inlineTags = contributions
-    .flatMap((c) => (c.display === "block" && c.inline ? [c.tag] : []))
+    .flatMap((c) =>
+      c.display === "block" && (voice === "user" ? c.echo : c.inline)
+        ? [c.tag]
+        : [],
+    )
     .join(" ");
   const remarkPlugins = useMemo(
     () => (inlineTags ? remarkInlineTags(inlineTags.split(" ")) : undefined),
@@ -58,15 +66,17 @@ export function ActiveDataMarkdownEnhancer({
   );
 
   const enhancement = useMemo(
+    // No text transform: a token in prose is claimed by `<Markdown>` itself,
+    // before the parse, from the one token registry. Inline code is the
+    // agent's own convention (`task-…` in backticks), handled here.
     (): MarkdownEnhancement => ({
-      transform: linkify,
       inlineCode,
       ...(remarkPlugins && {
         remarkPlugins,
         components: INLINE_TAG_COMPONENTS,
       }),
     }),
-    [linkify, inlineCode, remarkPlugins],
+    [inlineCode, remarkPlugins],
   );
 
   const value = useMarkdownEnhancement(enhancement);

@@ -5,9 +5,8 @@ export {
   isLargePaste,
   lineCount,
   pastedTextKind,
-  splitPastedText,
   wrapPastedText,
 } from "./pasted-text";
-export type { PastedTextKind, PastedTextSegment } from "./pasted-text";
+export type { PastedTextKind } from "./pasted-text";
 export { pastedTextNode } from "./node";
 export type { PastedTextFields } from "./node";

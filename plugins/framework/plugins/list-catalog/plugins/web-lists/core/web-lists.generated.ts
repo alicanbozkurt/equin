@@ -396,7 +396,6 @@ export const webLists: readonly WebListDeclaration[] = [
   {"id":"primitives.dom.web-storage.root","plugin":"primitives.dom.web-storage","key":"root","meta":{"kind":"slot","reorderable":false,"layoutNodes":false,"companions":true},"inMain":true},
   {"id":"primitives.error-boundary.action","plugin":"primitives.error-boundary","key":"action","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"primitives.file-viewer.renderer","plugin":"primitives.file-viewer","key":"renderer","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
-  {"id":"primitives.inline-text.walker","plugin":"primitives.inline-text","key":"walker","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"primitives.markdown.enhancer","plugin":"primitives.markdown","key":"enhancer","meta":{"kind":"slot","reorderable":false,"layoutNodes":false},"inMain":true},
   {"id":"primitives.pane.register","plugin":"primitives.pane","key":"register","meta":{"kind":"slot","reorderable":false,"layoutNodes":false,"pageWide":true},"inMain":true},
   {"id":"primitives.prompt-editor.floating-action","plugin":"primitives.prompt-editor","key":"floating-action","meta":{"kind":"render","reorderable":true,"layoutNodes":true},"inMain":true},

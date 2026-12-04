@@ -1,10 +1,9 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
 import { ActiveData } from "@plugins/active-data/web";
-import { InlineTextWalkerSlot } from "@plugins/primitives/plugins/inline-text/web";
 import { TextEditorSlots } from "@plugins/primitives/plugins/text-editor/web";
 import { GoBlock } from "./components/go-block";
 import { GoInline } from "./components/go-inline";
-import { GoInlineTextWalker } from "./internal/go-walker";
+import { GoEcho } from "./components/go-echo";
 import { GoRegionPlugin } from "./internal/go-region-plugin";
 import "./internal/register";
 
@@ -17,12 +16,7 @@ export default {
       tag: "go",
       component: GoBlock,
       inline: GoInline,
-    }),
-    // Before active-data's chip walker (stage 0): it must see the raw string.
-    InlineTextWalkerSlot({
-      id: "go",
-      stage: -1,
-      Component: GoInlineTextWalker,
+      echo: GoEcho,
     }),
     TextEditorSlots.Plugin({ id: "go-region", component: GoRegionPlugin }),
   ],

@@ -101,8 +101,8 @@ function applyPatterns(text: string, chips: readonly Chip[]): ReactNode {
 
 // Dev-only loud guard for the silent-no-op footgun: a walker seeded with a
 // custom-component *root* (not a string/host element/Fragment) leaves everything
-// opaque and renders nothing. The sanctioned path is <InlineText> (string seed)
-// — see plugins/primitives/plugins/inline-text. Never throws (so the rendered
+// opaque and renders nothing. The sanctioned path is <Markdown> (whose
+// inline-code handler seeds it with the span's string). Never throws (so the rendered
 // output is unchanged); just surfaces the mistake instead of swallowing it.
 function warnIfOpaqueRoot(node: ReactNode): void {
   if (process.env.NODE_ENV === "production") return;
@@ -112,7 +112,7 @@ function warnIfOpaqueRoot(node: ReactNode): void {
     typeof node.type !== "string"
   ) {
     console.error(
-      "[active-data] useActiveDataLinkify was seeded with a custom-component root; walkers leave custom components opaque, so nothing inside is linkified. Seed with a raw string via <InlineText> instead of hand-composing walkers.",
+      "[active-data] useActiveDataLinkify was seeded with a custom-component root; walkers leave custom components opaque, so nothing inside is linkified. Seed it with the raw string (as <Markdown>'s inline-code handler does) instead of hand-composing walkers.",
     );
   }
 }

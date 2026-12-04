@@ -26,10 +26,11 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
   backslash on the wire (reversibly), so nothing pasted or typed can close the
   block early, nor match Claude Code's own closing tag (which the transcript
   would unwrap).
-- **Read surfaces**: an `InlineTextWalkerSlot` walker (stage −2, first — before
-  `go` and the active-data chips) draws the same block read-only in sent
-  messages, the pending echo and task descriptions. The body is a component,
-  so later walkers do not grow chips inside pasted text.
+- **Read surfaces**: the family's `read` (`layout: "block"`, registered with
+  `registerTokenFamily`) is how `<Markdown>` draws the same block read-only in
+  sent messages, the pending echo and task descriptions. `<Markdown>` claims
+  the whole token before it parses, so nothing inside pasted text becomes
+  markdown, a chip or a `<go>` (active-data's segmenter masks it too).
 
 ## How it sits in the editor
 
@@ -49,14 +50,8 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
 
 - Description: A large paste (10+ lines or 1000+ characters) in any text editor becomes a pasted block: a folded box with a 'Pasted log / code / JSON / text' header and its line count, unfolding on click to its editable text, with Copy, Delete and Expand-to-plain-text on hover. It is sent as a <pasted_content> tag (so the agent knows the text was pasted) and drawn back as the same block, read-only, in sent messages.
 - Web:
-  - Contributes:
-    - `TextEditorSlots.Plugin` → `PastedTextPastePlugin`
-    - `InlineTextWalkerSlot`
-  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/inline-text` ×4
-    - `primitives/css/ui-kit` ×3
-    - `primitives/hover-reveal` ×2
-    - `primitives/text-editor` ×2
+  - Contributes: `TextEditorSlots.Plugin` → `PastedTextPastePlugin`
+  - Uses:
     - `primitives/copy-to-clipboard.CopyButton`
     - `primitives/css/clip.Clip`
     - `primitives/css/grow.growClass`
@@ -65,9 +60,16 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Inset`
     - `primitives/css/text.Text`
+    - `primitives/css/ui-kit.cn`
+    - `primitives/css/ui-kit.ControlSizeProvider`
+    - `primitives/css/ui-kit.Textarea`
     - `primitives/css/yield.yieldClass`
+    - `primitives/hover-reveal.hoverRevealGroup`
+    - `primitives/hover-reveal.hoverRevealTargetWithGroupFocus`
     - `primitives/icon-button.IconButton`
     - `primitives/latest-ref.useLatestRef`
+    - `primitives/text-editor.TextEditorSlots`
+    - `primitives/text-editor/token-extension.registerTokenFamily`
     - `ui/icons.Icon`
   - Exports (types): `PastedTextEditing`
   - Exports (values): `PastedTextBlock`
@@ -79,7 +81,6 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
   - Exports (types):
     - `PastedTextFields`
     - `PastedTextKind`
-    - `PastedTextSegment`
   - Exports (values):
     - `isLargePaste`
     - `LARGE_PASTE_CHARS`
@@ -88,7 +89,6 @@ since both are a `TextEditor`. Design: prototype `proto-1795704843-weeth6`.
     - `PASTED_TEXT_RE`
     - `pastedTextKind`
     - `pastedTextNode`
-    - `splitPastedText`
     - `wrapPastedText`
 - Cross-plugin:
   - Uses tokens:

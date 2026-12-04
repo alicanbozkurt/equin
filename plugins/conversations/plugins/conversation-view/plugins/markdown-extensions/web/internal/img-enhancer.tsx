@@ -50,9 +50,10 @@ export function ImgEnhancer({ children }: { children: ReactNode }) {
       components: {
         img: ({ src, alt }) => {
           if (typeof src !== "string" || !src) return null;
-          // THE place a persisted `/api/…` address in markdown becomes an
-          // asset: an attachment (`![](/api/attachments/<id>)`) loads over the
-          // subtree's transport like every other attachment image.
+          // An attachment `<Markdown>` did not claim as a paste-images token
+          // (a titled image, one inside a link, a render before the family
+          // registered) loads over the subtree's transport like every other
+          // attachment image. A claimed one never reaches here.
           const attachmentId = isAttachmentUrl(src);
           if (attachmentId !== null) {
             return (

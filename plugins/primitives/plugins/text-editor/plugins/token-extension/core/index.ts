@@ -19,6 +19,7 @@ export {
   CODE_MARK,
   hasToken,
   matchTokens,
+  scanTokens,
   tokenizedSegments,
 } from "./token-scan";
 export type {
@@ -26,3 +27,5 @@ export type {
   TokenScanExtension,
   TokenizedSegment,
 } from "./token-scan";
+
+export type { TokenRead } from "./token-read";

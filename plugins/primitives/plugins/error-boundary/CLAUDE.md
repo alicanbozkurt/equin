@@ -91,6 +91,7 @@ barrel.
     - `layouts/miller`
     - `music/background`
     - `plugin-meta/exhibits`
+    - `primitives/markdown`
     - `primitives/text-editor/inline-chip`
     - `reports/crash`
     - `reports/launch-fix`

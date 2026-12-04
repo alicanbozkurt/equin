@@ -3,7 +3,7 @@
 Conversation-scoped markdown enhancers contributed to
 `Markdown.Enhancer` from `@plugins/primitives/plugins/markdown/web`.
 
-Every enhancer (and the `file-links` inline-text walker) takes its checkout
+Every enhancer takes its checkout
 from `useFileLinksWorkspace()` (`primitives/file-links`) — the
 `FileLinksWorkspaceProvider` the content's HOST renders — and is a no-op
 outside one. Never read pane routes here: Markdown also renders in global
@@ -14,7 +14,10 @@ one path → file-peek target builder.
    local file-path links.
 2. **code-inline** — Enhanced inline `<code>` with active-data chips,
    URL detection, and file-path buttons.
-3. **img-proxy** — Loads local images through file-systems' `fileUrl` (the checkout or the computer's disk, by `locationForPath`),
+3. **img-proxy** — An attachment image (`![](/api/attachments/<id>)`) is
+   normally the paste-images token family's, claimed by `<Markdown>` before
+   the parse; one it did not claim (titled, inside a link) is drawn here as an
+   `AssetThumbnail`. Loads local images through file-systems' `fileUrl` (the checkout or the computer's disk, by `locationForPath`),
    and renders every markdown image (local or external) as a capped
    `ViewerThumbnail` (`primitives/overlay/image-viewer`) that opens the
    full-window viewer. In a transcript it joins the pane's gallery; elsewhere
@@ -32,18 +35,25 @@ one path → file-peek target builder.
     - `MarkdownEnhancerSlot`
     - `MarkdownEnhancerSlot`
     - `MarkdownEnhancerSlot`
-    - `InlineTextWalkerSlot`
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/markdown` ×5
-    - `primitives/inline-text` ×4
-    - `primitives/file-links` ×3
-    - `primitives/overlay/image-viewer` ×2
-    - `primitives/pane` ×2
-    - `primitives/text-editor/paste-images` ×2
+  - Uses:
     - `conversations/conversation-view/code/file-pane.filePeekPane`
     - `primitives/css/link-chip.LinkChip`
+    - `primitives/file-links.linkifyChildren`
+    - `primitives/file-links.parseFileLinks`
+    - `primitives/file-links.useFileLinksWorkspace`
     - `primitives/link-gesture.activationProps`
+    - `primitives/markdown.MarkdownEnhancement`
+    - `primitives/markdown.MarkdownEnhancementContext`
+    - `primitives/markdown.MarkdownEnhancerSlot`
+    - `primitives/markdown.MarkdownLink`
+    - `primitives/markdown.useMarkdownEnhancement`
+    - `primitives/overlay/image-viewer.AssetThumbnail`
+    - `primitives/overlay/image-viewer.ViewerThumbnail`
+    - `primitives/pane.paneTarget`
+    - `primitives/pane.usePaneToggle`
     - `primitives/slot-render.defineDispatchSlot`
+    - `primitives/text-editor/paste-images.attachmentUrl`
+    - `primitives/text-editor/paste-images.isAttachmentUrl`
   - Exports (types): `WebLinkProps`
   - Exports (values): `MarkdownExtensions`
 - Cross-plugin:

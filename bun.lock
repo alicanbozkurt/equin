@@ -106,6 +106,10 @@
       "name": "@equin/plugin-active-data-id-chip",
       "version": "0.0.1",
     },
+    "plugins/active-data/plugins/page-chips": {
+      "name": "@equin/plugin-active-data-page-chips",
+      "version": "0.0.1",
+    },
     "plugins/active-data/plugins/page-link": {
       "name": "@equin/plugin-active-data-page-link",
       "version": "0.0.1",
@@ -7159,10 +7163,6 @@
       "name": "@equin/plugin-primitives-icon-picker",
       "version": "0.0.1",
     },
-    "plugins/primitives/plugins/inline-text": {
-      "name": "@equin/plugin-primitives-inline-text",
-      "version": "0.0.1",
-    },
     "plugins/primitives/plugins/kept-state": {
       "name": "@equin/plugin-primitives-kept-state",
       "version": "0.0.1",
@@ -8866,6 +8866,8 @@
     "@equin/plugin-active-data-go": ["@equin/plugin-active-data-go@workspace:plugins/active-data/plugins/go"],
 
     "@equin/plugin-active-data-id-chip": ["@equin/plugin-active-data-id-chip@workspace:plugins/active-data/plugins/id-chip"],
+
+    "@equin/plugin-active-data-page-chips": ["@equin/plugin-active-data-page-chips@workspace:plugins/active-data/plugins/page-chips"],
 
     "@equin/plugin-active-data-page-link": ["@equin/plugin-active-data-page-link@workspace:plugins/active-data/plugins/page-link"],
 
@@ -12230,8 +12232,6 @@
     "@equin/plugin-primitives-icon-button": ["@equin/plugin-primitives-icon-button@workspace:plugins/primitives/plugins/icon-button"],
 
     "@equin/plugin-primitives-icon-picker": ["@equin/plugin-primitives-icon-picker@workspace:plugins/primitives/plugins/icon-picker"],
-
-    "@equin/plugin-primitives-inline-text": ["@equin/plugin-primitives-inline-text@workspace:plugins/primitives/plugins/inline-text"],
 
     "@equin/plugin-primitives-kept-state": ["@equin/plugin-primitives-kept-state@workspace:plugins/primitives/plugins/kept-state"],
 

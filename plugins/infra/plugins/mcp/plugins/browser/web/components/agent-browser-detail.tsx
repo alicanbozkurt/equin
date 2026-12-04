@@ -46,8 +46,8 @@ const SESSIONS_TOOLBAR: HostedToolbar = {
 /** What the session is for: its task's title, else the conversation's own. */
 function SessionName({ conversationId }: { conversationId: string }) {
   const entry = rowOrStale(useConversationById(conversationId));
-  // Plain text: InlineText's file-links walker needs a pane surface, and the
-  // health report is global chrome. Until the row resolves — or when there is
+  // Plain text: the title is a name, not markdown — and the health report is
+  // global chrome. Until the row resolves — or when there is
   // none — the id names it: the true value, just not described.
   const name =
     entry === undefined

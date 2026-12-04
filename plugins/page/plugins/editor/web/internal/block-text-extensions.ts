@@ -164,7 +164,8 @@ export function blockTextTokenExtension<F extends TokenFields>(spec: {
  * The registry: items registered one by one, plus LAZY SOURCES folded in at
  * read time. Both halves come from `token-extension`'s `createSourcedRegistry`,
  * which is where the call-time rule is stated once for the two Lexical hosts
- * that need it (the prompt editor's `registerNodeExtension` is the other).
+ * that need it (token-extension/web's `registerTokenFamily`, which the prompt
+ * editor and every read surface share, is the other).
  */
 const registry = createSourcedRegistry<BlockTextExtension>();
 

@@ -7,8 +7,11 @@ component while composing in a `TextEditor` as on every read surface once sent.
 Backend-free and domain-free on purpose: a module registry, one generic Lexical
 node, a renderer and an error boundary. Anything that can load `text-editor` can
 declare a chip, which is what lets a composition without `active-data` (the
-equin website) still draw one. `active-data` builds on this — its markdown
-enhancer, inline-text walker and page-editor bridge all read this registry — and
+equin website) still draw one. The chip union is ONE token family of
+`token-extension/web`'s registry (a source, `register-node-source.ts`, with
+`renderInlineChip` as its read), so the `TextEditor` and `<Markdown>` draw the
+same chips from it. `active-data` builds on this — its inline-code handler and
+page-editor bridge read this registry — and
 its chip sub-plugins (`attempt`, `conv`, `task-link`, …) declare here.
 
 ## One chip declaration, one registry, every surface
@@ -100,7 +103,8 @@ the pattern source, so a fifth chip is covered the day it declares the surface.
 a single generic node, which stores the raw matched substring, resolves its chip
 at decorate time, and serializes back to that substring (so copy/paste and
 markdown sync round-trip). Both hosts get it as a LOOKUP, not a list
-(`registerNodeExtensionSource` / `registerBlockTextExtensionSource`), so the
+(`registerTokenFamilySource` with the registry's change signal
+`subscribeInlineChips` / `registerBlockTextExtensionSource`), so the
 union is recompiled per read rather than frozen at the moment the registering
 plugin loaded. Declaring one chip lights the token up on **every** surface with
 no per-chip Lexical wiring. (This is how the element-picker `<ui-context>` chip
@@ -202,7 +206,8 @@ might show one.
   - Uses:
     - `primitives/dom/copy-source-text.copiesAsText`
     - `primitives/error-boundary.PluginErrorBoundary`
-    - `primitives/text-editor.registerNodeExtensionSource`
+    - `primitives/text-editor/token-extension.registerTokenFamilySource`
+    - `primitives/text-editor/token-extension.TokenFamily`
     - `primitives/text-editor/token-extension/node.TokenFrame`
   - Exports (types):
     - `ChipModelText`
@@ -227,6 +232,7 @@ might show one.
     - `active-data/before-after`
     - `active-data/conv`
     - `active-data/id-chip`
+    - `active-data/page-chips`
     - `active-data/song`
     - `active-data/task-link`
     - `conversations/runtime-sdk`

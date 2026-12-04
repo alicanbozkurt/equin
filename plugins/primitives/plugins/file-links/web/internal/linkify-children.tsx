@@ -20,7 +20,7 @@ const SKIP_TYPES = new Set(["code", "pre", "a"]);
 //
 // Public entry: guards the silent-no-op footgun (a custom-component *root* is
 // left opaque, so nothing inside is linkified — the sanctioned path is
-// <InlineText> with a string seed; see plugins/primitives/plugins/inline-text),
+// <Markdown>, whose enhancers run it on the rendered prose),
 // then walks. Never throws, so the rendered output is unchanged.
 export function linkifyChildren(
   children: ReactNode,
@@ -33,7 +33,7 @@ export function linkifyChildren(
       typeof children.type !== "string"
     ) {
       console.error(
-        "[file-links] linkifyChildren was seeded with a custom-component root; walkers leave custom components opaque, so nothing inside is linkified. Seed with a raw string via <InlineText> instead of hand-composing walkers.",
+        "[file-links] linkifyChildren was seeded with a custom-component root; walkers leave custom components opaque, so nothing inside is linkified. Render the text through <Markdown> instead of hand-composing walkers.",
       );
     }
   }

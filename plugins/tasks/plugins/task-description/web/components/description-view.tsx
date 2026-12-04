@@ -10,7 +10,7 @@ import {
 import { useRef, useState } from "react";
 import { TextEditor } from "@plugins/primitives/plugins/text-editor/web";
 import type { KeptText } from "@plugins/primitives/plugins/kept-state/core";
-import { AttachmentText } from "@plugins/primitives/plugins/text-editor/plugins/paste-images/web";
+import { ActiveDataMarkdown } from "@plugins/active-data/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -18,9 +18,8 @@ import { symbol } from "@plugins/ui/plugins/icons/core";
 const editIcon = symbol("edit");
 
 // Two-mode description editor:
-//   - Display: text rendered with inline widgets via <InlineText> (file-path
-//     links routed to file-peek, active-data chips for conv/task/ui-context
-//     refs) and image refs rendered as inline thumbnails.
+//   - Display: the text as markdown through <ActiveDataMarkdown voice="user">
+//     (chips, attachments and pasted blocks drawn as the editor draws them).
 //   - Edit: Lexical-based PromptEditor with paste-image support.
 // Click anywhere on the display to edit; blur returns to display.
 export function DescriptionView({
@@ -167,14 +166,15 @@ function resolveRawOffset(
   return base + range.toString().length;
 }
 
-// Plain text + inline widgets, attachment refs as thumbnails / file chips. No
-// full markdown renderer: task descriptions are plain text with the occasional
-// pasted image. Each run carries its raw start offset (`data-vstart`) so a
-// display drag-selection maps back to source character offsets.
+// The description as the user wrote it, on the one read path of text for an
+// agent: markdown, the line breaks typed kept, every token the editor draws
+// (chips, attachments, pasted blocks) drawn the same. Each prose run carries
+// its raw start offset (`data-vstart`), so a display drag-selection maps back
+// to source character offsets.
 function DescriptionDisplay({ text }: { text: string }) {
   return (
-    <p className="break-words whitespace-pre-wrap">
-      <AttachmentText text={text} />
-    </p>
+    <div className="break-words">
+      <ActiveDataMarkdown voice="user" text={text} breaks sourceOffset={0} />
+    </div>
   );
 }

@@ -144,51 +144,67 @@ export function hasToken(
   return extensions.some((ext) => new RegExp(ext.pattern.source).test(text));
 }
 
+/**
+ * Every token in a whole raw text, in document order, with offsets into
+ * `text` — THE cut an editor materializes, so a read-only surface that claims
+ * tokens from the same families cannot find a different set.
+ *
+ * A family that `spansLines` (a pasted block) is scanned over the WHOLE text
+ * first, so its token is one match even though its text holds newlines; every
+ * other family is scanned per line in the gaps between those, so its pattern
+ * keeps its one-line meaning.
+ */
+export function scanTokens<
+  E extends TokenScanExtension & { readonly spansLines: boolean },
+>(text: string, extensions: readonly E[]): TokenMatch<E>[] {
+  const spanning = extensions.filter((e) => e.spansLines);
+  const perLine = extensions.filter((e) => !e.spansLines);
+  const out: TokenMatch<E>[] = [];
+  const scanGap = (from: number, to: number) => {
+    if (perLine.length === 0) return;
+    let lineStart = from;
+    for (const line of text.slice(from, to).split("\n")) {
+      for (const match of matchTokens(line, undefined, perLine)) {
+        out.push({
+          ...match,
+          start: lineStart + match.start,
+          end: lineStart + match.end,
+        });
+      }
+      lineStart += line.length + 1;
+    }
+  };
+  let lastIdx = 0;
+  for (const match of matchTokens(text, undefined, spanning)) {
+    scanGap(lastIdx, match.start);
+    out.push(match);
+    lastIdx = match.end;
+  }
+  scanGap(lastIdx, text.length);
+  return out;
+}
+
 /** One run of a raw text, as an editor would materialize it. */
 export type TokenizedSegment<E extends TokenScanExtension> =
   { kind: "text"; text: string } | { kind: "token"; match: TokenMatch<E> };
 
 /**
  * A whole raw text cut into its text runs and its tokens, in document order —
- * the exact cut a line-by-line host materializes, stated once.
- *
- * A family that `spansLines` (a pasted block) is scanned over the WHOLE text
- * first, so its token is one segment even though its text holds newlines;
- * every other family is scanned per line, so its pattern keeps its one-line
- * meaning. A text segment may hold newlines; a token's `start`/`end` index
- * into its own line for a per-line family, into `text` for a spanning one —
- * read `match.text`, not the offsets, to know what it covers.
+ * {@link scanTokens}' cut, as runs. A text segment may hold newlines; a token's
+ * `start`/`end` index into `text`.
  */
 export function tokenizedSegments<
   E extends TokenScanExtension & { readonly spansLines: boolean },
 >(text: string, extensions: readonly E[]): TokenizedSegment<E>[] {
-  const spanning = extensions.filter((e) => e.spansLines);
-  const perLine = extensions.filter((e) => !e.spansLines);
   const out: TokenizedSegment<E>[] = [];
-  const pushText = (chunk: string) => {
-    if (!chunk) return;
-    const last = out.at(-1);
-    if (last?.kind === "text") last.text += chunk;
-    else out.push({ kind: "text", text: chunk });
-  };
-  const pushGap = (gap: string) => {
-    gap.split("\n").forEach((line, i) => {
-      if (i > 0) pushText("\n");
-      let lastIdx = 0;
-      for (const match of matchTokens(line, undefined, perLine)) {
-        pushText(line.slice(lastIdx, match.start));
-        out.push({ kind: "token", match });
-        lastIdx = match.end;
-      }
-      pushText(line.slice(lastIdx));
-    });
-  };
   let lastIdx = 0;
-  for (const match of matchTokens(text, undefined, spanning)) {
-    pushGap(text.slice(lastIdx, match.start));
+  for (const match of scanTokens(text, extensions)) {
+    if (match.start > lastIdx)
+      out.push({ kind: "text", text: text.slice(lastIdx, match.start) });
     out.push({ kind: "token", match });
     lastIdx = match.end;
   }
-  pushGap(text.slice(lastIdx));
+  if (lastIdx < text.length)
+    out.push({ kind: "text", text: text.slice(lastIdx) });
   return out;
 }

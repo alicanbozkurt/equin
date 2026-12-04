@@ -17,7 +17,7 @@ import {
   trimPrompt,
   type PromptMarkdown,
 } from "@plugins/primitives/plugins/text-editor/core";
-import { InlineText } from "@plugins/primitives/plugins/inline-text/web";
+import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
@@ -141,7 +141,7 @@ export function ProposalReview({
           <Text variant="label">
             {proposal.isNew ? "New, proposed by" : "Proposed by"}
           </Text>
-          <InlineText text={proposal.authorTaskId} />
+          <Markdown inline>{proposal.authorTaskId}</Markdown>
           <Text tone="muted">
             · <RelativeTime date={proposal.createdAt} />
             {proposal.revision > 1 ? ` · v${proposal.revision}` : ""}

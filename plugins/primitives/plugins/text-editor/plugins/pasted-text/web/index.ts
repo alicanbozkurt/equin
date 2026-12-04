@@ -1,8 +1,6 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
-import { InlineTextWalkerSlot } from "@plugins/primitives/plugins/inline-text/web";
 import { TextEditorSlots } from "@plugins/primitives/plugins/text-editor/web";
 import { PastedTextPastePlugin } from "./internal/paste-plugin";
-import { PastedTextWalker } from "./internal/walker";
 import "./internal/register";
 
 export { PastedTextBlock } from "./components/pasted-text-block";
@@ -15,13 +13,6 @@ export default {
     TextEditorSlots.Plugin({
       id: "pasted-text",
       component: PastedTextPastePlugin,
-    }),
-    // First, on the raw string: a pasted body is opaque to every later
-    // walker, so a pasted agent reply keeps its `<go>` and chip text as text.
-    InlineTextWalkerSlot({
-      id: "pasted-text",
-      stage: -2,
-      Component: PastedTextWalker,
     }),
   ],
 } satisfies PluginDefinition;

@@ -11,7 +11,7 @@ import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { InlineText } from "@plugins/primitives/plugins/inline-text/web";
+import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import {
   Inset,
   Stack,
@@ -226,9 +226,9 @@ function ProblemBanner({ meta }: { meta: PrototypeMeta }): ReactElement | null {
                 variant="caption"
                 tone="muted"
               >
-              <InlineText
-                text={p.path === "" ? p.detail : `${p.path} — ${p.detail}`}
-              />
+              <Markdown inline>
+                {p.path === "" ? p.detail : `${p.path} — ${p.detail}`}
+              </Markdown>
               </Text>
             ))}
           </Stack>

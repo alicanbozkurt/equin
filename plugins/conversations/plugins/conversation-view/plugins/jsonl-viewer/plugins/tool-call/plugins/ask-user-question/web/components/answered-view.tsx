@@ -4,10 +4,8 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { WorkingText } from "@plugins/primitives/plugins/css/plugins/working-dots/web";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import {
-  AttachmentText,
-  rewriteAttachmentMarkdown,
-} from "@plugins/primitives/plugins/text-editor/plugins/paste-images/web";
+import { rewriteAttachmentMarkdown } from "@plugins/primitives/plugins/text-editor/plugins/paste-images/web";
+import { ActiveDataMarkdown } from "@plugins/active-data/web";
 import { attachmentRefsOf } from "@plugins/conversations/core";
 import { FieldRow, OptionBody, OptionRow } from "./option-row";
 import { summaryFor } from "./question-card";
@@ -99,14 +97,10 @@ const noteIcon = symbol("notes");
  */
 function WrittenText({ text }: { text: string }) {
   return (
-    <Text
-      as="div"
-      variant="caption"
-      className="whitespace-pre-wrap break-words text-foreground"
-    >
+    <Text as="div" variant="caption" className="break-words text-foreground">
       {/* The agent's record holds attachments as the disk paths it was
           handed; drawn back as the thumbnails the user pasted. */}
-      <AttachmentText text={attachmentRefsOf(text)} />
+      <ActiveDataMarkdown voice="user" text={attachmentRefsOf(text)} breaks />
     </Text>
   );
 }

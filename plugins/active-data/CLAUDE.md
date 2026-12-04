@@ -26,11 +26,13 @@ backend-free so a composition without active-data can still draw a chip.
 active-data's chip sub-plugins declare there — a chip for a declared id kind
 (`task-`, `att-`, `conv-`, `proto-`, `block-`) through `id-chip`'s
 `idChip`/`idChipServer`, its pattern derived from the kind — and active-data READS that
-registry from its three host surfaces: the markdown enhancer and inline-text
-walker (`useActiveDataLinkify`), and the page-editor bridge
-(`internal/register-block-text-source.ts`, which registers the `"document"`
-chips with `page/editor` — kept here so the page editor's host names no chip
-family). The `active-data:document-chip-has-server-token` check also stays here:
+registry where text is not claimed by `<Markdown>` itself: the markdown
+enhancer's inline-code handler (`useActiveDataLinkify` — an agent's
+`` `task-…` `` in backticks), and the page-editor bridge (the `page-chips`
+sub-plugin, which registers the `"document"` chips with `page/editor` — kept
+in active-data so the page editor's host names no chip family, and in a
+sub-plugin of its own so active-data, which every message renderer imports,
+does not depend on the page editor). The `active-data:document-chip-has-server-token` check also stays here:
 it is written for these sub-plugins' server halves.
 
 ## `display:'code'` — the claim protocol
@@ -67,19 +69,35 @@ Rules that look optional and aren't:
   token would still be a committed node in the user's document with no host to
   catch it. A pattern whose validity needs I/O goes in `display:'code'`.
 
-A host that shows an agent's message renders it with
-`<ActiveDataMarkdown text conversationId messageId />` — the segments below,
-each block in its `ActiveDataIdentityProvider`, the prose through `Markdown`.
-The transcript row and an embedded agent thread both do, so a block cannot
-differ between them. Underneath, it wires two helpers:
+## One read path: `ActiveDataMarkdown`, in a voice
+
+Every message, prompt and description is drawn by
+`<ActiveDataMarkdown text … />` — what the user wrote and what the agent wrote
+alike, so the two cannot drift apart:
+
+- **agent voice** (`conversationId`, `messageId`) — an agent's reply: its
+  tags are offers (a `<go>` to pick); each block in its
+  `ActiveDataIdentityProvider`. The transcript row and an embedded agent
+  thread both render it, so a block cannot differ between them.
+- **user voice** (`voice="user"`) — a sent message, a task description, an
+  answer: a tag the user wrote back is drawn by its contribution's `echo`
+  (`GoEcho` for `<go>`; `form` block or inline), any tag without one stays the
+  characters typed. `breaks` keeps the lines typed; `sourceOffset` stamps each
+  prose run with its source offset (the description's select-to-edit).
+
+The voice is a context (`internal/voice.ts`) read by the segmenter, the
+markdown enhancer (which tags `remarkInlineTags` pairs) and the inline tag.
+
+Tokens (chips, attachments, pasted blocks) are NOT active-data's: `<Markdown>`
+claims them from `token-extension/web`'s registry before it parses — the
+registry the editor reads. Underneath, `ActiveDataMarkdown` wires:
 
 - `useActiveDataSegments(rawText)` — splits the raw string into `markdown`
-  segments (passed to `<ReactMarkdown>`) and `block` segments (rendered
-  directly as the contributed component, outside the markdown pipeline).
-- `useActiveDataLinkify()` — returns a function that walks a rendered
-  ReactNode tree and splices in the `"transcript"` inline chips. Call it from
-  inside the host's react-markdown `transform` helper. Skips `code`/`pre`/`a`
-  and custom components.
+  segments (with their source `start`), `block` segments (an agent's tag, the
+  contributed component outside the markdown pipeline) and `echo` segments
+  (a user's tag in block form). Code and every `spansLines` token (a pasted
+  block) are masked first, so a pasted agent reply keeps its `<go>` as text.
+- `useActiveDataLinkify()` — the inline-code handler's chip walk.
 
 Renderers needing the host conversation read it via
 `conversationPane.useData()` directly; the slot does not pipe it.
@@ -134,7 +152,7 @@ Behavior:
 
 ## Plugin reference
 
-- Description: Meta plugin for inline interactive widgets agents render via XML-like tags in assistant text. Sub-plugins contribute block (tag) and code (claimed code-span) renderers, and declare inline chips through primitives/text-editor/inline-chip; hosts use useActiveDataSegments() + useActiveDataLinkify(). Persistent state for inline interactive widgets — table + resource keyed by (conversationId, messageId, tag, occurrenceIndex).
+- Description: Meta plugin for inline interactive widgets agents render via XML-like tags in assistant text. Sub-plugins contribute block (tag) and code (claimed code-span) renderers, and declare inline chips through primitives/text-editor/inline-chip; every message, prompt and description renders through <ActiveDataMarkdown> (agent voice: the tags are offers; user voice: a tag written back is drawn by its echo). Persistent state for inline interactive widgets — table + resource keyed by (conversationId, messageId, tag, occurrenceIndex).
 - Web:
   - Slots: `ActiveData.Tag`
   - Slot contributors:
@@ -144,17 +162,25 @@ Behavior:
     - `ActiveData.Tag` ← `active-data.plugin-link`
     - `ActiveData.Tag` ← `active-data.show-me`
     - `ActiveData.Tag` ← `active-data.task`
-  - Contributes:
-    - `MarkdownEnhancerSlot`
-    - `InlineTextWalkerSlot`
-  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/markdown` ×7
-    - `primitives/text-editor/inline-chip` ×5
-    - `primitives/inline-text` ×4
-    - `infra/endpoints` ×2
-    - `network/live` ×2
-    - `page/editor` ×2
+  - Contributes: `MarkdownEnhancerSlot`
+  - Uses:
+    - `infra/endpoints.EndpointError`
+    - `infra/endpoints.useFetchEndpoint`
+    - `network/live.mapRow`
+    - `network/live.useLive`
     - `primitives/dom/copy-source-text.copiesAsText`
+    - `primitives/markdown.InlineCode`
+    - `primitives/markdown.Markdown`
+    - `primitives/markdown.MarkdownEnhancement`
+    - `primitives/markdown.MarkdownEnhancementContext`
+    - `primitives/markdown.MarkdownEnhancerSlot`
+    - `primitives/markdown.useMarkdownEnhancement`
+    - `primitives/markdown.useMarkdownTransform`
+    - `primitives/text-editor/inline-chip.InlineChipContribution`
+    - `primitives/text-editor/inline-chip.inlineChips`
+    - `primitives/text-editor/inline-chip.renderInlineChip`
+    - `primitives/text-editor/token-extension.TokenFamily`
+    - `primitives/text-editor/token-extension.useTokenFamilies`
   - Exports (types):
     - `ActiveDataBindingHandle`
     - `ActiveDataBlockContribution`
@@ -229,6 +255,9 @@ Behavior:
     - `active-data/show-me`
     - `active-data/task`
     - `conversations/conversation-view/jsonl-viewer/assistant-text`
+    - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
+    - `conversations/conversation-view/user-message`
+    - `tasks/task-description`
 - Exemptions:
   - Exempts itself from:
     - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
@@ -247,6 +276,7 @@ Behavior:
   - **`folder-link`** — Renders folder paths in backtick-wrapped inline code (`~/Downloads/showcase/`, `/tmp/out`, a path relative to the host's checkout) as clickable chips that browse the folder in a Files side pane.…
   - **`go`** [test helpers] — Renders <go>…</go> in an agent's reply — a part of the answer the user can pick as their reply — as one tinted unit, [text | ▶]: ▶ sends it back as <go>…</go> (the agent reads the part of its answer…
   - **`id-chip`** — Id chips, web half: idChip({ presenter, surfaces, qualifier?, hint? }) mints a kind's IdKinds.Presenter together with its inline chip — the pattern derived from the kind (never re-typed), ONE chip…
+  - **`page-chips`** — The page editor's inline chips: registers the "document" inline-chip union (primitives/text-editor/inline-chip) as a lazy source of page/editor's block-text extensions, so an id written in a page…
   - **`page-link`** — Renders raw `block-<id>` strings inline as clickable chips (led by the page's own icon) that open what the id names: a page id opens the page-detail pane, a content-block id opens the block-detail…
   - **`plugin-link`** — Renders plugin IDs in backtick-wrapped inline code as clickable chips that open the plugin-view pane. Models emit the plugin's dotted id (e.g. `tasks`, `active-data.conv`) and the chip validates and…
   - **`prototype`** — Renders raw `proto-<id>` strings inline as clickable chips (the generic id chip: the mock's title) that open the mock in the prototype-detail pane — on one variant when the id is followed by its…

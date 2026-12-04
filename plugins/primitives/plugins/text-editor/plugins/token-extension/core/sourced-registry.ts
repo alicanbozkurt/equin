@@ -55,13 +55,37 @@ export interface SourcedRegistry<T> {
    * derivation on object identity, and a source minting fresh objects every
    * call defeats it.
    */
-  registerSource(source: () => readonly T[]): () => void;
+  registerSource(
+    source: () => readonly T[],
+    /**
+     * How the source says its answer changed (a chip declared after the
+     * source was registered). Without it, {@link subscribe} cannot hear the
+     * source's changes — only registrations.
+     */
+    onChange?: (listener: () => void) => () => void,
+  ): () => void;
   /**
    * Every item, in registration order, with each source expanded in place.
    *
    * Read at CALL time, never memoized — see the module header.
    */
   all(): readonly T[];
+  /**
+   * Hear every change to what {@link all} would answer: a registration, an
+   * unregistration, or a source reporting its own change. Returns the
+   * unsubscribe. For a reader that renders the set (a read surface re-renders
+   * when a family arrives late) — never a reason to memoize {@link all}.
+   */
+  subscribe(listener: () => void): () => void;
+  /** Bumped on every change {@link subscribe} reports. */
+  version(): number;
+  /**
+   * {@link all} as of the last change {@link subscribe} reported: the same
+   * array until the next one — a render's snapshot (`useSyncExternalStore`).
+   * A source registered without `onChange` is read only when something else
+   * changes, so a source whose answer moves must report it.
+   */
+  snapshot(): readonly T[];
 }
 
 export function createSourcedRegistry<T>(): SourcedRegistry<T> {
@@ -70,30 +94,61 @@ export function createSourcedRegistry<T>(): SourcedRegistry<T> {
   // in a host is registration order, and it should not depend on which of the
   // two calls a contributor happened to use.
   const entries: Entry<T>[] = [];
+  const listeners = new Set<() => void>();
+  let version = 0;
+  let snapshot: { version: number; items: readonly T[] } | null = null;
+  const changed = () => {
+    version += 1;
+    for (const listener of [...listeners]) listener();
+  };
 
-  const remove = (entry: Entry<T>) => () => {
+  const remove = (entry: Entry<T>, stop?: () => void) => () => {
     const idx = entries.indexOf(entry);
-    if (idx >= 0) entries.splice(idx, 1);
+    if (idx < 0) return; // Already unregistered.
+    stop?.();
+    entries.splice(idx, 1);
+    changed();
+  };
+
+  const all = (): readonly T[] => {
+    const out: T[] = [];
+    for (const entry of entries) {
+      if (entry.source) out.push(...entry.source());
+      else out.push(entry.item);
+    }
+    return out;
   };
 
   return {
     register(item: T): () => void {
       const entry: Entry<T> = { item };
       entries.push(entry);
+      changed();
       return remove(entry);
     },
-    registerSource(source: () => readonly T[]): () => void {
+    registerSource(
+      source: () => readonly T[],
+      onChange?: (listener: () => void) => () => void,
+    ): () => void {
       const entry: Entry<T> = { source };
       entries.push(entry);
-      return remove(entry);
+      const stop = onChange?.(changed);
+      changed();
+      return remove(entry, stop);
     },
-    all(): readonly T[] {
-      const out: T[] = [];
-      for (const entry of entries) {
-        if (entry.source) out.push(...entry.source());
-        else out.push(entry.item);
-      }
-      return out;
+    all,
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    version(): number {
+      return version;
+    },
+    snapshot(): readonly T[] {
+      if (snapshot?.version !== version) snapshot = { version, items: all() };
+      return snapshot.items;
     },
   };
 }

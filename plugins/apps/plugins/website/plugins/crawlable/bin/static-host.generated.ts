@@ -319,6 +319,7 @@ export const staticHosts: Record<string, StaticHost> = {
       "primitives/plugins/text-editor/plugins/caret-motion",
       "primitives/plugins/text-editor/plugins/decorator-nav",
       "primitives/plugins/text-editor/plugins/inline-chip",
+      "primitives/plugins/text-editor/plugins/token-extension",
       "primitives/plugins/text-editor/plugins/token-extension/plugins/node",
       "primitives/plugins/tree",
       "primitives/plugins/ui-context",

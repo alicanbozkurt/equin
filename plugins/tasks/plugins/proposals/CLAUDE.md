@@ -188,7 +188,7 @@ the site plugin's own card (`SiteFeeds.Feed`'s `preview`: the tips page's
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
-    - `primitives/inline-text.InlineText`
+    - `primitives/markdown.Markdown`
     - `primitives/relative-time.RelativeTime`
     - `primitives/text-editor.TextEditor`
     - `shell/notifications.useToast`

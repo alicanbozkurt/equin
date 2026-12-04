@@ -160,7 +160,7 @@ ordinary `MarkerAnswerForm` renders with the old answer already in its draft.
     - `conversations/conversation-view/jsonl-viewer` ×2
     - `conversations/conversation-view/pending-turn` ×2
     - `primitives/css/selection-indicator` ×2
-    - `primitives/text-editor/paste-images` ×2
+    - `active-data.ActiveDataMarkdown`
     - `conversations/conversation-view/rewind.useGoBackToMessage`
     - `conversations/conversation-view.conversationPane`
     - `conversations.useConversation`
@@ -172,6 +172,7 @@ ordinary `MarkerAnswerForm` renders with the old answer already in its draft.
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/css/working-dots.WorkingText`
+    - `primitives/text-editor/paste-images.rewriteAttachmentMarkdown`
     - `primitives/text-editor.TextEditor`
     - `ui/icons.Icon`
   - Exports (types):

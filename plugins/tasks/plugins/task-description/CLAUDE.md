@@ -16,6 +16,7 @@
     - `primitives/hover-reveal` ×2
     - `tasks/launch-options` ×2
     - `tasks` ×2
+    - `active-data.ActiveDataMarkdown`
     - `primitives/css/pin.Pin`
     - `primitives/css/spacing.Stack`
     - `primitives/editable-field.useEditableField`
@@ -23,7 +24,6 @@
     - `primitives/launch.LaunchControl`
     - `primitives/loading.Loading`
     - `primitives/overlay/tooltip.TooltipDoc`
-    - `primitives/text-editor/paste-images.AttachmentText`
     - `primitives/text-editor.TextEditor`
 - Cross-plugin:
   - Uses tokens:

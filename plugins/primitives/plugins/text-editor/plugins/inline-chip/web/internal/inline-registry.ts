@@ -102,6 +102,19 @@ export interface InlineChipContribution {
 }
 
 const chips: InlineChipContribution[] = [];
+const listeners = new Set<() => void>();
+
+/**
+ * Hear every chip declared from now on (chips are declared as the plugin
+ * tiers load). Returns the unsubscribe. For a reader that renders the chip
+ * set — never a reason to memoize {@link inlineChips}.
+ */
+export function subscribeInlineChips(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /**
  * THE way to declare an inline chip: mints the contribution AND records it.
@@ -140,6 +153,7 @@ export function inlineChip(spec: {
     component: spec.component,
   };
   chips.push(chip);
+  for (const listener of [...listeners]) listener();
   return chip;
 }
 

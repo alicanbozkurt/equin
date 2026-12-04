@@ -4,9 +4,29 @@ import {
   isLargePaste,
   lineCount,
   pastedTextKind,
-  splitPastedText,
   wrapPastedText,
 } from "./pasted-text";
+import { pastedTextNode } from "./node";
+import {
+  tokenExtension,
+  tokenizedSegments,
+} from "@plugins/primitives/plugins/text-editor/plugins/token-extension/core";
+
+// The cut every surface reads a message with: the editor and `<Markdown>`
+// both scan the pasted-text family over the whole text.
+const family = tokenExtension({
+  id: "pasted-text",
+  pattern: PASTED_TEXT_RE,
+  node: pastedTextNode,
+  spansLines: true,
+});
+function splitPastedText(text: string) {
+  return tokenizedSegments(text, [family]).map((s) =>
+    s.kind === "text"
+      ? { kind: "text", text: s.text }
+      : { kind: "pasted", body: s.match.fields.body },
+  );
+}
 
 describe("pasted text", () => {
   it("splits a message around its blocks", () => {

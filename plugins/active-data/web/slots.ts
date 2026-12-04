@@ -31,6 +31,18 @@ export interface ActiveDataBlockContribution {
     attrs: Record<string, string>;
     children: ReactNode;
   }>;
+  /**
+   * The tag as the USER wrote it back (a part of an agent's answer they
+   * picked and sent, possibly reworded): drawn in their own message, read-only
+   * — never the agent's offer they could act on again. `form` is where it was
+   * written: a block (`isBlockForm`) or in a line. Without it, the tag in a
+   * user's text stays the characters they typed.
+   */
+  echo?: ComponentType<{
+    content: string;
+    attrs: Record<string, string>;
+    form: "block" | "inline";
+  }>;
 }
 
 /**

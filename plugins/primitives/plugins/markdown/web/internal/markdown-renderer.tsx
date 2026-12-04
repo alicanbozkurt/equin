@@ -15,6 +15,15 @@ import {
   stripNodeProp,
 } from "./base-components";
 import { remarkLiteralPaths } from "./literal-paths";
+import { useTokenFamilies } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/web";
+import {
+  maskTokens,
+  remarkBreaks,
+  remarkSourceOffsets,
+  remarkTokenClaims,
+  TOKEN_ELEMENT,
+} from "./token-claims";
+import { TokenElement } from "./token-element";
 
 const BASE_REMARK_PLUGINS = [remarkGfm, remarkLiteralPaths];
 
@@ -78,10 +87,14 @@ export function MarkdownRenderer({
   children,
   inline,
   untrusted,
+  breaks,
+  sourceOffset,
 }: {
   children: string;
   inline?: boolean;
   untrusted?: boolean;
+  breaks?: boolean;
+  sourceOffset?: number;
 }) {
   const enhancement = useContext(MarkdownEnhancementContext);
   const { components: overrides, remarkPlugins: extraRemarkPlugins } =
@@ -121,6 +134,8 @@ export function MarkdownRenderer({
       ...base,
       ...(inline ? { p: inlineP } : {}),
       ...strippedOverrides,
+      // The registered token families' tokens, claimed before the parse.
+      [TOKEN_ELEMENT]: TokenElement,
       // A stranger's text loads nothing it names — last, so no enhancer's
       // `img` can bring a load back.
       ...(untrusted ? { img: UntrustedImg } : {}),
@@ -128,13 +143,28 @@ export function MarkdownRenderer({
     [base, inline, inlineP, strippedOverrides, untrusted],
   );
 
+  // Every token of the families the editor reads, claimed BEFORE the parse
+  // (see `token-claims.ts`) — so a token reads here exactly as it does in the
+  // editor. Re-derived when a family registers late. A stranger's text claims
+  // nothing: a token's read form may load what it names.
+  const families = useTokenFamilies();
+  const claimed = useMemo(
+    () => (untrusted ? null : maskTokens(children, families)),
+    [children, untrusted, families],
+  );
+
   const remarkPlugins = useMemo(
     () => [
       ...BASE_REMARK_PLUGINS,
       ...(inline ? [remarkInlineOnly] : []),
+      ...(claimed ? [remarkTokenClaims(children, claimed)] : []),
+      ...(breaks ? [remarkBreaks()] : []),
+      ...(sourceOffset === undefined
+        ? []
+        : [remarkSourceOffsets(sourceOffset, children)]),
       ...extraRemarkPlugins,
     ],
-    [extraRemarkPlugins, inline],
+    [extraRemarkPlugins, inline, claimed, children, breaks, sourceOffset],
   );
 
   // Memoize the rendered tree on its stable inputs. react-markdown's `Markdown`
@@ -155,9 +185,9 @@ export function MarkdownRenderer({
   return useMemo(
     () => (
       <ReactMarkdownLib remarkPlugins={remarkPlugins} components={components}>
-        {children}
+        {claimed?.masked ?? children}
       </ReactMarkdownLib>
     ),
-    [children, components, remarkPlugins],
+    [children, claimed, components, remarkPlugins],
   );
 }

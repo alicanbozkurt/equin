@@ -8,18 +8,14 @@ export type {
   TextEditorText,
 } from "./components/text-editor-impl";
 export { TextEditorSlots, type TextEditorPluginProps } from "./slots";
-export {
-  registerNodeExtension,
-  registerNodeExtensionSource,
-  type NodeExtension,
-} from "./internal/node-extensions";
+export type { NodeExtension } from "./internal/node-extensions";
 export { useInsertMarkdown } from "./internal/use-insert-markdown";
 export { useTakeMarkdownWith } from "./internal/use-take-markdown-with";
 export { useReadMarkdown } from "./internal/use-read-markdown";
 
 export default {
   description:
-    "Generic Lexical-based rich text editor primitive — the prompt field: what it hands out (onChange, its kept value, useTakeMarkdownWith / useReadMarkdown) is PromptMarkdown (core), the only text an endpoint taking a person's words for an agent accepts. Plugins inject behaviors via the Plugin slot and registerNodeExtension.",
+    "Generic Lexical-based rich text editor primitive — the prompt field: what it hands out (onChange, its kept value, useTakeMarkdownWith / useReadMarkdown) is PromptMarkdown (core), the only text an endpoint taking a person's words for an agent accepts. Plugins inject behaviors via the Plugin slot; its inline tokens are the families registered with token-extension/web's registerTokenFamily (one registry with every read surface).",
   contributions: [],
   slots: TextEditorSlots,
 } satisfies PluginDefinition;

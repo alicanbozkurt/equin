@@ -1,7 +1,8 @@
 import { appExhibit } from "@plugins/plugin-meta/plugins/exhibits/core";
 
 // App exhibits: step labels are StepLabel dispatch contributions and the
-// user bubble walks the inline-text registry, so the thread needs the running
+// user bubble reads the token families and the markdown enhancers, so the
+// thread needs the running
 // app. 420 is a host's side panel (Places' Ask panel), 640 a wide pane.
 export default [
   appExhibit({

@@ -6,9 +6,9 @@ uploads it as an attachment and inserts an inline node. An image renders as
 (`primitives/overlay/image-viewer`) that opens the full-window viewer. Any other
 file renders as `AttachmentFileChip`, a `LinkChip` that opens through the first
 `AttachmentSlots.Opener` contribution (the Files preview pane), else the raw file
-in a browser tab. `AttachmentText` draws an editor's markdown read-only the
-same way (text through the inline-text walkers, refs as these two) — the task
-description's display and an answered question's reply.
+in a browser tab. Both are the attachment families' `read` (registered with
+`registerTokenFamily`), so `<Markdown>` draws an attachment in a sent message,
+a task description or an answered question exactly as the editor does.
 
 In an editor both nodes wear `TokenFrame` (`token-extension/node`): selected as
 one object, never as characters, and removed by a hover-revealed ×.
@@ -39,15 +39,14 @@ a hook conditionally inside one component.
     - `primitives/dom/web-storage.useStorageScope`
     - `primitives/file-type.FileTypeIcon`
     - `primitives/icon-button.IconButton`
-    - `primitives/inline-text.InlineText`
     - `primitives/kept-state.legacyDraftKeys`
     - `primitives/kept-state.onDraftWritten`
     - `primitives/kept-state.readDraft`
     - `primitives/kept-state.writeDraft`
     - `primitives/link-gesture.openInBrowserTab`
     - `primitives/overlay/image-viewer.AssetThumbnail`
-    - `primitives/text-editor.registerNodeExtension`
     - `primitives/text-editor.TextEditorSlots`
+    - `primitives/text-editor/token-extension.registerTokenFamily`
     - `primitives/text-editor/token-extension/node.TokenFrame`
   - Exports (types):
     - `AttachedFileRef`
@@ -59,7 +58,6 @@ a hook conditionally inside one component.
     - `attachmentMarkdown`
     - `attachmentRefMarkdown`
     - `AttachmentSlots`
-    - `AttachmentText`
     - `AttachmentThumbnail`
     - `attachmentUrl`
     - `extractAttachmentIds`
@@ -74,7 +72,6 @@ a hook conditionally inside one component.
     - `infra/endpoints.documentLink`
     - `primitives/text-editor/token-extension/node.defineInlineTokenNode`
   - Exports (types):
-    - `AttachmentSegment`
     - `FileFields`
     - `ImageFields`
   - Exports (values):
@@ -92,16 +89,29 @@ a hook conditionally inside one component.
     - `isImageMime`
     - `isImageRef`
     - `rewriteAttachmentMarkdown`
-    - `splitAttachmentRefs`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --space-2xs`
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×6
-    - `page` ×6
-    - `apps` ×3
-    - `tasks` ×3
-    - `primitives` ×2
-    - `screenshot` ×2
+  - Imported by:
+    - `apps/file-explorer/attachment-preview`
+    - `apps/pages/page-tree`
+    - `apps/sonata/transcription`
+    - `conversations`
+    - `conversations/agents`
+    - `conversations/conversation-view`
+    - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
+    - `conversations/conversation-view/markdown-extensions`
+    - `page/audio`
+    - `page/bookmark`
+    - `page/file`
+    - `page/image`
+    - `page/read-only-view`
+    - `page/video`
+    - `primitives/prompt-editor`
+    - `primitives/text-editor/composer`
+    - `screenshot`
+    - `screenshot/draw-on-app`
+    - `tasks`
+    - `tasks/task-draft-form`
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/attachment-file-chip.tsx` (debt)
 

@@ -31,6 +31,8 @@ const MarkdownRenderer = lazyComponent<{
   children: string;
   inline?: boolean;
   untrusted?: boolean;
+  breaks?: boolean;
+  sourceOffset?: number;
 }>(
   () =>
     import("./markdown-renderer").then((m) => ({
@@ -54,6 +56,8 @@ export function Markdown({
   className,
   inline,
   untrusted,
+  breaks,
+  sourceOffset,
 }: {
   children: string;
   className?: string;
@@ -68,6 +72,19 @@ export function Markdown({
    * image renders as its alt text, whatever an enhancer would make of it.
    */
   untrusted?: boolean;
+  /**
+   * Text a person typed (a sent message, a description): every line break
+   * they typed is kept, as it was in the box they typed it in. Markdown
+   * otherwise joins a paragraph's lines.
+   */
+  breaks?: boolean;
+  /**
+   * Stamp every prose text run with the offset in the source it starts at
+   * (`data-vstart`), this number added — for a surface that maps a DOM
+   * selection back to its source (a description that opens its editor on the
+   * selected span).
+   */
+  sourceOffset?: number;
 }) {
   const enhancers = MarkdownEnhancerSlot.useContributions();
 
@@ -77,7 +94,12 @@ export function Markdown({
   );
 
   let content: ReactNode = (
-    <MarkdownRenderer inline={inline} untrusted={untrusted}>
+    <MarkdownRenderer
+      inline={inline}
+      untrusted={untrusted}
+      breaks={breaks}
+      sourceOffset={sourceOffset}
+    >
       {children}
     </MarkdownRenderer>
   );

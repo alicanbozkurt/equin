@@ -114,26 +114,3 @@ export function pastedTextKind(body: string): PastedTextKind {
     return "log";
   return "text";
 }
-
-/** One run of a text: what was written in place, or a pasted block's body. */
-export type PastedTextSegment =
-  { kind: "text"; text: string } | { kind: "pasted"; body: string };
-
-/**
- * `text` cut at its blocks, in order. A text with no block is one `text`
- * segment.
- */
-export function splitPastedText(text: string): PastedTextSegment[] {
-  const out: PastedTextSegment[] = [];
-  const re = new RegExp(PASTED_TEXT_RE.source, "g");
-  let last = 0;
-  for (const m of text.matchAll(re)) {
-    if (m.index > last)
-      out.push({ kind: "text", text: text.slice(last, m.index) });
-    out.push({ kind: "pasted", body: unescapePastedBody(m[1]!) });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length || out.length === 0)
-    out.push({ kind: "text", text: text.slice(last) });
-  return out;
-}

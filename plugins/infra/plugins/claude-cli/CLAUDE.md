@@ -116,7 +116,7 @@ An omitted `occurredAt` makes (2) untestable, so an empty result reports `none`.
 `<ClaudeCliCallDetail call={…} />` (`…/claude-cli/web`) is the one rendering of a
 call — header (source, model, outcome), meta grid (started, duration, model id,
 call id, correlation), the source context (its `task-…` / `conv-…` values render
-through `<InlineText>`, so as the registered id chips), then output or error,
+as inline markdown, so as the registered id chips), then output or error,
 prompt and system, each with its size and a copy button — so consumers don't
 each re-render prompts. Callers supply their own chrome (pane, card, inset):
 Debug → Claude CLI Calls' detail pane and an event run's Model call section
@@ -214,7 +214,7 @@ block keep taking a plain `ClaudeCliCall`.
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/yield.yieldClass`
-    - `primitives/inline-text.InlineText`
+    - `primitives/markdown.Markdown`
     - `primitives/relative-time.RelativeTime`
   - Exports (values):
     - `ClaudeCliCallDetail`

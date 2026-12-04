@@ -19,7 +19,7 @@ import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
-import { InlineText } from "@plugins/primitives/plugins/inline-text/web";
+import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import type { ClaudeCliCall } from "../../core";
 import { formatDuration } from "@plugins/fields/plugins/duration/core";
@@ -161,7 +161,7 @@ export function ClaudeCliCallDetail({ call }: { call: ClaudeCliCall }) {
 const WELL_CLASS = "rounded-md border border-border";
 
 /**
- * One source-context value: a string through `InlineText` (so a `task-…` /
+ * One source-context value: a string as inline markdown (so a `task-…` /
  * `conv-…` id renders as its id chip), a list of scalars as one tag per item,
  * anything else as its JSON.
  */
@@ -169,7 +169,7 @@ function ContextValue({ value }: { value: unknown }) {
   if (typeof value === "string") {
     return (
       <Text variant="code">
-        <InlineText text={value} />
+        <Markdown inline>{value}</Markdown>
       </Text>
     );
   }

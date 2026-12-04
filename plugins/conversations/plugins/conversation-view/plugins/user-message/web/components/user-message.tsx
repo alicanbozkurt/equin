@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
-import { AttachmentText } from "@plugins/primitives/plugins/text-editor/plugins/paste-images/web";
+import { ActiveDataMarkdown } from "@plugins/active-data/web";
 import { ContentScope } from "@plugins/primitives/plugins/select-scope/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 
 /**
- * One block of a user turn's text, formatted the one standard way: every
- * registered inline-text walker applied (active-data chips such as
- * `<ui-context>`, file links) and every attachment ref the composer wrote
- * (`![](/api/attachments/<id>)`) drawn as its thumbnail or file chip — so a
- * turn still on its way shows its pasted image, not the markdown — or the
- * verbatim string when `raw`.
+ * One block of a user turn's text, on the same read path as an agent's reply
+ * (`ActiveDataMarkdown`, user voice): markdown with the line breaks typed
+ * kept, every token the composer drew (a `<ui-context>` chip, an id, a
+ * pasted image or block) drawn by the same family, a `<go>` written back as
+ * its echo — or the verbatim string when `raw`.
  */
 export function UserMessageText({
   text,
@@ -19,8 +18,12 @@ export function UserMessageText({
   raw?: boolean;
 }) {
   return (
-    <Text as="div" variant="body" className="whitespace-pre-wrap break-words">
-      {raw ? text : <AttachmentText text={text} />}
+    <Text
+      as="div"
+      variant="body"
+      className={raw ? "whitespace-pre-wrap break-words" : "break-words"}
+    >
+      {raw ? text : <ActiveDataMarkdown voice="user" text={text} breaks />}
     </Text>
   );
 }

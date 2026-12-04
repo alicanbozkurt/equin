@@ -549,9 +549,9 @@ navigation, so it starts from nothing remembered.
     - `primitives/dom/scroll-reveal.useRevealOnActive`
     - `primitives/embed.isEmbeddedDocument`
     - `primitives/error-boundary.PluginErrorBoundary`
-    - `primitives/inline-text.InlineText`
     - `primitives/launch.LaunchAgentPopover`
     - `primitives/loading.Loading`
+    - `primitives/markdown.Markdown`
     - `primitives/networking.useTransport`
     - `primitives/overlay/popover.InlinePopover`
     - `primitives/overlay/portal-host.PortalHost`

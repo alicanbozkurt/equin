@@ -7,7 +7,7 @@ import {
   type FieldDef,
 } from "@plugins/primitives/plugins/data-view/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import { InlineText } from "@plugins/primitives/plugins/inline-text/web";
+import { Markdown } from "@plugins/primitives/plugins/markdown/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
 import { proposalsList, type ProposalRow } from "../../core";
 import { ANSWERABLE_STATES } from "../internal/answerable";
@@ -32,7 +32,7 @@ const overrides = fieldOverrides(proposalsList, {
   },
   authorTaskId: {
     width: "minmax(0,14rem)",
-    cell: (r) => <InlineText text={r.authorTaskId} />,
+    cell: (r) => <Markdown inline>{r.authorTaskId}</Markdown>,
   },
   createdAt: {
     width: "6rem",

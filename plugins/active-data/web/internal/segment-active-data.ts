@@ -8,11 +8,32 @@ import { ActiveData } from "../slots";
 import type { ActiveDataBlockContribution } from "../slots";
 import { parseAttrs, TAG_ATTRS_SOURCE } from "./tag-attrs";
 import { isBlockForm } from "../../core";
+import {
+  useTokenFamilies,
+  type TokenFamily,
+} from "@plugins/primitives/plugins/text-editor/plugins/token-extension/web";
+import { scanTokens } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/core";
+import { useActiveDataVoice, type ActiveDataVoice } from "./voice";
 
 type SealedBlockContribution = SealContributions<ActiveDataBlockContribution>;
 
+type EchoComponent = NonNullable<ActiveDataBlockContribution["echo"]>;
+
 export type ActiveDataSegment =
-  | { type: "markdown"; text: string }
+  | {
+      type: "markdown";
+      text: string;
+      /** Where `text` starts in the raw text. */
+      start: number;
+    }
+  | {
+      /** A tag the user wrote back, drawn by its contribution's `echo`. */
+      type: "echo";
+      tag: string;
+      component: EchoComponent;
+      content: string;
+      attrs: Record<string, string>;
+    }
   | {
       type: "block";
       tag: string;
@@ -41,12 +62,38 @@ export function maskCode(text: string): string {
     .replace(/(`+)[^`\n][^\n]*?\1/g, blank);
 }
 
+/**
+ * `text` with every token of a family that spans lines (a pasted block)
+ * blanked, same length, line breaks kept: a pasted agent reply is the user's
+ * quote, so a `<go>` inside it is the text it was, never a tag.
+ */
+function maskSpanningTokens(
+  text: string,
+  families: readonly TokenFamily[],
+): string {
+  const spanning = families.map((f) => f.extension).filter((e) => e.spansLines);
+  if (spanning.length === 0) return text;
+  let out = "";
+  let last = 0;
+  for (const m of scanTokens(text, spanning)) {
+    out += text.slice(last, m.start) + m.text.replace(/[^\n]/g, " ");
+    last = m.end;
+  }
+  return out + text.slice(last);
+}
+
 export function buildSegments(
   rawText: string,
-  blockContribs: SealedBlockContribution[],
+  contribs: SealedBlockContribution[],
+  voice: ActiveDataVoice = "agent",
+  families: readonly TokenFamily[] = [],
 ): ActiveDataSegment[] {
+  // An agent's tags are its blocks; the user's text holds only the tags it
+  // can write back (those with an `echo`) — any other stays its characters.
+  const blockContribs =
+    voice === "user" ? contribs.filter((c) => c.echo) : contribs;
   if (blockContribs.length === 0) {
-    return rawText ? [{ type: "markdown", text: rawText }] : [];
+    return rawText ? [{ type: "markdown", text: rawText, start: 0 }] : [];
   }
 
   const escaped = blockContribs
@@ -60,7 +107,7 @@ export function buildSegments(
   const segments: ActiveDataSegment[] = [];
   let cursor = 0;
   let m: RegExpExecArray | null;
-  const masked = maskCode(rawText);
+  const masked = maskSpanningTokens(maskCode(rawText), families);
 
   while ((m = re.exec(masked)) !== null) {
     // Matched on the masked text; the body is read back from the raw one (it
@@ -76,12 +123,13 @@ export function buildSegments(
     // sits does not matter: `Pick one: <go>` ending a line of prose is a block,
     // the prose before it its own markdown; `<tag>one line</tag>` stays in the
     // markdown and renders through `inline`.
-    if (contrib.inline && !isBlockForm(inner)) {
+    const inlineCapable = voice === "user" ? true : !!contrib.inline;
+    if (inlineCapable && !isBlockForm(inner)) {
       continue;
     }
     if (m.index > cursor) {
       const text = rawText.slice(cursor, m.index);
-      if (text.trim()) segments.push({ type: "markdown", text });
+      if (text.trim()) segments.push({ type: "markdown", text, start: cursor });
     }
 
     const tag = m[1]!;
@@ -89,6 +137,17 @@ export function buildSegments(
     const content = inner.trim();
     const attrs = attrStr ? parseAttrs(attrStr) : {};
 
+    if (voice === "user") {
+      segments.push({
+        type: "echo",
+        tag,
+        component: contrib.echo!,
+        content,
+        attrs,
+      });
+      cursor = end;
+      continue;
+    }
     segments.push({
       type: "block",
       tag,
@@ -102,7 +161,7 @@ export function buildSegments(
 
   if (cursor < rawText.length) {
     const text = rawText.slice(cursor);
-    if (text.trim()) segments.push({ type: "markdown", text });
+    if (text.trim()) segments.push({ type: "markdown", text, start: cursor });
   }
 
   return segments;
@@ -110,6 +169,8 @@ export function buildSegments(
 
 export function useActiveDataSegments(rawText: string): ActiveDataSegment[] {
   const contributions = ActiveData.Tag.useContributions();
+  const voice = useActiveDataVoice();
+  const families = useTokenFamilies();
   const blockContribs = useMemo(
     () =>
       contributions.filter(
@@ -118,7 +179,7 @@ export function useActiveDataSegments(rawText: string): ActiveDataSegment[] {
     [contributions],
   );
   return useMemo(
-    () => buildSegments(rawText, blockContribs),
-    [rawText, blockContribs],
+    () => buildSegments(rawText, blockContribs, voice, families),
+    [rawText, blockContribs, voice, families],
   );
 }

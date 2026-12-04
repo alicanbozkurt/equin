@@ -10,13 +10,8 @@ import {
   Markdown,
   MarkdownEnhancerSlot,
 } from "@plugins/primitives/plugins/markdown/web";
-import {
-  InlineText,
-  InlineTextWalkerSlot,
-} from "@plugins/primitives/plugins/inline-text/web";
 import { FileLinksWorkspaceProvider } from "@plugins/primitives/plugins/file-links/web";
 import { FileLinksEnhancer } from "../internal/file-links-enhancer";
-import { FileLinksInlineWalker } from "../internal/file-links-inline-walker";
 import { CodeEnhancer } from "../internal/code-enhancer";
 import { ImgEnhancer } from "../internal/img-enhancer";
 
@@ -47,11 +42,6 @@ function Plugins({ children }: { children: ReactNode }) {
           id: "img-proxy",
           stage: 30,
           Component: ImgEnhancer,
-        }),
-        InlineTextWalkerSlot({
-          id: "file-links",
-          stage: 10,
-          Component: FileLinksInlineWalker,
         }),
       ],
     },
@@ -111,27 +101,5 @@ describe("file links outside every pane surface", () => {
     );
     expect(await screen.findByText(/research\/foo\.md/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("InlineText follows the same scope", () => {
-    const { unmount } = render(
-      <Plugins>
-        <InlineText text="open research/foo.md" />
-      </Plugins>,
-    );
-    expect(screen.getByText(/research\/foo\.md/)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
-    unmount();
-
-    render(
-      <Plugins>
-        <FileLinksWorkspaceProvider workspace="main">
-          <InlineText text="open research/foo.md" />
-        </FileLinksWorkspaceProvider>
-      </Plugins>,
-    );
-    expect(
-      screen.getByRole("button", { name: "research/foo.md" }),
-    ).toBeTruthy();
   });
 });

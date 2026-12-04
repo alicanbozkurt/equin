@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { TokenFamily } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/web";
 import { buildSegments, maskCode } from "../internal/segment-active-data";
 
 const Go = () => null;
@@ -44,7 +45,9 @@ describe("buildSegments", () => {
 
   test("a tag inside a fenced block stays markdown", () => {
     const text = "```\n<go>\n- [ ] x\n</go>\n```";
-    expect(buildSegments(text, contribs)).toEqual([{ type: "markdown", text }]);
+    expect(buildSegments(text, contribs)).toEqual([
+      { type: "markdown", text, start: 0 },
+    ]);
   });
 
   test("one line in block form is a block; on the open tag's line it is inline", () => {
@@ -55,7 +58,7 @@ describe("buildSegments", () => {
       buildSegments("<go>\n- [x] Only one</go>", contribs).map((s) => s.type),
     ).toEqual(["block"]);
     expect(buildSegments("<go>Implement it</go>", contribs)).toEqual([
-      { type: "markdown", text: "<go>Implement it</go>" },
+      { type: "markdown", text: "<go>Implement it</go>", start: 0 },
     ]);
   });
 
@@ -69,6 +72,36 @@ describe("buildSegments", () => {
     expect(buildSegments(text, contribs)).toMatchObject([
       { type: "markdown", text: "Want me to file any of these? " },
       { type: "block", tag: "go", content: "- [x] A\n- [ ] B" },
+    ]);
+  });
+
+  test("in the user's voice a tag with an echo is an echo, any other is text", () => {
+    const echo = () => null;
+    const withEcho = contribs.map((c) => (c.tag === "go" ? { ...c, echo } : c));
+    const block = "Picked:\n<go>\n- [x] A\n</go>";
+    expect(buildSegments(block, withEcho, "user")).toMatchObject([
+      { type: "markdown", text: "Picked:\n", start: 0 },
+      { type: "echo", tag: "go", component: echo, content: "- [x] A" },
+    ]);
+    // Without an echo the user's tag stays the characters typed.
+    expect(buildSegments(block, contribs, "user")).toEqual([
+      { type: "markdown", text: block, start: 0 },
+    ]);
+  });
+
+  test("a tag inside a spanning token (a pasted reply) is not a tag", () => {
+    const family = {
+      extension: {
+        id: "pasted",
+        pattern: /<pasted>\n([\s\S]*?)\n<\/pasted>/,
+        spansLines: true,
+        node: { fieldsOf: () => ({}) },
+      },
+      read: { kind: "markup", reason: "test" },
+    } as unknown as TokenFamily;
+    const text = "<pasted>\n<go>\n- [ ] x\n</go>\n</pasted>";
+    expect(buildSegments(text, contribs, "agent", [family])).toEqual([
+      { type: "markdown", text, start: 0 },
     ]);
   });
 });

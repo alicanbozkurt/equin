@@ -133,7 +133,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   grows — the same field AskUserQuestion's answers use; not a `ComposerField`,
   which is for a field with a bar of launch controls): a pasted or dropped
   image or file, and chips (`<ui-context>`, ids) work as in any prompt, and the thread draws a note as a user turn is drawn
-  (`AttachmentText`). The draft's attachments are held by the draft itself
+  (`UserMessageText`: the one read path, `ActiveDataMarkdown` in the user's voice). The draft's attachments are held by the draft itself
   (paste-images' draft holds); once Submit takes a note, `takeNote`
   (`machine/internal/take-note.ts`) links what it attached to the
   decision (`decisions_attachments`, cascade) and hands the agent the note
