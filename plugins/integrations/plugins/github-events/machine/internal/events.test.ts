@@ -6,6 +6,7 @@ import {
   newestPerHead,
   releaseFacts,
   RunListSchema,
+  runEndedByJobs,
   runFacts,
   withFailedJob,
 } from "./events";
@@ -235,5 +236,71 @@ describe("catch-up filing", () => {
         .map((r) => r.id)
         .sort(),
     ).toEqual(["3", "4", "5"]);
+  });
+});
+
+describe("runEndedByJobs", () => {
+  const running = RunListSchema.parse({
+    workflow_runs: [
+      {
+        ...workflowRun,
+        status: "in_progress",
+        conclusion: null,
+        updated_at: "2026-11-18T09:05:00Z",
+      },
+    ],
+  }).workflow_runs[0]!;
+  const job = (
+    status: string,
+    conclusion: string | null,
+    completedAt: string | null,
+  ) =>
+    DeliverySchemas.workflow_job.parse({
+      repository,
+      workflow_job: {
+        ...workflowJob,
+        status,
+        conclusion,
+        completed_at: completedAt,
+      },
+    }).workflow_job;
+
+  test("a job still to run (waiting on another) keeps the run going", () => {
+    expect(
+      runEndedByJobs(running, [
+        job("completed", "success", "2026-11-18T09:04:00Z"),
+        job("pending", null, null),
+      ]),
+    ).toBeNull();
+    expect(runEndedByJobs(running, [])).toBeNull();
+  });
+
+  test("every job completed: the run ended at the last one, successful when none failed", () => {
+    const ended = runEndedByJobs(running, [
+      job("completed", "success", "2026-11-18T09:04:00Z"),
+      job("completed", "skipped", "2026-11-18T09:06:30Z"),
+    ]);
+    expect(ended).toMatchObject({
+      status: "completed",
+      conclusion: "success",
+      updated_at: "2026-11-18T09:06:30.000Z",
+    });
+    expect(runFacts(ended!, { headIsRunName: false }).finishedAt).toEqual(
+      new Date("2026-11-18T09:06:30Z"),
+    );
+  });
+
+  test("a failed job fails the run, over a cancelled one", () => {
+    expect(
+      runEndedByJobs(running, [
+        job("completed", "cancelled", "2026-11-18T09:04:00Z"),
+        job("completed", "failure", "2026-11-18T09:04:10Z"),
+      ])?.conclusion,
+    ).toBe("failure");
+  });
+
+  test("a run GitHub already marked completed is taken as GitHub says", () => {
+    const done = { ...running, status: "completed", conclusion: "success" };
+    expect(runEndedByJobs(done, [job("in_progress", null, null)])).toBe(done);
   });
 });

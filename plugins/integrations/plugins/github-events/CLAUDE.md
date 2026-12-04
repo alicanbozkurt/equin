@@ -79,8 +79,19 @@ a 401.
   `<repo>#<run id>#<attempt>`; an older `updated_at` never overwrites a newer
   one). When it completes: file its failure, and re-read the repo's releases
   (an asset upload sends no `release` event).
-- `workflow_job` that failed: merged into its run's `failedJobs` (with the
-  failed step names), if the run is stored.
+- `workflow_job` (any): **followed to its run** (`machine/internal/job-run.ts`) —
+  the run attempt is read (`gh api …/runs/<id>/attempts/<n>`) and ingested as
+  a `workflow_run` delivery is. This is the live path in practice: GitHub's
+  `cli` forwarder hooks get `workflow_job` deliveries but no `workflow_run` and
+  no `release` ones, though subscribed to all three (seen 2026-12-02: a release
+  run sent 11 job deliveries and nothing else — the releases row waited for
+  main's next restart's catch-up). A completed job whose run still reads in
+  progress may be the last: the attempt's jobs are read and, every one
+  completed, the run is ingested as ended (`runEndedByJobs`: the most telling
+  job conclusion, the last job's completion). Then, if it failed, merged into
+  its run's `failedJobs` (with the failed step names).
+- Not live: a Release published by hand, with no watched run behind it — the
+  next catch-up reads it.
 - `release` of a releases-watched repo: upsert (or delete) `github_releases`.
 
 ## Report kind `github-run-failed`

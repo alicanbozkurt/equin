@@ -1,22 +1,15 @@
 import { releasesWatched, watchFor } from "../../server";
-import { failedJobsLoader, refreshReleases } from "./catch-up";
 import {
   DELIVERY_EVENTS,
   DeliverySchemas,
   failedJobOf,
   jobRunKey,
   releaseFacts,
-  runFacts,
   type DeliveryEvent,
 } from "./events";
 import { markConnected, markDelivered, repoSigning } from "./forwarders";
-import {
-  addFailedJob,
-  deleteRelease,
-  reportIfFailed,
-  upsertRelease,
-  upsertRun,
-} from "./ingest";
+import { addFailedJob, deleteRelease, upsertRelease } from "./ingest";
+import { followJobRun, ingestRun } from "./job-run";
 import { catchUps, runningGh } from "./lifecycle";
 
 function isDeliveryEvent(name: string | null): name is DeliveryEvent {
@@ -70,20 +63,14 @@ async function ingest(
       assertSameRepo(signer, run.repository.full_name);
       const watch = watchFor(signer, run.path);
       if (watch === null) return;
-      const stored = await upsertRun(
-        runFacts(run, { headIsRunName: watch.headIsRunName === true }),
-      );
-      if (stored.status !== "completed") return;
-      const gh = runningGh();
-      await reportIfFailed(stored, failedJobsLoader(gh));
-      // An asset upload sends no `release` event: the run that uploads it
-      // ending is when the release's assets are re-read.
-      if (releasesWatched(signer)) await refreshReleases(gh, signer);
+      await ingestRun(runningGh(), watch, run);
       return;
     }
     case "workflow_job": {
       const d = DeliverySchemas.workflow_job.parse(json);
       assertSameRepo(signer, d.repository.full_name);
+      // The run first: a failed job then lands on a stored row.
+      await followJobRun(runningGh(), signer, d.workflow_job);
       const failed = failedJobOf(d.workflow_job);
       if (failed === null) return;
       await addFailedJob(jobRunKey(signer, d.workflow_job), failed);

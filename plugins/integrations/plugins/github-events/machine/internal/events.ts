@@ -47,6 +47,8 @@ export const JobSchema = z.object({
   status: z.string(),
   conclusion: z.string().nullable(),
   html_url: z.string().nullable(),
+  /** When the job finished (`null` while it runs). */
+  completed_at: z.string().nullable().optional(),
   steps: z
     .array(z.object({ name: z.string(), conclusion: z.string().nullable() }))
     .nullable()
@@ -133,6 +135,44 @@ export function runFacts(
     startedAt: new Date(run.run_started_at ?? run.created_at),
     // GitHub sends no completion time: a completed run's last update is it.
     finishedAt: run.status === "completed" ? new Date(run.updated_at) : null,
+  };
+}
+
+/** The conclusions a run takes from its jobs, most telling first. */
+const RUN_CONCLUSIONS_FROM_JOBS = ["failure", "timed_out", "cancelled"];
+
+/**
+ * A run attempt GitHub has not marked completed yet, as its jobs say it ended:
+ * every job completed — the run ends then, its status catching up a moment
+ * later (the last job's `workflow_job` delivery can arrive while the run still
+ * reads in progress). Its conclusion is the most telling of its jobs' (a
+ * failed job fails the run; skipped and neutral jobs do not), its last update
+ * the last job's completion. `null` while a job is still to run — GitHub
+ * lists every job of an attempt from its start, waiting ones included, so a
+ * later stage cannot be missing from the listing.
+ */
+export function runEndedByJobs(
+  run: GitHubRunPayload,
+  jobs: readonly GitHubJobPayload[],
+): GitHubRunPayload | null {
+  if (run.status === "completed") return run;
+  if (jobs.length === 0 || jobs.some((j) => j.status !== "completed"))
+    return null;
+  const conclusion =
+    RUN_CONCLUSIONS_FROM_JOBS.find((c) =>
+      jobs.some((j) => j.conclusion === c),
+    ) ?? "success";
+  const finished = Math.max(
+    Date.parse(run.updated_at),
+    ...jobs.flatMap((j) =>
+      j.completed_at == null ? [] : [Date.parse(j.completed_at)],
+    ),
+  );
+  return {
+    ...run,
+    status: "completed",
+    conclusion,
+    updated_at: new Date(finished).toISOString(),
   };
 }
 
