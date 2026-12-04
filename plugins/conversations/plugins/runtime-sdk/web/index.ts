@@ -16,7 +16,7 @@ export type { ClaudeQuota } from "./internal/use-claude-quota";
 
 export default {
   description:
-    "The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited).",
+    "The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). In the narrow sidebar's icon rail the foot is the account's avatar (the same menu) with its week as a ring above it.",
   contributions: [
     HealthReport.Row({
       kind: "status",
@@ -33,9 +33,9 @@ export default {
       title: "Claude account",
       icon: symbol("person"),
       component: ClaudeAccountFoot,
-      // The starting-point rail form (app-shell, "The icon rail"): replace it
-      // with this section's real rail design.
-      rail: "icon",
+      // In the icon rail: the account's avatar (the same trigger and menu),
+      // its week as a ring above it.
+      rail: "self",
     }),
     ConfigV2.WebRegister({ descriptor: autoResumeConfig }),
     ConfigV2.WebRegister({ descriptor: contextNudgeConfig }),

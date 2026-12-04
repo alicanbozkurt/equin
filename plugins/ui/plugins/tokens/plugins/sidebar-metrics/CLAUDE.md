@@ -50,6 +50,7 @@ agent manager's conversation rows and view switcher) sizes it with the same
     - `apps/mail/threads`
     - `apps/pages/shell`
     - `conversations/conversation-ui/item`
+    - `conversations/runtime-sdk`
     - `primitives/app-shell`
     - `primitives/css/row`
     - `primitives/css/ui-kit`

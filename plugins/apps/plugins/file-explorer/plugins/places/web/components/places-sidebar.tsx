@@ -418,6 +418,10 @@ function PlacesRailRows({
                   title={r.message ?? r.label}
                   // A failed place: nowhere to go (its glyph muted below).
                   aria-disabled={r.path === null || undefined}
+                  // Out of the tab order: keyboard focus in the rail peeks
+                  // it, which hides this form and would drop the focus. Tab
+                  // reaches the full list once peeking.
+                  tabIndex={-1}
                   {...activationProps(
                     r.fs === null || r.path === null
                       ? undefined

@@ -438,10 +438,10 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
   - Uses tokens:
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shape --spacing`
-  - Imported by: 33 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives` ×13
     - `apps` ×9
-    - `conversations` ×5
+    - `conversations` ×6
     - `apps-core/tab-surface`
     - `layouts/miller`
     - `page/editor`

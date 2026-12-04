@@ -21828,6 +21828,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/dependencies`
               - `conversations/conversation-view/dependent-count`
               - `conversations/conversation-view/op-status`
+              - `conversations/conversations-view`
               - `conversations/conversations-view/data-view`
               - `tasks/attempt-view`
               - `tasks/decisions/item-count`
@@ -25242,6 +25243,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/prompt-templates`
               - `conversations/conversation-view/push-and-exit`
               - `conversations/conversation-view/status`
+              - `conversations/conversations-view`
               - `conversations/conversations-view/data-view`
           - Exemptions:
             - Exempts itself from: `turn-send-safety/no-adhoc-turn-send` — `web/internal/delivery.ts` (sanctioned)
@@ -25888,19 +25890,30 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/action-bar.Conversation`
               - `network/live.rowOrStale`
               - `primitives/pane.PaneIconAction`
-    - **`conversations-view`** — Sidebar list of all conversations.
+    - **`conversations-view`** — Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open in this surface marked, each still opening as its row does.
       - Web:
         - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
-        - Uses:
+        - Uses: 26 symbols — full list in [`plugins/conversations/plugins/conversations-view/REFERENCE.md`](../plugins/conversations/plugins/conversations-view/REFERENCE.md)
+          - `primitives/css/ui-kit` ×4
+          - `conversations/conversation-ui/item` ×3
+          - `primitives/pane` ×2
           - `conversations/close.useCloseConversation`
+          - `conversations/conversation-view/pending-turn.useOptimisticConversationStatus`
           - `conversations/conversation-view.conversationPane`
           - `conversations/conversations-view/data-view.ConversationsSidebarDataView`
           - `conversations/pane-restore.loadRouteForConversation`
           - `infra/endpoints.getEndpointErrorMessage`
-          - `primitives/pane.useOpenPane`
-          - `primitives/pane.usePaneStore`
-          - `shell.Shell`
+          - `network/live/live-state.ResourceErrorInline`
+          - `network/live.useLive`
+          - `primitives/avatar.Avatar`
+          - `primitives/css/scroll.Scroll`
+          - `primitives/css/status-dot.statusDotPaintClass`
+          - `primitives/dom/auto-scroll.findScrollParent`
+          - `primitives/dom/in-view.useNear`
+          - `primitives/link-gesture.activationProps`
+          - `primitives/loading.Loading`
           - `shell/notifications.useToast`
+          - `shell.Shell`
       - Plugins:
         - **`data-view`** — Umbrella for the DataView conversation-list sidebar: owns the merged multi-source DataView surface (one config, one unified switcher) mounted directly by the conversations-view mount point. Per-source sub-plugins (Queue, History) contribute into SidebarSources and name their rows through SidebarConversationItem, which reads the Conversation list title setting (conversation / task / short task title). Registers the conversation list's config (which title each row shows) so the Settings → Config value persists.
           - Web:
@@ -26718,34 +26731,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CONVERSATION_RUNTIMES`
           - `ConversationRuntimeIdSchema`
           - `DEFAULT_CONVERSATION_RUNTIME`
-    - **`runtime-sdk`** — The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break); the claude.quota-available trigger event (the active Claude account has room again — what work held at a usage limit waits on).
+    - **`runtime-sdk`** — The health report's Claude Code row: Claude Code itself (critical while the computer is signed out, with the in-app Sign in — claude-cli/sign-in, 'Signing in…' while it runs — and Check again), the agent processes running — here, and in every other worktree (each as its task's chip) — the active Claude account's usage limits as meters (named by the account; the week collapsed, the session too expanded; attention while its limit is reached), the conversations an API error stopped (Resume all), and Manage accounts. The agent manager's sidebar foot: the Claude account new agents launch on with its weekly quota, opening the account menu (its session and week meters; each account's weekly room — the computer's own login, the only plan account, and the API keys added — add an API key / remove / switch, auto-resume when a limit resets, and — for a developer only — Continue on another account when the active one is limited). In the narrow sidebar's icon rail the foot is the account's avatar (the same menu) with its week as a ring above it. The sdk runtime's portable half: the conversations_ext_sdk_agent side table (each agent's event cursor and the projection of its events — session id, busy/idle, the open question, the last turn and whether it was answered — out of the change feed, being the consumer's per-batch checkpoint) and the conversations_ext_sdk_agent_stop side table (the part a live surface reads: the API-error stop and the account, written only when it changes), the pure event reducer, and the mapping of a launch onto the agent's options file; the runtime-sdk.error-stopped collection (active conversations whose agent's turn an API error stopped — a usage limit, a server error, a lost connection — with the CLI's kind of failure); the auto-resume setting (Resume agents when their usage limit resets); the context-nudge thresholds (when an agent is asked to compact at its next clean break); the claude.quota-available trigger event (the active Claude account has room again — what work held at a usage limit waits on).
       - Web:
         - Contributes:
           - `HealthReport.Row` "Claude Code" → `ClaudeCodeRowDetail`
           - `Shell.Sidebar` "Claude account" → `ClaudeAccountFoot`
           - `ConfigV2.WebRegister` "runtime-sdk-auto-resume"
           - `ConfigV2.WebRegister` "runtime-sdk-context-nudge"
-        - Uses: 61 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
+        - Uses: 64 symbols — full list in [`plugins/conversations/plugins/runtime-sdk/REFERENCE.md`](../plugins/conversations/plugins/runtime-sdk/REFERENCE.md)
           - `primitives/css/ui-kit` ×7
           - `network/live/live-state` ×5
           - `infra/claude-cli/availability` ×4
           - `infra/endpoints` ×4
+          - `primitives/css/meter` ×4
           - `primitives/setup-steps` ×4
           - `config_v2` ×3
           - `infra/claude-cli/sign-in` ×3
-          - `primitives/css/meter` ×3
           - `primitives/data-view` ×3
           - `apps-core/tabs` ×2
           - `network/live` ×2
           - `primitives/avatar` ×2
           - `primitives/css/control-panel` ×2
+          - `primitives/css/rigid` ×2
           - `audience/developer-mark.ForAudience`
           - `conversations/conversation-view.conversationPane`
           - `fields/date/format.useDateFormatter`
+          - `primitives/css/center.Center`
           - `primitives/css/clip.Clip`
           - `primitives/css/fill.Fill`
           - `primitives/css/line.Line`
-          - `primitives/css/rigid.Rigid`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/icon-button.IconButton`
@@ -26951,6 +26965,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/font-family --font-mono`
           - `ui/tokens/shape --radius`
           - `ui/tokens/shape --spacing`
+          - `ui/tokens/sidebar-metrics --sidebar-icon-size`
         - Imported by:
           - `apps/events/sources/url-extract`
           - `apps/mail/facts`
@@ -48352,9 +48367,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 386 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×104
-          - `conversations` ×75
+          - `conversations` ×76
           - `debug` ×36
           - `tasks` ×36
           - `infra` ×25
@@ -48775,9 +48790,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 344 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 345 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×95
-              - `conversations` ×49
+              - `conversations` ×50
               - `debug` ×31
               - `tasks` ×30
               - `ui` ×27
@@ -55844,6 +55859,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations/conversation-category`
           - `conversations/conversation-ui/item`
           - `conversations/conversation-view/jsonl-viewer/teammate-message`
+          - `conversations/conversations-view`
           - `conversations/prompt-snippets`
           - `conversations/runtime-sdk`
           - `fields/avatar/config`
@@ -56355,11 +56371,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+            - Imported by: 157 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
               - `apps` ×52
               - `primitives` ×31
               - `page` ×18
-              - `conversations` ×12
+              - `conversations` ×13
               - `debug` ×6
               - `apps-core` ×5
               - `ui` ×5
@@ -57273,8 +57289,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
-              - `conversations` ×30
+            - Imported by: 108 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+              - `conversations` ×31
               - `apps` ×24
               - `primitives` ×19
               - `debug` ×10
@@ -57491,9 +57507,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --status-dot-sm`
               - `ui/tokens/density --status-dot-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
+            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/status-dot/REFERENCE.md)
               - `apps` ×13
-              - `conversations` ×11
+              - `conversations` ×12
               - `debug` ×9
               - `tasks` ×5
               - `primitives` ×4
@@ -58119,10 +58135,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 504 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 505 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×125
               - `primitives` ×117
-              - `conversations` ×54
+              - `conversations` ×55
               - `page` ×27
               - `debug` ×25
               - `ui` ×22
@@ -59875,10 +59891,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses tokens:
               - `ui/tokens/density --space-xs`
               - `ui/tokens/shape --spacing`
-            - Imported by: 33 plugins — full list in [`plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md)
+            - Imported by: 34 plugins — full list in [`plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/auto-scroll/REFERENCE.md)
               - `primitives` ×13
               - `apps` ×9
-              - `conversations` ×5
+              - `conversations` ×6
               - `apps-core/tab-surface`
               - `layouts/miller`
               - `page/editor`
@@ -60128,10 +60144,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useInView`
               - `useNear`
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/in-view/REFERENCE.md)
               - `apps` ×9
               - `primitives` ×6
-              - `conversations` ×3
+              - `conversations` ×4
               - `hints`
               - `media/player`
               - `network/live/live-state`
@@ -61736,8 +61752,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `onLinkFollowed`
           - `openInBrowserTab`
       - Cross-plugin:
-        - Imported by: 92 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
-          - `conversations` ×21
+        - Imported by: 93 plugins — full list in [`plugins/primitives/plugins/link-gesture/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/REFERENCE.md)
+          - `conversations` ×22
           - `primitives` ×20
           - `apps` ×19
           - `tasks` ×8
@@ -61822,9 +61838,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 252 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+        - Imported by: 253 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
           - `apps` ×78
-          - `conversations` ×26
+          - `conversations` ×27
           - `ui` ×25
           - `primitives` ×21
           - `debug` ×20
@@ -73360,8 +73376,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 134 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×52
+        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×53
           - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5
@@ -75655,6 +75671,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/threads`
               - `apps/pages/shell`
               - `conversations/conversation-ui/item`
+              - `conversations/runtime-sdk`
               - `primitives/app-shell`
               - `primitives/css/row`
               - `primitives/css/ui-kit`

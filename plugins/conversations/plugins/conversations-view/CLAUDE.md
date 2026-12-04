@@ -4,19 +4,30 @@
 
 ## Plugin reference
 
-- Description: Sidebar list of all conversations.
+- Description: Sidebar list of all conversations. In the narrow sidebar's icon rail, every live conversation as its avatar wearing its status dot (running first, then starting, then waiting on you), the one open in this surface marked, each still opening as its row does.
 - Web:
   - Contributes: `Shell.Sidebar` "Conversations" → `ConversationsSidebar`
-  - Uses:
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×4
+    - `conversations/conversation-ui/item` ×3
+    - `primitives/pane` ×2
     - `conversations/close.useCloseConversation`
+    - `conversations/conversation-view/pending-turn.useOptimisticConversationStatus`
     - `conversations/conversation-view.conversationPane`
     - `conversations/conversations-view/data-view.ConversationsSidebarDataView`
     - `conversations/pane-restore.loadRouteForConversation`
     - `infra/endpoints.getEndpointErrorMessage`
-    - `primitives/pane.useOpenPane`
-    - `primitives/pane.usePaneStore`
-    - `shell.Shell`
+    - `network/live/live-state.ResourceErrorInline`
+    - `network/live.useLive`
+    - `primitives/avatar.Avatar`
+    - `primitives/css/scroll.Scroll`
+    - `primitives/css/status-dot.statusDotPaintClass`
+    - `primitives/dom/auto-scroll.findScrollParent`
+    - `primitives/dom/in-view.useNear`
+    - `primitives/link-gesture.activationProps`
+    - `primitives/loading.Loading`
     - `shell/notifications.useToast`
+    - `shell.Shell`
 - Sub-plugins:
   - **`data-view`** [2 sub-plugins] — Umbrella for the DataView conversation-list sidebar: owns the merged multi-source DataView surface (one config, one unified switcher) mounted directly by the conversations-view mount point.…
   - **`grouped`** — Registers the conversation-group id kind (`cgrp-…`) in the browser's id registry, the twin of the server registration. Conversation-group persistence (tables + addMemberToGroup) backing the improve…

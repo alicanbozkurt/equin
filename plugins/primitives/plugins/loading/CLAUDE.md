@@ -89,9 +89,9 @@ naming the pane, the path and the component path.
     - `ui/tokens/type-scale --font-size-body`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-body`
-  - Imported by: 252 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 253 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×78
-    - `conversations` ×26
+    - `conversations` ×27
     - `ui` ×25
     - `primitives` ×21
     - `debug` ×20

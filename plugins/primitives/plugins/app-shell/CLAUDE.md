@@ -78,11 +78,17 @@ Helpers for a region's rail form:
 
 Examples: Deploy's Sites and Servers are `"self"` (the two helpers above);
 File explorer's Places draws a glyph column by group (`PlacesRail`) and its
-Storage meter a ring (meter's `RingMeter`).
+Storage meter a ring (meter's `RingMeter`). The agent manager's Conversations
+draws every live conversation as its status-dot avatar, running first
+(`ConversationsRail`), and its Claude account foot is `"self"`: the avatar
+alone, its week as a ring above it.
 
-Regions still on `"icon"` (2026-12-04): Pages (Search, Pages, New page, Trash),
-Agent manager (Conversations, Claude account). Find them with
-`rg 'rail: "icon"'`.
+A component rail form keeps its rows out of the tab order (`tabIndex={-1}`,
+as the `"icon"` glyph): keyboard focus in the rail peeks it, which hides the
+rail form and would drop the focus; Tab reaches the full form once peeking.
+
+Regions still on `"icon"` (2026-12-04): Pages (Search, Pages, New page,
+Trash). Find them with `rg 'rail: "icon"'`.
 
 ## The brand: one `AppShell.Brand`, never a `header` prop
 

@@ -31,7 +31,8 @@ import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/we
 // the session below it, so the week never moves. It sits inside the row's
 // click target: no controls.
 
-const TONE: Record<UsageLevel, MeterTone> = {
+/** A usage level's meter tone — the bar's here, the icon rail's ring too. */
+export const USAGE_TONE: Record<UsageLevel, MeterTone> = {
   ok: "default",
   high: "warning",
   full: "destructive",
@@ -64,7 +65,7 @@ export function UsageBar({
     <Meter
       value={level ? fraction : 0}
       label={label}
-      tone={level ? TONE[level] : "default"}
+      tone={level ? USAGE_TONE[level] : "default"}
       size={size}
       marker={marker}
       markerLabel={markerLabel}
