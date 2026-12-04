@@ -752,6 +752,13 @@
  * the subtitle's clamp (`--card-subtitle-lines`, default 1). */
 /* A gallery section's grid band's block padding (`py-sm`). */
 @utility py-gallery-body { padding-block: var(--gallery-body-pad-y); } /* twmerge: extend py */
+/* The same band when its cards sit directly in it (the grid): its top is never
+ * less than the cover's hover lift (`--cover-lift`), so a lifted cover has room
+ * under whatever stands above the band (an opaque sticky group header, the
+ * toolbar) whatever a theme sets the band's padding to. A strip pays the lift
+ * inside its own scroller instead (`pt-cover-lift`): the scroller clips there. */
+@utility py-gallery-grid-body { padding-block: max(var(--gallery-body-pad-y), var(--cover-lift)) var(--gallery-body-pad-y); } /* twmerge: extend py */
+@utility pt-cover-lift { padding-top: var(--cover-lift); } /* twmerge: extend pt */
 @utility pt-card-meta { padding-top: var(--card-meta-pad-top); } /* twmerge: extend pt */
 @utility px-card-meta { padding-inline: var(--card-meta-pad-x); --part-out-fill: 0px; --part-out-edge: 0px; } /* twmerge: extend px */
 @utility h-card-title-line { height: var(--card-title-line); } /* twmerge: extend h */

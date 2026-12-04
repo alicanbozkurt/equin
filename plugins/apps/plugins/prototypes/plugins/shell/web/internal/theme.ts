@@ -125,9 +125,11 @@ const material = materialGroup.fragment(
  * `shadow-popover` is `.pop`'s, `shadow-float` `.float`'s (each with its 4% /
  * 5% top highlight), `shadow-xl` an add-rail button's and `shadow-2xl` a
  * frame's drop (its 1px `--line-2` ring is `ring-1 ring-border` beside it).
- * `shadow-cover` is a gallery card's `.shot` (the `--line-2` hairline and a
- * long soft drop); under the pointer the hairline turns the accent line and
- * the drop deepens (`.card:hover .shot`).
+ * `shadow-cover` is a gallery card's `.shot` long soft drop, deeper under the
+ * pointer (`.card:hover .shot`). The `.shot` hairline (`--line-2`, the accent
+ * line under the pointer) is the data-view group's `coverRing` /
+ * `coverRingHover`, drawn inside the cover — never a spread layer here, which
+ * is painted outside the box and was cut by the sticky group header.
  */
 const shadow = shadowGroup.fragment(
   both({
@@ -137,8 +139,8 @@ const shadow = shadowGroup.fragment(
       "0 12px 40px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05)",
     "shadow-xl": "0 8px 24px -10px rgba(0, 0, 0, 0.7)",
     "shadow-2xl": "0 30px 80px -24px rgba(0, 0, 0, 0.75)",
-    "shadow-cover": `0 0 0 1px ${LINE_2}, 0 24px 60px -28px rgba(0, 0, 0, 0.85)`,
-    "shadow-cover-hover": `0 0 0 1px ${ACCENT_LINE}, 0 30px 70px -26px rgba(0, 0, 0, 0.9)`,
+    "shadow-cover": "0 24px 60px -28px rgba(0, 0, 0, 0.85)",
+    "shadow-cover-hover": "0 30px 70px -26px rgba(0, 0, 0, 0.9)",
   }),
 );
 
@@ -418,6 +420,9 @@ const dataView = dataViewGroup.fragment(
     // ── Cover
     coverLift: "0.1875rem",
     coverFill: "#0e0e0e", // `.shot { background }`
+    // `.shot`'s hairline, and `.card:hover .shot`'s.
+    coverRing: LINE_2,
+    coverRingHover: ACCENT_LINE,
     coverChipInset: "0.5rem",
     // ── Groups
     groupHeaderGap: "0.5rem",

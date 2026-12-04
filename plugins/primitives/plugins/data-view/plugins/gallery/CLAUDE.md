@@ -65,6 +65,15 @@ One card shape, everywhere — `DataCard`, built at ONE site in `GalleryView`:
   (`coverChipInset`), the primary's inset (`coverPrimaryInset`) and size
   (`coverPrimarySize`, applied to the action's button only when a theme sets
   it). Token values draw in the `token` context (`FieldDef.token` first).
+- **The cover's lift and line have their room by construction.** A cover
+  lifts on hover, and what stands above a band (a sticky group header, the
+  toolbar) is opaque, so a lifted cover with no room slides under it. The
+  grid's band is `py-gallery-grid-body` (its top is
+  `max(galleryBodyPadY, coverLift)`) and a strip pays `pt-cover-lift` inside
+  its scroller — both read the `coverLift` token, so a theme cannot set a lift
+  that has nowhere to go. The hairline is `coverRing` / `coverRingHover`, an
+  inset ring over the picture; the shadow group refuses a ring layer in
+  `shadow-cover*` (a line outside the box has no such room).
 - **Parts** (`dataPart`): `dv.card`, `dv.cover` (the card-sized frame only),
   `dv.cover-actions` (the top-right pin), `dv.cover-primary`, `dv.card-meta`,
   `dv.card-title`, `dv.card-subtitle`, `dv.card-tokens`, `dv.card-token`,
@@ -214,9 +223,9 @@ taking `{song, onOpen}` never trips it.
     - `GalleryViewOptions`
   - Exports (values): `DataCard`
 - Cross-plugin:
-  - Uses tokens: 23 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/data-view` ×9
     - `ui/tokens/density` ×9
-    - `ui/tokens/data-view` ×8
     - `ui/tokens/color-palette` ×5
     - `ui/tokens/shape --radius-cover`
 

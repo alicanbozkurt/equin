@@ -1,6 +1,10 @@
-import { defineTokenGroup } from "@plugins/ui/plugins/theme-engine/core";
+import {
+  defineTokenGroup,
+  type TokenValues,
+} from "@plugins/ui/plugins/theme-engine/core";
+import { ringLayerOf } from "./ring-layer";
 
-export const shadowGroup = defineTokenGroup("shadow", {
+const group = defineTokenGroup("shadow", {
   "shadow-2xs": {
     default: "0 1px 3px 0px oklch(0 0 0 / 0.05)",
     label: "Shadow 2XS",
@@ -64,7 +68,9 @@ export const shadowGroup = defineTokenGroup("shadow", {
   },
   // A record's cover (the DataView gallery card), at rest and under the
   // pointer (`shadow-cover` / `hover:shadow-cover-hover`). Defaults = the `sm`
-  // and `xl` tiers: a cover sits on the page and lifts when hovered.
+  // and `xl` tiers: a cover sits on the page and lifts when hovered. A DROP
+  // only — the cover's hairline is the data-view group's `coverRing` /
+  // `coverRingHover`, drawn inside the frame (`COVER_HAIRLINE` below).
   "shadow-cover": { default: "var(--shadow-sm)", label: "Shadow cover" },
   "shadow-cover-hover": {
     default: "var(--shadow-xl)",
@@ -79,6 +85,53 @@ export const shadowGroup = defineTokenGroup("shadow", {
     label: "Shadow slider knob",
   },
 });
+
+/**
+ * The cover's two shadows, each with the data-view token that draws the
+ * hairline a ring layer here would be standing in for. A cover sits in flow —
+ * under a sticky group header, inside a strip's scroller — and lifts on hover,
+ * so a line painted outside its box is cut (the Prototypes gallery's hover
+ * ring, 2026-12-04). A floating panel's edge stroke (`shadow-popover`) is not
+ * in this list: it is portaled above the page, where nothing cuts it.
+ */
+const COVER_HAIRLINE = {
+  "shadow-cover": "coverRing",
+  "shadow-cover-hover": "coverRingHover",
+} as const;
+
+function assertCoverDrops(values: TokenValues<typeof group.schema>): void {
+  for (const token of Object.keys(COVER_HAIRLINE) as Array<
+    keyof typeof COVER_HAIRLINE
+  >) {
+    const value = values[token];
+    if (value === undefined) continue;
+    const ring = ringLayerOf(value);
+    if (ring === undefined) continue;
+    // No flaw: a shadow token is a CSS string, so the type cannot tell a drop
+    // from a ring; the hairline's own token is the API.
+    throw new Error(
+      `shadow token "${token}" holds a ring layer ("${ring}"): a zero-blur ` +
+        `spread shadow is a line painted outside the cover, cut by a sticky ` +
+        `header or a scroller. Set the data-view group's ` +
+        `${COVER_HAIRLINE[token]} token to its colour instead (the cover's ` +
+        `hairline, drawn inside the frame) and keep only the drop here.`,
+    );
+  }
+}
+
+/**
+ * The shadow token group. Its `fragment` refuses a ring layer in a cover
+ * shadow (`assertCoverDrops`) — at module evaluation, so a code theme that
+ * writes one fails where it is defined.
+ */
+export const shadowGroup: typeof group = {
+  ...group,
+  fragment: (values) => {
+    assertCoverDrops(values.light);
+    assertCoverDrops(values.dark);
+    return group.fragment(values);
+  },
+};
 
 export type ShadowTokenValues = {
   [K in keyof typeof shadowGroup.schema]: string;

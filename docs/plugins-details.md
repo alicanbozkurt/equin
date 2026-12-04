@@ -59295,9 +59295,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `GalleryViewOptions`
             - Exports (values): `DataCard`
           - Cross-plugin:
-            - Uses tokens: 23 vars — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+            - Uses tokens: 24 vars — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+              - `ui/tokens/data-view` ×9
               - `ui/tokens/density` ×9
-              - `ui/tokens/data-view` ×8
               - `ui/tokens/color-palette` ×5
               - `ui/tokens/shape --radius-cover`
         - **`icons`** — Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
@@ -75565,6 +75565,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/theme-engine.both`
               - `ui/theme-engine.defineTokenGroup`
               - `ui/theme-engine.TokenGroupFragment`
+              - `ui/theme-engine.TokenValues`
             - Exports (types):
               - `ShadowParams`
               - `ShadowTokenValues`

@@ -357,8 +357,11 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
     <SectionBody
       section={section}
       foldLines={props.foldLines}
-      // `galleryBodyPadY` (default the `sm` rhythm).
-      className="py-gallery-body"
+      // `galleryBodyPadY` (default the `sm` rhythm). A grid's cards sit in the
+      // band itself, so its top is at least the cover's hover lift: a lifted
+      // cover never slides under the sticky header above. A strip pays the
+      // lift inside its own scroller.
+      className={strip ? "py-gallery-body" : "py-gallery-grid-body"}
     >
       {/* A section whose cards are all folded draws no grid — its header and
           fold line say everything. */}
@@ -578,8 +581,9 @@ function GalleryGrid({
  * One section's cards as a single row scrolling sideways (`layout: "strip"`):
  * each card at the strip's fixed width (`w-gallery-strip-card`), the strip's
  * own gap between them. Never windowed — a strip is a short set's filmstrip.
- * The vertical pad gives a selected card's ring room inside the scroller,
- * which clips both axes once it scrolls one.
+ * The scroller clips both axes once it scrolls one, so the room a cover's
+ * hover lift needs is paid inside it (`pt-cover-lift`, the `coverLift` token —
+ * derived, so a theme's lift always fits).
  */
 function GalleryStrip({
   cells,
@@ -589,7 +593,7 @@ function GalleryStrip({
   renderCell: (cell: GalleryCell) => ReactNode;
 }): ReactNode {
   return (
-    <Scroll axis="x" className="py-2xs">
+    <Scroll axis="x" className="pt-cover-lift pb-2xs">
       <Stack
         direction="row"
         gap="none"
