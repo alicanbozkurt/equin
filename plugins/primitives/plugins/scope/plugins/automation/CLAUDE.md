@@ -30,6 +30,7 @@ answered and counted; a script verifying the store poses as a visitor
     - `debug/latency-ledger`
     - `debug/profiling/tab-memory`
     - `debug/slow-ops`
+    - `network/live/live-state`
     - `reports`
 - Web:
   - Exports (values): `AUTOMATED_BROWSER`

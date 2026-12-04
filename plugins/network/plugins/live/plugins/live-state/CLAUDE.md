@@ -584,6 +584,14 @@ Failure plumbing lives once in `NotificationsClient`:
 - **Report sink**: failing set (`useFailingResources()`); one
   `resourceErrorReportSink` emission per error episode, collected by
   `reports/resource-errors`.
+- **Forced reads** (`NotificationsClient.forceRead(key, params, "loading" |
+  "error")`, `web/forced-read.ts`): an automation script puts one held read
+  into its loading or failed state in the page only, to capture a screen's
+  states. Installed on automated pages as `window.__equinForceLiveRead` (a
+  script's `page.evaluate` cannot import page modules). The failure is a
+  `ForcedReadFailure`: drawn as `loader-failed` and counted in the failing
+  set, but never emitted to the report sink — nothing failed. Use it instead
+  of writing a query's state by hand, which files a real report.
 
 **`useOptimisticResource`** (`OptimisticResult`) is the one exemption:
 
@@ -886,7 +894,7 @@ Pinned by `on-screen-pending.test.tsx`.
 - Description: Server live-state primitive: useResource hook + NotificationsProvider + NotificationsClient. Thin TanStack Query wrapper over the app's tab-shared /ws/notifications channel. useQueryResource reads a local async load (not a server read — those are live) as a ResourceResult.
 - Load-bearing: yes
 - Web:
-  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/networking` ×12
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
@@ -899,6 +907,7 @@ Pinned by `on-screen-pending.test.tsx`.
     - `primitives/latest-ref.useEventCallback`
     - `primitives/loading.Loading`
     - `primitives/log-channels.clientLog`
+    - `primitives/scope/automation.AUTOMATED_BROWSER`
     - `primitives/scope/tab-id.getTabId`
   - Exports (types):
     - `ChannelStatus`

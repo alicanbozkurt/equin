@@ -39,6 +39,8 @@ import {
   type ResourceErrorInfo,
 } from "../resource-error-reporter";
 import { ResourceHttpError } from "../resource-http-errors";
+import { ForcedReadFailure } from "../forced-read";
+import { toResourceError } from "../resource-error";
 
 const schema = z.object({ status: z.string() });
 
@@ -242,5 +244,35 @@ describe("NotificationsClient — failing reads", () => {
     await observer.refetch();
     expect(reported).toEqual([]);
     expect(client.getFailingResources()).toEqual([]);
+  });
+
+  test("a forced failure is drawn and counted as one, but never reported", async () => {
+    const { qc, client, socket } = await setup();
+    client.observe("k", {}, undefined, { schema });
+    await subAck(socket, "k");
+    watch(qc, "k", () => Promise.resolve({ status: "x" }));
+
+    client.forceRead("k", undefined, "error");
+    const error = qc.getQueryState(["k"])!.error;
+    expect(error).toBeInstanceOf(ForcedReadFailure);
+    expect(toResourceError(error).kind).toBe("loader-failed");
+    expect(client.getFailingResources()).toHaveLength(1);
+    expect(reported).toEqual([]);
+
+    // A push puts the value back; a real failure afterwards still reports.
+    await subAck(socket, "k", 2);
+    expect(client.getFailingResources()).toEqual([]);
+    const real = watch(qc, "k", () =>
+      Promise.reject(new ResourceHttpError("k", 500, "loader-failed")),
+    );
+    await real.refetch();
+    expect(reported).toHaveLength(1);
+  });
+
+  test("forcing a read the page does not hold throws", async () => {
+    const { client } = await setup();
+    expect(() => client.forceRead("absent", undefined, "loading")).toThrow(
+      /holds no cached read of absent/,
+    );
   });
 });

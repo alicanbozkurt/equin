@@ -8,14 +8,16 @@
 // The screens are a JSON file: an array of
 //   { "name": "<file name>", "path": "/app/route", "expand"?: ["Card title"],
 //     "scroll"?: 600, "at"?: [x, y], "reload"?: true,
-//     "force"?: { "key": ["automations.catalog"], "to": "loading" | "error" } }
+//     "force"?: { "key": "automations.catalog", "params"?: { … },
+//                 "to": "loading" | "error" } }
 // `expand` names section cards to open before the capture, if they are shut;
 // `scroll` scrolls the scroller under the point `at` (a screen of several
 // columns has several), or without `at` the screen's longest scroller (a
 // pinned toolbar, a windowed list); with `reload` the page is then reloaded,
 // so the capture shows the offset the scroller kept. `force` puts one live
-// read the loaded screen holds (its query key, as in the page's query cache)
-// into its loading or failed state, in the page only: a pane whose resolve
+// read the loaded screen holds (its resource key and params) into its loading
+// or failed state, in the page only (live-state's forceRead: the failure is
+// typed as forced and files no report): a pane whose resolve
 // guard already answered stays mounted and draws its own body's state, which
 // no deploy shows on demand. A push for that read puts the value back, so the
 // capture follows at once.
@@ -59,7 +61,11 @@ const stateSchema = z.object({
   reload: z.boolean().optional(),
   /** Put one loaded live read into its loading or failed state, in the page. */
   force: z
-    .object({ key: z.array(z.unknown()), to: z.enum(["loading", "error"]) })
+    .object({
+      key: z.string(),
+      params: z.record(z.string(), z.string()).optional(),
+      to: z.enum(["loading", "error"]),
+    })
     .optional(),
 });
 
@@ -132,76 +138,34 @@ async function geometry(page: Page): Promise<Box[]> {
 }
 
 /**
- * Put the live read cached under `key` into its loading or failed state: the
- * page's query client is read off the React tree (its provider's `client`
- * prop), and the query's state is set as a failed or unanswered read leaves
- * it. Nothing is sent to the server.
+ * Put one live read the page holds into its loading or failed state, through
+ * live-state's own entry for automated pages (`NotificationsClient.forceRead`,
+ * installed as `window.__equinForceLiveRead`). Nothing is sent to the server,
+ * and the forced failure is typed as deliberate, so it files no report.
  */
 async function forceRead(
   page: Page,
-  key: readonly unknown[],
+  key: string,
+  params: Record<string, string> | undefined,
   to: "loading" | "error",
 ): Promise<void> {
   const problem = await page.evaluate(
-    ({ key, to }) => {
-      interface Fiber {
-        memoizedProps: { client?: QueryClientLike } | null;
-        child: Fiber | null;
-        sibling: Fiber | null;
+    ({ key, params, to }) => {
+      const entry = (window as unknown as Record<string, unknown>)
+        .__equinForceLiveRead;
+      if (typeof entry !== "function")
+        return "the page has no forced-read entry (not an automated page, or a build before it)";
+      try {
+        (entry as (k: string, p: unknown, t: string) => void)(key, params, to);
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
       }
-      interface QueryLike {
-        state: object;
-        setState(state: object): void;
-      }
-      interface QueryClientLike {
-        getQueryCache(): {
-          find(f: { queryKey: unknown }): QueryLike | undefined;
-        };
-      }
-      const root = document.getElementById("root");
-      if (root === null) return "no #root";
-      const fiberKey = Object.keys(root).find((k) =>
-        k.startsWith("__reactContainer"),
-      );
-      if (fiberKey === undefined) return "no React root on #root";
-      const container = (root as unknown as Record<string, Fiber>)[fiberKey];
-      const stack: Fiber[] = container === undefined ? [] : [container];
-      let client: QueryClientLike | undefined;
-      while (stack.length > 0 && client === undefined) {
-        const fiber = stack.pop();
-        if (fiber === undefined) break;
-        const candidate = fiber.memoizedProps?.client;
-        if (candidate !== undefined && "getQueryCache" in candidate)
-          client = candidate;
-        if (fiber.sibling !== null) stack.push(fiber.sibling);
-        if (fiber.child !== null) stack.push(fiber.child);
-      }
-      if (client === undefined) return "no query client in the React tree";
-      const query = client.getQueryCache().find({ queryKey: key });
-      if (query === undefined) return "no cached read under that key";
-      query.setState(
-        to === "error"
-          ? {
-              ...query.state,
-              status: "error",
-              fetchStatus: "idle",
-              error: new Error("forced by the capture script"),
-            }
-          : {
-              ...query.state,
-              status: "pending",
-              fetchStatus: "fetching",
-              data: undefined,
-              dataUpdatedAt: 0,
-              error: null,
-            },
-      );
-      return null;
     },
-    { key: [...key], to },
+    { key, params, to },
   );
   if (problem !== null)
-    throw new Error(`force ${JSON.stringify(key)}: ${problem}`);
+    throw new Error(`force ${key} ${JSON.stringify(params ?? {})}: ${problem}`);
 }
 
 const geometryByState: Record<string, Box[]> = {};
@@ -297,7 +261,12 @@ await withBrowser(async (h) => {
       await page.mouse.move(1, 1);
       await page.waitForTimeout(800);
       if (state.force !== undefined) {
-        await forceRead(page, state.force.key, state.force.to);
+        await forceRead(
+          page,
+          state.force.key,
+          state.force.params,
+          state.force.to,
+        );
         // Past a loading state's delay before it shows.
         await page.waitForTimeout(500);
       }

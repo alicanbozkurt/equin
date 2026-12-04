@@ -68,6 +68,7 @@ import {
   type UnansweredTrail,
 } from "./unanswered-sub-reporter";
 import { toResourceError } from "./resource-error";
+import { ForcedReadFailure, type ForcedReadState } from "./forced-read";
 import {
   RecoveryTracker,
   type LiveRecovery,
@@ -1633,8 +1634,48 @@ export class NotificationsClient {
     trace(
       `error key=${tuple.key} params=${paramsKey(tuple.params)} kind=${typed.kind} error=${typed.message}`,
     );
-    if (this.telemetry) resourceErrorReportSink.emit(entry);
+    // A forced failure (`forceRead`) is drawn and counted like any failure,
+    // but nothing failed: it is never reported.
+    if (this.telemetry && !(error instanceof ForcedReadFailure))
+      resourceErrorReportSink.emit(entry);
     this.emitFailing();
+  }
+
+  /**
+   * Put the cached read of `(key, params)` into its loading or failed state,
+   * in this page only (nothing is sent to the server), so an automation
+   * script can draw a screen's loading or error state on demand. The failure
+   * is a `ForcedReadFailure`: surfaces draw it as a `loader-failed` read, and
+   * it is never handed to `resourceErrorReportSink`. A push for the tuple
+   * puts its value back. Throws when the page holds no such read.
+   */
+  forceRead(
+    key: string,
+    params: ResourceParams | undefined,
+    to: ForcedReadState,
+  ): void {
+    const query = cachedQuery(this.queryClient, key, params);
+    if (query === undefined)
+      throw new Error(
+        `forceRead: this page holds no cached read of ${key} ${JSON.stringify(params ?? {})}`,
+      );
+    query.setState(
+      to === "error"
+        ? {
+            ...query.state,
+            status: "error",
+            fetchStatus: "idle",
+            error: new ForcedReadFailure(),
+          }
+        : {
+            ...query.state,
+            status: "pending",
+            fetchStatus: "fetching",
+            data: undefined,
+            dataUpdatedAt: 0,
+            error: null,
+          },
+    );
   }
 
   private emitFailing(): void {

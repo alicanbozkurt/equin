@@ -59,6 +59,7 @@ import {
   type Transport,
   type WsStatus,
 } from "@plugins/primitives/plugins/networking/web";
+import { installForceReadEntry } from "./forced-read";
 
 type ResourceParams = Record<string, string>;
 
@@ -278,7 +279,9 @@ export function ensureNotificationsClient(
       "ensureNotificationsClient: the page's pipeline is already bound to another transport",
     );
   pageSlot = slot;
-  return slot.keep().client;
+  const { client } = slot.keep();
+  installForceReadEntry((key, params, to) => client.forceRead(key, params, to));
+  return client;
 }
 
 // Context-free accessor for the page's client — usable from Core.Root watchers
