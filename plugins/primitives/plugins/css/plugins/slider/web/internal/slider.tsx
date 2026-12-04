@@ -36,6 +36,15 @@ export interface SliderProps extends Passthrough<HTMLInputElement> {
    * `className` (`h-full`, a flex share) — the wrapper is the column.
    */
   orientation?: "horizontal" | "vertical";
+  /**
+   * How tall the slider lays out (horizontal only): `hit` (the default) its
+   * whole box — the 1rem hit area and the room it keeps for its knob's halo;
+   * `track` only the track's own thickness, the rest overhanging the box
+   * around it (a band whose rows sit as tight as a bare track). The slider
+   * computes the overhang from its own geometry, so a caller never cancels it
+   * with a margin of its own.
+   */
+  fit?: "hit" | "track";
   /** Fired with the new value, already snapped to `detent` where it applies. */
   onValueChange: (value: number) => void;
   /**
@@ -83,6 +92,7 @@ export function Slider({
   step,
   detent,
   orientation = "horizontal",
+  fit = "hit",
   onValueChange,
   className,
   ref,
@@ -119,6 +129,7 @@ export function Slider({
       className={cn("slider", className)}
       style={style}
       data-orientation={orientation}
+      data-fit={fit}
     >
       {orientation === "vertical" ? <span className="slider-rail" /> : null}
       <input

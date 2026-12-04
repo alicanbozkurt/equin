@@ -37,9 +37,18 @@
   );
   padding-inline: var(--slider-reach);
   /* Across the track the 1rem input already holds part of it. */
-  padding-block: max(
+  --slider-pad-across: max(
     0px,
     calc(var(--slider-reach) - (1rem - var(--slider-thumb)) / 2)
+  );
+  padding-block: var(--slider-pad-across);
+}
+
+/* `fit="track"`: lay out at the track's thickness; the hit area and the
+   knob's room overhang the box around it. */
+.slider[data-orientation="horizontal"][data-fit="track"] {
+  margin-block: calc(
+    (var(--slider-track) - 1rem) / 2 - var(--slider-pad-across)
   );
 }
 

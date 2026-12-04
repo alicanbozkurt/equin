@@ -289,11 +289,10 @@ function SizePopoverBody({ layout, noWholePage }: SizeChipProps): ReactElement {
           <Slider
             aria-label="Width"
             title="Any width; snaps onto a preset it comes near"
-            // The track is 4px but the input's hit area 16px: the negative
-            // margins hand the band the track's own height, as the mockup's
-            // bare `.slider` has.
-            // eslint-disable-next-line spacing/no-adhoc-spacing -- cancels the range input's hit-area overhang (6px each side)
-            className="-my-[6px] w-full"
+            // The band takes the track's own height, as the mockup's bare
+            // `.slider` has: the hit area overhangs it.
+            fit="track"
+            className="w-full"
             min={MIN_WIDTH}
             max={MAX_WIDTH}
             step={1}
