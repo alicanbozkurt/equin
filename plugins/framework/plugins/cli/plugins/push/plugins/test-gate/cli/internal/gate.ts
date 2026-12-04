@@ -46,6 +46,7 @@ import { describePending, schemaStateOf, settleWorktreeSchema } from "./schema";
 import {
   affectedTests,
   describeIntermittence,
+  flakedAtOtherCode,
   INTERMITTENT_RERUNS,
   knownIntermittence,
   type Intermittence,
@@ -453,8 +454,9 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
     else confirmed.push(s);
   }
 
-  // A file main already knows fails SOMETIMES at the base's code (its open
-  // report, or failures recorded at the merge base's digest) is not refused on
+  // A file main already knows fails SOMETIMES (its open report, failures
+  // recorded at the merge base's digest, or another code that both passed it
+  // and failed a case failing here) is not refused on
   // two failing runs: its one passing run at the base was as likely luck as
   // proof (2026-12-01, replica.db.test.ts refused a host-admission change it
   // imports nothing of: task-1796165227-mq9h3x). It runs alone again, up to
@@ -464,15 +466,17 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
   const intermittent: Failing[] = [];
   if (confirmed.length > 0) {
     const flaky = await knownIntermittenceOf(
-      confirmed.map((c) => c.file),
+      confirmed,
       base,
+      head,
       mainSlug,
+      await checkoutNamespace(root),
     );
     for (const c of [...confirmed]) {
       const evidence = flaky.byFile.get(c.file) ?? [];
       if (evidence.length === 0) continue;
       console.log(
-        `\nTest gate: ${c.file} failed in the batch and on its own, but main already knows it failing at the base's code ` +
+        `\nTest gate: ${c.file} failed in the batch and on its own, but it is already known to fail at times ` +
           `(${evidence.map(describeIntermittence).join("; ")}) — running it alone up to ${INTERMITTENT_RERUNS} more times; one pass and it is not refused.`,
       );
       const repeated = { failed: 2, runs: 2, known: evidence };
@@ -576,7 +580,7 @@ export async function runTestGate(root: AppPath): Promise<TestGateResult> {
               : `  ${i.file} — failed ${i.repeated!.failed} of ${i.repeated!.runs} runs here`,
             ...i.repeated!.known.map((k) => `    ${describeIntermittence(k)}`),
             ...newFlakeCases(i).map(
-              (k) => `    a case no run at the merge base saw fail: ${k}`,
+              (k) => `    a case no recorded run elsewhere saw fail: ${k}`,
             ),
           ].join("\n"),
         ),
@@ -711,22 +715,26 @@ async function printPreExisting(
 }
 
 /**
- * For each of `files`, what main already knows of it failing at the merge
- * base's code ({@link knownIntermittence}): main's `test-failing` report, and
- * the failures every checkout recorded at the file's merge-base digest. A
+ * For each failing file, what main already knows of it failing at times
+ * ({@link knownIntermittence}): main's `test-failing` report, the failures
+ * every checkout recorded at the file's merge-base digest, and any other
+ * digest whose runs both passed it and failed a case failing here. A
  * report read that fails is said by the caller, and leaves the recorded
  * failures to decide alone.
  */
 async function knownIntermittenceOf(
-  files: readonly string[],
+  failing: readonly Failing[],
   base: ReadonlyMap<string, string>,
+  head: ReadonlyMap<string, string>,
   mainSlug: string,
+  ownSlug: string,
 ): Promise<{
   byFile: Map<string, Intermittence[]>;
   reportsError: string | null;
 }> {
   let reports = new Map<string, KnownTestReport>();
   let reportsError: string | null = null;
+  const files = failing.map((c) => c.file);
   try {
     reports = await readKnownTestReports(files);
   } catch (err) {
@@ -734,7 +742,7 @@ async function knownIntermittenceOf(
   }
   const index = buildVerdictIndex(await readTestRunRecords(), mainSlug);
   const byFile = new Map<string, Intermittence[]>();
-  for (const f of files) {
+  for (const { file: f, headCases } of failing) {
     const digest = base.get(f);
     const baseFailures =
       digest === undefined
@@ -745,7 +753,16 @@ async function knownIntermittenceOf(
             .filter(
               (v) => v.outcome === "failed" && v.failedCaseIds.length > 0,
             );
-    byFile.set(f, knownIntermittence(reports.get(f) ?? null, baseFailures));
+    const elsewhere = flakedAtOtherCode(
+      index.byDigest(f),
+      [digest, head.get(f)].filter((d) => d !== undefined),
+      ownSlug,
+      headCases,
+    );
+    byFile.set(
+      f,
+      knownIntermittence(reports.get(f) ?? null, baseFailures, elsewhere),
+    );
   }
   return { byFile, reportsError };
 }
@@ -753,7 +770,7 @@ async function knownIntermittenceOf(
 /** Cases failing here that no recorded failure at the merge base saw fail. */
 function newFlakeCases(f: Failing): string[] {
   const atBase = (f.repeated?.known ?? []).flatMap((k) =>
-    k.kind === "failed-at-base" ? [k] : [],
+    k.kind === "report" ? [] : [k],
   );
   // Known only by main's report: no recorded cases to compare with.
   if (atBase.length === 0) return [];

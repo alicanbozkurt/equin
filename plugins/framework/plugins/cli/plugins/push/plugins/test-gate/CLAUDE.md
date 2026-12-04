@@ -102,9 +102,21 @@ Agents run the tests they think of; nothing ran the tests the change reached.
    it flaky). Failing again = refused, with the command that reproduces it —
    unless step 8 shows it a known flake.
 8. **A known flake is not refused on two runs** (`core/internal/intermittent.ts`).
-   When main already knows the file fails sometimes at the base's code (its
-   `test-failing` report is `open` / `regressed`, or a run at the merge-base
-   digest recorded a failure), the gate's one passing base run proves little.
+   When main already knows the file fails sometimes (its `test-failing`
+   report is `open` / `regressed`, a run at the merge-base digest recorded a
+   failure, or at some OTHER digest — neither the base's nor HEAD's — recorded
+   runs from another checkout both passed the file and failed EVERY case
+   failing here — this checkout's own earlier digests hold the change, and a
+   case it breaks for good beside a flaky one must not borrow the evidence),
+   the gate's one
+   passing base run proves little. The last is the only evidence a file with
+   a wide import closure gets: its digest moves on nearly every commit, so
+   runs at exactly the base's code are rare, and main's runner reports only
+   two failures in a row. On 2026-12-04 doc-rank.test.ts (one seeded case
+   failing ~1 run in 8 in every checkout, main's and the gate's base runs
+   included; 26 digests had shown it both ways, none had a report) refused a
+   change to `infra/worktree`, which its closure reaches only through the
+   server plugin registry (task-1796412352-kcasmr).
    Such a file runs alone up to `INTERMITTENT_RERUNS` (3) more times, stopping
    at the first pass:
    - one pass → warned as a known flake, not refused;
@@ -182,6 +194,7 @@ a cap would let exactly the wide changes through untested.
   - Exports (values):
     - `affectedTests`
     - `describeIntermittence`
+    - `flakedAtOtherCode`
     - `INTERMITTENT_RERUNS`
     - `knownIntermittence`
 

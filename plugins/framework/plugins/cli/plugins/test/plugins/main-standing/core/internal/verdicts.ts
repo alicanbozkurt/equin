@@ -24,6 +24,12 @@ export interface RecordedVerdict {
 export interface VerdictIndex {
   /** Every verdict at (`path`, `digest`), newest first. */
   at(path: string, digest: string): readonly RecordedVerdict[];
+  /**
+   * Every verdict for `path` at every digest it was recorded at (digest →
+   * verdicts, newest first): what any code — not only the merge base's —
+   * showed of the file, e.g. one code both passing and failing it.
+   */
+  byDigest(path: string): ReadonlyMap<string, readonly RecordedVerdict[]>;
   /** Every verdict for `path` from runs on main's checkout, newest first. */
   onMain(path: string): readonly RecordedVerdict[];
   /** The file's last known duration (ms), any run, any digest. */
@@ -46,6 +52,7 @@ export function buildVerdictIndex(
 ): VerdictIndex {
   const byKey = new Map<string, RecordedVerdict[]>();
   const byMainPath = new Map<string, RecordedVerdict[]>();
+  const byPath = new Map<string, Map<string, RecordedVerdict[]>>();
   const latest = new Map<string, RecordedVerdict>();
   for (const r of records) {
     const failedBy = new Map<string, string[]>();
@@ -60,6 +67,9 @@ export function buildVerdictIndex(
         durationMs: f.durationMs,
       };
       append(byKey, `${f.path}\0${f.digest}`, v);
+      let digests = byPath.get(f.path);
+      if (digests === undefined) byPath.set(f.path, (digests = new Map()));
+      append(digests, f.digest, v);
       if (r.slug === mainSlug) append(byMainPath, f.path, v);
       const prev = latest.get(f.path);
       if (prev === undefined || newestFirst(v, prev) < 0) latest.set(f.path, v);
@@ -67,8 +77,12 @@ export function buildVerdictIndex(
   }
   for (const list of byKey.values()) list.sort(newestFirst);
   for (const list of byMainPath.values()) list.sort(newestFirst);
+  for (const digests of byPath.values())
+    for (const list of digests.values()) list.sort(newestFirst);
+  const none: ReadonlyMap<string, readonly RecordedVerdict[]> = new Map();
   return {
     at: (path, digest) => byKey.get(`${path}\0${digest}`) ?? [],
+    byDigest: (path) => byPath.get(path) ?? none,
     onMain: (path) => byMainPath.get(path) ?? [],
     durationOf: (path) => latest.get(path)?.durationMs ?? null,
   };

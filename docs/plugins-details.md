@@ -36693,6 +36693,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Exports (values):
                   - `affectedTests`
                   - `describeIntermittence`
+                  - `flakedAtOtherCode`
                   - `INTERMITTENT_RERUNS`
                   - `knownIntermittence`
         - **`regen-generated`** — `./equin regen-generated` — the repo-tree half of build's codegen standalone (registries, barrels, plugin docs, manifests, config origins), for the post-rebase normalize step in `push`.
