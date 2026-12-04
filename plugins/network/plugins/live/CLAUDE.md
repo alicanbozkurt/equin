@@ -742,6 +742,18 @@ useLive(metricDetails.meta, selector); // ResourceResult<Meta>
   never a page's.
 - `notify(q)` re-reads every subscribed page of `q` and its meta;
   `whileSubscribed` is refcounted per question across pages + meta.
+- **A source holding its list in memory passes it — `notify({ items })`**
+  (`PagedChange`, the `notify` handed to `whileSubscribed` /
+  `whileFollowing`): the WHOLE list the loader answers from now. It is
+  diffed against the list the question's previous notify passed (by id, each
+  item by value — `sameItem`), and a page re-reads only when the old or new
+  key of an added, removed or changed item lies in its range; the meta
+  always does. The first notify, and any without `items`, re-reads every
+  page. Decided from the notified lists alone (never from which load ran
+  when), so the list must be exactly what the loader reads, and every
+  change notified. An append to a transcript re-reads its newest page, not
+  every page (`jsonl-events`, report-1796394300-9u90km). Tests:
+  `server/internal/serve-paged-value-oracle.test.ts` (*narrowed*).
 - Read options: no viewport → `limit` (`1..maxLimit`) is page 0's limit and
   the step; `limit` beside a viewport is a tsc error. No `{ first }`, no cursor.
 
@@ -2020,7 +2032,9 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `LiveWindowParams`
     - `NoFollows`
     - `NotCollectionRow`
+    - `NotifyPagedValue`
     - `NotifyValue`
+    - `PagedChange`
     - `PagedSnapshotOf`
     - `RequireLabel`
     - `RowFieldState`

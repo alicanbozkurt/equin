@@ -244,7 +244,9 @@ export type {
   ServedFor,
   ServedValueBase,
   SnapshotPairing,
+  NotifyPagedValue,
   NotifyValue,
+  PagedChange,
   ValueChange,
 } from "./internal/compile-value";
 export {

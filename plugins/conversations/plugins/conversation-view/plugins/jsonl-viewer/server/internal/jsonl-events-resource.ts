@@ -86,8 +86,17 @@ export const jsonlEventsServed = serveValue(jsonlEvents, {
       await conversationEvents(id, followedTranscriptChain(followed)),
     ),
   // Watch the conversation's transcript while any page of it is on screen
-  // (once per question, however its pages split).
-  whileSubscribed: (query, notify) => watchConversationEvents(query.id, notify),
+  // (once per question, however its pages split). Each change hands the rows
+  // the loader now slices (`items`), so only the pages whose slice moved
+  // re-read: an append reaches the newest page, never the older ones, which
+  // re-read on every line before (report-1796394300-9u90km — 3 windows of one
+  // streaming transcript, ~94 loads each per 5 min). The watch reads the
+  // chain it watches, the loader the followed one: a session switch re-reads
+  // every page through the follow, whatever the watch said.
+  whileSubscribed: (query, notify) =>
+    watchConversationEvents(query.id, (change, events) =>
+      notify({ ...change, items: transcriptRows(events) }),
+    ),
 });
 
 // One tool call by id, from the same events — notified only when the call

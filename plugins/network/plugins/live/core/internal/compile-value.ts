@@ -31,7 +31,13 @@ import type {
   LivePagedParams,
   LiveQueryParams,
 } from "./query-value";
-import { compareKeyParts, cutParts } from "./key-order";
+import {
+  compareKeyParts,
+  cutParts,
+  inRange,
+  type LiveRowKeyParts,
+  sameItem,
+} from "./key-order";
 import {
   followsOf,
   type CompiledFollows,
@@ -259,13 +265,38 @@ export interface ValueChange {
 export type NotifyValue = (change?: ValueChange) => void;
 
 /**
+ * What a paged value's notifier may say beside `ValueChange`: `items`, the
+ * WHOLE list its loader answers every page from now (an in-memory source's
+ * `sliceRange` input) — so a change re-reads only the pages it reached. The
+ * list is diffed against the one the question's previous notify passed (by
+ * id, each item by value — `sameItem`): a page re-reads when the old or the
+ * new key of an added, removed or changed item lies in its range, since a
+ * page's answer is the first `limit` items of its range and nothing else (an
+ * append to a transcript reaches the head page, never the older pages). The
+ * first notify of a question, and any without `items`, re-reads every page.
+ *
+ * Decided from the notified lists alone, never from which load ran when: a
+ * holder's page is the slice of a list at least as new as the previous
+ * notify's, so a page a diff does not reach holds what the new list gives it.
+ * Hence the list must be exactly what the loader reads at the notify, and
+ * every change must be notified: a list that changes and changes back with
+ * no notify between could leave a page holding the middle state.
+ */
+export interface PagedChange<Item> extends ValueChange {
+  items?: readonly Item[];
+}
+
+/** A `"notified"` paged value's `notify`, as its hooks are handed it. */
+export type NotifyPagedValue<Item> = (change?: PagedChange<Item>) => void;
+
+/**
  * `whileSubscribed`'s arguments beside its subject, per arm: none on a db
  * value (driven by the change feed alone), `notify` on a `"notified"` one.
  * The same with or without follows — the rows are `whileFollowing`'s.
  */
-type StartArgs<Src extends LiveValueSource> = Src extends "db"
+type StartArgs<Src extends LiveValueSource, N = NotifyValue> = Src extends "db"
   ? []
-  : [notify: NotifyValue];
+  : [notify: N];
 
 /**
  * `whileFollowing`'s `over` argument: the followed rows (`Followed<F>`) — and,
@@ -282,9 +313,13 @@ type OverArgs<F> =
  * `{ over, notify }` (`"notified"`) — `over` what `whileFollowing.over` read
  * off the followed rows, never the rows themselves.
  */
-type FollowingArgs<Src extends LiveValueSource, W> = Src extends "db"
+type FollowingArgs<
+  Src extends LiveValueSource,
+  W,
+  N = NotifyValue,
+> = Src extends "db"
   ? [ctx: { readonly over: W }]
-  : [ctx: { readonly over: W; readonly notify: NotifyValue }];
+  : [ctx: { readonly over: W; readonly notify: N }];
 
 /**
  * What `whileFollowing.start` returns: its stop — and, for a value with no
@@ -302,9 +337,9 @@ type FollowingStop<F> =
  * conversation joining the attempt, a chain row the tail already named)
  * re-starts nothing (`followLifecycle`).
  */
-interface WhileFollowing<S, Src extends LiveValueSource, F, W> {
+interface WhileFollowing<S, Src extends LiveValueSource, F, W, N> {
   over: (...followed: OverArgs<F>) => W;
-  start: (params: S, ...ctx: FollowingArgs<Src, W>) => FollowingStop<F>;
+  start: (params: S, ...ctx: FollowingArgs<Src, W, N>) => FollowingStop<F>;
 }
 
 /**
@@ -366,7 +401,8 @@ type ChangesArm<
  * handed: the params tuple of a plain value, the decoded question of a
  * typed-query or paged one — `L`, its loader, `C`, its declared `changes`
  * (external arm), `F`, its follows (`NoFollows` when it declares none), and
- * `W`, what its `whileFollowing` reads off them (inferred from `over`).
+ * `W`, what its `whileFollowing` reads off them (inferred from `over`), and
+ * `N`, the `notify` its hooks are handed (a paged value's takes `items`).
  */
 type ServeOptionsBase<
   S,
@@ -376,6 +412,7 @@ type ServeOptionsBase<
   C extends LiveValueChanges,
   F,
   W,
+  N = NotifyValue,
 > = {
   /** Where the value's truth lives (see the header). Required. */
   source: Src;
@@ -399,7 +436,7 @@ type ServeOptionsBase<
    */
   whileSubscribed?: (
     params: S,
-    ...ctx: StartArgs<Src>
+    ...ctx: StartArgs<Src, N>
   ) => StopFn | Promise<StopFn>;
   /**
    * `whileSubscribed` over the FOLLOWED rows (a value with `follows` only —
@@ -412,7 +449,7 @@ type ServeOptionsBase<
    * no rows (a memo's eviction by the subject) in `whileSubscribed`, which a
    * moved row never restarts; both may be declared.
    */
-  whileFollowing?: WhileFollowing<S, Src, F, W>;
+  whileFollowing?: WhileFollowing<S, Src, F, W, N>;
 } & FollowsOption<S, F> &
   ChangesArm<Src, S, R, C>;
 
@@ -502,7 +539,9 @@ export type VisitorTupleRule<S> =
  * its limit, ids unique (each checked: a violation fails the page loudly).
  * Every hook takes the question `Q`: `whileSubscribed` runs once per question
  * however many of its pages (and its meta) are subscribed, and `notify(query)`
- * reaches every subscribed page of it and its meta. Declared `paged.meta`,
+ * reaches every subscribed page of it and its meta — the `notify` handed to
+ * `whileSubscribed` / `whileFollowing` only the pages a change reached when it
+ * passes the list (`PagedChange.items`). Declared `paged.meta`,
  * `meta(query)` answers the per-question sibling (required — and refused
  * without the declaration).
  */
@@ -525,7 +564,8 @@ export type ServePagedValueOptions<
   ) => Promise<readonly Item[]> | readonly Item[],
   C,
   F,
-  W
+  W,
+  NotifyPagedValue<Item>
 > & {
   revalidate?: never;
   readCost?: never;
@@ -1342,8 +1382,48 @@ function compilePagedOf(
     ((params: LivePagedParams, change?: ValueChange) => void) | undefined;
   let notifyMeta:
     ((params: LiveQueryParams, change?: ValueChange) => void) | undefined;
-  /** Every subscribed page of `q`, and its meta — what `notify(q)` reaches. */
-  const notifyQuestion = (q: string, change?: ValueChange) => {
+  // Per question: the list its last `notify({ items })` passed — the
+  // baseline the next one is diffed against (`PagedChange`). Absent before the
+  // first, after a notify without `items`, and once the question is released.
+  const lastItems = new Map<string, readonly unknown[]>();
+  const { id: idField, key: pagedKey } = value.paged as {
+    id: string;
+    key: LivePagedKey<unknown>;
+  };
+  const keyOf = (item: unknown): LiveRowKeyParts => [
+    ...pagedKey.of(item),
+    (item as Record<string, unknown>)[idField] as string,
+  ];
+  const idOf = (item: unknown) =>
+    (item as Record<string, unknown>)[idField] as string;
+  /**
+   * The keys `prev → next` moved: for every id added, removed or changed
+   * (`sameItem`), its old key and its new one. A page's answer is the first
+   * `limit` items in its range, so a page none of these keys lies in answers
+   * the same over both lists.
+   */
+  const movedKeys = (
+    prev: readonly unknown[],
+    next: readonly unknown[],
+  ): LiveRowKeyParts[] => {
+    const before = new Map(prev.map((item) => [idOf(item), item]));
+    const keys: LiveRowKeyParts[] = [];
+    for (const item of next) {
+      const id = idOf(item);
+      const old = before.get(id);
+      before.delete(id);
+      if (old !== undefined && sameItem(old, item)) continue;
+      keys.push(keyOf(item));
+      if (old !== undefined) keys.push(keyOf(old));
+    }
+    for (const gone of before.values()) keys.push(keyOf(gone));
+    return keys;
+  };
+  /**
+   * The subscribed pages of `q` a change reached — every one without
+   * `items` — and its meta: what `notify(q)` reaches.
+   */
+  const notifyQuestion = (q: string, change?: PagedChange<unknown>) => {
     if (
       notifyPage === undefined ||
       (metaValue !== undefined && notifyMeta === undefined)
@@ -1352,8 +1432,27 @@ function compilePagedOf(
         `serveValue("${value.key}"): notify used before the value was registered.`,
       );
     }
-    for (const tuple of pages.get(q)?.values() ?? []) notifyPage(tuple, change);
-    if (metaHeld.has(q)) notifyMeta!(metaKey(q), change);
+    const { items, ...timing } = change ?? {};
+    if (items !== undefined && !Array.isArray(items)) {
+      throw new Error(
+        `serveValue("${value.key}"): notify's \`items\` is the whole list the loader answers from — got ${typeof items}.`,
+      );
+    }
+    const prev = lastItems.get(q);
+    if (items === undefined) lastItems.delete(q);
+    else if (held(q) > 0) lastItems.set(q, items);
+    // No baseline (the first notify, or one after a notify without the
+    // list): every page re-reads.
+    const moved =
+      items === undefined || prev === undefined ? null : movedKeys(prev, items);
+    for (const tuple of pages.get(q)?.values() ?? []) {
+      if (moved !== null) {
+        const { range } = codec.decode(tuple);
+        if (!moved.some((k) => inRange(k, range, pagedKey.order))) continue;
+      }
+      notifyPage(tuple, timing);
+    }
+    if (metaHeld.has(q)) notifyMeta!(metaKey(q), timing);
   };
 
   const follows = followsOf(value.key, opts.follows);
@@ -1369,7 +1468,10 @@ function compilePagedOf(
     );
   }
   const whileSubscribed = opts.whileSubscribed as
-    | ((query: unknown, notify: NotifyValue) => StopFn | Promise<StopFn>)
+    | ((
+        query: unknown,
+        notify: NotifyPagedValue<unknown>,
+      ) => StopFn | Promise<StopFn>)
     | undefined;
   const whileFollowing = followingHook(value.key, opts, follows);
   const questions = bothLifecycles<LiveQueryParams>(
@@ -1383,11 +1485,16 @@ function compilePagedOf(
     whileFollowing === undefined
       ? undefined
       : followLifecycle<LiveQueryParams, unknown>(
-          ({ q }, over) =>
-            whileFollowing.start(codec.decodeQuery(q), {
+          ({ q }, over) => {
+            // A (re)start is a new source: its first list has nothing to be
+            // diffed against.
+            lastItems.delete(q);
+            return whileFollowing.start(codec.decodeQuery(q), {
               over,
-              notify: (change?: ValueChange) => notifyQuestion(q, change),
-            }),
+              notify: (change?: PagedChange<unknown>) =>
+                notifyQuestion(q, change),
+            });
+          },
           ({ q }, held) => whileFollowing.read(codec.decodeQuery(q), held),
         ),
   );
@@ -1429,7 +1536,9 @@ function compilePagedOf(
   /** A tuple of `q` released: the question's last stops it. */
   const leave = (q: string, remove: () => void): void => {
     remove();
-    if (held(q) === 0) questions?.onLastUnsubscribe(metaKey(q));
+    if (held(q) > 0) return;
+    lastItems.delete(q);
+    questions?.onLastUnsubscribe(metaKey(q));
   };
 
   const pageLifecycle = {
@@ -1469,13 +1578,21 @@ function compilePagedOf(
     run?: LoadRun,
   ) => {
     const { query, range } = codec.decode(params);
-    const items =
-      follows === null
-        ? await loader(query, range)
-        : await loader(query, range, {
-            followed: await follows.read(query, undefined, run?.follows),
-          });
-    return pageRowsOf(value, range, items);
+    try {
+      const items =
+        follows === null
+          ? await loader(query, range)
+          : await loader(query, range, {
+              followed: await follows.read(query, undefined, run?.follows),
+            });
+      return pageRowsOf(value, range, items);
+    } catch (err) {
+      // A failed read leaves its holders on an older answer than the
+      // baseline says; drop it, so the next notify re-reads every page of the
+      // question instead of only the ones its diff reaches.
+      lastItems.delete(params.q);
+      throw err;
+    }
   };
   const pagesCommon = {
     external: true as const,

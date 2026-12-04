@@ -44,6 +44,7 @@ import {
   type LiveKeyCut,
   type LiveKeyRange,
   type LivePagedParams,
+  type NotifyPagedValue,
 } from "@plugins/network/plugins/live/core";
 import {
   assemble,
@@ -104,6 +105,8 @@ class Fixture {
   readonly notifyQuestion: (q: { list: string }) => void;
   /** One page tuple loaded through the served resource (its loader, its checks, its schema). */
   readonly load: (params: LivePagedParams) => Promise<unknown>;
+  /** The next loader call throws (once). */
+  failNext = false;
   plan: PagePlan<PageEntry> = startPages(LIMITS);
   viewport: PageViewport = { kind: "measuring" };
   /** The tuples subscribed now → where its frames were read up to, and its client view. */
@@ -119,18 +122,49 @@ class Fixture {
   /** Derivations sent — each derived sub carries a fresh id, as live-state mints one. */
   private derivations = 0;
 
-  constructor(readonly value: Value) {
+  /**
+   * `narrowed`: the source notifies through `whileSubscribed`'s `notify`,
+   * passing its whole list (`items`), so only the pages a change reached
+   * re-read; otherwise the served `notify` re-reads every subscribed page.
+   */
+  constructor(
+    readonly value: Value,
+    opts: { narrowed?: boolean } = {},
+  ) {
+    const notifiers = new Map<string, NotifyPagedValue<Item>>();
     const { resource, compiled } = registerPagedValue(this.h.runtime, value, {
       source: "external",
       changes: "notified",
       loader: (_q, range) => {
         this.loads.push(JSON.stringify(this.paramsOfRange(range)));
+        if (this.failNext) {
+          this.failNext = false;
+          throw new Error("the source failed once");
+        }
         return sliceRange(value, [...this.store.values()], range);
       },
+      ...(opts.narrowed === true
+        ? {
+            whileSubscribed: (
+              q: { list: string },
+              notify: NotifyPagedValue<Item>,
+            ) => {
+              notifiers.set(q.list, notify);
+              return () => notifiers.delete(q.list);
+            },
+          }
+        : {}),
     });
-    this.notifyQuestion = (q) => {
-      for (const t of compiled.tuplesOf(q)) resource.notify(t);
-    };
+    this.notifyQuestion =
+      opts.narrowed === true
+        ? (q) => {
+            const notify = notifiers.get(q.list);
+            if (notify === undefined) throw new Error("not watched");
+            notify({ items: [...this.store.values()] });
+          }
+        : (q) => {
+            for (const t of compiled.tuplesOf(q)) resource.notify(t);
+          };
     this.load = (params) => resource.load(params);
   }
 
@@ -421,6 +455,136 @@ describe("paged value — key-range pages oracle", () => {
       cuts: deleted,
     });
   }, 60_000);
+
+  test("narrowed: a notify passing its list re-reads only the pages it reached, and the pages still converge", async () => {
+    const random = rng(11);
+    const f = new Fixture(pagedValue(), { narrowed: true });
+    let next = 0;
+    const pick = <T>(xs: readonly T[]): T =>
+      xs[Math.floor(random() * xs.length)]!;
+    for (let i = 0; i < 12; i++) {
+      const id = `i${String(next++).padStart(3, "0")}`;
+      f.store.set(id, { id, at: pick(AT) });
+    }
+    await f.settle();
+    let reloads = 0;
+    let subscribedTotal = 0;
+    for (let step = 0; step < 120; step++) {
+      const r = random();
+      if (r < 0.25) {
+        await f.loadMore();
+      } else if (r < 0.4) {
+        const n = f.ids().length;
+        const at = Math.floor(random() * Math.max(1, n));
+        await f.look(at, at + 1);
+      } else {
+        const subscribed = f.subscribed();
+        const { reloaded } = await f.change(() => {
+          const ids = [...f.store.keys()];
+          const op = random();
+          if (op < 0.4 || ids.length < 4) {
+            const id = `i${String(next++).padStart(3, "0")}`;
+            f.store.set(id, { id, at: pick(AT) });
+          } else if (op < 0.7) {
+            const id = pick(ids);
+            f.store.set(id, { id, at: pick(AT) });
+          } else {
+            f.store.delete(pick(ids));
+          }
+        });
+        // Each re-read once, and only a subscribed page.
+        expect(new Set(reloaded).size).toBe(reloaded.length);
+        for (const t of reloaded) expect(subscribed).toContain(t);
+        reloads += reloaded.length;
+        subscribedTotal += subscribed.length;
+      }
+      await f.assertLiveConverged();
+      const shown = f.ids();
+      expect(new Set(shown).size).toBe(shown.length);
+    }
+    // Narrowing skipped pages the changes could not reach.
+    expect(reloads).toBeLessThan(subscribedTotal);
+  }, 60_000);
+
+  test("narrowed: an append at the head re-reads the head page alone; an edit, the page holding it; a move, both its pages", async () => {
+    const f = new Fixture(pagedValue(), { narrowed: true });
+    for (let i = 0; i < 6; i++) {
+      const id = `t${i}`;
+      f.store.set(id, { id, at: String(i + 2) });
+    }
+    await f.settle();
+    // Every page in view: [7, 6] [5, 4] [3, 2] once all are loaded.
+    while (f.ids().length < 6) {
+      await f.loadMore();
+      f.viewport = { kind: "rows", first: f.ids()[0]!, last: f.ids().at(-1)! };
+      await f.settle();
+    }
+    // The first notify has no list to diff against: every page re-reads.
+    await f.change(() => {});
+    const pageOf = (id: string) =>
+      f.plan.pages.find((p) =>
+        (f.valueOf(f.paramsOf(p.page)) ?? []).some((r) => r.id === id),
+      )!;
+    const tuple = (id: string) => JSON.stringify(f.paramsOf(pageOf(id).page));
+
+    const head = tuple("t5");
+    const appended = await f.change(() =>
+      f.store.set("t9", { id: "t9", at: "9" }),
+    );
+    expect(appended.reloaded).toEqual([head]);
+    await f.assertLiveConverged();
+
+    const nothing = await f.change(() => {});
+    expect(nothing.reloaded).toEqual([]);
+
+    // A read of the new state landing before the notify (another holder's
+    // sub read, an HTTP read) does not stand for what the holders were sent:
+    // the notify still re-reads the page.
+    const headTuple = tuple("t9");
+    f.store.set("t8", { id: "t8", at: "8" });
+    const read = (await f.load(
+      JSON.parse(headTuple) as LivePagedParams,
+    )) as Wire[];
+    expect(read.map((r) => r.id)).toContain("t8");
+    const early = await f.change(() => {});
+    expect(early.reloaded).toEqual([headTuple]);
+    await f.assertLiveConverged();
+
+    // An equal item under a new object reaches nothing.
+    const same = await f.change(() => f.store.set("t2", { id: "t2", at: "4" }));
+    expect(same.reloaded).toEqual([]);
+
+    const middle = tuple("t2");
+    const edited = await f.change(() =>
+      f.store.set("t2", { id: "t2", at: "4a" }),
+    );
+    expect(edited.reloaded).toEqual([middle]);
+    await f.assertLiveConverged();
+
+    const oldest = tuple("t0");
+    const headNow = tuple("t9");
+    const moved = await f.change(() =>
+      f.store.set("t0", { id: "t0", at: "99" }),
+    );
+    expect(moved.reloaded.sort()).toEqual([oldest, headNow].sort());
+    await f.assertLiveConverged();
+    expect(f.ids()).toEqual(f.sorted().map((i) => i.id));
+
+    // A page whose re-read fails holds its old answer: the next notify,
+    // whatever it reaches, re-reads every page — and the pages converge.
+    const failing = tuple("t3");
+    f.failNext = true;
+    const failed = await f.change(() =>
+      f.store.set("t3", { id: "t3", at: "5a" }),
+    );
+    expect(failed.reloaded).toEqual([failing]);
+    const held = f.subscribed().sort();
+    const healed = await f.change(() =>
+      f.store.set("t10", { id: "t10", at: "991" }),
+    );
+    expect(healed.reloaded.sort()).toEqual(held);
+    await f.assertLiveConverged();
+  });
 
   test("seeded: loadMore loads exactly the new page, a merge loads nothing, and a change after them is a delta", async () => {
     const f = new Fixture(pagedValue());

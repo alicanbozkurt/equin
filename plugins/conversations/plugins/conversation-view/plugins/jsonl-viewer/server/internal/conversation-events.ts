@@ -50,15 +50,17 @@ const hub = createRefcountHub<EventsChange>((conversationId, emit) => {
 });
 
 /**
- * Call `onChange` after every change to the conversation's transcript, until
- * the returned stop; the memo already holds the new events when it runs. Starts
- * synchronously — a `whileSubscribed` body.
+ * Call `onChange` after every change to the conversation's transcript, with
+ * the events it now has, until the returned stop; the memo already holds them
+ * when it runs. Starts synchronously — a `whileSubscribed` body.
  */
 export function watchConversationEvents(
   conversationId: string,
-  onChange: (change: ValueChange) => void,
+  onChange: (change: ValueChange, events: readonly JsonlEvent[]) => void,
 ): () => void {
-  const hold = hub.acquire(conversationId, ({ change }) => onChange(change));
+  const hold = hub.acquire(conversationId, ({ change, events }) =>
+    onChange(change, events),
+  );
   return () => hold.release();
 }
 

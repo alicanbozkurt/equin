@@ -116,3 +116,51 @@ export function sliceRange<Item>(
   }
   return out;
 }
+
+/**
+ * Whether two items are the same value — what a page's answer is compared
+ * by when a notify passes its list (`PagedChange.items`). Plain data only:
+ * primitives (`Object.is`), arrays, plain objects (own enumerable keys, an
+ * `undefined` property the same as a missing one, as on the wire) and
+ * `Date`s. Anything else is the same only as the same object — never equal by
+ * guess, so the worst a value it does not know costs is one re-read.
+ */
+export function sameItem(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    a === null ||
+    b === null
+  ) {
+    return false;
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameItem(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a instanceof Date || b instanceof Date) {
+    return (
+      a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
+    );
+  }
+  const plain = (o: object) => {
+    const proto = Object.getPrototypeOf(o) as unknown;
+    return proto === Object.prototype || proto === null;
+  };
+  if (Array.isArray(b) || !plain(a) || !plain(b)) return false;
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  const defined = (r: Record<string, unknown>) =>
+    Object.keys(r).filter((k) => r[k] !== undefined);
+  const ka = defined(ra);
+  if (ka.length !== defined(rb).length) return false;
+  for (const k of ka) {
+    if (!Object.prototype.hasOwnProperty.call(rb, k)) return false;
+    if (!sameItem(ra[k], rb[k])) return false;
+  }
+  return true;
+}

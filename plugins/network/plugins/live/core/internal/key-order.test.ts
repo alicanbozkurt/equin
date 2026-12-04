@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compareRowKeys, inRange, sliceRange } from "./key-order";
+import { compareRowKeys, inRange, sameItem, sliceRange } from "./key-order";
 
 describe("compareRowKeys", () => {
   test("each part in its direction, then the id ascending", () => {
@@ -96,5 +96,26 @@ describe("sliceRange", () => {
         }),
       ),
     ).toEqual(["a", "c"]);
+  });
+});
+
+describe("sameItem", () => {
+  test("plain data by value: arrays, objects, Dates; an undefined property as a missing one", () => {
+    expect(sameItem({ a: [1, { b: "x" }] }, { a: [1, { b: "x" }] })).toBe(true);
+    expect(sameItem({ a: 1, b: undefined }, { a: 1 })).toBe(true);
+    expect(sameItem(new Date(5), new Date(5))).toBe(true);
+    expect(sameItem(Number.NaN, Number.NaN)).toBe(true);
+    expect(sameItem({ a: [1, 2] }, { a: [1, 2, 3] })).toBe(false);
+    expect(sameItem({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(sameItem({ a: 1 }, { b: 1 })).toBe(false);
+    expect(sameItem([1], { 0: 1 })).toBe(false);
+    expect(sameItem(new Date(5), new Date(6))).toBe(false);
+    expect(sameItem(null, {})).toBe(false);
+  });
+
+  test("anything else is the same only as the same object", () => {
+    const m = new Map([["a", 1]]);
+    expect(sameItem(m, m)).toBe(true);
+    expect(sameItem(m, new Map([["a", 1]]))).toBe(false);
   });
 });
