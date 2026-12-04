@@ -1175,6 +1175,7 @@ export const hostReads: readonly {
   { key: "mail-sorting.status", needsMachine: true },
   { key: "mail-sorting.thread", needsMachine: false },
   { key: "mail.account-status", needsMachine: false },
+  { key: "mail.coverage", needsMachine: false },
   { key: "mail.draft", needsMachine: false },
   { key: "mail.inline-images", needsMachine: false },
   { key: "mail.mailboxes", needsMachine: false },

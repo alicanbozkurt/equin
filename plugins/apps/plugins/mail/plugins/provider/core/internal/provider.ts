@@ -42,10 +42,13 @@ export type MailCallOptions = {
    * Told when a call has to wait on the provider's own limit (its per-minute
    * quota, a rate pause it was asked for) — never for a call that goes at
    * once — with a sentence a person can read ("Waiting on Gmail's per-minute
-   * quota"); its return is called when the wait ends. How a view filling
-   * from the provider shows the wait instead of looking stuck.
+   * quota") and, when the provider can tell, `until`: when the call should
+   * go (epoch ms, an estimate — a call of a higher priority arriving
+   * meanwhile moves it); its return is called when the wait ends. How a view
+   * filling from the provider shows the wait instead of looking stuck (the
+   * live API's `LiveSourceRead.wait`, passed as is).
    */
-  waiting?: (on: string) => () => void;
+  waiting?: (on: string, opts?: { until?: number }) => () => void;
 };
 
 export type MailProviderCapabilities = {

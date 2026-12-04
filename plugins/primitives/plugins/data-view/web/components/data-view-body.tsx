@@ -40,6 +40,7 @@ import {
   type DataViewFoldLines,
   type DataViewRowEntry,
   type DataViewPaging,
+  type DataViewTail,
   type DataViewLoadedWindow,
   type DataViewSectioning,
   type DataViewPageNotice,
@@ -1230,7 +1231,33 @@ function DataViewBodyInner<TRow>(
     isFetchNextPageError: paging?.stalled != null,
     fetchNextPage: paging?.loadMore ?? NOOP,
     ...(paging?.stalled ? { retry: paging.stalled.retry } : {}),
+    // Growth runs only while the list's end is looked for: scrolled away
+    // from it, the page still loading is released (a live read's server
+    // stops), and coming back asks for it again.
+    ...(paging?.stopGrowing ? { stopFetching: paging.stopGrowing } : {}),
   });
+  // Where the read stands at its end, for a tail line (`footnote` as a
+  // function). A read with no paging has everything loaded.
+  const tailState = useMemo((): DataViewTail | null => {
+    if (typeof footnote !== "function") return null;
+    const where = paging?.where === undefined ? {} : { where: paging.where };
+    if (!paging) return { kind: "end", rows: loadedRows.length };
+    if (paging.stalled) {
+      return { kind: "failed", retry: paging.stalled.retry, ...where };
+    }
+    if (paging.growing) {
+      return {
+        kind: "growing",
+        ...(paging.growWait === undefined ? {} : { wait: paging.growWait }),
+        ...where,
+      };
+    }
+    if (paging.complete) {
+      return { kind: "end", rows: pagedTail?.count ?? 0, ...where };
+    }
+    if (paging.truncated !== false) return { kind: "stopped", ...where };
+    return { kind: "more", ...where };
+  }, [footnote, paging, loadedRows.length, pagedTail]);
 
   // Whether a row-order contributor may own this view's order. Each clause is a
   // structural exclusion, not a preference:
@@ -2108,7 +2135,13 @@ function DataViewBodyInner<TRow>(
                             }
                           />
                         ) : null}
-                        {footnote != null ? (
+                        {typeof footnote === "function" ? (
+                          tailState === null ? null : (
+                            <div className="rail-follow">
+                              {footnote(tailState)}
+                            </div>
+                          )
+                        ) : footnote != null ? (
                           <div className="rail-follow">{footnote}</div>
                         ) : null}
                       </RowReadsHost>
@@ -2133,6 +2166,8 @@ function DataViewBodyInner<TRow>(
             {paging ? (
               <InfiniteScrollFooter
                 handle={scrollHandle}
+                // The list's tail line says loading and failure itself.
+                statusless={typeof footnote === "function"}
                 truncated={
                   paging.truncated === false
                     ? false

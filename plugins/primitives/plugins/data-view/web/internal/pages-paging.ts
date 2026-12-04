@@ -40,7 +40,9 @@ export function pagesPaging<TRow>(
   return {
     canGrow: pages.canGrow,
     growing: pages.growing,
+    ...(pages.growWait === undefined ? {} : { growWait: pages.growWait }),
     loadMore: pages.loadMore,
+    stopGrowing: pages.stopGrowing,
     complete: pages.exhausted,
     stalled:
       blocking.length === 0

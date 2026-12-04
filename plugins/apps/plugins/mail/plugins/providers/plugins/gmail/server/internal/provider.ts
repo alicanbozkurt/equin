@@ -135,7 +135,10 @@ const gmailOpts = (o?: MailCallOptions): GmailCallOptions => {
     signal: o?.signal,
     ...(waiting === undefined
       ? {}
-      : { onWait: (why: PacerWaitReason) => waiting(GMAIL_WAIT[why]) }),
+      : {
+          onWait: (why: PacerWaitReason, until?: number) =>
+            waiting(GMAIL_WAIT[why], until === undefined ? {} : { until }),
+        }),
   };
 };
 

@@ -52,6 +52,7 @@ export type {
   FieldOverride,
   FieldOverrides,
   DataViewPaging,
+  DataViewTail,
   DataViewLoadedWindow,
   DataViewLoadedFrameProps,
   DataViewReadFailure,
@@ -67,6 +68,10 @@ export type {
   GroupByRule,
 } from "../core";
 export { DataViewSlots } from "./slots";
+export {
+  DataViewTailLine,
+  ResumesIn as DataViewTailResumesIn,
+} from "./components/tail-line";
 export { useFoldMembersRead } from "./internal/fold-members-read";
 export type {
   DataViewContribution,

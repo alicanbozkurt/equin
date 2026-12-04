@@ -15,6 +15,14 @@ export interface InfiniteScrollOptions {
    */
   retry?: () => void;
   /**
+   * The sentinel left view while a page is still loading — the user scrolled
+   * away from the list's end. A source whose next page may be costly work for
+   * rows nobody is looking at (a paged live read's `stopGrowing`) passes it,
+   * and the next intersection asks for the page again (`hasNextPage` stays
+   * true). Omitted, a page in flight runs to its end, as before.
+   */
+  stopFetching?: () => void;
+  /**
    * `IntersectionObserver` `rootMargin` — grow the sentinel's trigger box to
    * prefetch the next page before it scrolls fully into view (e.g. `"400px"`).
    * Omitted → the sentinel fires only once actually intersecting.
@@ -27,6 +35,8 @@ export interface InfiniteScrollHandle {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
+  /** `stopFetching` was given: the sentinel stays drawn while a page loads, so its leaving is seen. */
+  watchesFetch: boolean;
   retry: () => void;
 }
 
@@ -52,6 +62,7 @@ export function useInfiniteScroll(
     isFetchNextPageError,
     fetchNextPage,
     retry = fetchNextPage,
+    stopFetching,
     rootMargin,
   } = opts;
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -69,6 +80,7 @@ export function useInfiniteScroll(
       ) {
         fetchNextPage();
       }
+      if (!entry.isIntersecting && isFetchingNextPage) stopFetching?.();
     },
     {
       rootMargin,
@@ -82,6 +94,7 @@ export function useInfiniteScroll(
         isFetchingNextPage,
         isFetchNextPageError,
         fetchNextPage,
+        stopFetching,
         rootMargin,
       ],
     },
@@ -92,6 +105,7 @@ export function useInfiniteScroll(
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
+    watchesFetch: stopFetching !== undefined,
     retry,
   };
 }

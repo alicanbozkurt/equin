@@ -9,10 +9,12 @@ import type { MailProviderDefinition } from "@plugins/apps/plugins/mail/plugins/
 import { serveValue } from "@plugins/network/plugins/live/server";
 import { getConfig, watchConfig } from "@plugins/config_v2/server";
 import { z } from "zod";
+import type { Filter } from "@plugins/network/plugins/live/plugins/filter/core";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import {
   mailAccountStatus,
   mailAccountConfig,
+  mailCoverage,
   mailCacheConfig,
   mailInboxView,
   mailMailboxes,
@@ -59,6 +61,12 @@ export function onMailThreadsChanged(
   return () => threadListeners.delete(listener);
 }
 
+/**
+ * Every subscribed `mail.coverage` tuple's own notify: the cache's change
+ * may move any of them, and a bare `notify()` re-reads only the `{}` tuple.
+ */
+const coverageReaders = new Set<() => void>();
+
 export const mailCache = createMailCache({
   db,
   providers,
@@ -77,6 +85,9 @@ export const mailCache = createMailCache({
   },
   notifyMailboxes: () => mailMailboxesServed.notify(),
   notifyStatus: () => mailAccountStatusServed.notify(),
+  notifyCoverage: () => {
+    for (const notify of coverageReaders) notify();
+  },
   changeSignal: (definition) => ({
     push: pushStatusOf(definition),
     everyMs: SYNC_TICK_MS,
@@ -314,6 +325,25 @@ export const mailAccountStatusServed = serveValue(mailAccountStatus, {
     },
   },
   loader: () => mailCache.status(),
+});
+
+/**
+ * How far back the cache has checked a view's question, for the thread
+ * list's end line: re-read on every fill step and thread change (the cache
+ * notifies it). Postgres only (`mailCache.coverage`).
+ */
+export const mailCoverageServed = serveValue(mailCoverage, {
+  source: "external",
+  changes: "notified",
+  // The window's own reads: the coverage answers its question as a window
+  // would place it (its candidates included).
+  reads: mailCacheReads,
+  throttleMs: 1000,
+  whileSubscribed: (_params, notify) => {
+    coverageReaders.add(notify);
+    return () => coverageReaders.delete(notify);
+  },
+  loader: ({ where }) => mailCache.coverage(JSON.parse(where) as Filter),
 });
 
 /**

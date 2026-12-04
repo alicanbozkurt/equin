@@ -26,6 +26,15 @@ that pattern has a latent hot-loop, and every copy of it re-introduces one.
   that page, and a Retry never asks for yet another page). Calling it
   re-enters `isFetchingNextPage`, re-runs the effect, and re-arms the observer.
   `rootMargin` (e.g. `"400px"`) grows the trigger box for early prefetch.
+  `stopFetching?` — called when the sentinel leaves view while a page loads
+  (the user scrolled away from the end): a source whose next page may be
+  costly work nobody is looking at stops it (a paged live read's
+  `stopGrowing`). With it the sentinel stays drawn while fetching
+  (`handle.watchesFetch`); the sentinel is drawn FIRST in the footer, so the
+  spinner or a list's end line below it never pushes it out of view.
+  `<InfiniteScrollFooter statusless />` draws only the sentinel and the
+  truncation line — for a list that says loading and failure itself (a
+  DataView tail line).
 - **`<InfiniteScrollFooter handle={…} />`** is the reusable footer: a spinner
   while fetching, a "Couldn't load more." placeholder + **Retry** button while
   errored, and the `ScrollSentinel` (hidden while errored). Render it once at the

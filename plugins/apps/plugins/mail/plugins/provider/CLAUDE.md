@@ -238,6 +238,7 @@ The cache and e2e tests run on it, never on Gmail.
     - `MailboxId`
     - `MailboxRole`
     - `MailCallOptions`
+    - `MailCallPriority`
     - `MailChanges`
     - `MailFlags`
     - `MailMessageRelabel`

@@ -78,6 +78,11 @@ export class ResourceError<C extends string = string> extends Error {
 export interface LoadWait {
   on: string;
   since: number;
+  /**
+   * When the loader expects the wait to end (the server's wall clock, epoch
+   * ms; an estimate a later wait may move), when it said — "resumes in 18 s".
+   */
+  until?: number;
 }
 
 /**

@@ -1612,7 +1612,7 @@ export interface LoadRun {
    * the tab. Present exactly with `signal` (a gated read): told to the
    * tuple's holders, whoever started the read.
    */
-  readonly wait?: (on: string) => () => void;
+  readonly wait?: (on: string, opts?: { until?: number }) => () => void;
 }
 
 /**
@@ -5393,7 +5393,8 @@ export function createResourceRuntime(
     {
       key: string;
       params: ResourceParams;
-      open: { on: string; since: number }[];
+      open: OpenLoadWait[];
+      /** What the holders were last told: the shown wait's `waitShown` key. */
       sent: string | null;
     }
   >();
@@ -5401,7 +5402,7 @@ export function createResourceRuntime(
   function loadWaitFrame(rec: {
     key: string;
     params: ResourceParams;
-    open: readonly { on: string; since: number }[];
+    open: readonly OpenLoadWait[];
   }) {
     const cur = rec.open.at(-1);
     return {
@@ -5410,6 +5411,7 @@ export function createResourceRuntime(
       params: rec.params,
       on: cur?.on ?? null,
       since: cur?.since ?? Date.now(),
+      until: cur?.until ?? null,
     };
   }
 
@@ -5419,37 +5421,45 @@ export function createResourceRuntime(
   function loadWaitScope(
     entry: RegistryEntry,
     params: ResourceParams,
-  ): { wait: (on: string) => () => void; settle: () => void } {
+  ): {
+    wait: (on: string, opts?: { until?: number }) => () => void;
+    settle: () => void;
+  } {
     const pk = paramsKey(params);
     const flightKey = flightKeyOf(entry.key, pk);
-    const mine = new Set<{ on: string; since: number }>();
+    const mine = new Set<OpenLoadWait>();
     let settled = false;
-    const close = (w: { on: string; since: number }, tell: boolean) => {
+    const close = (w: OpenLoadWait, tell: boolean) => {
       if (!mine.delete(w)) return;
       const rec = loadWaits.get(flightKey);
       if (rec === undefined) return;
       const i = rec.open.indexOf(w);
       if (i >= 0) rec.open.splice(i, 1);
       if (rec.open.length === 0) loadWaits.delete(flightKey);
-      const now = rec.open.at(-1)?.on ?? null;
+      const now = waitShown(rec.open.at(-1));
       if (tell && now !== rec.sent) {
         rec.sent = now;
         broadcastJson(waitReadersFor(entry.key, pk), loadWaitFrame(rec));
       }
     };
     return {
-      wait(on) {
+      wait(on, opts) {
         if (settled) return () => {};
         let rec = loadWaits.get(flightKey);
         if (rec === undefined) {
           rec = { key: entry.key, params, open: [], sent: null };
           loadWaits.set(flightKey, rec);
         }
-        const w = { on, since: Date.now() };
+        const w: OpenLoadWait = {
+          on,
+          since: Date.now(),
+          ...(opts?.until === undefined ? {} : { until: opts.until }),
+        };
         rec.open.push(w);
         mine.add(w);
-        if (rec.sent !== on) {
-          rec.sent = on;
+        const shown = waitShown(w);
+        if (rec.sent !== shown) {
+          rec.sent = shown;
           broadcastJson(waitReadersFor(entry.key, pk), loadWaitFrame(rec));
         }
         return () => close(w, true);
@@ -12973,4 +12983,17 @@ export function createResourceRuntime(
     readGateStats: () => readLoadGate.stats(),
     readSpawnGateStats: () => readSpawnGate.stats(),
   };
+}
+
+/** One wait a load announced (`LoadRun.wait`), open until its end is called. */
+interface OpenLoadWait {
+  on: string;
+  since: number;
+  /** When the loader expects it to end (epoch ms), when it said. */
+  until?: number;
+}
+
+/** What a holder is shown of a wait — what a change of it re-tells (null: none). */
+function waitShown(w: OpenLoadWait | undefined): string | null {
+  return w === undefined ? null : `${w.on}\0${w.until ?? ""}`;
 }

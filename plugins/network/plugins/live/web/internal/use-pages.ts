@@ -40,6 +40,7 @@ import { useSegmentAncestors, type AncestorsState } from "./use-ancestors";
 import {
   assemble,
   loadMore as loadMorePages,
+  stopGrowing as stopGrowingPages,
   pageKey,
   reconcile,
   startPages,
@@ -164,7 +165,19 @@ export type LivePagesResult<Row, C extends string = string> =
       canGrow: boolean;
       /** A `loadMore()` is in flight; the rows shown are the previous ones. */
       growing: boolean;
+      /**
+       * What the growing page's answer waits on, when the server says
+       * (`LiveSourceRead.wait`: a provider's quota, with when it resumes).
+       */
+      growWait?: LoadWait;
       loadMore: () => void;
+      /**
+       * The list's end left the screen: release the page a `loadMore()` is
+       * still loading, so the server stops working on it (its read's
+       * `signal`). `canGrow` stays true and the next `loadMore()` resumes
+       * it. A no-op once that page has answered.
+       */
+      stopGrowing: () => void;
       /** See `ResourcePaging.loadRows`. */
       loadRows: (rows: number) => void;
       /** The last page is full and cannot be paged past (an over-long sort key). */
@@ -918,6 +931,15 @@ function usePages<Row, Q, P extends Record<string, string>>(
     () => loadRows(limits.step),
     [loadRows, limits.step],
   );
+  const stopGrowing = useCallback(() => {
+    setHook((prev) => {
+      if (prev.current === null || prev.current !== readCurrent) return prev;
+      const plan = prev.current;
+      const next = stopGrowingPages(plan.state, observeIn(plan));
+      if (next === plan.state) return prev;
+      return { ...prev, current: { ...plan, state: next } };
+    });
+  }, [readCurrent, observeIn]);
 
   // Rows keep their identity across the tuples a split or merge re-reads
   // them into (`./row-identity`).
@@ -989,6 +1011,11 @@ function usePages<Row, Q, P extends Record<string, string>>(
         retry: () => void result.refetch(),
       };
     });
+    // The growing page's known wait (a provider's quota), said at the end.
+    const grown = shown.state.pages.at(-1)!.page;
+    const growing = !handoff && a.growing ? read(shown, grown)?.result : null;
+    const growWait =
+      growing?.status === "loading" ? growing.waiting : undefined;
     const placeholderOf = (p: PagePlaceholder): LivePagePlaceholder => ({
       key: p.key,
       rows: p.size,
@@ -1005,7 +1032,9 @@ function usePages<Row, Q, P extends Record<string, string>>(
         canGrow:
           !handoff && a.canGrow && (!capped || fits(rows.length, limits)),
         growing: !handoff && a.growing,
+        ...(growWait === undefined ? {} : { growWait }),
         loadMore,
+        stopGrowing,
         loadRows,
         truncated:
           !handoff && a.truncated !== null ? { reason: a.truncated } : false,
@@ -1021,6 +1050,7 @@ function usePages<Row, Q, P extends Record<string, string>>(
     read,
     observeIn,
     loadMore,
+    stopGrowing,
     loadRows,
     capped,
     limits,

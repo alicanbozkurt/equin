@@ -593,8 +593,11 @@ export function useLiveSource<TRow>(args: {
         : {
             ...pagesPaging,
             total: totalCount === null ? null : { count: totalCount },
+            ...(pagesQuery?.where === undefined
+              ? {}
+              : { where: pagesQuery.where }),
           },
-    [pagesPaging, totalCount],
+    [pagesPaging, totalCount, pagesQuery],
   );
 
   // The answer keeps its identity while what it says does not change: a view

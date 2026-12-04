@@ -129,6 +129,8 @@ export interface PagePlan<R> {
   pages: readonly PlanPage<R>[];
   /** The last page a `loadMore()` minted — the footer's spinner while it loads. */
   grown: Page | null;
+  /** The growth page {@link stopGrowing} released before it answered, until `loadMore()` resumes it. */
+  paused?: Page;
 }
 
 /**
@@ -492,9 +494,11 @@ export function everyPageLive<R extends PageEntry, E extends Error>(
   observe: Observe<R, E>,
   limits: PageLimits,
 ): PagePlan<R> {
-  const all = plan.pages.every((p) => p.live)
+  const all = plan.pages.every((p, i) => p.live || isPausedGrowth(plan, i))
     ? plan.pages
-    : plan.pages.map((p) => (p.live ? p : { ...p, live: true }));
+    : plan.pages.map((p, i) =>
+        p.live || isPausedGrowth(plan, i) ? p : { ...p, live: true },
+      );
   const obs = all.map((p) => observed(p, observe));
   const sizes = all.map((p, i) => shownOf(p, obs[i]!)?.entries.length ?? 0);
   // `held`: the rows of the pages before the last of the first `kept`.
@@ -659,6 +663,8 @@ export function liveSet<R extends PageEntry, E extends Error>(
   }
   let changed = false;
   const next = pages.map((p, i): PlanPage<R> => {
+    // Only `loadMore()` resumes a paused growth — the list's end in view.
+    if (isPausedGrowth(plan, i)) return p;
     const o = obs[i]!;
     let want: boolean;
     if ((o !== null && o.kind === "pending") || total === 0) want = true;
@@ -853,8 +859,9 @@ export function loadMore<R extends PageEntry, E extends Error>(
   const K = plan.pages.length;
   const last = plan.pages[K - 1]!;
   if (!last.live) {
+    const { paused: _resumed, ...rest } = plan;
     return {
-      ...plan,
+      ...rest,
       pages: [...plan.pages.slice(0, K - 1), { ...last, live: true }],
     };
   }
@@ -875,6 +882,55 @@ export function loadMore<R extends PageEntry, E extends Error>(
     tailLimit,
   );
   return { pages, grown: pages[pages.length - 1]!.page };
+}
+
+/**
+ * The list's end left the screen while a `loadMore()`'s page is still loading
+ * (`stopGrowing()`): that page is released before its read answers, so the
+ * server stops working on it (its read's `signal`; a source keeps what it
+ * stored). It stays the plan's last page, released and holding nothing of
+ * its own read — PAUSED: `canGrow`, and the next `loadMore()` subscribes it again; the
+ * viewport never does ({@link liveSet}), so it runs only while the end is
+ * looked for. A growth that may cost a provider's quota for rows nobody is
+ * looking at (Mail's Inbox paging through bundles, report-1795741309-f9e293).
+ * Nothing otherwise: a page that answered is rows, not a growth.
+ */
+export function stopGrowing<R extends PageEntry, E extends Error>(
+  plan: PagePlan<R>,
+  observe: Observe<R, E>,
+): PagePlan<R> {
+  const K = plan.pages.length;
+  const last = plan.pages[K - 1]!;
+  if (plan.grown === null || !samePage(plan.grown, last.page)) return plan;
+  if (!last.live || !handedOver(last.held)) return plan;
+  const o = observe(last.page);
+  if (o !== null && o.kind !== "pending") return plan;
+  return {
+    ...plan,
+    // It keeps the rows it was handed (the split's rows past its cut).
+    pages: [
+      ...plan.pages.slice(0, K - 1),
+      { ...last, live: false, seed: null },
+    ],
+    paused: last.page,
+  };
+}
+
+/** A page holding nothing of its own read: nothing, or rows handed over by a split. */
+function handedOver<R>(held: Held<R> | null): boolean {
+  return held === null || (held.kind === "rows" && !held.own);
+}
+
+/** The last page is a growth {@link stopGrowing} paused: released before its own read answered. */
+function isPausedGrowth<R>(plan: PagePlan<R>, i: number): boolean {
+  const p = plan.pages[i]!;
+  return (
+    i === plan.pages.length - 1 &&
+    plan.paused !== undefined &&
+    samePage(plan.paused, p.page) &&
+    !p.live &&
+    handedOver(p.held)
+  );
 }
 
 /** A read failing under rows that stay on screen. */
@@ -924,6 +980,8 @@ export interface Assembly<R extends PageEntry, E extends Error = Error> {
   canGrow: boolean;
   /** A `loadMore()`'s page is loading and has not failed. */
   growing: boolean;
+  /** A `loadMore()`'s page {@link stopGrowing} released before it answered: `canGrow` resumes it. */
+  paused: boolean;
   truncated: PagesTruncation | null;
   failures: readonly PageFailure<E>[];
   /** The head's first read failed with nothing to show. */
@@ -975,7 +1033,8 @@ export function assemble<R extends PageEntry, E extends Error>(
   const lastFull = lastClean !== null && lastClean.length >= last.page.limit;
   const truncated: PagesTruncation | null =
     lastFull && tailCut(lastClean) === null ? "long-sort-key" : null;
-  const canGrow = lastFull && lastDrawn && truncated === null;
+  const paused = isPausedGrowth(plan, K - 1);
+  const canGrow = (lastFull && lastDrawn && truncated === null) || paused;
   const lastOwn = ownOf(last, lastObs);
   const exhausted =
     before.length === 0 &&
@@ -1027,6 +1086,7 @@ export function assemble<R extends PageEntry, E extends Error>(
     exhausted,
     canGrow,
     growing,
+    paused,
     truncated,
     failures,
     headError:

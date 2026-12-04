@@ -149,7 +149,8 @@ export type QuotaPacer = {
        * rate — usually another process spending the same account's budget,
        * which this pacer cannot see).
        */
-      onQueued?: (why: PacerWaitReason) => () => void;
+      /** `until`: when it should be admitted, in epoch ms (an estimate). */
+      onQueued?: (why: PacerWaitReason, until?: number) => () => void;
       /**
        * Who takes the units, for `spenders()`: a wait on a spent minute is
        * attributed to what spent it, never only to who waited. Before this,
@@ -303,6 +304,30 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
     }
   }
 
+  /**
+   * When a queued `waiter` should be admitted, as things stand: the room for
+   * its units plus every unit queued ahead of it (its own tier's earlier
+   * waiters and every higher tier's) — an estimate, since a higher-priority
+   * call arriving later goes first. Undefined when what is ahead could never
+   * fit its tier's window at once (no single instant to name).
+   */
+  function expectedAt(
+    priority: GmailPriority,
+    waiter: Waiter,
+    now: number,
+  ): number | undefined {
+    let units = 0;
+    for (const p of PRIORITIES) {
+      for (const w of queues[p]) {
+        units += w.units;
+        if (w === waiter) break;
+      }
+      if (p === priority) break;
+    }
+    if (units > capOf(priority)) return undefined;
+    return admissibleAt(priority, units, now);
+  }
+
   function arm(at: number) {
     if (timer && timer.at <= at) return;
     if (timer) clock.clearTimeout(timer.handle);
@@ -386,8 +411,17 @@ export function createQuotaPacer(opts: QuotaPacerOptions = {}): QuotaPacer {
         queues[priority].push(waiter);
         pump();
         // Still queued after the pump: it waits for room.
-        if (!settled && onQueued)
-          endWait = onQueued(clock.now() < pausedUntil ? "paused" : "budget");
+        if (!settled && onQueued) {
+          const now = clock.now();
+          // The pacer's clock is monotonic (not the wall clock): `until` is
+          // said in epoch ms, what a reader counts down against.
+          const epoch = (at: number | undefined) =>
+            at === undefined ? undefined : Date.now() + (at - now);
+          endWait =
+            now < pausedUntil
+              ? onQueued("paused", epoch(pausedUntil))
+              : onQueued("budget", epoch(expectedAt(priority, waiter, now)));
+        }
       });
     },
     pause(ms) {

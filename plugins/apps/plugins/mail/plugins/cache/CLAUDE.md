@@ -134,6 +134,23 @@ triggered a sync step and a prefetch run (692 window loads, 169 sync steps,
   slack (Gmail: 3 min; a date runs at most 1 m 53 s ahead of its receipt,
   measured the same day) covers mail dated ahead of where it is listed. Each
   batch commits, so a fill cut short resumes at its cut.
+- **Growth that adds no row is background work** (live's rule; the user's
+  call, dec-1796231539-6yh20q): a fill for a growth read (`w.after`) runs
+  its first step in the foreground; a step that placed no row the window
+  shows makes the next steps **speculative** (only the minute's idle quota,
+  behind every open, view switch and sync step), and one that places a row
+  makes them foreground again. The list releases the page once its end
+  leaves the screen, so the fill stops (`signal`), keeping what it
+  committed. A first page stays foreground. Before, the Inbox folded into
+  bundles listed page after page in the foreground — 6 cold pages in 2.4 s
+  on main 2026-12-02 16:29 UTC, the next waiting 42 s, a person's open
+  behind it (report-1795741309-f9e293).
+- **`mail.coverage`** (`core`, `{ where }` as JSON): how far back the cache
+  has checked a view's question — `checkedBack` (where the listing
+  reached), `exhausted`, `threads` held, `bundled` (members a folded view
+  draws inside a bundle row). Postgres only (`mailCache.coverage`),
+  notified on every fill step and thread change. The thread list's end line
+  reads it ("Checking older mail… back to 12 Nov · 140+ in bundles").
 - **A member's position** (`memberPosition`): the later of its `at` and
   where its message is listed. Every coverage claim reads it, not `at`: a
   catch-up's or a triage op's re-check claims a thread positioned above the
@@ -633,11 +650,11 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mailHealthOf`
     - `MailProviderChoice`
 - Server:
-  - Contributes: 30 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 31 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `backup-data-exclusion` ×7
     - `change-feed-exclusion` ×7
     - `fork-data-exclusion` ×7
-    - `resource.declare` ×6
+    - `resource.declare` ×7
     - `ConfigV2.Register` ×2
     - `mail.enricher` "Attachments"
   - Uses:
@@ -699,6 +716,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `defineJob('mail.apply-op')`
   - Resources:
     - `mail.account-status` (push, notified)
+    - `mail.coverage` (push, notified)
     - `mail.mailboxes` (keyed)
     - `mail.mailboxes:rows` (keyed, point)
     - `mail.thread-enrichment` (push, notified)
@@ -730,6 +748,7 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `tag-tree/engine.TagNameSchema`
   - Exports (types):
     - `MailAccountStatus`
+    - `MailCoverage`
     - `MailDerivedRow`
     - `MailFoldSummary`
     - `MailLabelChange`
@@ -763,6 +782,8 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `mailboxViewFilter`
     - `mailboxViewIds`
     - `mailCacheConfig`
+    - `mailCoverage`
+    - `MailCoverageSchema`
     - `mailInboxView`
     - `MailLabelChangeSchema`
     - `mailMailboxes`

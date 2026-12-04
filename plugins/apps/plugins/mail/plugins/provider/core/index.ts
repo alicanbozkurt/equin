@@ -65,6 +65,7 @@ export {
   MailUnreachableError,
   type ConnectedMailAccount,
   type MailCallOptions,
+  type MailCallPriority,
   type MailChanges,
   type MailMessageRelabel,
   type MailThreadRelabel,

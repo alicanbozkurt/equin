@@ -13,7 +13,9 @@ import { mailSortingConfig } from "@plugins/apps/plugins/mail/plugins/sorting/co
 import type {
   DataViewReadFailure,
   DataViewSection,
+  DataViewTail,
 } from "@plugins/primitives/plugins/data-view/core";
+import { ThreadsTail } from "./threads-tail";
 import {
   foldResource,
   ResourceError,
@@ -214,6 +216,11 @@ export function ThreadsSource({
   } = hostProps;
   const { run } = useMailActions();
   const sortFields = useSortFieldOverrides(mailboxes);
+  const views = useDataViewViews(THREADS_VIEW);
+  const viewName = views.ready
+    ? (views.instances.find((r) => r.instance.id === activeViewId)?.instance
+        .name ?? "the list")
+    : "the list";
   const now = useMemo(() => new Date(), []);
   const rowCtx = useMemo(
     (): ThreadRowContext => ({
@@ -329,6 +336,11 @@ export function ThreadsSource({
 
   return render<MailThreadRow>({
     source: threadsSource,
+    // The list's end always says where it stands (checking older mail,
+    // paused on Gmail, scrolled away, the end, a failure).
+    footnote: (tail: DataViewTail) => (
+      <ThreadsTail tail={tail} viewName={viewName} />
+    ),
     ...(foldBy === undefined ? {} : { foldBy }),
     overrides,
     extraFields: EXTRA_FIELDS,

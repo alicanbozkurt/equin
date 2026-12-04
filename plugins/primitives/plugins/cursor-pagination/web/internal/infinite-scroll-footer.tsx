@@ -17,6 +17,12 @@ export interface InfiniteScrollFooterProps {
    * of the rows, so a list that stopped is never read as a list that ended.
    */
   truncated?: false | { shown: number; hint: string };
+  /**
+   * The list says its own end (a DataView's tail line, `footnote` given a
+   * function): no spinner nor Retry here — only the sentinel, and the
+   * truncation line.
+   */
+  statusless?: boolean;
 }
 
 /**
@@ -31,22 +37,35 @@ export function InfiniteScrollFooter({
   loadingLabel = "Loading…",
   errorLabel = "Couldn't load more.",
   truncated = false,
+  statusless = false,
 }: InfiniteScrollFooterProps): ReactElement {
   const {
     isFetchingNextPage,
     isFetchNextPageError,
     hasNextPage,
     sentinelRef,
+    watchesFetch,
     retry,
   } = handle;
   return (
     <>
-      {isFetchingNextPage && (
+      {/* First, right under the rows: what is drawn below it (the spinner,
+          a list's own end line) never pushes it out of view, which would
+          read as the user scrolling away (`stopFetching`). */}
+      <ScrollSentinel
+        sentinelRef={sentinelRef}
+        // Kept while a page loads when its leaving matters (`stopFetching`).
+        show={
+          (hasNextPage || (watchesFetch && isFetchingNextPage)) &&
+          !isFetchNextPageError
+        }
+      />
+      {isFetchingNextPage && !statusless && (
         <Center axis="horizontal">
           <Loading variant="spinner" label={loadingLabel} />
         </Center>
       )}
-      {isFetchNextPageError && (
+      {isFetchNextPageError && !statusless && (
         <Center axis="horizontal">
           <Inset pad="sm">
             <Placeholder
@@ -70,10 +89,6 @@ export function InfiniteScrollFooter({
           </Inset>
         </Center>
       )}
-      <ScrollSentinel
-        sentinelRef={sentinelRef}
-        show={hasNextPage && !isFetchNextPageError}
-      />
     </>
   );
 }

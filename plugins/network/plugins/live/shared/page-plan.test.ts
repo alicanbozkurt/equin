@@ -17,6 +17,7 @@ import {
   placeholderKey,
   reconcile,
   startPages,
+  stopGrowing,
   type Page,
   type PageEntry,
   type PageLimits,
@@ -1000,5 +1001,52 @@ describe("page plan — the stale budget", () => {
     expect(plan.pages.every((p) => p.live)).toBe(true);
     const shown = a.entries.map((e) => e.id);
     expect(shown).toEqual(truth(server, shown.length));
+  });
+});
+
+describe("stopGrowing: a growth is released when the list's end leaves the screen", () => {
+  const ROWS: PageViewport = { kind: "rows", first: "r0", last: "r1" };
+
+  test("a loading growth page is released, stays paused, and loadMore resumes it", () => {
+    const server = new Server(range(0, 10));
+    let { plan } = settle(server, startPages(LIMITS), ROWS);
+    plan = loadMore(plan, server.observe, LIMITS);
+    const grown = plan.pages.at(-1)!.page;
+    server.withholding.add(JSON.stringify(grown));
+    plan = settle(server, plan, ROWS).plan;
+    expect(assemble(plan, server.observe).growing).toBe(true);
+
+    plan = stopGrowing(plan, server.observe);
+    const last = plan.pages.at(-1)!;
+    expect(last.page).toEqual(grown);
+    expect(last.live).toBe(false);
+    const paused = assemble(plan, server.observe);
+    expect(paused.growing).toBe(false);
+    expect(paused.paused).toBe(true);
+    expect(paused.canGrow).toBe(true);
+    expect(paused.exhausted).toBe(false);
+    expect(paused.failures).toEqual([]);
+    expect(ids(server, plan)).toEqual(truth(server, 2));
+
+    // The viewport never resumes it, even with the end on screen.
+    plan = settle(server, plan, { kind: "rows", first: "r0", last: "r1" }).plan;
+    expect(plan.pages.at(-1)!.live).toBe(false);
+    // Nor a read with no viewport.
+    expect(settle(server, plan, null).plan.pages.at(-1)!.live).toBe(false);
+
+    // loadMore subscribes the same page again, and it lands.
+    plan = loadMore(plan, server.observe, LIMITS);
+    expect(plan.pages.at(-1)!).toMatchObject({ page: grown, live: true });
+    server.withholding.clear();
+    plan = settle(server, plan, ROWS).plan;
+    expect(ids(server, plan)).toEqual(truth(server, 4));
+    expect(assemble(plan, server.observe).paused).toBe(false);
+  });
+
+  test("a growth that already answered is rows, not a growth: nothing to stop", () => {
+    const server = new Server(range(0, 10));
+    let { plan } = settle(server, startPages(LIMITS), ROWS);
+    plan = settle(server, loadMore(plan, server.observe, LIMITS), ROWS).plan;
+    expect(stopGrowing(plan, server.observe)).toBe(plan);
   });
 });

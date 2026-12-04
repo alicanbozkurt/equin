@@ -3446,7 +3446,11 @@ export class NotificationsClient {
         this.setWaiting(entry, undefined);
         return;
       }
-      this.setWaiting(entry, { on: msg.on, since: msg.since });
+      this.setWaiting(entry, {
+        on: msg.on,
+        since: msg.since,
+        ...(msg.until === null ? {} : { until: msg.until }),
+      });
       return;
     }
     if (msg.kind === "ack") {

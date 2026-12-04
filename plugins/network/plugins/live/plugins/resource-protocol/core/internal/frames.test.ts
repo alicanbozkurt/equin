@@ -90,7 +90,7 @@ describe("PROTOCOL — the frame vocabulary's id", () => {
   // runtime refuses their derivations. Update it only alongside the frame
   // change that moved it.
   test("is pinned", () => {
-    expect(PROTOCOL).toMatchInlineSnapshot(`"rp-157382b5a04c6f"`);
+    expect(PROTOCOL).toMatchInlineSnapshot(`"rp-0f5c1110bafdd5"`);
   });
 });
 

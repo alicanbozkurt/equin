@@ -485,6 +485,48 @@ describe("mail cache: row derivers and the residual", () => {
   });
 });
 
+describe("mail cache: growth that adds no row is background work", () => {
+  test("a growth read's steps that place no row the window shows go at speculative priority, back to foreground once one does", async () => {
+    // t18 … t5 are held (no row of any window): a page past t20 finds t19,
+    // then 14 threads that add nothing, then t4 and t3.
+    const held = new Set(Array.from({ length: 14 }, (_, i) => `t${5 + i}`));
+    const h = harness(held);
+    expect((await h.cache.window(win(inbox, 10))).map((r) => r.id)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `t${29 - i}`),
+    );
+    const calls = h.f.calls.length;
+    const at20 = new Date(Date.UTC(2026, 0, 1, 10, 20)).toISOString();
+    const page = await h.cache.window({
+      ...win(inbox, 3),
+      after: [at20, "t20"] as never,
+    });
+    expect(page.map((r) => r.id)).toEqual(["t19", "t4", "t3"]);
+    // The fill's steps (the background sync step it triggers left out):
+    // the first (t17 … t14) in the foreground; it placed no row, so the
+    // next go speculative — the last of them placing t4 / t3.
+    const steps = h.f.calls
+      .slice(calls)
+      .filter((c) => c.method === "getThreads")
+      .map((c) => c.priority);
+    expect(steps).toEqual([
+      "foreground",
+      "speculative",
+      "speculative",
+      "speculative",
+    ]);
+  });
+
+  test("a first page (no after) stays foreground however sparse", async () => {
+    const held = new Set(Array.from({ length: 20 }, (_, i) => `t${29 - i}`));
+    const h = harness(held);
+    const page = await h.cache.window(win(inbox, 3));
+    expect(page.map((r) => r.id)).toEqual(["t9", "t8", "t7"]);
+    expect(
+      h.f.calls.filter((c) => c.method === "getThreads").map((c) => c.priority),
+    ).not.toContain("speculative");
+  });
+});
+
 describe("mail cache: folds (one head row per bundle, standing for the whole bundle)", () => {
   // The Inbox folded: the threads with no fold, and each fold's head.
   const folded = fAnd(

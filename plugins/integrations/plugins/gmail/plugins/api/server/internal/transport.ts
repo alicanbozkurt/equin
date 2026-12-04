@@ -93,10 +93,11 @@ export type GmailCallOptions = {
    * Called when the call has to wait in the account's pacer — never for one
    * admitted at once — with what holds it (`budget`: the minute's quota is
    * spent; `paused`: Google refused a call for rate); its return is called
-   * once the wait ends. For a caller that shows the wait to a person (a
-   * Mail view filling).
+   * once the wait ends. `until`: when the pacer expects to admit it (epoch
+   * ms, an estimate), when it can tell. For a caller that shows the wait to
+   * a person (a Mail view filling).
    */
-  onWait?: (why: PacerWaitReason) => () => void;
+  onWait?: (why: PacerWaitReason, until?: number) => () => void;
 };
 
 export type GmailTransportOptions = {
@@ -331,7 +332,7 @@ export function createGmailTransport(
       priority,
       signal: callOpts.signal,
       ...(by === undefined ? {} : { by }),
-      onQueued: (why) => {
+      onQueued: (why, until) => {
         // Who spent the minute, read as the call queues (not as the wait is
         // filed, when those charges have aged out): the wait names its
         // spenders, not only its waiter.
@@ -340,7 +341,7 @@ export function createGmailTransport(
           why === "paused" ? RATE_PAUSE_WAIT : QUOTA_WAIT,
           "queue",
         );
-        const told = callOpts.onWait?.(why);
+        const told = callOpts.onWait?.(why, until);
         return () => {
           metered(spent);
           told?.();

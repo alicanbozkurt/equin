@@ -124,6 +124,12 @@ below (the reader alone, ← back to the list), the stack on a phone.
   provider's own search, the `query` column) with Filter and Display inside,
   and `DataViewFilterChips` while the view is one's own or edited.
 - The day groups hide their counts through the Mail theme (`groupCount`).
+- `threads-tail.tsx` — the list's end line (`footnote` as a function,
+  `DataViewTailLine`; the user's call, dec-1796231539-6yh20q): "Checking
+  older mail… back to 12 Nov · 140+ in bundles", "Paused while Gmail is
+  busy · resumes in 18 s", "Checked back to 12 Nov · scroll down to keep
+  going", "End of Inbox · all N conversations checked", "Couldn't load
+  older mail · Retry" — how far back from the cache's `mail.coverage`.
 
 ## Triage (`web/internal/actions.tsx`)
 
@@ -227,8 +233,8 @@ below (the reader alone, ← back to the list), the stack on a phone.
     - `MailShell.Provider` → `MailViewsScope`
     - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
     - `MailSources` "Mail" → `ThreadsSource`
-  - Uses: 86 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/data-view` ×17
+  - Uses: 89 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/data-view` ×20
     - `primitives/css/ui-kit` ×11
     - `primitives/pane` ×6
     - `network/live/live-state` ×5

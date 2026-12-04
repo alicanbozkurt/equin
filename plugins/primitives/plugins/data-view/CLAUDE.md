@@ -914,6 +914,19 @@ the drawn view (its empty state included) and the hidden-rows footer — what a
 list says about its own coverage (Mail's Upcoming: older mail not sorted yet).
 Not drawn while the body is loading or failed.
 
+**A function is the list's tail line**: `footnote={(tail) => …}` is handed
+where the read stands at its end (`DataViewTail`, core): `growing` (with
+`wait` — what the page waits on and `until` when it resumes, from the
+server's `LiveSourceRead.wait`), `more` (more below; also a growth stopped
+because the user scrolled away), `end` (`rows` drawn), `failed` (`retry`)
+or `stopped` (truncated), plus `where` — the filter a live source's read
+asks (`DataViewPaging.where`), so the list can read its own server state
+for that question (Mail's `mail.coverage`: "back to 12 Nov"). The line then
+always says the state, and the footer draws no spinner nor Retry
+(`InfiniteScrollFooter statusless`). `DataViewTailLine` (web) draws one —
+quiet caption, Retry on a failure — with generic words unless given `text`;
+`DataViewTailResumesIn` is its ticking "· resumes in 18 s".
+
 ## Nested sections: a grouping whose buckets form a tree
 
 A field whose `options` form a FOREST (`FieldOption.parent`, a tag tree) groups as
@@ -1129,7 +1142,10 @@ fold line.
   "The selection reveals, a press wins").
 - **Paging goes on**: a folded tail is inside a fold row, so the host's
   `isTailFolded` gate does not apply — sparse folded pages grow the window
-  while the sentinel is in view.
+  while the sentinel is in view, and ONLY then: a page still loading when
+  the sentinel leaves view is released (`DataViewPaging.stopGrowing`, see
+  "Paging"), and a source treats work that adds no row as background
+  (live's `LiveSourceRead.wait` doc; Mail's headed fold, report-1795741309-f9e293).
 - **Search suspends it** (`effectiveFold`), like every fold.
 - **A headed fold** (`FoldByHeadRule`: `{ by, head }`, no `keep`; a live
   source only): the SOURCE folds. While the fold is in effect the live read
@@ -1289,6 +1305,11 @@ const { pages, paging } = useLivePagesPaging(conversationsGone, {});
 - **The next page loads only while the tail is on screen** — not folded, not in a
   collapsed section, not hidden by search/filter, and not before any paged row is
   drawn.
+- **And it keeps loading only while the end is in view**: the sentinel stays
+  drawn while a page loads, and leaving view calls `paging.stopGrowing` (a
+  live read releases the page, so its server stops — `useLive`'s
+  `stopGrowing`); `canGrow` stays true, and scrolling back asks again. A
+  growth the server says waits (`paging.growWait`) reaches the tail line.
 - **Counts**: until `complete`, `rowsComplete = { growable: isPaged, total }` —
   only a section holding a paged row reads as a lower bound ("30+").
   - A read knowing its total passes `paging.total` (`{ count, uniform? }`) for
@@ -3078,6 +3099,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSourceProps`
     - `DataViewSources`
     - `DataViewSwitcherProps`
+    - `DataViewTail`
     - `DataViewViewEdits`
     - `DataViewViewportSink`
     - `DropTargetProps`
@@ -3186,6 +3208,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewIdentityGlyph`
     - `DataViewSlots`
     - `DataViewSwitcher`
+    - `DataViewTailLine`
+    - `DataViewTailResumesIn`
     - `DataViewViewChip`
     - `DataViewViewList`
     - `DataViewViews`
@@ -3346,6 +3370,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSectioning`
     - `DataViewSectionPaging`
     - `DataViewSurfaceChrome`
+    - `DataViewTail`
     - `DataViewToolbarSpec`
     - `DataViewViewEdits`
     - `DataViewViewportSink`

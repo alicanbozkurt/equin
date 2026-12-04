@@ -7635,11 +7635,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailHealthOf`
               - `MailProviderChoice`
           - Server:
-            - Contributes: 30 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+            - Contributes: 31 contributions — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
               - `backup-data-exclusion` ×7
               - `change-feed-exclusion` ×7
               - `fork-data-exclusion` ×7
-              - `resource.declare` ×6
+              - `resource.declare` ×7
               - `ConfigV2.Register` ×2
               - `mail.enricher` "Attachments"
             - Uses:
@@ -7701,6 +7701,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `defineJob('mail.apply-op')`
             - Resources:
               - `mail.account-status` (push, notified)
+              - `mail.coverage` (push, notified)
               - `mail.mailboxes` (keyed)
               - `mail.mailboxes:rows` (keyed, point)
               - `mail.thread-enrichment` (push, notified)
@@ -7732,6 +7733,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tag-tree/engine.TagNameSchema`
             - Exports (types):
               - `MailAccountStatus`
+              - `MailCoverage`
               - `MailDerivedRow`
               - `MailFoldSummary`
               - `MailLabelChange`
@@ -7765,6 +7767,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailboxViewFilter`
               - `mailboxViewIds`
               - `mailCacheConfig`
+              - `mailCoverage`
+              - `MailCoverageSchema`
               - `mailInboxView`
               - `MailLabelChangeSchema`
               - `mailMailboxes`
@@ -8210,6 +8214,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailboxId`
               - `MailboxRole`
               - `MailCallOptions`
+              - `MailCallPriority`
               - `MailChanges`
               - `MailFlags`
               - `MailMessageRelabel`
@@ -8978,8 +8983,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailShell.Provider` → `MailViewsScope`
               - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 86 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
-              - `primitives/data-view` ×17
+            - Uses: 89 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+              - `primitives/data-view` ×20
               - `primitives/css/ui-kit` ×11
               - `primitives/pane` ×6
               - `network/live/live-state` ×5
@@ -58858,6 +58863,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSourceProps`
           - `DataViewSources`
           - `DataViewSwitcherProps`
+          - `DataViewTail`
           - `DataViewViewEdits`
           - `DataViewViewportSink`
           - `DropTargetProps`
@@ -58966,6 +58972,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewIdentityGlyph`
           - `DataViewSlots`
           - `DataViewSwitcher`
+          - `DataViewTailLine`
+          - `DataViewTailResumesIn`
           - `DataViewViewChip`
           - `DataViewViewList`
           - `DataViewViews`
@@ -59126,6 +59134,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSectioning`
           - `DataViewSectionPaging`
           - `DataViewSurfaceChrome`
+          - `DataViewTail`
           - `DataViewToolbarSpec`
           - `DataViewViewEdits`
           - `DataViewViewportSink`

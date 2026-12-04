@@ -290,6 +290,33 @@ describe("createQuotaPacer", () => {
     expect(paused.done).toBe(true);
   });
 
+  test("onQueued says when the call should go: room for it and every unit queued ahead", async () => {
+    const c = fakeClock();
+    const pacer = createQuotaPacer({ unitsPerMinute: 100, clock: c.clock });
+    const until: (number | undefined)[] = [];
+    // Said in epoch ms: read back on the fake clock's own scale.
+    const meter = (_why: string, at?: number) => {
+      until.push(
+        at === undefined ? undefined : at - Date.now() + c.clock.now(),
+      );
+      return () => {};
+    };
+    await pacer.acquire(60, { priority: "foreground" }); // at 0
+    await c.advance(10_000);
+    await pacer.acquire(40, { priority: "foreground" }); // at 10 s
+    // 30 units: room once the 60 leave the window (60 s).
+    void pacer.acquire(30, { priority: "foreground", onQueued: meter });
+    // 40 more behind it: 70 units need the 40 gone too (70 s).
+    void pacer.acquire(40, { priority: "foreground", onQueued: meter });
+    // Speculative (half of half: 25): the queued 70 never fit its window.
+    void pacer.acquire(10, { priority: "speculative", onQueued: meter });
+    pacer.pause(5_000);
+    void pacer.acquire(10, { priority: "foreground", onQueued: meter });
+    expect(
+      until.map((u) => (u === undefined ? u : Math.round(u / 100) * 100)),
+    ).toEqual([60_000, 70_000, undefined, 15_000]);
+  });
+
   test("refuses a speculative share outside (0, 1]", () => {
     expect(() => createQuotaPacer({ speculativeShare: 1.5 })).toThrow(
       "speculativeShare",

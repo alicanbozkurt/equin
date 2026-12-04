@@ -21,6 +21,7 @@ import type {
 import type { LinkedHover } from "./linked-hover";
 import type { Rank } from "@plugins/primitives/plugins/rank/core";
 import type {
+  LoadWait,
   ResourceReadiness,
   ResourceUnavailable,
 } from "@plugins/network/plugins/live/plugins/live-state/core";
@@ -2634,6 +2635,27 @@ export interface DataViewViewportSink {
 }
 
 /**
+ * Where a list's read stands at its end — what its tail line says
+ * (`footnote` as a function):
+ * - `growing`: the next page is loading; `wait`, what it waits on when its
+ *   server says (a provider's quota — `until`, when it should resume);
+ * - `more`: more rows below, read once the end is scrolled to (also a growth
+ *   stopped because the user scrolled away from the end);
+ * - `end`: every row is loaded — `rows` of them drawn by the read;
+ * - `failed`: paging stopped on a failed read — `retry` re-reads it;
+ * - `stopped`: the read cannot page further (the footer says why).
+ *
+ * `where`: the filter the read asks its server ({@link DataViewPaging.where}).
+ */
+export type DataViewTail = { where?: Filter } & (
+  | { kind: "growing"; wait?: LoadWait }
+  | { kind: "more" }
+  | { kind: "end"; rows: number }
+  | { kind: "failed"; retry: () => void }
+  | { kind: "stopped" }
+);
+
+/**
  * The paging state of a read whose loaded rows a DataView shows — see
  * {@link DataViewPagedRows.paging}. A live `source` produces one
  * internally; `pagesPaging` maps a `useLive` read onto it.
@@ -2643,7 +2665,23 @@ export interface DataViewPaging<TRow> {
   canGrow: boolean;
   /** A next page is loading; the rows shown are the previous ones. */
   growing: boolean;
+  /** What the loading next page waits on, when its server says (a provider's quota, and when it resumes). */
+  growWait?: LoadWait;
   loadMore: () => void;
+  /**
+   * The list's end left the screen while a next page loads: stop working on
+   * it (a live read releases the page, so its server stops — growth runs only
+   * while it is looked for). `canGrow` stays true; scrolling back resumes it.
+   * Absent: a page in flight runs to its end.
+   */
+  stopGrowing?: () => void;
+  /**
+   * The filter the read asks its server — a live source's lowered `where`
+   * (view filter, search, scope, a headed fold) — so the list's own tail
+   * line can read what its server knows of that question (Mail: how far back
+   * its cache checked). Absent for a read with no server-side filter.
+   */
+  where?: Filter;
   /** Every row of the read is loaded. */
   complete: boolean;
   /** Paging stopped on a failed read: the footer's Retry re-reads it (never a new page). */
@@ -2932,8 +2970,15 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * about its own coverage (Mail's Upcoming: "Older mail isn't sorted yet").
    * On the rail, after the drawn view (its empty state included) and the
    * hidden-rows footer; not drawn while the body is loading or failed.
+   *
+   * A FUNCTION is the list's tail line: handed where the read stands at its
+   * end ({@link DataViewTail}) on every change, it always says it — loading
+   * more (and what that waits on), more to scroll to, the end, or a failure
+   * with its Retry — in the list's words, and the footer draws no spinner
+   * nor Retry of its own. `DataViewTailLine` (web) draws one, with generic
+   * words by default.
    */
-  footnote?: ReactNode;
+  footnote?: ReactNode | ((tail: DataViewTail) => ReactNode);
   /**
    * `DataViewSlots.Setting` ids (`"data-view.group-by"`) promoted out of View
    * settings to toolbar controls of their own — one icon trigger each,

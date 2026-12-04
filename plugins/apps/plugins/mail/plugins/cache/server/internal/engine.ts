@@ -56,6 +56,7 @@ import {
   type Mailbox,
   type MailboxId,
   type MailCallOptions,
+  type MailCallPriority,
   type MailProvider,
   type MailProviderDefinition,
   type MailQuery,
@@ -73,6 +74,7 @@ import {
   type MailMailboxRow,
   type MailThreadRow,
   type MailThreadsRefusal,
+  type MailCoverage,
 } from "../../core";
 import type { MailFoldRule, MailLearnedBy, MailRowDeriver } from "./derivers";
 import {
@@ -254,6 +256,11 @@ export type MailCacheDeps = {
   notifyMailboxes: () => void;
   /** `mail.account-status` re-reads (a sync step ended, the tick started or stopped). */
   notifyStatus: () => void;
+  /**
+   * `mail.coverage` re-reads (`coverage`): a fill committed a step, or a
+   * thread change may have moved a query's members. Absent: nobody reads it.
+   */
+  notifyCoverage?: () => void;
   /** How changes reach the cache now for the account's provider (the fallback tick, and whether it runs). */
   changeSignal: (
     definition: MailProviderDefinition,
@@ -775,6 +782,7 @@ export function createMailCache(deps: MailCacheDeps) {
     foldGeneration += 1;
     foldMemo.clear();
     deps.notifyThreads(ids);
+    deps.notifyCoverage?.();
   };
 
   /** The provider's failures as the window's typed refusals; anything else as is. */
@@ -2844,23 +2852,39 @@ export function createMailCache(deps: MailCacheDeps) {
    * marked it exhausted: the batch is dropped and the fill starts again from
    * the coverage as it stands, so its older listing never overwrites a newer
    * writer's.
+   *
+   * `quiet` (a growth read's: a window past rows its reader already has): a
+   * step that placed no row the window shows makes the fill's next calls
+   * `quiet`'s priority — growth that adds nothing visible is background work
+   * (live's rule, `LiveSourceRead`) — and a step that did place one makes
+   * them `o`'s again. Before, the Inbox folded into bundles listed page after
+   * page in the foreground, each adding no row: on main 2026-12-02 16:29 UTC
+   * 6 pages in 2.4 s spent Gmail's minute and the next waited 42 s, a
+   * person's open behind it (report-1795741309-f9e293).
    */
   async function fill(
     a: Account,
     queryId: number,
     missingOf: (qr: QueryRow) => Promise<number>,
     o: MailCallOptions,
+    quiet?: MailCallPriority,
   ): Promise<QueryRow> {
-    return holding(a.id, (hold) => fillHeld(a, queryId, missingOf, o, hold));
+    return holding(a.id, (hold) =>
+      fillHeld(a, queryId, missingOf, o, quiet, hold),
+    );
   }
 
   async function fillHeld(
     a: Account,
     queryId: number,
     missingOf: (qr: QueryRow) => Promise<number>,
-    o: MailCallOptions,
+    loud: MailCallOptions,
+    quiet: MailCallPriority | undefined,
     hold: SummaryHold,
   ): Promise<QueryRow> {
+    let o = loud;
+    /** What the window lacked before the last step committed: null while no step has. */
+    let lackBeforeStep: number | null = null;
     const slack = a.definition.capabilities.listOrderSlackMs;
     let qr = await queryById(queryId);
     const pq = providerQuery(qr.providerQuery);
@@ -2900,8 +2924,14 @@ export function createMailCache(deps: MailCacheDeps) {
         }
         await write();
         qr = await queryById(queryId);
+        // How far back the query is checked moved: a list's end says so.
+        deps.notifyCoverage?.();
       });
     for (let lack = await missingOf(qr); lack > 0; lack = await missingOf(qr)) {
+      if (lackBeforeStep !== null && quiet !== undefined) {
+        o = lack < lackBeforeStep ? loud : { ...loud, priority: quiet };
+        lackBeforeStep = null;
+      }
       if (pending.length === 0) {
         if (listEnded) {
           let ended = false;
@@ -2953,7 +2983,9 @@ export function createMailCache(deps: MailCacheDeps) {
         // would never list that mail (`memberPosition`).
         floor = Math.min(floor, a.definition.listedAt(m).getTime() + slack);
       }
+      const lackAtStep = lack;
       await commit(async () => {
+        lackBeforeStep = lackAtStep;
         // The floor still moves past every placed hit (the list was read
         // that far); only a thread matching the query now becomes a member.
         const keep = await stillMatching(qr, a.id, [...placed.keys()]);
@@ -4263,11 +4295,21 @@ export function createMailCache(deps: MailCacheDeps) {
       signal?.throwIfAborted();
       const uncovered = current.floorAt === null && !current.exhausted;
       await orRefuse("this view", () =>
-        fill(a, queryId, (q) => missing(q, w, residual), {
-          ...fg,
-          signal,
-          waiting,
-        }),
+        fill(
+          a,
+          queryId,
+          (q) => missing(q, w, residual),
+          { ...fg, signal, waiting },
+          // The open-ended page past rows its reader has (`after`, no
+          // `until`): growth — never a bounded page re-read in the middle. Its steps
+          // that add no row go at speculative priority — only the minute's
+          // idle quota, behind every open, view switch and sync step — and
+          // stop when the list's end leaves the screen (live releases the
+          // page, `signal`). The first page of a view stays foreground.
+          w.after !== undefined && w.until === undefined
+            ? "speculative"
+            : undefined,
+        ),
       );
       // The fill processed more of the query: a fold head drawn on another
       // page (a folded window over it was read) now stands for more mail.
@@ -5101,7 +5143,82 @@ export function createMailCache(deps: MailCacheDeps) {
     return { accountId: a.id, address: row.address, provider: a.provider };
   }
 
+  /**
+   * How far the cache has checked a view's question (`mail.coverage`): the
+   * date its listing reached (`checkedBack`, null before any), whether it
+   * reached the provider's end, how many threads it holds, and how many of
+   * them a folded view (its residual names `foldHead`) draws inside a fold
+   * row rather than on their own. What a list's end line says while it
+   * grows, pauses or ends. Postgres only — no connection check, no provider
+   * call (like `held`); `none` when the cache holds no account or cannot
+   * place the question.
+   */
+  async function coverage(where: Filter | undefined): Promise<MailCoverage> {
+    const heldRow = await heldAccountRow(eligibleProviders());
+    if (heldRow === null) return { kind: "none" };
+    const { row, definition } = heldRow;
+    const mailboxes = await cachedMailboxes(row.id);
+    if (mailboxes.length === 0) return { kind: "none" };
+    const split = splitWindowWhere({ limit: 1, where });
+    if (split.kind === "mixed") return { kind: "none" };
+    const { provider: canonical, residual } = split;
+    const compiled = definition.compileQuery(canonical as MailQuery, {
+      mailboxes,
+    });
+    if (compiled.kind === "refused") return { kind: "none" };
+    const whole = (threads: number): MailCoverage => ({
+      kind: "covered",
+      checkedBack: null,
+      exhausted: true,
+      threads,
+      bundled: 0,
+    });
+    if (compiled.kind === "nothing") return whole(0);
+    // A residual answered from its cached candidates is whole already.
+    const fromCandidates = await candidateRows(row.id, split);
+    if (fromCandidates !== null) return whole(fromCandidates.length);
+    const [qr] = await db
+      .select()
+      .from(_mailQueries)
+      .where(
+        and(
+          eq(_mailQueries.accountId, row.id),
+          eq(_mailQueries.providerQuery, compiled.providerQuery),
+        ),
+      );
+    if (!qr) {
+      return {
+        kind: "covered",
+        checkedBack: null,
+        exhausted: false,
+        threads: 0,
+        bundled: 0,
+      };
+    }
+    const [n] = await db
+      .select({ n: sql`count(*)::int`.mapWith(Number) })
+      .from(_mailQueryMembers)
+      .where(eq(_mailQueryMembers.queryId, qr.queryId));
+    let bundled = 0;
+    if (namesColumn(residual, "foldHead")) {
+      const folds = await foldsOf(row.id, qr);
+      for (const e of folds.byValue.values()) bundled += e.members.length;
+    }
+    const slack = definition.capabilities.listOrderSlackMs;
+    return {
+      kind: "covered",
+      checkedBack:
+        qr.floorAt === null
+          ? null
+          : new Date(qr.floorAt.getTime() - slack).toISOString(),
+      exhausted: qr.exhausted,
+      threads: n?.n ?? 0,
+      bundled,
+    };
+  }
+
   return {
+    coverage,
     /** The account's provider as last resolved (null before the first read): its push is the change signal. */
     currentProvider: (): MailProviderDefinition | null => current,
     /**

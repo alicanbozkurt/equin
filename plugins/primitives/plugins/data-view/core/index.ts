@@ -195,6 +195,7 @@ export type {
   FieldOverride,
   FieldOverrides,
   DataViewPaging,
+  DataViewTail,
   DataViewLoadedWindow,
   DataViewLoadedFrameProps,
   DataViewReadFailure,

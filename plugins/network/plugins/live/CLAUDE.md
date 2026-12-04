@@ -431,7 +431,21 @@ with no same-named column is bound in `columns: { name: (j) => j.base.col }`
     open when the answer lands ends with it. A no-op where no tuple holder
     is shown one (resource-runtime's `LoadRun.wait`, the protocol's
     `waiting` frame). Mail's fill passes it to Gmail's pacer
-    (report-1795721286-0gc0z2).
+    (report-1795721286-0gc0z2). `wait(on, { until })` says when it
+    should end (epoch ms, an estimate): `LoadWait.until`, a reader's
+    "resumes in 18 s".
+  - **Growth that adds nothing visible is background work.** A window
+    read with `after` is a GROWTH (a page past rows its reader shows). A
+    source doing paced work for one runs the work that has added nothing
+    to its answer at its lowest priority — it lands nowhere the reader can
+    see — and the reader runs it only while the list's end is on screen: a
+    paged read's `stopGrowing()` releases a page still loading when the end
+    leaves view (its read's `signal` aborts; the plan keeps it PAUSED,
+    `canGrow`, and `loadMore()` resumes it — `shared/page-plan`'s
+    `stopGrowing`), and `growWait` is the growing page's known wait. Mail's
+    fill: a step that placed no row the window shows makes the next ones
+    speculative (report-1795741309-f9e293: the Inbox folded into bundles
+    paged Gmail back to back, 6 pages in 2.4 s, the next waiting 42 s).
   - **Every answer is checked** (loud loader error): rows against the schema,
     string ids, no duplicates, ≤ `q.limit`, strictly ascending `$key` order
     within `(after, until]`; `keyText.<field>` must give text whose code-point

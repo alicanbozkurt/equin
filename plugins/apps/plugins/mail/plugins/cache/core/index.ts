@@ -18,6 +18,11 @@ export {
 } from "./internal/thread-enrichment";
 export { mailMailboxes, type MailMailboxRow } from "./internal/mailboxes";
 export {
+  mailCoverage,
+  MailCoverageSchema,
+  type MailCoverage,
+} from "./internal/coverage";
+export {
   mailboxViewFilter,
   mailboxViewIds,
   mailInboxView,
