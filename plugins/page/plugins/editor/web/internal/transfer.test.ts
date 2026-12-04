@@ -23,6 +23,7 @@ describe("decideTransfer", () => {
         blocksJson: '[{"type":"page.text"}]',
         text: "a\nb",
         inline: true,
+        plain: false,
       },
       expected: { kind: "file" },
     },
@@ -33,6 +34,7 @@ describe("decideTransfer", () => {
         blocksJson: '[{"type":"page.text"}]',
         text: "hi",
         inline: true,
+        plain: false,
       },
       expected: { kind: "forest", json: '[{"type":"page.text"}]' },
     },
@@ -43,6 +45,7 @@ describe("decideTransfer", () => {
         blocksJson: "",
         text: "just one line",
         inline: true,
+        plain: false,
       },
       expected: { kind: "inline" },
     },
@@ -53,12 +56,19 @@ describe("decideTransfer", () => {
         blocksJson: "",
         text: "just one line",
         inline: false,
+        plain: false,
       },
       expected: { kind: "markdown", text: "just one line" },
     },
     {
       name: "multi-line text becomes blocks even with an insertion point",
-      opts: { isFile: false, blocksJson: "", text: "# H\n- a", inline: true },
+      opts: {
+        isFile: false,
+        blocksJson: "",
+        text: "# H\n- a",
+        inline: true,
+        plain: false,
+      },
       expected: { kind: "markdown", text: "# H\n- a" },
     },
     {
@@ -72,25 +82,69 @@ describe("decideTransfer", () => {
         blocksJson: "",
         text: "The plugin system\n",
         inline: true,
+        plain: false,
       },
       expected: { kind: "markdown", text: "The plugin system\n" },
     },
     {
       name: "a CRLF newline counts as a newline",
-      opts: { isFile: false, blocksJson: "", text: "one\r\ntwo", inline: true },
+      opts: {
+        isFile: false,
+        blocksJson: "",
+        text: "one\r\ntwo",
+        inline: true,
+        plain: false,
+      },
       expected: { kind: "markdown", text: "one\r\ntwo" },
     },
     {
       name: "empty text with an insertion point stays inline",
-      opts: { isFile: false, blocksJson: "", text: "", inline: true },
+      opts: {
+        isFile: false,
+        blocksJson: "",
+        text: "",
+        inline: true,
+        plain: false,
+      },
       expected: { kind: "inline" },
     },
     {
       // Not a special case: emptiness is handled once, at the call site's
       // "an empty parsed forest declines" check.
       name: "empty text with no insertion point falls through to markdown",
-      opts: { isFile: false, blocksJson: "", text: "", inline: false },
+      opts: {
+        isFile: false,
+        blocksJson: "",
+        text: "",
+        inline: false,
+        plain: false,
+      },
       expected: { kind: "markdown", text: "" },
+    },
+    {
+      // Ctrl/Cmd+Shift+V of a copied block: the forest payload is ignored, and
+      // even one line is classified (never the native insert, which would read
+      // `text/html`).
+      name: "a plain-text paste beats the forest payload and the inline arm",
+      opts: {
+        isFile: false,
+        blocksJson: "[]",
+        text: "ccccc",
+        inline: true,
+        plain: true,
+      },
+      expected: { kind: "plain", text: "ccccc" },
+    },
+    {
+      name: "a plain-text paste beats a file",
+      opts: {
+        isFile: true,
+        blocksJson: "",
+        text: "a\nb",
+        inline: false,
+        plain: true,
+      },
+      expected: { kind: "plain", text: "a\nb" },
     },
   ];
 

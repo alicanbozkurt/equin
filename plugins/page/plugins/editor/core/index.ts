@@ -205,6 +205,7 @@ export type {
 } from "./define-block";
 
 export { hasTextKey, rowDataOf } from "./row-data";
+export { plainTextToForest } from "./plain-text";
 export type { RowData } from "./row-data";
 
 export {

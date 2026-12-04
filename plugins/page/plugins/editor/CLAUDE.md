@@ -1458,6 +1458,14 @@ forest/markdown.
   editing host (`isInsideEditingHost`), `false` for the container paste and drops
   outside text. An inline drop is left to the browser.
 - **`inline` means "no newline"** — keeps url-paste, token-paste, html marks native.
+- **Paste-as-plain-text is a fifth arm, `plain`, stated by the KEYSTROKE**: a paste
+  event cannot say it was Ctrl/Cmd+Shift+V (Chromium's native one only hides the other
+  flavours; Cmd+Shift+V on a Mac is an ordinary paste carrying `BLOCKS_MIME`), so
+  `internal/plain-paste.ts` arms on that keydown and stamps the paste it dispatches
+  (`isPlainPaste(event)`, window capture, installed by the block list). `plain` beats
+  every other arm: the `text/plain` flavour becomes one plain paragraph per line
+  (`plainTextToForest`, nothing parsed), spliced as text — one line included, so no
+  `text/html` mark or url/token handler runs. A drop passes `plain: false`.
   Everything else at an insertion point is a splice.
 - **Dropped URLs**: `page/url-paste` registers `DROP_COMMAND` beside `PASTE_COMMAND`
   (bare URL at a collapsed caret, or dropped into an EMPTY block → link + menu) and
@@ -2835,6 +2843,7 @@ mint a dangling one.
     - `patchBlocks`
     - `patchesFromDiff`
     - `plainOf`
+    - `plainTextToForest`
     - `planBulkMove`
     - `planDocRanks`
     - `planForestInsert`
