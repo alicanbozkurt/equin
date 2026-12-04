@@ -428,7 +428,8 @@ html[data-pip] .mp-fs {
 .mp-needle {
   position: absolute;
   left: 50%;
-  top: 0;
+  /* Room for the focus ring below: the dial clips (overflow: hidden). */
+  top: 2px;
   width: calc(3px * var(--k));
   height: calc(26px * var(--k));
   margin-left: -1.5px;

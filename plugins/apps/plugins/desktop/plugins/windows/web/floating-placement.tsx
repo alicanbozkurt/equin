@@ -6,9 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { Apps } from "@plugins/apps-core/web";
-import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { Layer } from "@plugins/primitives/plugins/css/plugins/layer/web";
 import {
   usePlacementRegistry,
   useTabs,
@@ -44,6 +45,7 @@ import {
   FULLSCREEN_MS,
   type FullscreenStep,
   useFloatingWindowStyle,
+  type WindowEdgeLook,
   usePrefersReducedMotion,
 } from "./hooks/use-window-motion";
 import { symbol } from "@plugins/ui/plugins/icons/core";
@@ -73,16 +75,14 @@ export const floatingDef: PlacementDef = {
   // A free box inside the surface — the `window` frame. Its position and size are
   // pushed per-window by `FloatingChrome`; the frame owns the positioning context
   // and the clip to its own corner, so this only names the extra chrome that
-  // makes the box read as a WINDOW: the mockup's inner hairline (`outline 0.5px`,
-  // drawn inside the box so it never adds to it). Its canvas is not here — the
+  // makes the box read as a WINDOW — none: its edge (the mockup's inner
+  // hairline) is `WindowEdge`, a layer the chrome draws over the content. Its
+  // canvas is not here — the
   // host container is a `<Theme surface="canvas">`, so the window is filled with
   // the app's own background whether or not this mode says so. Corner and
   // shadow are NOT static here: the motion layer drives them per window (square
   // when maximised; focused lifts, unfocused recedes).
   frame: "window",
-  frameClassName: cn(
-    "outline-[0.5px] outline-offset-[-0.5px] outline-border outline-solid",
-  ),
   Backdrop: DesktopBackdrop,
   Foreground: FloatingForeground,
   Chrome: FloatingChrome,
@@ -170,7 +170,7 @@ function FloatingChrome({
   const fullscreen: FullscreenStep =
     fsMotion === "back" ? "returning" : fsMotion === null ? null : "grown";
 
-  const { containerStyle, hidden, opening } = useFloatingWindowStyle(
+  const { containerStyle, hidden, opening, edge } = useFloatingWindowStyle(
     win,
     tabId,
     isActive,
@@ -439,32 +439,66 @@ function FloatingChrome({
   if (!isActive) return null;
 
   return (
-    <WindowChrome
-      window={win}
-      appName={shownApp?.app.name ?? "Window"}
-      app={shownApp}
-      focused={focused}
-      classic={classic}
-      setGeo={setGeo}
-      members={memberRows}
-      onSelectMember={onSelectMember}
-      onCloseMember={closeTab}
-      onNewTab={onNewTab}
-      onCloseWindow={onCloseWindow}
-      onTogglePin={togglePin}
-      onFullscreen={onFullscreen}
-      fullscreen={fullscreen}
-      mergeTargets={mergeTargets}
-      onMergeInto={onMergeInto}
-      onSplit={onSplit}
-      desktops={desktops}
-      currentDesktopId={win.desktopId}
-      onMoveToDesktop={onMoveToDesktop}
-      onMoveToNewDesktop={onMoveToNewDesktop}
-      dragCommit={dragCommit}
-    />
+    <>
+      <WindowChrome
+        window={win}
+        appName={shownApp?.app.name ?? "Window"}
+        app={shownApp}
+        focused={focused}
+        classic={classic}
+        setGeo={setGeo}
+        members={memberRows}
+        onSelectMember={onSelectMember}
+        onCloseMember={closeTab}
+        onNewTab={onNewTab}
+        onCloseWindow={onCloseWindow}
+        onTogglePin={togglePin}
+        onFullscreen={onFullscreen}
+        fullscreen={fullscreen}
+        mergeTargets={mergeTargets}
+        onMergeInto={onMergeInto}
+        onSplit={onSplit}
+        desktops={desktops}
+        currentDesktopId={win.desktopId}
+        onMoveToDesktop={onMoveToDesktop}
+        onMoveToNewDesktop={onMoveToNewDesktop}
+        dragCommit={dragCommit}
+      />
+      <WindowEdge look={edge} />
+    </>
   );
 }
+
+/**
+ * The window's edge, drawn INSIDE the box on a layer of its own over the
+ * window's content and titlebar: the mockup's inner hairline (`outline
+ * 0.5px`), or the peeked window's 2px accent ring. Inside, because a maximised
+ * window fills the work area (a `0 0 0 2px` shadow ring was past the screen
+ * edge); its own layer, because an outline on the window's box is painted
+ * under its positioned children (the titlebar, the app's sidebar), which hid
+ * the ring along those edges. Its corner follows the window's (square when
+ * maximised).
+ */
+function WindowEdge({ look }: { look: WindowEdgeLook }) {
+  return <Layer layer="overlay" decorative style={WINDOW_EDGE[look]} />;
+}
+
+const EDGE_TRANSITION =
+  "outline-color 200ms ease, outline-width 200ms ease, outline-offset 200ms ease";
+const WINDOW_EDGE: Record<WindowEdgeLook, CSSProperties> = {
+  hairline: {
+    borderRadius: "inherit",
+    outline: "0.5px solid var(--border)",
+    outlineOffset: -0.5,
+    transition: EDGE_TRANSITION,
+  },
+  peek: {
+    borderRadius: "inherit",
+    outline: "2px solid var(--primary)",
+    outlineOffset: -2,
+    transition: EDGE_TRANSITION,
+  },
+};
 
 /**
  * A tear-off box pulled into the work area (mockup `clamp`), so a tab dropped
