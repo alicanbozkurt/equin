@@ -125,11 +125,12 @@ below (the reader alone, ← back to the list), the stack on a phone.
   and `DataViewFilterChips` while the view is one's own or edited.
 - The day groups hide their counts through the Mail theme (`groupCount`).
 - `threads-tail.tsx` — the list's end line (`footnote` as a function,
-  `DataViewTailLine`; the user's call, dec-1796231539-6yh20q): "Checking
-  older mail… back to 12 Nov · 140+ in bundles", "Paused while Gmail is
-  busy · resumes in 18 s", "Checked back to 12 Nov · scroll down to keep
-  going", "End of Inbox · all N conversations checked", "Couldn't load
-  older mail · Retry" — how far back from the cache's `mail.coverage`.
+  `DataViewTailLine`), shown only while the user waits or must act (the
+  user's call, 2026-12-05, superseding dec-1796231539-6yh20q's always-on
+  line): "Checking older mail… back to 12 Nov · 140+ in bundles" once a
+  page has taken over a second, "Paused while Gmail is busy · resumes in
+  18 s", "Couldn't load older mail · Retry" — how far back from the cache's
+  `mail.coverage`. Nothing at the end or with more to scroll to.
 
 ## Triage (`web/internal/actions.tsx`)
 

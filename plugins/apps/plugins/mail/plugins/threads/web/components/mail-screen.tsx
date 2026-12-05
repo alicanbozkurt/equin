@@ -216,11 +216,6 @@ export function ThreadsSource({
   } = hostProps;
   const { run } = useMailActions();
   const sortFields = useSortFieldOverrides(mailboxes);
-  const views = useDataViewViews(THREADS_VIEW);
-  const viewName = views.ready
-    ? (views.instances.find((r) => r.instance.id === activeViewId)?.instance
-        .name ?? "the list")
-    : "the list";
   const now = useMemo(() => new Date(), []);
   const rowCtx = useMemo(
     (): ThreadRowContext => ({
@@ -336,11 +331,9 @@ export function ThreadsSource({
 
   return render<MailThreadRow>({
     source: threadsSource,
-    // The list's end always says where it stands (checking older mail,
-    // paused on Gmail, scrolled away, the end, a failure).
-    footnote: (tail: DataViewTail) => (
-      <ThreadsTail tail={tail} viewName={viewName} />
-    ),
+    // The list's end speaks only while the user waits on older mail
+    // (checking, paused on Gmail) or must act (a failure).
+    footnote: (tail: DataViewTail) => <ThreadsTail tail={tail} />,
     ...(foldBy === undefined ? {} : { foldBy }),
     overrides,
     extraFields: EXTRA_FIELDS,

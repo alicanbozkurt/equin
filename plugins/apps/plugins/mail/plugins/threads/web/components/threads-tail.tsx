@@ -12,30 +12,31 @@ import {
 } from "@plugins/apps/plugins/mail/plugins/cache/core";
 
 /**
- * The thread list's end line (the user's call, dec-1796231539-6yh20q): it
- * always says where the list stands, in the list's quiet style —
+ * The thread list's end line, in the list's quiet style. It shows only
+ * while the user waits on older mail or must act (the user's call,
+ * superseding dec-1796231539-6yh20q's always-on line; `DataViewTailLine`
+ * holds a growth back for its first second and draws nothing at the end
+ * or with more to scroll to):
  * - checking older mail: "Checking older mail… back to 12 Nov · 140+ in
  *   bundles";
  * - held by Gmail's minute (the user's own reads go first): "Paused while
  *   Gmail is busy · resumes in 18 s";
- * - scrolled away: "Checked back to 12 Nov · scroll down to keep going";
- * - the end: "End of Inbox · all 364 conversations checked";
  * - failed: "Couldn't load older mail · Retry".
  * How far back, and how many went into bundles, is the cache's own answer
  * for the list's question (`mail.coverage`), so it moves while a growth
  * adds no row; bundle counts read "N+" until the end.
  */
-export function ThreadsTail(props: {
-  tail: DataViewTail;
-  viewName: string;
-}): ReactNode {
-  const { tail, viewName } = props;
+export function ThreadsTail(props: { tail: DataViewTail }): ReactNode {
+  const { tail } = props;
   // The read's filter (every Mail view has one: the locked spam / trash
   // rule); none — a sectioned read's, whose question is per section — no
-  // coverage is asked.
+  // coverage is asked — nor while no older mail is being read, the only
+  // time the line has words to say.
   const read = useLive(
     mailCoverage,
-    tail.where === undefined ? null : { where: JSON.stringify(tail.where) },
+    tail.where === undefined || tail.kind !== "growing"
+      ? null
+      : { where: JSON.stringify(tail.where) },
   );
   const coverage: Extract<MailCoverage, { kind: "covered" }> | null =
     read.status === "ready" && read.data.kind === "covered" ? read.data : null;
@@ -61,21 +62,11 @@ export function ThreadsTail(props: {
           </>
         );
       break;
-    case "more":
-      text =
-        back === null
-          ? "Scroll down to keep going"
-          : `Checked back to ${back}${bundled} · scroll down to keep going`;
-      break;
-    case "end":
-      text =
-        coverage === null
-          ? `End of ${viewName}`
-          : `End of ${viewName} · all ${coverage.threads} ${coverage.threads === 1 ? "conversation" : "conversations"} checked`;
-      break;
     case "failed":
       text = "Couldn't load older mail";
       break;
+    case "more":
+    case "end":
     case "stopped":
       return null;
   }

@@ -924,7 +924,11 @@ asks (`DataViewPaging.where`), so the list can read its own server state
 for that question (Mail's `mail.coverage`: "back to 12 Nov"). The line then
 always says the state, and the footer draws no spinner nor Retry
 (`InfiniteScrollFooter statusless`). `DataViewTailLine` (web) draws one —
-quiet caption, Retry on a failure — with generic words unless given `text`;
+quiet caption, Retry on a failure — with generic words unless given `text`,
+and only while the user waits or must act: a growth once it has run a
+second (a faster page never flashes it) and a failure; `more`, `end` and
+`stopped` draw nothing (more rows come as the list scrolls — saying so is
+noise);
 `DataViewTailResumesIn` is its ticking "· resumes in 18 s".
 
 ## Nested sections: a grouping whose buckets form a tree

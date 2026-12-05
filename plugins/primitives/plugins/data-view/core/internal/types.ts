@@ -2976,7 +2976,8 @@ export interface DataViewBaseProps<TRow> extends PlacementSpec {
    * more (and what that waits on), more to scroll to, the end, or a failure
    * with its Retry — in the list's words, and the footer draws no spinner
    * nor Retry of its own. `DataViewTailLine` (web) draws one, with generic
-   * words by default.
+   * words by default, and only while the user waits (a growth past its
+   * first second) or must act (a failure).
    */
   footnote?: ReactNode | ((tail: DataViewTail) => ReactNode);
   /**
