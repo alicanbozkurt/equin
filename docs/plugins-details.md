@@ -69097,7 +69097,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Shell.Sidebar` "Stats"
     - Uses:
       - `primitives/app-shell.opensPane`
-      - `primitives/css/spacing.Inset`
       - `primitives/css/spacing.Stack`
       - `primitives/css/surface.Surface`
       - `primitives/css/text.Text`

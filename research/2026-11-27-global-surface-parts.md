@@ -1092,7 +1092,7 @@ What is left splits on D9, not on app size. Movable now, as this batch: panes th
 
 Decision D9 = A (dec-1796417759-9dvcfu): the pane part gets one more layout, `page`, for a pane that is a page: one centred column under a max width, on a wider side inset than `flow`'s. The pane states only that; every number is the app theme's. Where this note and the rollout notes above disagree about which panes are on the part, this note is what is on main.
 
-**Status when this note landed:** the layout, its tokens, its exhibits, Deploy's Feeds pane and Debug's Backup pane are pushed. Four panes are migrated in a patch and held, because each changes a screen (below): Deploy's sites index, site page and Activity, and Settings' account pane.
+**Status (updated 2026-12-05, after D12 = A):** every pane the first pass held is pushed, with its visible change approved by the user as a pair: Deploy's sites index, Activity, site page and old deployment address, and Settings' account pane. A second pass ("Second pass" below) pushed Pages' landing pane and Debug's Stats, and holds Deploy's server page and the three agent panes.
 
 ### The census
 
@@ -1153,7 +1153,6 @@ Exhibits: `surface-parts/page` (1400px pane: text 134px in, a bar on the same ed
 | Deploy: old deployment address | held with the site page | nothing (it forwards) |
 | Settings: account detail | held | loading state only: the three skeleton rows are 16px wider on each side, level with the header |
 | Deploy: server page | left | would move: header 12px in, cards 4px out (12 + 16 against 24) |
-| Stats, agent detail, system agent | left for the next batch | fit `page` at the defaults; not attempted here |
 | Plugin detail, theme customizer, Events test, Memory, Mail's panes, Files' preview | left | two insets in one body, their own scroller, or no `PaneChrome`: content work first |
 
 Every held change has one cause. A hand-written `px-xl` column pads without publishing a rail, so a `rail-follow` band inside (a DataView, a `Loading` skeleton) pays the pane edge a second time: 24 + 16px. A `page` region is a paid rail region, so the band stands on the column's edge. It is finding 3 of "Rollout batch 1" again.
@@ -1168,6 +1167,22 @@ Pairs: ba-1796474477-ez52zx (Feeds), ba-1796474479-mfapqy ba-1796474480-knvicp b
 
 Not compared: loading and failed states of the sites index and Activity (no forced read reached one); Feeds scrolled (shorter than the window); a window wider than the cap on a real pane (the exhibit measures it); phone width; light theme; a classic-scrollbar system.
 
+### Second pass (same day)
+
+Asked by the supervisor after D12 = A and D10 = A (the server page joins `page`, not a hand-written column).
+
+| Pane | State | What changes on screen |
+|---|---|---|
+| Pages: landing pane | pushed | nothing (ba-1796477753-zb2bm7). The Pages Ink theme states the app's page values: `partPageMaxW` 42rem, the three insets the `2xl` step, which is the 672px box with 32px around the pane wrote by hand |
+| Debug: Stats | pushed (Debug needs no comparison) | the column is centred under 1180px, no longer under 896px |
+| Deploy: server page | held | cards 4px further out on each side (12 + 16 against the page's 24); 16px less under the last card (the stacks' own 16 is gone); header, column gap and header-to-card distance unchanged (ba-1796477751-y01ttz). Sections `inset: "none"`, loading / failed / not-found in a `Part.StandIn`. The add-server form (same pane, `inset="document"`) is as written |
+| Agents: agent detail, agent side pane, system agent | held | the Attempts DataView 16px wider on each side, level with its label (ba-1796477754-z9odmj): the double pane-edge again. Not closed before a push: a failed first read is drawn by `RowView` itself, which has no arm to wrap in a `Part.StandIn`, so it would stand 24px lower and 48px narrower than on main. The contributed view cards are no longer drawn while the agent is loading or gone |
+
+Looked at and left: the agent manager's welcome pane (its own scroller, an offset that follows the pane's height: a landing page, not this shape). Still needing content work first: plugin detail, Mail's panes, Files' preview (the theme customizer went onto `flow` in a push of its own, next note).
+
+A cap that was not there: the account, agent and Backup panes had no max width (or a smaller one) and now centre under 1180px on a window wider than that. Nothing shows at 1400px.
+
+Not compared in this pass: the agent panes' own loading, failed and missing states and the server's "Server not found." (the forced read hit the list beside the pane, and the resolve guard answers a missing id first); the bottom of the server page; a window wider than the cap.
 ## Rollout batch 3 (2026-12-05, task-1796473545-dz08yg)
 
 Decision D6 = A, third batch: the agent manager (`conversations` and `apps/agent-manager`), Pages (`apps/pages`) and the Debug panes under `plugins/debug`. Surfaces only, as before: each moved pane's body is `<PaneChrome layout>`, content inside is as it was written. Each app is its own push. Where this note and "Rollout batch 2" disagree about which apps are on the part, this note is what is on main.
