@@ -59,7 +59,7 @@ import {
   type Transport,
   type WsStatus,
 } from "@plugins/primitives/plugins/networking/web";
-import { installForceReadEntry } from "./forced-read";
+import { armedStateOf, installForceReadEntry } from "./forced-read";
 
 type ResourceParams = Record<string, string>;
 
@@ -390,13 +390,19 @@ export function hydrateResource<T, P extends ResourceParams = ResourceParams>(
   if (resource.preload === "boot-and-keep") {
     client.setQueryDefaults([resource.key], { gcTime: Infinity });
   }
-  client.setQueryData(
-    queryKeyFor(
-      resource.key,
-      params && canonicalParams(params, resource.optionalParams),
-    ),
-    parsed,
-  );
+  const canonical = params && canonicalParams(params, resource.optionalParams);
+  // A forced read (pinned after load, or armed before it) keeps its forced
+  // state, never the boot's value nor a deferred tier's (`hydrateAppTuples`):
+  // the page client's pin check, or — before the client exists — the armed
+  // list it will pin from.
+  const pageClient = getNotificationsClient();
+  if (
+    pageClient !== null
+      ? pageClient.isForced(resource.key, canonical)
+      : armedStateOf(resource.key, canonical ?? {}) !== undefined
+  )
+    return;
+  client.setQueryData(queryKeyFor(resource.key, canonical), parsed);
 }
 
 /**

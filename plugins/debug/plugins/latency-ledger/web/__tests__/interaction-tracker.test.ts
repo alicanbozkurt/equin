@@ -13,6 +13,7 @@ import { __resetUserWaits } from "@plugins/debug/plugins/slow-ops/plugins/sink/c
 import type { PageShown } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
 
 let pending = 1;
+let forcedTotal = 0;
 vi.mock(
   "@plugins/network/plugins/live/plugins/live-state/web",
   async (importOriginal) => ({
@@ -22,6 +23,7 @@ vi.mock(
       startedTotal: 3,
       pendingKeys: ["tasks"],
       lastReleasedKey: null,
+      forcedTotal,
     }),
     subscribePendingMounts: () => () => {},
   }),
@@ -64,6 +66,7 @@ afterEach(() => {
   stop?.();
   stop = null;
   pending = 1;
+  forcedTotal = 0;
   shown = { kind: "shown", fromMs: 0 };
   __resetUserWaits();
 });
@@ -229,5 +232,41 @@ describe("ready budget", () => {
     stop = startInteractionTracking(() => {}, budget(5000, late));
     vi.advanceTimersByTime(10_000);
     expect(late).toEqual([]);
+  });
+
+  it("a page holding a forced read is never told, records nothing, and its wait claims what it held", () => {
+    // An automation script held a read loading (an armed force): the page
+    // never settles, by the script's choice — nobody waited for it.
+    fakeClock();
+    forcedTotal = 1;
+    const late: NotReady[] = [];
+    const seen: Interaction[] = [];
+    stop = startInteractionTracking((i) => seen.push(i), budget(5000, late));
+    const now = Date.now();
+    expect(userWaitDuring(now, now + 1)?.kind).toBe("page-load");
+    vi.advanceTimersByTime(70_000);
+    expect(late).toEqual([]);
+    expect(seen).toEqual([]);
+    // Ended, not cancelled: the per-op items held for it are stamped as its
+    // evidence (`during`) instead of being released to file reports of their
+    // own — and the end-to-end report they would back is never filed.
+    const ended = userWaitDuring(now, now + 1);
+    expect(ended?.kind).toBe("page-load");
+    expect(ended?.open).toBe(false);
+  });
+
+  it("a read forced mid-load drops the load it ends", () => {
+    fakeClock();
+    const late: NotReady[] = [];
+    const seen: Interaction[] = [];
+    stop = startInteractionTracking((i) => seen.push(i), budget(5000, late));
+    vi.advanceTimersByTime(1000);
+    forcedTotal = 1;
+    cutActiveInteraction();
+    expect(seen).toEqual([]);
+    expect(late).toEqual([]);
+    // What it held is claimed, never released.
+    const now = Date.now();
+    expect(userWaitDuring(now - 1_500, now)?.open).toBe(false);
   });
 });

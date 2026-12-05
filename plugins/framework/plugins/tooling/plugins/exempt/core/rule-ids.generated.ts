@@ -63,6 +63,7 @@ export type ExemptableRuleId =
   | "drizzle-cli-safety/no-adhoc-drizzle-cli"
   | "e2e-harness/no-cpu-spinner"
   | "e2e-harness/no-networkidle"
+  | "e2e-harness/no-request-interception"
   | "element-fullscreen/no-raw-request-fullscreen"
   | "element-type-safety/no-post-mount-element-type"
   | "endpoints/fetch-endpoint-binding-name"
@@ -274,6 +275,7 @@ export type ExemptableRuleId =
 export type SanctionedOnlyRuleId = 
   | "dom-access-safety/no-module-scope-dom"
   | "dom-access-safety/no-render-time-dom"
+  | "e2e-harness/no-request-interception"
   | "endpoints/no-asset-path-read"
   | "endpoints/no-raw-content-disposition"
   | "endpoints/no-raw-web-fetch"

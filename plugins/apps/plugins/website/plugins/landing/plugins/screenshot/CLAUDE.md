@@ -95,6 +95,8 @@ then `finish()` while the demo shows. No script keeps its own allow-list or a
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/density --space-md`
   - Imported by: `apps/desktop/fullscreen-budget`
+- Exemptions:
+  - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/home-load.ts` (sanctioned)
 - Sub-plugins:
   - **`chrome`** — The demo before it runs, drawn for <DemoScope boot>: the equin logo over the logo's own colours, then the Enter equin button on every visit (a first visit downloads nothing before it; a return…
 

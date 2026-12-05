@@ -112,15 +112,40 @@ export interface ReadyBudget {
 
 let ready: ReadyBudget | null = null;
 
+// A page on which an automation script forced a live read (live-state's
+// `forcedTotal`: `forceRead`, or a read armed before load) shows states the
+// script chose — a read held loading for the page's life, a failure that never
+// happened. Pins last the page's life, so every interaction ending on it is
+// deliberate: never told and not reported to the ledger — it measured the
+// script, not the app. Dropped rather than recorded marked: an `Interaction`
+// row only feeds percentiles, and no percentile wants a sample a script held
+// open. Its user wait is ENDED, not cancelled: a cancelled wait releases the
+// per-op items held for it to file reports of their own (the slow-op queue),
+// while an ended one claims them as evidence (`during`) of an end-to-end
+// report that is never filed — they are recorded, and file nothing. That is
+// the truth of a forced page: what was slow on it happened while the script's
+// state held the page, so none of it is a wait anyone had alone.
+function forcedOnPage(): boolean {
+  return pendingMountSnapshot().forcedTotal > 0;
+}
+
 function finish(a: Active, endMs: number, censored: boolean): void {
   if (active !== a) return;
   active = null;
   clearTimers(a);
+  const forced = forcedOnPage();
   if (a.wait !== null) {
-    if (a.hidden) a.wait.cancel();
+    if (a.hidden && !forced) a.wait.cancel();
     else a.wait.end();
   }
   const snap = pendingMountSnapshot();
+  if (forced) {
+    clientLog(
+      "latency-ledger",
+      `${a.kind} ${Math.round(Math.max(0, endMs - a.startMs))}ms route=${currentRoutePath()} forced (a script forced a live read on this page: not recorded)`,
+    );
+    return;
+  }
   // A load quiet at its budget (nothing mounted yet) that then took longer
   // was never told at the budget: tell it now, with what answered last.
   // Not a load cut short (censored): a reload or a navigation left it, and
@@ -220,6 +245,8 @@ function armReady(a: Active): void {
       a.readyTimer = null;
       if (active !== a || a.settledAtMs !== null) return;
       if (a.hidden || document.visibilityState === "hidden") return;
+      // What it waits for is a read a script forced (`forcedOnPage`).
+      if (forcedOnPage()) return;
       a.told = true;
       if (ready === null) return;
       ready.onNotReady({

@@ -584,14 +584,51 @@ Failure plumbing lives once in `NotificationsClient`:
 - **Report sink**: failing set (`useFailingResources()`); one
   `resourceErrorReportSink` emission per error episode, collected by
   `reports/resource-errors`.
-- **Forced reads** (`NotificationsClient.forceRead(key, params, "loading" |
-  "error")`, `web/forced-read.ts`): an automation script puts one held read
-  into its loading or failed state in the page only, to capture a screen's
-  states. Installed on automated pages as `window.__equinForceLiveRead` (a
-  script's `page.evaluate` cannot import page modules). The failure is a
-  `ForcedReadFailure`: drawn as `loader-failed` and counted in the failing
-  set, but never emitted to the report sink — nothing failed. Use it instead
-  of writing a query's state by hand, which files a real report.
+- **Forced reads** — the one sanctioned way an automation script holds a
+  live read in its loading or failed state, to capture a screen's states.
+  Script side: this plugin's `e2e/` barrel. Vocabulary (`ForcedReadSpec`,
+  the two window globals): `core/forced-read.ts`.
+  - **After load** — `forceLiveRead(page, { key, params?, to })`, through
+    `NotificationsClient.forceRead` (installed on automated pages as
+    `FORCE_READ_GLOBAL`: a script's `page.evaluate` cannot import page
+    modules). Reaches a read the page holds; without params, the one drawn
+    read of the key. `forceRead` refuses on a page that is not automated (the
+    client's `automated` hook, default `AUTOMATED_BROWSER`), and the armed
+    list is read only there: a visitor's page cannot pin.
+  - **Armed before load** — `armLiveRead(page, [specs])`, an init script
+    setting `ARMED_READS_GLOBAL`, read by the client on automated pages only
+    (`web/forced-read.ts`'s `armedStateOf`). Reaches a read the page creates
+    later (a body replaced once its read lands — Sonata's player): the read
+    is held from its first observation, no params = every tuple of the key.
+    The init script runs on every document the page loads until its returned
+    `Disposable` is disposed; dispose it once the screen is captured.
+  - **One notion: the pin** (`NotificationsClient.pinOf` / `pin`). A forced
+    tuple is pinned for the page's life, and every path that could give it
+    a value or a real failure asks `pinOf` first: the socket's frames are
+    dropped after their answer is noted (`handleServerMessage`: no unanswered
+    deadline fires), the cache write skips it (`writeValue`), an HTTP read
+    answers the forced state instead of fetching (`fetchOverHttp`: `error` →
+    a `ForcedReadFailure` at once, `loading` → never settles — also when the
+    pin lands while a read is in flight, whether it then succeeds or fails),
+    an event read (`readOnce`, observed or not) answers the same, the cold
+    prime does nothing, and a forced tuple's boot-snapshot or deferred-tier
+    value is not seeded (`hydrateResource` asks the page client's
+    `isForced`). So a push never puts a forced value back.
+  - **Typed, so nothing is reported.** The failure is a `ForcedReadFailure`:
+    drawn as `loader-failed`, counted in the failing set, terminal (never
+    retried: `isTerminalResourceError`), never emitted to the report sink:
+    every report site goes through `reportReadFailure`
+    (`resource-error-reporter.ts`), which skips it — never
+    `resourceErrorReportSink.emit` directly.
+    Each pinned tuple is noted once to the pending-mount tracker
+    (`forcedTotal`): `debug/latency-ledger` never tells, times or records an
+    interaction ending on a page holding one (its user wait is ended, so the
+    per-op items held for it are claimed as evidence of a report never filed),
+    so a read held loading files no slow page load and releases nothing. A forced read never settles,
+    so it files no `element` slow op either.
+  - Never write a query's state by hand, nor fail or hold its request at the
+    network (`page.route`): the app cannot tell either from a real failure
+    and files a real report (twice on main, 2026-12-05).
 
 **`useOptimisticResource`** (`OptimisticResult`) is the one exemption:
 
@@ -1008,6 +1045,8 @@ Pinned by `on-screen-pending.test.tsx`.
 - Core:
   - Uses: `packages/zod-introspect.fallbackTo`
   - Exports (types):
+    - `ForcedReadSpec`
+    - `ForcedReadState`
     - `LoadWait`
     - `PointParams`
     - `PointResourceDescriptor`
@@ -1023,7 +1062,10 @@ Pinned by `on-screen-pending.test.tsx`.
     - `WindowResourceDescriptor`
     - `WindowSelector`
   - Exports (values):
+    - `ARMED_READS_GLOBAL`
     - `compareTxWatermark`
+    - `FORCE_READ_GLOBAL`
+    - `ForcedReadSpecSchema`
     - `registerResourceDescriptor`
     - `resolvableSchema`
     - `resolved`
@@ -1033,13 +1075,13 @@ Pinned by `on-screen-pending.test.tsx`.
     - `unresolved`
 - Cross-plugin:
   - Uses tokens: `ui/tokens/color-palette --destructive`
-  - Imported by: 345 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 346 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×96
     - `conversations` ×49
     - `debug` ×31
     - `tasks` ×30
     - `ui` ×27
-    - `primitives` ×17
+    - `primitives` ×18
     - `page` ×16
     - `infra` ×12
     - `build` ×9
@@ -1077,6 +1119,7 @@ Pinned by `on-screen-pending.test.tsx`.
   - Exempted by: `apps/file-explorer/git` (0 debt)
 - Test helpers:
   - Web: `@plugins/network/plugins/live/plugins/live-state/web/testing`
+    - `armReadsForTest` — Tests only (`web/testing`): arm `specs` as if a script's init script had (a jsdom page is not automated), or `null` to read the global again.
     - `clearResourceContractMismatch` — The server answered `key` at `params`: whatever refused it before no longer does.
     - `createLiveStateHarness` — A fresh `NotificationsClient` and the `QueryClient` it owns, under a transport, for ONE test — what the app's `TransportProvider` + `NotificationsProvider` mount, minus the page's pipeline (which keeps the first cache it was built with, so a second test would mount a cache nothing writes).
     - `markResourceContractMismatch` — Record that the server refused `key` at `params` for this tab.

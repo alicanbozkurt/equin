@@ -39,7 +39,9 @@ import {
   type ResourceErrorInfo,
 } from "../resource-error-reporter";
 import { ResourceHttpError } from "../resource-http-errors";
-import { ForcedReadFailure } from "../forced-read";
+import { isTerminalResourceError } from "../notifications-client";
+import { armReadsForTest, ForcedReadFailure } from "../forced-read";
+import { pendingMountSnapshot } from "../pending-mount-tracker";
 import { toResourceError } from "../resource-error";
 
 const schema = z.object({ status: z.string() });
@@ -53,7 +55,14 @@ describe("NotificationsClient — failing reads", () => {
   const unsubs: (() => void)[] = [];
   let reported: ResourceErrorInfo[] = [];
 
-  async function setup(): Promise<{
+  async function setup(
+    opts: {
+      automated?: boolean;
+      fetchImpl?: (
+        ...args: Parameters<typeof fetch>
+      ) => ReturnType<typeof fetch>;
+    } = {},
+  ): Promise<{
     hub: ReturnType<typeof createTransportHub>;
     qc: QueryClient;
     client: NotificationsClient;
@@ -67,6 +76,8 @@ describe("NotificationsClient — failing reads", () => {
     const tab = hub.tab();
     const client = new NotificationsClient(qc, {
       makeSocket: hub.makeSocket(tab),
+      automated: opts.automated ?? true,
+      ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
     });
     clients.push(client);
     client.connect();
@@ -116,6 +127,7 @@ describe("NotificationsClient — failing reads", () => {
   });
 
   afterEach(() => {
+    armReadsForTest(null);
     for (const u of unsubs.splice(0)) u();
     for (const c of clients.splice(0)) c.destroy();
     resourceErrorReportSink.register(null);
@@ -259,14 +271,111 @@ describe("NotificationsClient — failing reads", () => {
     expect(client.getFailingResources()).toHaveLength(1);
     expect(reported).toEqual([]);
 
-    // A push puts the value back; a real failure afterwards still reports.
+    // Pinned for the page's life: a push does not put the value back, nor
+    // does a refetch read it (the forced failure again, never retried).
     await subAck(socket, "k", 2);
-    expect(client.getFailingResources()).toEqual([]);
-    const real = watch(qc, "k", () =>
-      Promise.reject(new ResourceHttpError("k", 500, "loader-failed")),
+    expect(qc.getQueryState(["k"])!.error).toBeInstanceOf(ForcedReadFailure);
+    expect(client.getFailingResources()).toHaveLength(1);
+    await expect(
+      client.fetchOverHttp("k", {}, undefined, { schema }, "fallback"),
+    ).rejects.toBeInstanceOf(ForcedReadFailure);
+    expect(isTerminalResourceError(new ForcedReadFailure())).toBe(true);
+    expect(reported).toEqual([]);
+
+    // A real failure of another read still reports.
+    client.observe("other", {}, undefined, { schema });
+    const real = watch(qc, "other", () =>
+      Promise.reject(new ResourceHttpError("other", 500, "loader-failed")),
     );
     await real.refetch();
     expect(reported).toHaveLength(1);
+  });
+
+  test("an armed loading read stays pending: no answer, push or HTTP read fills it", async () => {
+    armReadsForTest([{ key: "held", to: "loading" }]);
+    const { qc, client, socket } = await setup();
+    const forcedBefore = pendingMountSnapshot().forcedTotal;
+    client.observe("held", { id: "a" }, undefined, { schema });
+    expect(pendingMountSnapshot().forcedTotal).toBe(forcedBefore + 1);
+    // Every tuple of the key (the spec names no params), each noted once.
+    client.observe("held", { id: "a" }, undefined, { schema });
+    expect(pendingMountSnapshot().forcedTotal).toBe(forcedBefore + 1);
+
+    socket.serverSend({
+      kind: "sub-ack",
+      key: "held",
+      params: { id: "a" },
+      value: { status: "real" },
+      version: 1,
+      epoch: "boot-1",
+    });
+    socket.serverSend({
+      kind: "update",
+      key: "held",
+      params: { id: "a" },
+      value: { status: "pushed" },
+      version: 2,
+    });
+    await flush();
+    const state = qc.getQueryState(["held", { id: "a" }])!;
+    expect(state.status).toBe("pending");
+    expect(state.data).toBeUndefined();
+
+    // An HTTP read of it never settles (and never asks the server).
+    let settled = false;
+    void client
+      .fetchOverHttp("held", { id: "a" }, undefined, { schema }, "fallback")
+      .then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(settled).toBe(false);
+    expect(qc.getQueryState(["held", { id: "a" }])!.data).toBeUndefined();
+    expect(reported).toEqual([]);
+
+    // Another key is untouched.
+    client.observe("free", {}, undefined, { schema });
+    await subAck(socket, "free");
+    expect(qc.getQueryData(["free"])).toEqual({ status: "free-v1" });
+  });
+
+  test("an armed error read is drawn as a forced failure at once, counted, never reported", async () => {
+    armReadsForTest([{ key: "broken", params: { id: "b" }, to: "error" }]);
+    const { qc, client, socket } = await setup();
+    client.observe("broken", { id: "b" }, undefined, { schema });
+    const error = qc.getQueryState(["broken", { id: "b" }])!.error;
+    expect(error).toBeInstanceOf(ForcedReadFailure);
+    expect(toResourceError(error).kind).toBe("loader-failed");
+    expect(client.getFailingResources()).toHaveLength(1);
+    expect(reported).toEqual([]);
+
+    // The answer the server sends does not heal it.
+    socket.serverSend({
+      kind: "sub-ack",
+      key: "broken",
+      params: { id: "b" },
+      value: { status: "real" },
+      version: 1,
+      epoch: "boot-1",
+    });
+    await flush();
+    expect(qc.getQueryState(["broken", { id: "b" }])!.error).toBeInstanceOf(
+      ForcedReadFailure,
+    );
+
+    // A spec naming params reaches that tuple only.
+    client.observe("broken", { id: "other" }, undefined, { schema });
+    socket.serverSend({
+      kind: "sub-ack",
+      key: "broken",
+      params: { id: "other" },
+      value: { status: "fine" },
+      version: 1,
+      epoch: "boot-1",
+    });
+    await flush();
+    expect(qc.getQueryData(["broken", { id: "other" }])).toEqual({
+      status: "fine",
+    });
+    expect(reported).toEqual([]);
   });
 
   test("a read under params is forced by its key alone when it is the only one drawn", async () => {
@@ -306,5 +415,60 @@ describe("NotificationsClient — failing reads", () => {
     expect(() => client.forceRead("absent", undefined, "loading")).toThrow(
       /holds no cached read of absent/,
     );
+  });
+
+  test("a visitor's page cannot force a read", async () => {
+    const { client, socket } = await setup({ automated: false });
+    client.observe("k", {}, undefined, { schema });
+    await subAck(socket, "k");
+    expect(() => client.forceRead("k", undefined, "error")).toThrow(
+      /only an automated page/,
+    );
+  });
+
+  test("an event read of a forced tuple answers the forced failure, observed or only armed, and reports nothing", async () => {
+    armReadsForTest([{ key: "armed-only", to: "error" }]);
+    const fetchImpl = vi.fn(() => Promise.reject(new TypeError("no network")));
+    const { client, socket } = await setup({ fetchImpl });
+    client.observe("k", {}, undefined, { schema });
+    await subAck(socket, "k");
+    client.forceRead("k", undefined, "error");
+
+    const observed = await client
+      .readOnce("k", {}, undefined, { schema }, false)
+      .catch((err: unknown) => err);
+    expect(observed).toMatchObject({ kind: "loader-failed" });
+    expect((observed as { cause: unknown }).cause).toBeInstanceOf(
+      ForcedReadFailure,
+    );
+    // Never mounted on this page, armed all the same.
+    const armed = await client
+      .readOnce("armed-only", { id: "x" }, undefined, { schema }, false)
+      .catch((err: unknown) => err);
+    expect((armed as { cause: unknown }).cause).toBeInstanceOf(
+      ForcedReadFailure,
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(reported).toEqual([]);
+  });
+
+  test("a read forced while its HTTP read is in flight answers the forced state, even if the read fails", async () => {
+    let fail: (err: unknown) => void = () => undefined;
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const { qc, client } = await setup({ fetchImpl });
+    client.observe("k", {}, undefined, { schema });
+    qc.setQueryData(["k"], { status: "held" });
+    const read = client
+      .fetchOverHttp("k", {}, undefined, { schema }, "fallback")
+      .catch((err: unknown) => err);
+    await flush();
+    client.forceRead("k", undefined, "error");
+    fail(new TypeError("network down"));
+    expect(await read).toBeInstanceOf(ForcedReadFailure);
   });
 });

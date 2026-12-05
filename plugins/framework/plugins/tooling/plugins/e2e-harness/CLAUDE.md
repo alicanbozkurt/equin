@@ -147,6 +147,18 @@ sleeping handler's `route.continue()` throws `Route is already handled!`. The
 primitive ends its stall on a signal instead of a teardown; the `no-unroute` lint
 rule keeps the broken shape from coming back.
 
+**A script never fakes an app read's failure or wait by intercepting it.** A
+request held, aborted or answered with an error by `page.route` is a failure the
+app cannot tell from a real one, so it files real reports (resource-error, slow
+page load) on the deploy it opens. To draw a read's loading or failed state, force it through
+live-state's typed forced reads (`forceLiveRead` / `armLiveRead` from
+`network/live/live-state/e2e`): every report path files nothing for them. The
+`e2e-harness/no-request-interception` lint rule refuses `.route(` /
+`.routeWebSocket(` / `.routeFromHAR(` in `e2e/` files; a route to a URL that is
+not the app's own (a stub page, an external site), `stallRoute` above, or a test
+whose subject is how the app handles a real failure declares a sanctioned
+exemption in its plugin's `exempt/index.ts`.
+
 **`assertDeployIdentity()` proves the app answering the target is the build this
 checkout made.** Resolving the right namespace is not the same as reaching the
 right build: point at a deploy nobody rebuilt and every assertion below is made
@@ -638,8 +650,24 @@ own `requestfailed` listener calls it too. Diagnosis:
     - `runs`
     - `screenshot`
 - Exemptions:
-  - Exempts itself from: `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
-  - Exempted by: `reports/main-thread-stall` (0 debt)
+  - Exempts itself from:
+    - `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
+    - `e2e-harness/no-request-interception` — `e2e/browser.ts` (sanctioned)
+    - `e2e-harness/no-request-interception` — `e2e/stall.ts` (sanctioned)
+  - Exempted by:
+    - `apps/sonata/recording` (0 debt)
+    - `apps/website/improve` (0 debt)
+    - `apps/website/landing/screenshot` (0 debt)
+    - `apps/website/pages/plugin-system` (0 debt)
+    - `apps/website/pages/vision` (0 debt)
+    - `build` (0 debt)
+    - `companions/browser-extension` (0 debt)
+    - `framework/tooling/e2e-harness` (0 debt)
+    - `installer/window` (0 debt)
+    - `media/film` (0 debt)
+    - `network/live/boot-snapshot` (0 debt)
+    - `page/editor` (0 debt)
+    - `reports/main-thread-stall` (0 debt)
 - Sub-plugins:
   - **`page-ready`** [exempt]
 

@@ -173,6 +173,8 @@ whichever page renders it. So any split gives the same pictures.
     - `apps/prototypes/canvas`
     - `apps/website/pages/tips`
     - `apps/website/promo-film`
+- Exemptions:
+  - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/internal/serve.ts` (sanctioned)
 - Core:
   - Exports (types): `FrameRange`
   - Exports (values):

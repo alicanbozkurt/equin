@@ -13527,6 +13527,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
             - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
+          - Exemptions:
+            - Exempts itself from:
+              - `e2e-harness/no-request-interception` — `e2e/video-sync.ts` (sanctioned)
+              - `e2e-harness/no-request-interception` — `e2e/video-persistence.ts` (sanctioned)
         - **`rhythm`** — Rhythm-necklace data model for Sonata: preset onset patterns (Tresillo, Son, Bossa Nova, …) plus pure rotate/resample/toggle operations. A framework-free leaf shared by the rhythm circle and the per-hand chord-grid grooves.
           - Cross-plugin:
             - Imported by:
@@ -15403,6 +15407,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --primary-text`
               - `ui/tokens/shape --spacing`
               - `ui/tokens/type-scale --font-weight-semibold`
+          - Exemptions:
+            - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/improve-verify.ts` (sanctioned)
         - **`isle-building`** — The website's building on Isle: the shopfront — the island's public face: a painted shop with two awninged display windows under a great false-front sign board carrying the app's device in a roundel, a banner on its pole, and a poster hoarding in the yard — a carousel of framed pictures turns in the window, a new poster comes down over the old one on the hoarding, the hanging sign and the banner stir, the sign's lamps come on at dusk.
           - Web:
             - Contributes: `Isle.Building` "website"
@@ -15540,6 +15546,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/color-palette --foreground`
                   - `ui/tokens/density --space-md`
                 - Imported by: `apps/desktop/fullscreen-budget`
+              - Exemptions:
+                - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/home-load.ts` (sanctioned)
               - Plugins:
                 - **`chrome`** — The demo before it runs, drawn for <DemoScope boot>: the equin logo over the logo's own colours, then the Enter equin button on every visit (a first visit downloads nothing before it; a return visit's host already starts behind it; the homepage frame shows it even while the visitor is in the demo in another tab, Enter joining that same shared demo; only the demo page, whose URL names a place in it, opens with no gate), drawn in the frame or maximized where the URL is, and once entered, while the host starts, one bar in the logo's gradient — what it is doing and how much it downloaded, weighed from the worker's progress (the starting data, then the plugins loaded). Also the demo's controls: Reset demo (confirmed; the host wipes its data and every tab starts again from the story), with Maximize / Back run as a view transition (morphDemoFrame: the demo's box grows to the tab's surface and shrinks back). Drawn by the website.s demo band.
                   - Web:
@@ -15923,7 +15931,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/density --space-2xl`
                   - `ui/tokens/font-family --font-sans`
               - Exemptions:
-                - Exempts itself from: `input-mode/no-raw-input-query` — `web/internal/scroll.ts` (sanctioned)
+                - Exempts itself from:
+                  - `input-mode/no-raw-input-query` — `web/internal/scroll.ts` (sanctioned)
+                  - `e2e-harness/no-request-interception` — `e2e/late-styles-scroll.ts` (sanctioned)
             - **`privacy`** — The privacy page of the equin website and the consent prompt that links to it: the /about/privacy pane (this browser's choice, what a visit records, the two ways a return is recognised — a random key kept in the browser when the visitor accepts, else the daily hash — and how long it is kept), its Privacy link in the footer, and the prompt floating over every page (Website.Layer) until the browser answers Reject or Accept. The privacy page of the equin website on the server: its sitemap entry (WebsitePages.Page).
               - Web:
                 - Contributes:
@@ -16193,6 +16203,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `ui/tokens/density --space-2xl`
                   - `ui/tokens/font-family --font-sans`
                 - Imported by: `apps/website/landing/layers`
+              - Exemptions:
+                - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/late-styles-scroll.ts` (sanctioned)
         - **`promo-film`** — The equin showcase film (script: the Video page's Script v2): the real app recorded as one continuous session on the seeded promo-film composition (e2e/record.ts), ending on equin's desktop mode, rendered over media/film with a short open-source and end-card tail (e2e/film.ts), and its music track.
           - Deps:
             - Uses:
@@ -18459,6 +18471,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `exhibits/internal/update-pill.tsx`, `plugins/build-logs/web/components/build-log-section.tsx`, `plugins/deployment/web/internal/deployment-chain.tsx`, `web/components/build-button.tsx`, `web/components/build-popover-content.tsx` (debt)
+      - `e2e-harness/no-request-interception` — `e2e/stale-tab-reload.ts` (sanctioned)
   - Plugins:
     - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
       - Web:
@@ -19508,6 +19521,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
           - `mutation-observer-safety/no-raw-mutation-observer` — `browser-extension/mobile-view.ts` (sanctioned)
+          - `e2e-harness/no-request-interception` — `e2e/popup-probe.ts` (sanctioned)
       - Cli:
         - Exports (types): `ShellWrite`
         - Exports (values): `writeExtensionShell`
@@ -38604,8 +38618,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `runs`
               - `screenshot`
           - Exemptions:
-            - Exempts itself from: `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
-            - Exempted by: `reports/main-thread-stall` (0 debt)
+            - Exempts itself from:
+              - `agent-origin-safety/no-unmarked-app-fetch` — `e2e/app-fetch.ts`, `e2e/deploy-identity.ts` (sanctioned)
+              - `e2e-harness/no-request-interception` — `e2e/browser.ts` (sanctioned)
+              - `e2e-harness/no-request-interception` — `e2e/stall.ts` (sanctioned)
+            - Exempted by:
+              - `apps/sonata/recording` (0 debt)
+              - `apps/website/improve` (0 debt)
+              - `apps/website/landing/screenshot` (0 debt)
+              - `apps/website/pages/plugin-system` (0 debt)
+              - `apps/website/pages/vision` (0 debt)
+              - `build` (0 debt)
+              - `companions/browser-extension` (0 debt)
+              - `framework/tooling/e2e-harness` (0 debt)
+              - `installer/window` (0 debt)
+              - `media/film` (0 debt)
+              - `network/live/boot-snapshot` (0 debt)
+              - `page/editor` (0 debt)
+              - `reports/main-thread-stall` (0 debt)
           - Plugins:
             - **`page-ready`**
               - Core:
@@ -46724,6 +46754,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `scroll-safety/no-scrolling-focus` — `standalone-page/main.ts` (sanctioned)
           - `paths:no-hardcoded-paths` — `e2e/moment.ts` (sanctioned)
+          - `e2e-harness/no-request-interception` — `e2e/password-sheet.ts` (sanctioned)
+          - `e2e-harness/no-request-interception` — `e2e/replay.ts` (sanctioned)
 
 - **`integrations`** — Umbrella for third-party service integrations that consume an auth connection (Gmail, …).
   - Plugins:
@@ -47984,6 +48016,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/prototypes/canvas`
           - `apps/website/pages/tips`
           - `apps/website/promo-film`
+      - Exemptions:
+        - Exempts itself from: `e2e-harness/no-request-interception` — `e2e/internal/serve.ts` (sanctioned)
       - Core:
         - Exports (types): `FrameRange`
         - Exports (values):
@@ -48746,6 +48780,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `networking/no-page-transport` — `web/internal/boot.ts` (sanctioned)
               - `endpoints/no-raw-web-fetch` — `web/internal/boot.ts` (sanctioned)
+              - `e2e-harness/no-request-interception` — `e2e/boot-stall.ts` (sanctioned)
         - **`canonical-params`** — One spelling per live-resource params tuple: canonicalParams drops an undefined param and a "" for a declared-optional one, and canonicalJson spells a structured param (a typed-query value's q) one way — keys sorted at every depth, non-JSON refused. The single rule both ends of the live-state wire apply (the browser's useResource and the resource runtime), so they cannot drift.
           - Cross-plugin:
             - Imported by:
@@ -49020,6 +49055,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Core:
             - Uses: `packages/zod-introspect.fallbackTo`
             - Exports (types):
+              - `ForcedReadSpec`
+              - `ForcedReadState`
               - `LoadWait`
               - `PointParams`
               - `PointResourceDescriptor`
@@ -49035,7 +49072,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `WindowResourceDescriptor`
               - `WindowSelector`
             - Exports (values):
+              - `ARMED_READS_GLOBAL`
               - `compareTxWatermark`
+              - `FORCE_READ_GLOBAL`
+              - `ForcedReadSpecSchema`
               - `registerResourceDescriptor`
               - `resolvableSchema`
               - `resolved`
@@ -49045,13 +49085,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 345 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 346 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×96
               - `conversations` ×49
               - `debug` ×31
               - `tasks` ×30
               - `ui` ×27
-              - `primitives` ×17
+              - `primitives` ×18
               - `page` ×16
               - `infra` ×12
               - `build` ×9
@@ -49089,6 +49129,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempted by: `apps/file-explorer/git` (0 debt)
           - Test helpers:
             - Web: `@plugins/network/plugins/live/plugins/live-state/web/testing`
+              - `armReadsForTest` — Tests only (`web/testing`): arm `specs` as if a script's init script had (a jsdom page is not automated), or `null` to read the global again.
               - `clearResourceContractMismatch` — The server answered `key` at `params`: whatever refused it before no longer does.
               - `createLiveStateHarness` — A fresh `NotificationsClient` and the `QueryClient` it owns, under a transport, for ONE test — what the app's `TransportProvider` + `NotificationsProvider` mount, minus the page's pipeline (which keeps the first cache it was built with, so a second test would mount a cache nothing writes).
               - `markResourceContractMismatch` — Record that the server refused `key` at `params` for this tab.
@@ -52374,6 +52415,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sql-writes:fit:hand-written` — `server/internal/page-id.ts` (sanctioned)
           - `source-read-safety/no-text-source-read` — `check/no-token-identity-outside-owner.ts` (debt)
           - `react-compiler:no-silent-skips` — `web/block-editor-context.tsx`, `web/components/block-editor.tsx`, `web/components/block-menu-plugin.tsx`, `web/components/block-type-list.tsx`, `web/composite-block-store.tsx` (debt)
+          - `e2e-harness/no-request-interception` — `e2e/rejected-op-verify.ts` (sanctioned)
         - Exempted by: `page/editor` (0 debt)
       - Test helpers:
         - Web: `@plugins/page/plugins/editor/web/testing`

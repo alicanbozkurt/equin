@@ -15,4 +15,18 @@ export default [
     reason:
       "The approved mockup's failure evidence, ported verbatim so the page draws the same lines as the mockup it is compared against: text on screen, never a path anything resolves.",
   },
+  {
+    rule: "e2e-harness/no-request-interception",
+    paths: ["e2e/password-sheet.ts"],
+    kind: "sanctioned",
+    reason:
+      "Serves the installer window's bundled page from a stand-in origin (installer.invalid) so an init script runs; not the app.",
+  },
+  {
+    rule: "e2e-harness/no-request-interception",
+    paths: ["e2e/replay.ts"],
+    kind: "sanctioned",
+    reason:
+      "Serves the installer window's bundled page from a stand-in origin (installer.invalid) so an init script runs; not the app.",
+  },
 ] satisfies Exemptions;

@@ -68,14 +68,20 @@ import {
   type UnansweredTrail,
 } from "./unanswered-sub-reporter";
 import { toResourceError } from "./resource-error";
-import { ForcedReadFailure, type ForcedReadState } from "./forced-read";
+import {
+  armedStateOf,
+  ForcedReadFailure,
+  type ForcedReadState,
+} from "./forced-read";
+import { noteForcedRead } from "./pending-mount-tracker";
+import { AUTOMATED_BROWSER } from "@plugins/primitives/plugins/scope/plugins/automation/web";
 import {
   RecoveryTracker,
   type LiveRecovery,
   type LiveRecoveryEvent,
 } from "./internal/recovery-tracker";
 import {
-  resourceErrorReportSink,
+  reportReadFailure,
   type FailingResource,
 } from "./resource-error-reporter";
 import {
@@ -206,6 +212,9 @@ export function isTerminalResourceError(err: unknown): boolean {
   // A value this bundle cannot decode decodes the same way on a retry: the
   // tab is out of date (reload) or the schema has a bug (fix it).
   if (err instanceof ResourceDecodeError) return true;
+  // A forced failure is the state a script chose: a retry would only fail
+  // again, after a delay the capture would wait out.
+  if (err instanceof ForcedReadFailure) return true;
   return (
     err instanceof ResourceHttpError &&
     (err.reason === "contract-mismatch" ||
@@ -1015,6 +1024,19 @@ export class NotificationsClient {
    * event-driven retry (`retryFailing`).
    */
   private failing = new Map<string, FailingResource>();
+  /**
+   * `${key}\0${paramsKey}` → the state a forced read pins that tuple in, for
+   * the page's life (`pin`). Holds the tuples forced after load and the armed
+   * ones the page has created; an armed tuple not created yet is pinned all the
+   * same through `pinOf`, which reads the armed list too.
+   */
+  private readonly pins = new Map<string, ForcedReadState>();
+  /**
+   * This page is driven by automation (`AUTOMATED_BROWSER`, or a test's
+   * hook): the only page a script may force a read on. A visitor's page
+   * cannot pin — `forceRead` refuses, and the armed list is never read there.
+   */
+  private readonly automated: boolean;
   private failingSnapshot: readonly FailingResource[] = [];
   private failingListeners = new Set<() => void>();
   private unsubscribeFromQueryCache: () => void;
@@ -1073,6 +1095,12 @@ export class NotificationsClient {
       telemetry?: boolean;
       /** Which server the transport reaches (its `server`). Default `"page"`. */
       server?: TransportServer;
+      /**
+       * Whether this page is driven by automation, so a script may force its
+       * reads (`forceRead`). Default `AUTOMATED_BROWSER`; a test drives a
+       * jsdom page as one.
+       */
+      automated?: boolean;
     },
   ) {
     // Socket factory: read by openChannel on a channel's first need.
@@ -1096,6 +1124,7 @@ export class NotificationsClient {
     this.tabId = hooks?.tabId ?? REALM_HOLDER_ID;
     this.telemetry = hooks?.telemetry ?? true;
     this.server = hooks?.server ?? "page";
+    this.automated = hooks?.automated ?? AUTOMATED_BROWSER;
     this.unsubscribeFromBus = subscribeWsStatus(({ url, status }) => {
       const kind = this.socketKindOf(url);
       if (kind === null) return;
@@ -1634,31 +1663,39 @@ export class NotificationsClient {
     trace(
       `error key=${tuple.key} params=${paramsKey(tuple.params)} kind=${typed.kind} error=${typed.message}`,
     );
-    // A forced failure (`forceRead`) is drawn and counted like any failure,
-    // but nothing failed: it is never reported.
-    if (this.telemetry && !(error instanceof ForcedReadFailure))
-      resourceErrorReportSink.emit(entry);
+    // A forced failure is drawn and counted like any failure, but nothing
+    // failed: `reportReadFailure` never reports it.
+    if (this.telemetry) reportReadFailure(entry);
     this.emitFailing();
   }
 
   /**
    * Put the cached read of `(key, params)` into its loading or failed state,
    * in this page only (nothing is sent to the server), so an automation
-   * script can draw a screen's loading or error state on demand. The failure
-   * is a `ForcedReadFailure`: surfaces draw it as a `loader-failed` read, and
-   * it is never handed to `resourceErrorReportSink`. A push for the tuple
-   * puts its value back. Throws when the page holds no such read.
+   * script can draw a screen's loading or error state on demand — and keep it
+   * there: the tuple is pinned (`pin`) for the page's life, so a push, an HTTP
+   * read or a retry never puts the value back while the capture is taken.
+   * The failure is a `ForcedReadFailure`: surfaces draw it as a
+   * `loader-failed` read, and it is never reported nor retried. Throws when
+   * the page holds no such read.
    *
    * With no `params`, a key the page reads under params is found by the key
    * alone, when exactly one read of it is being drawn (has an observer): a script cannot always
    * spell a read's params (a set derived from loaded data). Several reads of
    * the key throw, naming them, so the script says which.
+   *
+   * A read the page creates only later (a body that replaces its own loading
+   * pane once its read lands) is armed before load instead (`armedStateOf`).
    */
   forceRead(
     key: string,
     params: ResourceParams | undefined,
     to: ForcedReadState,
   ): void {
+    if (!this.automated)
+      throw new Error(
+        "forceRead: only an automated page's reads can be forced (AUTOMATED_BROWSER)",
+      );
     const query =
       cachedQuery(this.queryClient, key, params) ??
       (params === undefined || Object.keys(params).length === 0
@@ -1668,6 +1705,53 @@ export class NotificationsClient {
       throw new Error(
         `forceRead: this page holds no cached read of ${key} ${JSON.stringify(params ?? {})}`,
       );
+    const held = resourceTupleOf(query.queryKey);
+    if (held === null)
+      throw new Error(`forceRead: ${key}'s cached read is not a live read`);
+    this.pin(held.key, held.params, to);
+  }
+
+  /**
+   * The state a forced read pins `(key, params)` in, or `undefined` for a
+   * tuple nothing forced. THE question every path that could give a forced
+   * tuple a value or a real failure asks — the socket's frames
+   * (`handleServerMessage`), the cache write (`writeValue`), the HTTP read
+   * (`fetchOverHttp`), the cold prime — so the post-load force and the armed
+   * one are one notion and cannot diverge. Cheap when nothing is forced (an
+   * empty map, an empty armed list): it sits on the cache-write path.
+   */
+  /** Is `(key, params)` forced (`pinOf`)? For a cache seeder outside the client (`hydrateResource`). */
+  isForced(key: string, params: ResourceParams | undefined): boolean {
+    return this.pinOf(key, params) !== undefined;
+  }
+
+  private pinOf(
+    key: string,
+    params: ResourceParams | undefined,
+  ): ForcedReadState | undefined {
+    const p = params ?? {};
+    if (this.pins.size > 0) {
+      const pinned = this.pins.get(`${key}\0${paramsKey(p)}`);
+      if (pinned !== undefined) return pinned;
+    }
+    return armedStateOf(key, p);
+  }
+
+  /**
+   * Pin `(key, params)` in `to` for the page's life and put its query in that
+   * state now: `loading` holds no value (pending, as before a first answer),
+   * `error` holds a `ForcedReadFailure` (with the value it had, if any, as
+   * stale). Noted once per tuple to the pending-mount tracker, so a consumer
+   * timing the page knows its wait is a script's (`noteForcedRead`).
+   */
+  private pin(key: string, params: ResourceParams, to: ForcedReadState): void {
+    const id = `${key}\0${paramsKey(params)}`;
+    const first = !this.pins.has(id);
+    this.pins.set(id, to);
+    trace(`forced key=${key} params=${paramsKey(params)} to=${to}`);
+    const query = this.queryClient
+      .getQueryCache()
+      .build(this.queryClient, { queryKey: queryKeyFor(key, params) });
     query.setState(
       to === "error"
         ? {
@@ -1675,6 +1759,7 @@ export class NotificationsClient {
             status: "error",
             fetchStatus: "idle",
             error: new ForcedReadFailure(),
+            errorUpdatedAt: Date.now(),
           }
         : {
             ...query.state,
@@ -1685,6 +1770,17 @@ export class NotificationsClient {
             error: null,
           },
     );
+    if (first) noteForcedRead();
+  }
+
+  /**
+   * What an HTTP read of a pinned tuple answers instead of reading: a forced
+   * failure at once, or — for `loading` — never (the read stays pending, as
+   * the pin says, for the page's life).
+   */
+  private async forcedAnswer<T>(to: ForcedReadState): Promise<T> {
+    if (to === "error") throw new ForcedReadFailure();
+    return new Promise<T>(() => undefined);
   }
 
   /**
@@ -1706,6 +1802,19 @@ export class NotificationsClient {
           .join(", ")}`,
       );
     return reads[0];
+  }
+
+  /** A frame for a forced tuple: traced and dropped (`pinOf`). */
+  private droppedAsForced(
+    key: string,
+    params: ResourceParams,
+    source: string,
+  ): boolean {
+    if (this.pinOf(key, params) === undefined) return false;
+    trace(
+      `drop key=${key} params=${paramsKey(params)} reason=forced source=${source}`,
+    );
+    return true;
   }
 
   private emitFailing(): void {
@@ -1897,6 +2006,7 @@ export class NotificationsClient {
         channel.pendingTeardown.delete(id);
       }
       existing.refcount++;
+      this.pinIfArmed(key, params);
       // A reader joining a tuple still without a value re-primes it if no
       // prime is in flight (the first one failed: a host still booting).
       this.primeIfCold(existing, key, params, origin);
@@ -1921,9 +2031,24 @@ export class NotificationsClient {
         : {}),
     });
     trace(`observe key=${key} params=${pk} refcount=1`);
+    this.pinIfArmed(key, params);
+    // A pinned tuple is still subscribed — the server answers it, so no
+    // unanswered-sub deadline fires — but nothing the answer holds is applied
+    // (`handleServerMessage`'s forced gate).
     this.sendSub(channel, key, params, seed?.frame);
     this.primeIfCold(channel.subs.get(id)!, key, params, origin);
     this.emitDebug();
+  }
+
+  /**
+   * The page creates a read an armed force names: pin it now, so its query
+   * holds the armed state from its first observation (an `error` read on a
+   * pushed query, disabled until a value, would otherwise sit pending).
+   */
+  private pinIfArmed(key: string, params: ResourceParams): void {
+    if (this.pins.has(`${key}\0${paramsKey(params)}`)) return;
+    const armed = armedStateOf(key, params);
+    if (armed !== undefined) this.pin(key, params, armed);
   }
 
   /**
@@ -2278,6 +2403,32 @@ export class NotificationsClient {
     read: ResourceRead<T>,
     source: "prime" | "fallback",
   ): Promise<T> {
+    // A forced tuple is never read: its answer is the forced one. Asked again
+    // once the read lands, for a tuple forced while it was in flight — its
+    // body was not written (`writeValue`), and must not settle the query.
+    const before = this.pinOf(key, params);
+    if (before !== undefined) return this.forcedAnswer<T>(before);
+    let value: T;
+    try {
+      value = await this.readOverHttp(key, params, origin, read, source);
+    } catch (err) {
+      // A real failure of a read the tuple was forced during is not its
+      // answer either: the forced state is.
+      const forcedSince = this.pinOf(key, params);
+      if (forcedSince !== undefined) return this.forcedAnswer<T>(forcedSince);
+      throw err;
+    }
+    const after = this.pinOf(key, params);
+    return after === undefined ? value : this.forcedAnswer<T>(after);
+  }
+
+  private async readOverHttp<T>(
+    key: string,
+    params: ResourceParams,
+    origin: ResourceOrigin | undefined,
+    read: ResourceRead<T>,
+    source: "prime" | "fallback",
+  ): Promise<T> {
     const { schema } = read;
     const channel = this.channels[socketKindFor(origin)];
     const entry = channel?.subs.get(`${key}\0${paramsKey(params)}`);
@@ -2512,6 +2663,18 @@ export class NotificationsClient {
   ): Promise<ReadOnceAnswer<T>> {
     const kind = socketKindFor(origin);
     const pk = paramsKey(params);
+    // A forced tuple answers its forced state, observed or not (an armed
+    // tuple the page never mounted included): a failure thrown as any other
+    // (typed, and never reported — `reportReadFailure`), or no answer.
+    const pinned = this.pinOf(key, params);
+    if (pinned !== undefined) {
+      trace(`read-once key=${key} params=${pk} source=forced to=${pinned}`);
+      return this.forcedAnswer<ReadOnceAnswer<T>>(pinned).catch(
+        (err: unknown) => {
+          throw toResourceError(err);
+        },
+      );
+    }
     if (!measure && this.holdsCurrentValue(kind, key, params)) {
       trace(`read-once key=${key} params=${pk} source=observed`);
       return {
@@ -2592,7 +2755,7 @@ export class NotificationsClient {
       trace(
         `read-once error key=${key} params=${pk} kind=${error.kind} error=${error.message}`,
       );
-      if (this.telemetry) resourceErrorReportSink.emit({ key, params, error });
+      if (this.telemetry) reportReadFailure({ key, params, error });
       throw error;
     }
   }
@@ -2608,6 +2771,9 @@ export class NotificationsClient {
     origin: ResourceOrigin | undefined,
     read: ResourceRead<T>,
   ): Promise<T> {
+    // `readOnce` answered a forced tuple already; this is its backstop.
+    const pinned = this.pinOf(key, params);
+    if (pinned !== undefined) return this.forcedAnswer<T>(pinned);
     const res = await this.fetchImpl(resourceUrl(key, params, origin), {
       cache: "no-store",
       headers: buildHeader(socketKindFor(origin)),
@@ -2689,6 +2855,8 @@ export class NotificationsClient {
       `${key}\0${paramsKey(params)}`,
     );
     if (!entry) return; // observe() must have created the sub
+    // A forced tuple holds its forced state; a prime would only wait on it.
+    if (this.pinOf(key, params) !== undefined) return;
     const read = this.reads.get(key);
     if (!read) return;
     try {
@@ -3449,6 +3617,7 @@ export class NotificationsClient {
       }
       this.noteAnswered(channel, entry, msg);
       this.setWaiting(entry, undefined);
+      if (this.droppedAsForced(msg.key, msg.params, "sub-error")) return;
       // Mark the store first (a contract refusal means this bundle is out of
       // date), then heal through the one error channel: the HTTP read now gets
       // the typed 409/404 body, so `q.error` names the reason.
@@ -3555,6 +3724,9 @@ export class NotificationsClient {
     }
     if (msg.kind === "sub-ack" || msg.kind === "up-to-date")
       this.noteAnswered(channel, entry, msg);
+    // Answered (above), so no deadline reports it; applied nowhere: a forced
+    // tuple's state is the script's until the page goes.
+    if (this.droppedAsForced(msg.key, msg.params, msg.kind)) return;
     if (msg.version <= entry.version) {
       // An ack at a version this tab already holds (an HTTP prime answered at
       // the same version) is still the server's word on the tuple at
@@ -3924,6 +4096,11 @@ export class NotificationsClient {
     params: ResourceParams | undefined,
     value: unknown,
   ): void {
+    // The one cache write: a forced tuple keeps the state it was forced in.
+    if (this.pinOf(key, params) !== undefined) {
+      trace(`drop key=${key} params=${paramsKey(params)} reason=forced`);
+      return;
+    }
     const query = cachedQuery(this.queryClient, key, params);
     const before = query?.state.data;
     const hadValue = query !== undefined && query.state.dataUpdatedAt > 0;

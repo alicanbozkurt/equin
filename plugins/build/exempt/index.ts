@@ -22,4 +22,11 @@ export default [
     reason:
       "Content that still states its own insets (padding classes, rail-*): the deployment chain and the controls strip above the build history, the toolbar popover, a log section, an exhibit stage. Both Build panes are on the pane part; the rest of the app is linted.",
   },
+  {
+    rule: "e2e-harness/no-request-interception",
+    paths: ["e2e/stale-tab-reload.ts"],
+    kind: "sanctioned",
+    reason:
+      "Breaks one plugin's chunk on purpose: the subject is how a stale tab handles a plugin that really fails to load (the Reload offer), which no forced read can stage.",
+  },
 ] satisfies Exemptions;

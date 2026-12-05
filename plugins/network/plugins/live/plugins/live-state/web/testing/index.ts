@@ -30,3 +30,6 @@ export type { ResourceErrorInfo } from "../resource-error-reporter";
 // client + cache, plugin registry — in one call.
 export { renderInApp } from "./render-in-app";
 export type { RenderInAppOptions } from "./render-in-app";
+// Arm forced reads as a script's init script does on an automated page (a
+// jsdom page is not one); `null` puts the page's own (empty) list back.
+export { armReadsForTest } from "../forced-read";

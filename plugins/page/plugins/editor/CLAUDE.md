@@ -2930,6 +2930,7 @@ mint a dangling one.
     - `sql-writes:fit:hand-written` — `server/internal/page-id.ts` (sanctioned)
     - `source-read-safety/no-text-source-read` — `check/no-token-identity-outside-owner.ts` (debt)
     - `react-compiler:no-silent-skips` — `web/block-editor-context.tsx`, `web/components/block-editor.tsx`, `web/components/block-menu-plugin.tsx`, `web/components/block-type-list.tsx`, `web/composite-block-store.tsx` (debt)
+    - `e2e-harness/no-request-interception` — `e2e/rejected-op-verify.ts` (sanctioned)
   - Exempted by: `page/editor` (0 debt)
 - Test helpers:
   - Web: `@plugins/page/plugins/editor/web/testing`

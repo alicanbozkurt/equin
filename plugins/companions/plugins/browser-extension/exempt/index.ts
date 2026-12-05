@@ -61,4 +61,11 @@ export default [
     reason:
       "Runs serialized inside another site's page (chrome.scripting.executeScript), where no app module exists, so it cannot reach watchMutations; and the extension shell may import only core barrels. Its one observer watches one attribute of <html> and reads that attribute — no layout read.",
   },
+  {
+    rule: "e2e-harness/no-request-interception",
+    paths: ["e2e/popup-probe.ts"],
+    kind: "sanctioned",
+    reason:
+      "Stubs the published site (equin.ai) with a static page: only its URL matters to the extension's action; not the app under test.",
+  },
 ] satisfies Exemptions;

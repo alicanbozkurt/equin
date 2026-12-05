@@ -108,6 +108,15 @@ dropped and thrown (a crash report), never re-queued: it would be refused foreve
 - **A hidden tab's sample is kept out of the distribution** (counted as
   `excluded`). Its timers are throttled; a hidden tab once recorded a 26-minute
   "page load".
+- **A page on which a script forced a live read records no interaction.**
+  live-state's `forcedTotal` (a read held loading or failed by an automation
+  script, for the page's life): every page load or navigation ending on such
+  a page is never told and not recorded — it measured the script's choice,
+  not the app (live-state CLAUDE.md, *Forced reads*). Its user wait is
+  ENDED, not cancelled: a cancelled wait releases the per-op items held for
+  it to file on their own; an ended one claims them as evidence of an
+  end-to-end report that is never filed, so they are recorded and file
+  nothing.
 - **A minute in which the machine slept is left out entirely.** Sleep is measured
   exactly by `packages/sleep-clock` and stamped on the health sample (`sleptMs`);
   the summary classes that minute `slept`. Laptop naps of 5–17 s used to be filed

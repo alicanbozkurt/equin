@@ -22,11 +22,20 @@ export interface PendingMountSnapshot {
   /** Keys still waiting, most-waited first, a handful at most — for a diagnostic
    *  line when a screen never finishes loading. */
   pendingKeys: string[];
+  /**
+   * Read tuples an automation script forced on this page (`forceRead`, or an
+   * armed read applied as the page created it) — monotonic, and never taken
+   * back: a forced read stays forced for the page's life. A page holding one
+   * shows a state a script chose, so what it waits for is not a wait anyone
+   * had: a consumer timing the page treats it as deliberate.
+   */
+  forcedTotal: number;
 }
 
 let pending = 0;
 let startedTotal = 0;
 let lastReleasedKey: string | null = null;
+let forcedTotal = 0;
 const pendingByKey = new Map<string, number>();
 const MAX_PENDING_KEYS = 8;
 const listeners = new Set<(pending: number) => void>();
@@ -36,7 +45,7 @@ function snapshot(): PendingMountSnapshot {
     .sort((a, b) => b[1] - a[1])
     .slice(0, MAX_PENDING_KEYS)
     .map(([key, n]) => (n > 1 ? `${key}×${n}` : key));
-  return { pending, startedTotal, lastReleasedKey, pendingKeys };
+  return { pending, startedTotal, lastReleasedKey, pendingKeys, forcedTotal };
 }
 
 // Listeners get the bare count: this runs twice per mounted read (a few hundred
@@ -62,6 +71,16 @@ export function notePendingMount(key: string): () => void {
     else pendingByKey.delete(key);
     emit();
   };
+}
+
+/**
+ * One read tuple was forced on this page (live-state's pin, once per tuple).
+ * Listeners are told — with the unchanged count — so a consumer timing the
+ * page sees it at once, whatever the count does.
+ */
+export function noteForcedRead(): void {
+  forcedTotal += 1;
+  emit();
 }
 
 export function pendingMountSnapshot(): PendingMountSnapshot {

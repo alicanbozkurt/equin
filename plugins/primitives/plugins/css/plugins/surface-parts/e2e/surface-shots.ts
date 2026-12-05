@@ -9,9 +9,7 @@
 //   { "name": "<file name>", "path": "/app/route", "expand"?: ["Card title"],
 //     "scroll"?: 600, "at"?: [x, y], "reload"?: true, "css"?: "<rules>",
 //     "force"?: { "key": "automations.catalog", "params"?: { … },
-//                 "to": "loading" | "error" },
-//     "request"?: { "url": "/api/resources/attachments.bytes",
-//                   "to": "hold" | "fail" } }
+//                 "to": "loading" | "error", "armed"?: true } }
 // `css` is a stylesheet added to the page before the capture: what a theme
 // value would draw (`[data-theme-scope] { --part-page-max-w: 100rem }`),
 // without a build.
@@ -21,28 +19,26 @@
 // pinned toolbar, a windowed list); with `reload` the page is then reloaded,
 // so the capture shows the offset the scroller kept. `force` puts one live
 // read the loaded screen holds (its resource key and params) into its loading
-// or failed state, in the page only (live-state's forceRead: the failure is
-// typed as forced and files no report): a pane whose resolve
-// guard already answered stays mounted and draws its own body's state, which
-// no deploy shows on demand. A push for that read puts the value back, so the
-// capture follows at once. Without `params`, the read is found by its key
-// alone when the page holds one read of it (params a script cannot spell, a
-// set derived from loaded data).
+// or failed state, in the page only (live-state's `forceLiveRead`): a pane
+// whose resolve guard already answered stays mounted and draws its own
+// body's state, which no deploy shows on demand. The read stays forced while
+// the page lives (a push does not put the value back). Without `params`, the
+// read is found by its key alone when the page holds one read of it (params a
+// script cannot spell, a set derived from loaded data).
 //
-// `request` acts on the network instead, for a screen `force` cannot reach: a
+// With `armed: true` the force is declared before the page loads instead
+// (live-state's `armLiveRead`), for a screen a loaded force cannot reach: a
 // body that is replaced once its read lands (a player taking over its own
-// loading pane) holds no read to force afterwards. Every request of that
-// screen whose URL contains `url` is held back and never answered (`hold`:
-// the screen stays in its first loading state) or answered 500 (`fail`: its
-// failed state, after the client's own retries). The capture is then taken
-// after a fixed wait, since such a screen never becomes ready. It reaches a
-// read fetched over HTTP; one that arrives on the shared socket or in the
-// boot snapshot is not held (use `force`). Find the URL in the page's own
-// requests. Unlike `force`, the app cannot tell this from a real failure, so
-// each such state files what a real one files on the deploy it opens, marked
-// "(automated browser)": a slow page load for `hold`, a failed live read for
-// `fail` (twice 2026-12-05 on main). Use it only for a state `force` cannot
-// reach, and say in your report which reports the run filed.
+// loading pane) holds no read to force afterwards. The read is held from the
+// moment the page creates it — without `params`, every read of the key — so
+// the screen stays in its first loading state, or draws its failed state at
+// once (no retries). Such a screen never becomes ready: the capture is taken
+// after a fixed wait. The arm holds for that one screen only.
+//
+// Every forced state is typed as forced, in the page: nothing is sent to the
+// server, a forced failure files no failed-read report, and a page holding a
+// forced read is never timed or reported as a slow page load. A run files
+// nothing.
 //
 // Usage:
 //   ./equin run plugins/primitives/plugins/css/plugins/surface-parts/e2e/surface-shots.ts \
@@ -59,6 +55,10 @@ import {
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import { waitForScreenReady } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/plugins/page-ready/core";
+import {
+  armLiveRead,
+  forceLiveRead,
+} from "@plugins/network/plugins/live/plugins/live-state/e2e";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
 
 export const e2e = {
@@ -83,17 +83,17 @@ const stateSchema = z.object({
   css: z.string().optional(),
   /** After scrolling, reload the page: the capture shows the offset it kept. */
   reload: z.boolean().optional(),
-  /** Put one loaded live read into its loading or failed state, in the page. */
+  /**
+   * Put one live read into its loading or failed state, in the page: once
+   * loaded, or (`armed`) from the moment the page creates it.
+   */
   force: z
     .object({
       key: z.string(),
       params: z.record(z.string(), z.string()).optional(),
       to: z.enum(["loading", "error"]),
+      armed: z.literal(true).optional(),
     })
-    .optional(),
-  /** Hold back or fail every request whose URL contains `url`, for this screen. */
-  request: z
-    .object({ url: z.string().min(1), to: z.enum(["hold", "fail"]) })
     .optional(),
 });
 
@@ -165,37 +165,6 @@ async function geometry(page: Page): Promise<Box[]> {
   });
 }
 
-/**
- * Put one live read the page holds into its loading or failed state, through
- * live-state's own entry for automated pages (`NotificationsClient.forceRead`,
- * installed as `window.__equinForceLiveRead`). Nothing is sent to the server,
- * and the forced failure is typed as deliberate, so it files no report.
- */
-async function forceRead(
-  page: Page,
-  key: string,
-  params: Record<string, string> | undefined,
-  to: "loading" | "error",
-): Promise<void> {
-  const problem = await page.evaluate(
-    ({ key, params, to }) => {
-      const entry = (window as unknown as Record<string, unknown>)
-        .__equinForceLiveRead;
-      if (typeof entry !== "function")
-        return "the page has no forced-read entry (not an automated page, or a build before it)";
-      try {
-        (entry as (k: string, p: unknown, t: string) => void)(key, params, to);
-        return null;
-      } catch (err) {
-        return err instanceof Error ? err.message : String(err);
-      }
-    },
-    { key, params, to },
-  );
-  if (problem !== null)
-    throw new Error(`force ${key} ${JSON.stringify(params ?? {})}: ${problem}`);
-}
-
 const geometryByState: Record<string, Box[]> = {};
 const failed: string[] = [];
 
@@ -206,31 +175,21 @@ await withBrowser(async (h) => {
   });
 
   for (const state of states) {
+    const force = state.force;
+    // An armed force holds for this screen only: disposed once it is shot.
+    const arm =
+      force?.armed === true
+        ? await armLiveRead(page, [
+            { key: force.key, params: force.params, to: force.to },
+          ])
+        : null;
     try {
-      // The previous screen's interception does not reach this one.
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      const request = state.request;
-      if (request !== undefined) {
-        await page.route(
-          (url) => url.href.includes(request.url),
-          request.to === "hold"
-            ? // Never answered: the read stays pending while the page lives.
-              () => undefined
-            : (route) =>
-                route.fulfill({
-                  status: 500,
-                  contentType: "application/json",
-                  body: JSON.stringify({ error: "failed by surface-shots" }),
-                }),
-        );
-        // Not the `load` event: a held image, stylesheet or script would
-        // keep it from ever firing.
-        await page.goto(pathUrl(state.path), { waitUntil: "domcontentloaded" });
-        // Such a screen never becomes ready: a fixed wait, past boot, and
-        // past the client's retries before it draws a failure.
-        await page.waitForTimeout(request.to === "hold" ? 9000 : 20000);
+      await page.goto(pathUrl(state.path));
+      if (arm !== null) {
+        // A screen holding a read loading never becomes ready, and a forced
+        // failure is drawn at once: a fixed wait, past boot.
+        await page.waitForTimeout(8000);
       } else {
-        await page.goto(pathUrl(state.path));
         await waitForScreenReady(page);
         await page.waitForTimeout(1500);
       }
@@ -302,8 +261,11 @@ await withBrowser(async (h) => {
           // The offset is kept a moment after the scroll settles.
           await page.waitForTimeout(1500);
           await page.reload();
-          await waitForScreenReady(page);
-          await page.waitForTimeout(1500);
+          if (arm !== null) await page.waitForTimeout(8000);
+          else {
+            await waitForScreenReady(page);
+            await page.waitForTimeout(1500);
+          }
           await page.addStyleTag({
             content:
               "[data-sonner-toaster], .hint-toast { visibility: hidden !important; }",
@@ -314,13 +276,12 @@ await withBrowser(async (h) => {
         await page.addStyleTag({ content: state.css });
       await page.mouse.move(1, 1);
       await page.waitForTimeout(800);
-      if (state.force !== undefined) {
-        await forceRead(
-          page,
-          state.force.key,
-          state.force.params,
-          state.force.to,
-        );
+      if (force !== undefined && force.armed !== true) {
+        await forceLiveRead(page, {
+          key: force.key,
+          params: force.params,
+          to: force.to,
+        });
         // Past a loading state's delay before it shows.
         await page.waitForTimeout(500);
       }
@@ -333,6 +294,8 @@ await withBrowser(async (h) => {
       console.log(
         `FAILED: ${state.name}: ${String(err instanceof Error ? err.message : err).split("\n")[0]}`,
       );
+    } finally {
+      await arm?.dispose();
     }
   }
 });

@@ -1,5 +1,6 @@
 import { defineReportSink } from "@plugins/primitives/plugins/report-sink/core";
 import type { ResourceError } from "../core";
+import { ForcedReadFailure } from "./forced-read";
 
 /**
  * One live read that started failing: emitted by `NotificationsClient` when a
@@ -22,6 +23,20 @@ export interface ResourceErrorInfo {
 export const resourceErrorReportSink = defineReportSink<ResourceErrorInfo>(
   "network/plugins/live/plugins/live-state:resourceErrorReportSink",
 );
+
+/**
+ * Hand one failing read to `resourceErrorReportSink` — THE way the client
+ * reports a read failure (never `resourceErrorReportSink.emit` directly), so
+ * no report site can forget what is never a failure: a forced read's
+ * `ForcedReadFailure` (an automation script's choice, live-state CLAUDE.md,
+ * *Forced reads*) is drawn and counted, never reported. Answers whether it
+ * was reported.
+ */
+export function reportReadFailure(info: ResourceErrorInfo): boolean {
+  if (info.error.cause instanceof ForcedReadFailure) return false;
+  resourceErrorReportSink.emit(info);
+  return true;
+}
 
 /** A tuple currently failing, as the health report's row counts them. */
 export interface FailingResource {

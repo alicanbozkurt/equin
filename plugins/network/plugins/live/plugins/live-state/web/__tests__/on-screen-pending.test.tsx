@@ -25,7 +25,7 @@ import {
   useResource,
   useResources,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { createLiveStateHarness } from "../testing";
+import { armReadsForTest, createLiveStateHarness } from "../testing";
 import {
   registerResourceDescriptor,
   type ResourceDescriptor,
@@ -115,5 +115,39 @@ describe("OnScreenScope and pending mounts", () => {
     onScreen = true;
     rerender();
     expect(pendingMountSnapshot().pendingKeys).toContain(`${d.key}×2`);
+  });
+
+  it("a read armed loading holds the page as pending and marks it forced, for the page's life", () => {
+    const d = descriptor();
+    armReadsForTest([{ key: d.key, to: "loading" }]);
+    try {
+      const live = createLiveStateHarness();
+      const forcedBefore = pendingMountSnapshot().forcedTotal;
+      const { result } = renderHook(() => useResource(d, { n: "a" }), {
+        wrapper: live.Wrapper,
+      });
+      expect(pendingOf(d.key)).toBe(1);
+      // The page knows a script chose this wait (latency-ledger drops it).
+      expect(pendingMountSnapshot().forcedTotal).toBe(forcedBefore + 1);
+      expect(result.current.status).toBe("loading");
+    } finally {
+      armReadsForTest(null);
+    }
+  });
+
+  it("a read armed to fail is drawn as an error from its first observation", () => {
+    const d = descriptor();
+    armReadsForTest([{ key: d.key, params: { n: "a" }, to: "error" }]);
+    try {
+      const live = createLiveStateHarness();
+      const { result } = renderHook(() => useResource(d, { n: "a" }), {
+        wrapper: live.Wrapper,
+      });
+      expect(result.current.status).toBe("error");
+      if (result.current.status === "error")
+        expect(result.current.error.kind).toBe("loader-failed");
+    } finally {
+      armReadsForTest(null);
+    }
   });
 });

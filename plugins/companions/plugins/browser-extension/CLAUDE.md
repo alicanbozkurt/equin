@@ -393,6 +393,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
     - `mutation-observer-safety/no-raw-mutation-observer` — `browser-extension/mobile-view.ts` (sanctioned)
+    - `e2e-harness/no-request-interception` — `e2e/popup-probe.ts` (sanctioned)
 - Cli:
   - Exports (types): `ShellWrite`
   - Exports (values): `writeExtensionShell`
