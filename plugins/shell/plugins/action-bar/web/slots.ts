@@ -3,46 +3,20 @@ import { defineSlot } from "@plugins/framework/plugins/web-sdk/core";
 import type { Hook } from "@plugins/framework/plugins/hook-value/core";
 import type { Activity } from "@plugins/primitives/plugins/css/plugins/activity-ring/web";
 import { defineRenderSlot } from "@plugins/primitives/plugins/slot-render/web";
-import type { Audience } from "@plugins/audience/core";
+import {
+  defineChromeRegion,
+  type ChromeAction,
+} from "@plugins/primitives/plugins/action-presentation/plugins/chrome-region/web";
 
 /**
- * An action-bar contribution: its component, and who it is for — `audience:
- * "developer"` keeps it out of the bar (or the gear popover) until Developer
- * mode is on, the same vocabulary as `defineApp({ audience })`. Omitted = everyone.
- * The host gates it (`ForAudience`) and draws the developer mark on it; the
- * contribution never reads the audience nor draws the mark.
+ * An action-bar contribution: a chrome action (`defineChromeRegion`) — its
+ * component, who it is for (`audience: "developer"` keeps it out of the bar,
+ * or the gear popover, until Developer mode is on; the host gates it with
+ * `ForAudience` and draws the developer mark), and where a phone puts it
+ * (`phone`: omitted, a row of the ⋯'s More sheet; `"own-action"`, Wish;
+ * `{ promoted }`, music while it plays; `"fan"`, its own ⋯ entry).
  */
-export interface ActionBarContribution {
-  component: ComponentType;
-  audience?: Audience;
-  /**
-   * Where a phone draws this action. Omitted: a row of the phone action
-   * button's More sheet, with the bar's others.
-   *
-   * - `"own-action"`: not listed at all, because it is one of that button's
-   *   own actions already (Wish).
-   * - `{ promoted }`: while it reads true, the action is its own
-   *   entry in the ⋯ menu (beside Apps and Wish, its row form) and not a
-   *   row of More — something under way the user wants at hand (music
-   *   playing); false, it goes back to More. Say only whether it is under
-   *   way: the host moves it only where nothing it opened is torn down (the
-   *   ⋯ menu lets it go while open or as it next opens; More keeps a row it
-   *   opened with until it closes).
-   */
-  phone?: "own-action" | { promoted: ActionBarPromotion };
-}
-
-/**
- * Whether an action is under way (`ActionBarContribution.phone.promoted`), as
- * an external store: `isPromoted()` read now, `subscribe` told on every
- * change. A store, not a hook, so the host reads every item's through one
- * fixed `useSyncExternalStore` (a hook carried as a value is a call the React
- * Compiler cannot compile).
- */
-export interface ActionBarPromotion {
-  subscribe: (listener: () => void) => () => void;
-  isPromoted: () => boolean;
-}
+export type ActionBarContribution = ChromeAction;
 
 /** What the bar's leading mark is drawn with. */
 export interface ActionBarLeadProps {
@@ -77,7 +51,9 @@ export const ActionBar = {
   // consistent height. `sm` is the DEFAULT: a host may pick another density for
   // the whole slot (`<ActionBar.Item.Render controlSize="md"/>` — the floating
   // capsule does). Contributions should omit `size` and inherit.
-  Item: defineRenderSlot<ActionBarContribution>({
+  // A chrome region: its phone home is the ⋯'s More sheet (and the ⋯ menu
+  // for an item placed there), drawn by global-action-bar.
+  Item: defineChromeRegion({
     controlSize: "sm",
   }),
   /**
@@ -130,8 +106,12 @@ export const ActionBar = {
    * renders `null` when it has nothing to say. Unmounted while the bar is open:
    * the expanded row shows the full items, which carry the same action.
    * Like `Item`, `sm` is the default and the host may pass its own density.
+   *
+   * A chrome region whose phone home is the ⋯ menu itself: a closed ⋯ is the
+   * collapsed bar, so every glance is its own ⋯ entry while it renders (its
+   * row form), whatever its `phone` says.
    */
-  Glance: defineRenderSlot<{ component: ComponentType }>({
+  Glance: defineChromeRegion({
     controlSize: "sm",
   }),
 };

@@ -1,6 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { afterOpen } from "@plugins/primitives/plugins/link-gesture/core";
-import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import {
   Apps,
   routePrefixForMode,
@@ -46,43 +45,43 @@ import type {
   HostedToolbar,
   HostedToolbarParts,
 } from "@plugins/primitives/plugins/data-view/core";
-import { symbol } from "@plugins/ui/plugins/icons/core";
 import { PopupTheme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { chromeThemeScope } from "@plugins/apps-core/plugins/chrome-theme/web";
-import { Icon } from "@plugins/ui/plugins/icons/web";
 import type { AppShellBrandForm } from "@plugins/primitives/plugins/app-shell/web";
-import { useReturnTarget } from "../internal/return-target";
+import { ChromeDismiss } from "@plugins/primitives/plugins/action-presentation/plugins/chrome-region/web";
+import {
+  CHROME_HOST_ATTR,
+  CHROME_PART_ATTR,
+} from "@plugins/primitives/plugins/action-presentation/plugins/chrome-region/core";
 import { useAppManualOrder } from "../internal/app-order";
-
-const allAppsIcon = symbol("apps");
-const backIcon = symbol("arrow-back");
 
 const LAUNCHER_VIEW = defineDataView("apps-core.launcher");
 
-/** The popover's footer link ("All apps") and its header ("Back to …", when
- *  there is somewhere to go back to), handed to the hosted frame — a frame is
- *  a module-level component, so what it needs from this render arrives by
- *  context. */
-const HeaderContext = createContext<ReactNode>(null);
-const FooterContext = createContext<ReactNode>(null);
-
 /**
- * The popover is the DataView's frame: no toolbar band — the way back to where
- * the user came from first, when there is one ("Back to Desktop"), then the
- * grid, then a footer line with "All apps" and — revealed on hover — the
- * options trigger (search: type to narrow the grid).
+ * The popover is the DataView's frame: no toolbar band — the head line first
+ * (`AppLauncherSlots.Head`: the way back to where the user came from, "Back
+ * to Desktop"; not drawn while none of its actions renders), then the grid,
+ * then the foot line (`AppLauncherSlots.Foot`: "All apps") and — revealed on
+ * hover — the options trigger (search: type to narrow the grid). Both lines
+ * are chrome regions, so a phone draws the same actions (the Apps sheet's
+ * head, the ⋯ menu).
  */
 function LauncherFrame({ body, options }: HostedToolbarParts) {
-  const header = useContext(HeaderContext);
-  const footer = useContext(FooterContext);
   return (
     <Stack gap="xs">
-      {header && <Line className="border-b pb-xs">{header}</Line>}
+      {/* Drawn only while one of its actions renders a control. */}
+      <div className="hidden has-[button,a]:block">
+        <Line className="border-b pb-xs" {...{ [CHROME_HOST_ATTR]: "" }}>
+          <AppLauncherSlots.Head.Render />
+        </Line>
+      </div>
       {body}
-      <Line className="border-t pt-xs">
-        {footer}
+      <Line className="border-t pt-xs" {...{ [CHROME_HOST_ATTR]: "" }}>
+        <AppLauncherSlots.Foot.Render />
         <Fill />
-        {options}
+        {/* The grid's own search, not an action of the frame (the phone's
+            Apps grid is the same view). */}
+        <span {...{ [CHROME_PART_ATTR]: "grid search" }}>{options}</span>
       </Line>
     </Stack>
   );
@@ -204,7 +203,6 @@ export function AppLauncher({
   const activate = useActivateApp();
   const appOrder = useAppManualOrder();
   const appLinkProps = useAppLinkProps();
-  const returnTo = useReturnTarget();
   // No home app registered: nothing to launch, and nowhere to go.
   if (!gallery) return null;
   const galleryLink = appLinkProps(gallery.app.basePath);
@@ -240,53 +238,26 @@ export function AppLauncher({
           </Button>
         }
         content={({ close }) => (
-          <HeaderContext.Provider
-            value={
-              returnTo && (
-                <Button
-                  variant="ghost"
-                  {...activationProps(afterOpen(activate(returnTo), close))}
-                >
-                  <Icon icon={backIcon} />
-                  Back to {returnTo.app.name}
-                </Button>
-              )
-            }
-          >
-            <FooterContext.Provider
-              value={
-                <Button
-                  variant="ghost"
-                  {...galleryLink}
-                  onClick={(e) => {
-                    close();
-                    galleryLink.onClick(e);
-                  }}
-                >
-                  <Icon icon={allAppsIcon} />
-                  All apps
-                </Button>
-              }
-            >
-              <DataView<AppRow>
-                rows={rows}
-                readiness={launchable}
-                rowKey={(a) => a.id}
-                manualOrder={appOrder}
-                collection={installedApp}
-                overrides={appRowOverrides}
-                views={["icons"]}
-                defaultView="icons"
-                density="compact"
-                toolbar={LAUNCHER_TOOLBAR}
-                searchPlaceholder="Search apps"
-                storageKey={LAUNCHER_VIEW}
-                selectedRowId={activeId}
-                rowActivation={(row) => afterOpen(activate(row.entry), close)}
-                emptyState="No app matches."
-              />
-            </FooterContext.Provider>
-          </HeaderContext.Provider>
+          // The head and foot lines' actions close the popover once they ran.
+          <ChromeDismiss value={close}>
+            <DataView<AppRow>
+              rows={rows}
+              readiness={launchable}
+              rowKey={(a) => a.id}
+              manualOrder={appOrder}
+              collection={installedApp}
+              overrides={appRowOverrides}
+              views={["icons"]}
+              defaultView="icons"
+              density="compact"
+              toolbar={LAUNCHER_TOOLBAR}
+              searchPlaceholder="Search apps"
+              storageKey={LAUNCHER_VIEW}
+              selectedRowId={activeId}
+              rowActivation={(row) => afterOpen(activate(row.entry), close)}
+              emptyState="No app matches."
+            />
+          </ChromeDismiss>
         )}
       />
     </PopupTheme>

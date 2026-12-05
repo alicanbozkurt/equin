@@ -17,6 +17,8 @@ import {
 } from "../internal/update-copy";
 import { retryLoad, updateNow } from "../internal/update-state";
 import { BuildTray } from "./build-tray";
+import { PanelActionRow } from "@plugins/primitives/plugins/action-presentation/web";
+import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 
 const refreshIcon = symbol("refresh");
 
@@ -54,10 +56,7 @@ export function UpdateButton({
 }) {
   if (affordance.kind === "none") return null;
   if (affordance.kind === "fault") return <FaultPill affordance={affordance} />;
-  const target =
-    update.kind === "available" || update.kind === "required"
-      ? update.target
-      : null;
+  const target = updateTarget(update);
   return (
     <UpdatePill
       affordance={affordance}
@@ -65,6 +64,13 @@ export function UpdateButton({
       onClick={() => updateNow(target)}
     />
   );
+}
+
+/** The build an update reloads onto, when there is one. */
+function updateTarget(update: TabUpdate) {
+  return update.kind === "available" || update.kind === "required"
+    ? update.target
+    : null;
 }
 
 function FaultPill({ affordance }: { affordance: ShownAffordance }) {
@@ -124,14 +130,32 @@ function UpdatePill({
   );
 }
 
+/** The glance offers a labelled row of itself (the ⋯ menu on a phone). */
+const GLANCE_LADDER = { shrinksTo: ["row"] } as const;
+
 /**
  * The collapsed floating bar's glance (`ActionBar.Glance`): the Build tray
  * holding only the Update pill, so a pending update stays visible while the
- * Build control is hidden. Nothing otherwise.
+ * Build control is hidden. Nothing otherwise. In its row form (its entry in
+ * the phone's ⋯ menu) the same action as a labelled row: the pill's label,
+ * the same press.
  */
 export function UpdateGlance() {
   const { update, affordance } = useUpdateAffordance();
+  const form = useActionForm(GLANCE_LADDER);
   if (affordance.kind === "none") return null;
+  if (form === "row")
+    return (
+      <PanelActionRow
+        icon={refreshIcon}
+        label={updateLabelFor(affordance)}
+        onClick={() =>
+          affordance.kind === "fault"
+            ? retryLoad()
+            : updateNow(updateTarget(update))
+        }
+      />
+    );
   return (
     <BuildTray>
       <UpdateButton update={update} affordance={affordance} />

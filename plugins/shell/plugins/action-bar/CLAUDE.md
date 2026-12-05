@@ -5,6 +5,14 @@ The shared cross-app action set (`ActionBar.Item`), the gear's view options
 (`ActionBar.Activity`) and glance chips (`ActionBar.Glance`). Rendered by
 `shell/global-action-bar`'s two hosts.
 
+**`Item` and `Glance` are chrome regions** (`defineChromeRegion`,
+`primitives/action-presentation/chrome-region`): an action declares at most where a phone
+puts it (`phone`), never phone code. On a phone `shell/global-action-bar`
+draws `Item` as the ⋯'s More sheet (and an item placed `"fan"` or promoted
+while under way — music — as its own ⋯ entry) and every `Glance` as an
+entry of the ⋯ menu (a closed ⋯ is the collapsed bar), in its row form —
+Build's Reload offers one. `ActionBarContribution` is `ChromeAction`.
+
 **Density belongs to the host.** `Item` and `Glance` declare
 `controlSize: "sm"` as the slot default; a host may pick another density for
 the whole slot with `<ActionBar.Item.Render controlSize="md"/>` (the floating
@@ -29,11 +37,13 @@ inherit whichever the host chose, so every item in a host shares one height.
     - `ActionBar.Activity` ← `build`
     - `ActionBar.Glance` ← `build`
     - `ActionBar.Lead` ← `shell.health-report`
-  - Uses: `primitives/slot-render.defineRenderSlot`
+  - Uses:
+    - `primitives/action-presentation/chrome-region.ChromeAction`
+    - `primitives/action-presentation/chrome-region.defineChromeRegion`
+    - `primitives/slot-render.defineRenderSlot`
   - Exports (types):
     - `ActionBarContribution`
     - `ActionBarLeadProps`
-    - `ActionBarPromotion`
   - Exports (values): `ActionBar`
 - Cross-plugin:
   - Imported by:

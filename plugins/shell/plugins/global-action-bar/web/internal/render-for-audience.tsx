@@ -27,11 +27,6 @@ export function renderItemForAudience(item: ActionBarContribution) {
   return renderForAudience(item, "badge");
 }
 
-/** An `ActionBar.Item` listed as a row (a phone's More sheet): the mark after the row's label. */
-export function renderItemRowForAudience(item: ActionBarContribution) {
-  return renderForAudience(item, "row");
-}
-
 /** An `ActionBar.ViewOption`: a developer-only row's label ends in the mark. */
 export function renderViewOptionForAudience(item: ActionBarContribution) {
   return renderForAudience(item, "label");

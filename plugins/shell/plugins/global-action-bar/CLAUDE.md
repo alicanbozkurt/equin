@@ -155,7 +155,7 @@ tab bar, which an embed does not paint.
 
 ## Plugin reference
 
-- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+- Description: Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge, and the chips beside the collapsed bar (ActionBar.Glance, Reload) entries of its menu; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
 - Web:
   - Contributes:
     - `Core.Root` → `FloatingActionBarHost`
@@ -163,13 +163,13 @@ tab bar, which an embed does not paint.
     - `ActionBar.Item` → `ViewOptionsButton`
     - `ConfigV2.WebRegister` "config"
     - `PhoneActions.Action` "More" → `PhoneBarSheet`
+    - `PhoneActions.Action` "Entries" → `PhoneBarEntries`
+    - `PhoneActions.Action` "Entries" → `PhoneGlanceEntries`
     - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-    - `PhoneActions.Entries` → `PhonePromotedEntries`
-  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps-core/phone-actions` ×3
+  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps-core/phone-actions` ×4
     - `apps-core/tabs` ×3
     - `primitives/dom/element-size` ×3
-    - `shell/action-bar` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
     - `primitives/css/ui-kit` ×2
@@ -178,7 +178,6 @@ tab bar, which an embed does not paint.
     - `apps-core/chrome-theme.chromeThemeScope`
     - `apps-core.Apps`
     - `hints.useHintAnchor`
-    - `primitives/action-presentation/action-form.RowsOnlyItem`
     - `primitives/css/control-panel.ControlPanelPopover`
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
@@ -190,6 +189,7 @@ tab bar, which an embed does not paint.
     - `primitives/kept-state.KeepScope`
     - `primitives/loading.Loading`
     - `primitives/slot-render.SlotItemLayout`
+    - `shell/action-bar.ActionBar`
   - Exports (values): `useActionBarPinned`
 - Server:
   - Contributes: `ConfigV2.Register` "config"

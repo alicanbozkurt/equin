@@ -118,7 +118,9 @@ function FloatingTrigger({
     // (no reload due) generates no box at all and takes no gap — the
     // collapsed capsule stays the 36px circle around the dot.
     <SlotItemLayout orientation="host-owned">
-      <ActionBar.Glance.Render controlSize={FLOATING_SIZE} />
+      <ActionBar.Glance.Render controlSize={FLOATING_SIZE}>
+        {renderItemForAudience}
+      </ActionBar.Glance.Render>
     </SlotItemLayout>
   );
   return (

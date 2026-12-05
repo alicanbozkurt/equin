@@ -624,6 +624,7 @@ export const browserHost = {
     "plugin-meta.plugin-view",
     "primitives.action-presentation",
     "primitives.action-presentation.action-form",
+    "primitives.action-presentation.chrome-region",
     "primitives.adaptive-bar",
     "primitives.announce",
     "primitives.app-shell",

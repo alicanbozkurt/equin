@@ -1,4 +1,4 @@
-// @hash cef4eccf1244
+// @hash 25d990f6a776
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,9 +7,12 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
+    "apps-core.app-launcher:launcher",
     "apps-core.app-launcher:apps",
     "apps.keyboard-party.shell:party-settings",
     "shell.global-action-bar:action-bar",
+    "shell.global-action-bar:promoted",
+    "shell.global-action-bar:glance",
     "wish:wish"
   ]
 }

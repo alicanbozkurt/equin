@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -36,7 +37,11 @@ import type {
 } from "@plugins/framework/plugins/web-sdk/core";
 import { symbol, type IconRef } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
-import { PhoneActions, type PhoneActionContribution } from "../slots";
+import {
+  PhoneActions,
+  isPhoneEntries,
+  type PhoneFanContribution,
+} from "../slots";
 import { PhoneMenuContext } from "./phone-menu-entry";
 import {
   FAB_SIZE,
@@ -85,12 +90,12 @@ const DRAG_THRESHOLD = 6;
 const BUBBLE = 46;
 /** The gap between the button's edge and the first bubble (px). */
 const FIRST_GAP = 18;
-/** The distance between two bubbles' centres (px). */
-const BUBBLE_STEP = 56;
 /** The tucked tab's width (px): what is left showing at the edge. */
 const TAB_WIDTH = 10;
 /** How far down the tucked tab sits within the button's height (px). */
 const TAB_INSET = 6;
+/** How far toward the button a closed step is drawn back (px). */
+const CLOSED_SLIDE = 24;
 /** Each bubble follows the one before it by this much as the menu opens (ms). */
 const STAGGER_MS = 30;
 /** How long a `held` button must be pressed to open (ms). */
@@ -103,13 +108,18 @@ const DOCK_INSET = { x: 4, y: 2 };
 
 /** A sub-action as the slot hands it: its component sealed, drawn only
  *  through `renderIsolated`. */
-type Action = SealContributions<PhoneActionContribution>;
+type FanItem = SealContributions<PhoneFanContribution>;
+type Action = Exclude<FanItem, { kind: "entries" }>;
+/** Live entries as the slot hands them. */
+type Entries = Extract<FanItem, { kind: "entries" }>;
 
 const NO_ACTIONS: readonly Action[] = [];
+const NO_ITEMS: readonly FanItem[] = [];
 
 /** A bubble of the menu: one of the drawing tab set's own actions, or one
  *  another tab set offers (`NestedOffer`). */
 interface Bubble {
+  kind: "bubble";
   key: string;
   label: string;
   icon: IconRef;
@@ -117,6 +127,9 @@ interface Bubble {
   /** The drawing tab set's own action, rendered as its contribution. */
   action?: Action;
 }
+
+/** One step of the fan: a bubble, or a contribution's live entries. */
+type FanStep = Bubble | { kind: "entries"; key: string; entries: Entries };
 
 /**
  * The phone action button, mounted at `Apps.Overlay` — by the page's layout
@@ -145,12 +158,14 @@ export function PhoneActionButton() {
  */
 function useTabSetActions(): {
   actions: readonly Action[];
+  /** The whole menu in its order: the actions and the live entries. */
+  items: readonly FanItem[];
   focusedAppId: string | undefined;
 } {
   const order = useSlotOrder(PhoneActions.Action);
-  const all: readonly Action[] = foldResource(order, {
+  const all: readonly FanItem[] = foldResource(order, {
     // Actions are offers: while their order is unknown there are none yet.
-    loading: () => NO_ACTIONS,
+    loading: () => NO_ITEMS,
     // A failed read with nothing to fall back on is not "no actions": throw
     // it to the slot's error boundary.
     error: (error, stale) => {
@@ -163,15 +178,23 @@ function useTabSetActions(): {
   const { tabs, focusedTabId } = useTabs();
   const focusedAppId = tabs.find((t) => t.tabId === focusedTabId)?.appId;
   // Memoized: the outside open states are subscribed per list.
-  const actions = useMemo(
-    () => all.filter((a) => a.app === undefined || a.app.id === focusedAppId),
+  const items = useMemo(
+    () =>
+      all.filter(
+        (a) =>
+          isPhoneEntries(a) || a.app === undefined || a.app.id === focusedAppId,
+      ),
     [all, focusedAppId],
   );
-  return { actions, focusedAppId };
+  const actions = useMemo(
+    () => items.filter((a): a is Action => !isPhoneEntries(a)),
+    [items],
+  );
+  return { actions, items, focusedAppId };
 }
 
 function PhoneActionHost() {
-  const { actions, focusedAppId } = useTabSetActions();
+  const { actions, items, focusedAppId } = useTabSetActions();
   const { id: tabSetId } = useTabs();
   // The focused app of the tab set drawing the button says how the button
   // behaves (`phoneButton`).
@@ -247,10 +270,16 @@ function PhoneActionHost() {
   // embed's offered one.
   useSheetOpen(tabSetId, openSheet !== null);
   const away = openSheet !== null || nestedOpen || typing;
-  const bubbles: Bubble[] = [];
+  const fan: FanStep[] = [];
   const placed = new Set<string>();
-  for (const action of actions) {
-    bubbles.push({
+  for (const item of items) {
+    if (isPhoneEntries(item)) {
+      fan.push({ kind: "entries", key: item.id, entries: item });
+      continue;
+    }
+    const action = item;
+    fan.push({
+      kind: "bubble",
       key: action.id,
       label: action.label,
       icon: action.icon,
@@ -259,12 +288,18 @@ function PhoneActionHost() {
     });
     for (const offer of offers)
       if (offer.actionId === action.id) {
-        bubbles.push(offerBubble(offer));
+        fan.push(offerBubble(offer));
         placed.add(offer.key);
       }
   }
-  for (const offer of offers)
-    if (!placed.has(offer.key)) bubbles.push(offerBubble(offer));
+  // An offer with no action of its id here goes after the last bubble (before
+  // the live entries that follow the bubbles).
+  const lastBubble = fan.findLastIndex((step) => step.kind === "bubble");
+  fan.splice(
+    lastBubble + 1,
+    0,
+    ...offers.filter((o) => !placed.has(o.key)).map(offerBubble),
+  );
   if (vp === null || actions.length === 0 || mode === "hidden") return null;
   return (
     <Theme name={phoneActionsThemeScope} surface="none">
@@ -273,7 +308,7 @@ function PhoneActionHost() {
         vp={vp}
         dock={dock}
         held={mode === "held"}
-        bubbles={bubbles}
+        fan={fan}
         away={away}
       />
       {/* The anchors sit on the button only while it is shown (away, it keeps
@@ -316,6 +351,7 @@ function PhoneActionHost() {
 
 function offerBubble(offer: NestedOffer): Bubble {
   return {
+    kind: "bubble",
     key: offer.key,
     label: offer.label,
     icon: offer.icon,
@@ -434,7 +470,7 @@ function Fab({
   vp,
   dock,
   held,
-  bubbles,
+  fan,
   away,
 }: {
   ref: (el: HTMLElement | null) => void;
@@ -443,7 +479,7 @@ function Fab({
   dock: DockPoint | null;
   /** Opens only after a {@link HOLD_MS} press (the focused app asked). */
   held: boolean;
-  bubbles: readonly Bubble[];
+  fan: readonly FanStep[];
   away: boolean;
 }) {
   const [place, setPlace] = useFabPlace();
@@ -531,75 +567,8 @@ function Fab({
         )}
         onClick={closeMenu}
       />
-      {bubbles.map((bubble, i) => {
-        // Fanned toward the open side: down from a button in the top half,
-        // up from one in the bottom half.
-        const dy =
-          (goDown ? 1 : -1) *
-          (FAB_SIZE / 2 + FIRST_GAP + BUBBLE_STEP * i + BUBBLE / 2);
-        const x = onRight
-          ? { end: vp.w - cx - BUBBLE / 2 }
-          : { start: cx - BUBBLE / 2 };
-        const disc = (
-          <Center
-            key="bubble"
-            as="span"
-            className={cn(
-              rigidClass(),
-              "size-[46px] rounded-full bg-popover text-popover-foreground shadow-[0_6px_18px_#0008]",
-            )}
-          >
-            <Icon icon={bubble.icon} className="size-5" />
-          </Center>
-        );
-        const label = (
-          <Text
-            key="label"
-            variant="label"
-            className={cn(
-              insetClass({ x: "sm", y: "xsm" }),
-              "rounded-md bg-popover whitespace-nowrap text-popover-foreground shadow-[0_6px_18px_#0008]",
-            )}
-          >
-            {bubble.label}
-          </Text>
-        );
-        const button = (
-          <Stack
-            key={bubble.key}
-            as="button"
-            direction="row"
-            gap="sm"
-            align="center"
-            aria-label={bubble.label}
-            tabIndex={open ? 0 : -1}
-            className={cn(
-              placedClasses(),
-              "transition-[transform,opacity] duration-[280ms,200ms] ease-[cubic-bezier(.2,.9,.3,1.25)]",
-              open ? "pointer-events-auto opacity-100" : "opacity-0",
-            )}
-            style={{
-              ...placedStyle(x, { start: cy + dy - BUBBLE / 2 }),
-              ...(open
-                ? { transitionDelay: `${i * STAGGER_MS}ms` }
-                : { transform: `translateY(${-dy}px) scale(.4)` }),
-            }}
-            onClick={() => {
-              setOpen(false);
-              bubble.pick();
-            }}
-          >
-            {/* The label on the inner side: after the bubble on the left
-                edge, before it on the right. */}
-            {onRight ? [label, disc] : [disc, label]}
-          </Stack>
-        );
-        return bubble.action
-          ? renderAsContribution(PhoneActions.Action, bubble.action, button)
-          : button;
-      })}
-      <FanEntries
-        after={bubbles.length}
+      <Fan
+        fan={fan}
         open={open}
         close={closeMenu}
         vp={vp}
@@ -745,13 +714,16 @@ function Fab({
 }
 
 /**
- * The live entries (`PhoneActions.Entries`), fanned out after the actions:
- * one column from the next bubble step on (in slot order, top to bottom),
- * moving in and out as one. Mounted while the menu is closed too (inert, unseen), so what an
- * entry opened (its popover) outlives the menu closing.
+ * The menu: every step in the slot's order, nearest the ⋯ first, as one
+ * column from the button toward the open side (down from the top half, up
+ * from the bottom half) — a bubble opening its sheet, or a contribution's
+ * live entries (`PhoneMenuEntry`s, as many as it offers right now, none
+ * taking no room). Each step flies out of the button, the farther ones a
+ * little later. Mounted while the menu is closed too (inert, unseen), so what
+ * an entry opened (its popover) outlives the menu closing.
  */
-function FanEntries({
-  after,
+function Fan({
+  fan,
   open,
   close,
   vp,
@@ -760,8 +732,7 @@ function FanEntries({
   onRight,
   goDown,
 }: {
-  /** How many bubbles come before them. */
-  after: number;
+  fan: readonly FanStep[];
   open: boolean;
   close: () => void;
   vp: Viewport;
@@ -772,40 +743,142 @@ function FanEntries({
   goDown: boolean;
 }) {
   const menu = useMemo(() => ({ open, close }), [open, close]);
-  const reach = FAB_SIZE / 2 + FIRST_GAP + BUBBLE_STEP * after;
-  const dy = (goDown ? 1 : -1) * (reach + BUBBLE / 2);
+  const reach = FAB_SIZE / 2 + FIRST_GAP;
   return (
     <Stack
-      direction="col"
       gap="sm"
       align={onRight ? "end" : "start"}
       inert={!open}
       className={cn(
         placedClasses(),
-        "transition-[transform,opacity] duration-[280ms,200ms] ease-[cubic-bezier(.2,.9,.3,1.25)]",
-        open ? "pointer-events-auto opacity-100" : "opacity-0",
+        // Only the steps take a press: between and beside them is the scrim.
+        "pointer-events-none",
       )}
-      style={{
-        ...placedStyle(
-          onRight
-            ? { end: vp.w - cx - BUBBLE / 2 }
-            : { start: cx - BUBBLE / 2 },
-          goDown ? { start: cy + reach } : { end: vp.h - cy + reach },
-        ),
-        // Shrinks toward the button: its corner nearest the ⋯.
-        transformOrigin: `${onRight ? "right" : "left"} ${goDown ? "top" : "bottom"}`,
-        ...(open
-          ? { transitionDelay: `${after * STAGGER_MS}ms` }
-          : { transform: `translateY(${-dy}px) scale(.4)` }),
-      }}
+      style={placedStyle(
+        onRight ? { end: vp.w - cx - BUBBLE / 2 } : { start: cx - BUBBLE / 2 },
+        goDown ? { start: cy + reach } : { end: vp.h - cy + reach },
+      )}
     >
       <PhoneMenuContext.Provider value={menu}>
-        <PhoneActions.Entries.Render>
-          {(entries) => <entries.component />}
-        </PhoneActions.Entries.Render>
+        {/* Nearest the ⋯ first: upward, the first step is the bottom one. */}
+        {(goDown ? fan : [...fan].reverse()).map((step, j) => {
+          // Its place in the order, nearest the ⋯ first: the farther steps
+          // come out a little later.
+          const i = goDown ? j : fan.length - 1 - j;
+          const motion = {
+            className: cn(
+              "transition-[transform,opacity] duration-[280ms,200ms] ease-[cubic-bezier(.2,.9,.3,1.25)]",
+              open ? "pointer-events-auto opacity-100" : "opacity-0",
+            ),
+            style: {
+              // Grows out of its edge facing the button, where it sits — a
+              // step's place is its drawn one (an entries step offering
+              // nothing takes none), so it is never derived from the order.
+              transformOrigin: `${onRight ? "right" : "left"} ${goDown ? "top" : "bottom"}`,
+              ...(open
+                ? { transitionDelay: `${i * STAGGER_MS}ms` }
+                : {
+                    transform: `translateY(${goDown ? -CLOSED_SLIDE : CLOSED_SLIDE}px) scale(.4)`,
+                  }),
+            },
+          };
+          if (step.kind === "entries")
+            return (
+              <Stack
+                key={step.key}
+                gap="sm"
+                align={onRight ? "end" : "start"}
+                {...motion}
+                // Offering no entry right now, the step takes no room (nor a gap).
+                className={cn(
+                  motion.className,
+                  "[&:not(:has(button,a,[role=button]))]:hidden",
+                )}
+              >
+                {renderIsolated(
+                  PhoneActions.Action,
+                  step.entries as unknown as Contribution,
+                )}
+              </Stack>
+            );
+          return (
+            <BubbleButton
+              key={step.key}
+              bubble={step}
+              open={open}
+              onRight={onRight}
+              close={close}
+              motion={motion}
+            />
+          );
+        })}
       </PhoneMenuContext.Provider>
     </Stack>
   );
+}
+
+/** One bubble: its disc and its label on the inner side; a tap picks it. */
+function BubbleButton({
+  bubble,
+  open,
+  onRight,
+  close,
+  motion,
+}: {
+  bubble: Bubble;
+  open: boolean;
+  onRight: boolean;
+  close: () => void;
+  motion: { className: string; style: CSSProperties };
+}) {
+  const disc = (
+    <Center
+      key="bubble"
+      as="span"
+      className={cn(
+        rigidClass(),
+        "size-[46px] rounded-full bg-popover text-popover-foreground shadow-[0_6px_18px_#0008]",
+      )}
+    >
+      <Icon icon={bubble.icon} className="size-5" />
+    </Center>
+  );
+  const label = (
+    <Text
+      key="label"
+      variant="label"
+      className={cn(
+        insetClass({ x: "sm", y: "xsm" }),
+        "rounded-md bg-popover whitespace-nowrap text-popover-foreground shadow-[0_6px_18px_#0008]",
+      )}
+    >
+      {bubble.label}
+    </Text>
+  );
+  const button = (
+    <Stack
+      as="button"
+      data-phone-bubble=""
+      direction="row"
+      gap="sm"
+      align="center"
+      aria-label={bubble.label}
+      tabIndex={open ? 0 : -1}
+      className={motion.className}
+      style={motion.style}
+      onClick={() => {
+        close();
+        bubble.pick();
+      }}
+    >
+      {/* The label on the inner side: after the bubble on the left edge,
+          before it on the right. */}
+      {onRight ? [label, disc] : [disc, label]}
+    </Stack>
+  );
+  return bubble.action
+    ? renderAsContribution(PhoneActions.Action, bubble.action, button)
+    : button;
 }
 
 /** The ring a `held` button's press fills over {@link HOLD_MS}. */

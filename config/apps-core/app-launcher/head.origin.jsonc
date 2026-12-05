@@ -1,4 +1,4 @@
-// @hash 4ad2ee325b3a
+// @hash f468689e95f4
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -7,6 +7,6 @@
   // Group: { "type": "header", "label": "<title>", "collapsed": false, "items": [ "<key>", … ] }
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
-    "shell.global-action-bar:promoted"
+    "apps-core.app-launcher:back"
   ]
 }

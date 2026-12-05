@@ -16712,27 +16712,36 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `config_v2/settings`
           - `framework/cli/release`
           - `music/background`
-    - **`app-launcher`** — The app brand every app shell draws (AppShell.Brand): the launcher — the current app's own mark — click for the composition's home app (the app gallery on main), hover or ArrowDown for a grid of every other installed app (switching exactly as the rail does) — plus, as the sidebar header, the current app's name linking to its own home. Where no app switcher frames the surface — solo (fullscreen), or an AppEmbed, which draws no rail or tab bar — a surface that draws no brand gets the launcher floating at the top-left of its box, revealed as the pointer nears that corner. On a phone neither the top-left launcher nor the floating one is drawn: the phone action button's Apps sheet (PhoneActions.Action 'apps') is the app grid there.
+    - **`app-launcher`** — The app brand every app shell draws (AppShell.Brand): the launcher — the current app's own mark — click for the composition's home app (the app gallery on main), hover or ArrowDown for a grid of every other installed app (switching exactly as the rail does) — plus, as the sidebar header, the current app's name linking to its own home. Where no app switcher frames the surface — solo (fullscreen), or an AppEmbed, which draws no rail or tab bar — a surface that draws no brand gets the launcher floating at the top-left of its box, revealed as the pointer nears that corner. The popover's head line (Back to <app>, when the user came from a launcher app or a surface mode) and foot line (All apps, hidden while Back already goes to the home app) are chrome regions (AppLauncherSlots.Head / Foot). On a phone neither the top-left launcher nor the floating one is drawn: the phone action button's Apps sheet (PhoneActions.Action 'apps') is the app grid there, headed by the regions' rows, and Back to <app> is its own entry in the ⋯ menu, nearest the button.
       - Web:
         - Slots:
+          - `AppLauncherSlots.Head`
+          - `AppLauncherSlots.Foot`
           - `AppLauncherSlots.AppActions`
           - `AppLauncherSlots.ReturnTip`
         - Slot contributors:
+          - `AppLauncherSlots.Head` ← `apps-core.app-launcher`
+          - `AppLauncherSlots.Foot` ← `apps-core.app-launcher`
           - `AppLauncherSlots.AppActions` ← `apps-core.app-category`
           - `AppLauncherSlots.ReturnTip` ← `apps.desktop.windows`
         - Contributes:
           - `AppShell.Brand` "Brand" → `AppBrand`
-          - `Apps.Overlay` "Overlay" → `FloatingAppLauncher`
+          - `AppLauncherSlots.Head` → `BackToApp`
+          - `AppLauncherSlots.Foot` → `HomeLine`
+          - `PhoneActions.Action` "Entries" → `LauncherFanEntries`
           - `PhoneActions.Action` "Apps" → `AppsSheet`
+          - `Apps.Overlay` "Overlay" → `FloatingAppLauncher`
           - `FieldPresentation.Register` "collection:apps.installed-app"
           - `Fields.Identity` "app-icon"
           - `Hints.Hint` "app-launcher.switch-apps"
-        - Uses: 53 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
+        - Uses: 61 symbols — full list in [`plugins/apps-core/plugins/app-launcher/REFERENCE.md`](../plugins/apps-core/plugins/app-launcher/REFERENCE.md)
           - `apps-core/tabs` ×6
           - `apps-core` ×6
+          - `apps-core/phone-actions` ×4
           - `primitives/data-view` ×4
           - `hints` ×3
           - `network/live/live-state` ×3
+          - `primitives/action-presentation/chrome-region` ×3
           - `primitives/css/ui-kit` ×3
           - `apps-core/app-icon` ×2
           - `audience/developer-mark` ×2
@@ -16742,9 +16751,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/link-gesture` ×2
           - `reorder` ×2
           - `apps-core/chrome-theme.chromeThemeScope`
-          - `apps-core/phone-actions.PhoneActions`
           - `fields.Fields`
           - `network/live.FieldPresentation`
+          - `primitives/action-presentation/action-form.useActionForm`
+          - `primitives/action-presentation.PanelActionRow`
           - `primitives/avatar.useAvatarPresentation`
           - `primitives/css/line.Line`
           - `primitives/css/spacing.Stack`
@@ -17033,25 +17043,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
           - `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/morph.ts` (sanctioned)
-    - **`phone-actions`** — The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its sub-actions (PhoneActions.Action: Apps, Wish, More — the action bar — and the focused app's own, an action scoped to its app) out as labelled bubbles toward the open side, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged.
+    - **`phone-actions`** — The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its menu (PhoneActions.Action, one ordered list: Back to <app>, Apps, Wish, More — the action bar — the focused app's own, Reload, music playing) out toward the open side: a labelled bubble opening its sheet, or live entries drawn as themselves while offered, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged. PhoneRegionRows / PhoneRegionEntries draw any chrome region (defineChromeRegion) on a phone — as a sheet's rows, or as entries in the menu — so a region's owner draws its phone home in one line and its actions write no phone code.
       - Web:
         - Slots:
           - `PhoneActions.Action`
           - `PhoneActions.Badge`
-          - `PhoneActions.Entries`
         - Slot contributors:
           - `PhoneActions.Action` ← `apps-core.app-launcher`
           - `PhoneActions.Action` ← `apps.keyboard-party.shell`
           - `PhoneActions.Action` ← `shell.global-action-bar`
           - `PhoneActions.Action` ← `wish`
           - `PhoneActions.Badge` ← `shell.global-action-bar`
-          - `PhoneActions.Entries` ← `shell.global-action-bar`
         - Contributes:
           - `Apps.Overlay` "Overlay" → `PhoneActionButton`
           - `ThemeEngine.FixedTheme` "Phone action button"
-        - Uses: 33 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
+        - Uses: 39 symbols — full list in [`plugins/apps-core/plugins/phone-actions/REFERENCE.md`](../plugins/apps-core/plugins/phone-actions/REFERENCE.md)
           - `primitives/dom/viewport-insets` ×4
           - `primitives/slot-render` ×4
+          - `primitives/action-presentation/chrome-region` ×3
           - `primitives/css/coords` ×2
           - `primitives/css/spacing` ×2
           - `primitives/css/ui-kit` ×2
@@ -17059,8 +17068,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core/chrome-theme.chromeTheme`
           - `apps-core/tabs.useTabs`
           - `apps-core.Apps`
+          - `audience/developer-mark.ForAudience`
           - `hints.useHintAnchor`
           - `network/live/live-state.foldResource`
+          - `primitives/action-presentation/action-form.RowsOnlyItem`
           - `primitives/css/center.Center`
           - `primitives/css/fill.fillClasses`
           - `primitives/css/layer.layerClasses`
@@ -17071,6 +17082,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`
+          - `primitives/kept-state.KeepScope`
           - `ui/icons.Icon`
           - `ui/theme-engine.ThemeEngine`
         - Exports (types):
@@ -17079,10 +17091,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PhoneActionSheetProps`
           - `PhoneBadgeContribution`
           - `PhoneEntriesContribution`
+          - `PhoneFanContribution`
           - `PhoneTab`
         - Exports (values):
           - `PhoneActions`
           - `PhoneMenuEntry`
+          - `PhoneRegionEntries`
+          - `PhoneRegionRows`
           - `PhoneTabBar`
           - `usePhoneMenuOpen`
       - Cross-plugin:
@@ -17394,6 +17409,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
         - Imported by:
           - `apps-core/app-launcher`
+          - `apps-core/phone-actions`
           - `apps/mail/sorting/check`
           - `build`
           - `config_v2/auto-merge`
@@ -55796,6 +55812,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --destructive`
         - Imported by:
+          - `apps-core/app-launcher`
           - `apps/pages/page-tree`
           - `build`
           - `primitives/icon-button`
@@ -55821,6 +55838,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useHoldShrink`
           - Cross-plugin:
             - Imported by:
+              - `apps-core/app-launcher`
+              - `apps-core/phone-actions`
               - `apps-core/tab-bar`
               - `apps/file-explorer/browser`
               - `apps/prototypes/canvas`
@@ -55834,7 +55853,35 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/icon-button`
               - `primitives/row-actions`
               - `reorder/node-types/divider`
-              - `shell/global-action-bar`
+        - **`chrome-region`** — Chrome regions: defineChromeRegion makes a piece of desktop chrome (the action bar, the chips beside it, the launcher's lines) a render slot of ChromeActions — drawn by its owner on desktop as it likes and on a phone through phone-actions' region renderers, each action saying at most where a phone puts it (a row of its region's sheet, its own ⋯ entry, the ⋯ only while under way, or already one of the ⋯'s own). ChromeDismiss / useChromeDismiss: what an action calls to close what it was drawn in. Every action's box is stamped data-chrome-action (its region and id) and data-chrome-phone (its placement) for the phone audit's parity pass; core holds the attribute names.
+          - Web:
+            - Contributes: `SlotRender.ItemAttrs`
+            - Uses:
+              - `primitives/slot-render.defineRenderSlot`
+              - `primitives/slot-render.RenderSlot`
+              - `primitives/slot-render.RenderSlotConfig`
+              - `primitives/slot-render.SlotItemAttrsFn`
+              - `primitives/slot-render.SlotRender`
+            - Exports (types):
+              - `ChromeAction`
+              - `PhonePlacement`
+              - `Promotion`
+            - Exports (values):
+              - `ChromeDismiss`
+              - `defineChromeRegion`
+              - `useChromeDismiss`
+          - Cross-plugin:
+            - Imported by:
+              - `apps-core/app-launcher`
+              - `apps-core/phone-actions`
+              - `debug/phone-audit`
+              - `shell/action-bar`
+          - Core:
+            - Exports (values):
+              - `CHROME_ACTION_ATTR`
+              - `CHROME_HOST_ATTR`
+              - `CHROME_PART_ATTR`
+              - `CHROME_PHONE_ATTR`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
         - Uses: 25 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
@@ -61731,7 +61778,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `writeDraft`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --input`
-        - Imported by: 141 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
+        - Imported by: 142 plugins — full list in [`plugins/primitives/plugins/kept-state/REFERENCE.md`](../plugins/primitives/plugins/kept-state/REFERENCE.md)
           - `apps` ×42
           - `primitives` ×28
           - `conversations` ×13
@@ -61740,8 +61787,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks` ×6
           - `auth` ×5
           - `ui` ×5
+          - `apps-core` ×3
           - `debug` ×3
-          - `apps-core` ×2
           - `infra` ×2
           - `screenshot` ×2
           - `search` ×2
@@ -64776,6 +64823,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SlotRender.ListMiddleware` ← `reorder.slot-middleware`
           - `SlotRender.ItemMiddleware` ← `primitives.error-boundary`
           - `SlotRender.ItemMiddleware` ← `primitives.ui-context.element-picker`
+          - `SlotRender.ItemAttrs` ← `primitives.action-presentation.chrome-region`
           - `SlotRender.ItemAttrs` ← `primitives.ui-context.element-picker`
           - `SlotRender.Order` ← `reorder.slot-middleware`
         - Uses:
@@ -64838,9 +64886,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useSlotLayout`
           - `useSlotOrder`
       - Cross-plugin:
-        - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/slot-render/REFERENCE.md`](../plugins/primitives/plugins/slot-render/REFERENCE.md)
+        - Imported by: 108 plugins — full list in [`plugins/primitives/plugins/slot-render/REFERENCE.md`](../plugins/primitives/plugins/slot-render/REFERENCE.md)
           - `apps` ×37
-          - `primitives` ×15
+          - `primitives` ×16
           - `conversations` ×14
           - `apps-core` ×6
           - `tasks` ×5
@@ -66377,8 +66425,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`reorder`** — Generic reorder primitive: every defineRenderSlot is unconditionally reorderable; use defineMountSlot for headless slots. Applies each slot's committed layout (order, hidden items, spacers, dividers, groups) everywhere slots render; a layout is edited in its config file or the Config pane's reorder-tree field. Generic reorder primitive: per-slot config_v2 directives for contribution order/visibility.
   - Web:
-    - Contributes: 327 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.WebRegister` ×327
+    - Contributes: 328 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.WebRegister` ×328
     - Uses:
       - `config_v2.ConfigV2`
       - `config_v2.useConfigResult`
@@ -66404,8 +66452,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useReorderedEntries`
       - `useReorderMove`
   - Server:
-    - Contributes: 326 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
-      - `ConfigV2.Register` ×326
+    - Contributes: 327 contributions — full list in [`plugins/reorder/REFERENCE.md`](../plugins/reorder/REFERENCE.md)
+      - `ConfigV2.Register` ×327
     - Uses: `config_v2.ConfigV2`
     - Exports (values): `reorderDirectiveDescriptor`
   - Cross-plugin:
@@ -68490,11 +68538,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Activity` ← `build`
           - `ActionBar.Glance` ← `build`
           - `ActionBar.Lead` ← `shell.health-report`
-        - Uses: `primitives/slot-render.defineRenderSlot`
+        - Uses:
+          - `primitives/action-presentation/chrome-region.ChromeAction`
+          - `primitives/action-presentation/chrome-region.defineChromeRegion`
+          - `primitives/slot-render.defineRenderSlot`
         - Exports (types):
           - `ActionBarContribution`
           - `ActionBarLeadProps`
-          - `ActionBarPromotion`
         - Exports (values): `ActionBar`
       - Cross-plugin:
         - Imported by:
@@ -68539,7 +68589,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `frameAncestorsByPath`
           - `matchHeadFragment`
           - `mergeHeadFragments`
-    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
+    - **`global-action-bar`** — Global action bar rendering the shared ActionBar.Item set on every app, with two mutually-exclusive mount points keyed on the surface mode: a docked right-aligned strip in the tab bar (Apps.TabBarActions) in desktop and tab modes, and a floating top-right overlay (Core.Root) in fullscreen (solo), where the tab bar is hidden. At a phone's width the docked strip is not drawn: the items are the phone action button's More sheet (every item a full-width labelled row, one that renders without a row form refused loudly), the health dot (with the bar's background work) its badge, and the chips beside the collapsed bar (ActionBar.Glance, Reload) entries of its menu; the floating dot stays beside it only on a device with a mouse (a laptop testing the phone layout), never on a real phone. Shared cross-app action set: registers the action-bar config so the bar's enabled toggle persists.
       - Web:
         - Contributes:
           - `Core.Root` → `FloatingActionBarHost`
@@ -68547,13 +68597,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ActionBar.Item` → `ViewOptionsButton`
           - `ConfigV2.WebRegister` "config"
           - `PhoneActions.Action` "More" → `PhoneBarSheet`
+          - `PhoneActions.Action` "Entries" → `PhoneBarEntries`
+          - `PhoneActions.Action` "Entries" → `PhoneGlanceEntries`
           - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
-          - `PhoneActions.Entries` → `PhonePromotedEntries`
-        - Uses: 37 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
-          - `apps-core/phone-actions` ×3
+        - Uses: 35 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+          - `apps-core/phone-actions` ×4
           - `apps-core/tabs` ×3
           - `primitives/dom/element-size` ×3
-          - `shell/action-bar` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
           - `primitives/css/ui-kit` ×2
@@ -68562,7 +68612,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps-core/chrome-theme.chromeThemeScope`
           - `apps-core.Apps`
           - `hints.useHintAnchor`
-          - `primitives/action-presentation/action-form.RowsOnlyItem`
           - `primitives/css/control-panel.ControlPanelPopover`
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
@@ -68574,6 +68623,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/kept-state.KeepScope`
           - `primitives/loading.Loading`
           - `primitives/slot-render.SlotItemLayout`
+          - `shell/action-bar.ActionBar`
         - Exports (values): `useActionBarPinned`
       - Server:
         - Contributes: `ConfigV2.Register` "config"

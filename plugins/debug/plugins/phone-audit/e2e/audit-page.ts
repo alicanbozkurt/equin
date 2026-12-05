@@ -12,6 +12,7 @@ export const FINDING_KINDS = [
   "overflow",
   "off-screen",
   "hint-anchor",
+  "chrome-parity",
 ] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
@@ -27,6 +28,8 @@ export const FINDING_MEANING: Record<FindingKind, string> = {
     "a control outside the screen that no scroll container can bring into view",
   "hint-anchor":
     "a hint anchor a tip or tour step can point at on a laptop that has nothing on screen to point at on a phone",
+  "chrome-parity":
+    "a chrome action a laptop shows (the action bar, the launcher's lines, the chips) that the phone's ⋯ menu and its sheets do not offer, or a control hand-written in desktop chrome outside any chrome region",
 };
 
 /** The colour each kind is outlined in on the annotated screenshot. */
@@ -36,6 +39,7 @@ export const FINDING_COLOR: Record<FindingKind, string> = {
   overflow: "#ff9500",
   "off-screen": "#007aff",
   "hint-anchor": "#34c759",
+  "chrome-parity": "#5856d6",
 };
 
 export interface Box {

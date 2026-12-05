@@ -18,7 +18,7 @@ thumb-reachable way to switch apps and file a wish. Spec: prototype
   periwinkle `primary` and dark glyph, and its 60% black `scrim` behind the
   open menu and the sheets — a fixed theme, so the sheets (popups) keep it.
 - **The sub-actions are `PhoneActions.Action`** — `{ id, label, icon,
-  component }`, a render slot ordered by
+  component }` (or live entries, below), a render slot ordered by
   `config/apps-core/phone-actions/action.jsonc`. The button names no
   contributor: `apps-core/app-launcher` contributes Apps (the app grid),
   `wish` contributes Wish (`WishField`). The host owns the chrome around each
@@ -47,13 +47,15 @@ nothing sits in the top-right corner over an app's header.
 
 - **The action bar is its More sheet.** `shell/global-action-bar` draws
   neither host on a phone; it contributes a `PhoneActions.Action` ("More")
-  whose sheet lists the `ActionBar.Item`s, each a full-width labelled row
-  (`RowsOnlyItem`: an item rendering without offering the `row` form throws),
-  headed by the health report's button, and a
+  whose sheet lists the `ActionBar.Item`s (`PhoneRegionRows`), headed by the
+  health report's button, and a
   `PhoneActions.Badge` — the health dot (with the bar's background work as
   its ring) at the ⋯'s corner, drawn only while it has something to say.
   An item that is already a phone action of its own says so
-  (`ActionBar.Item` `phone: "own-action"`: Wish).
+  (`ActionBar.Item` `phone: "own-action"`: Wish); one under way is promoted
+  (`phone: { promoted }`: music while it plays) — joining the menu at once
+  and leaving only while it is open or as it next opens, More keeping a row it
+  opened with until it closes, so nothing it opened is torn down by the move.
 - **An embed's own Apps beside the page's** — an action marked `perTabSet`
   (Apps: it switches the apps of the tab set it is drawn in) is also offered
   by an embedded tab set that does not draw the button (the demo under
@@ -66,16 +68,42 @@ nothing sits in the top-right corner over an app's header.
   `perTabSet` action has no outside `open` (tsc refuses it): one outside
   opener cannot pick among tab sets. Where the embed draws the button itself
   (the standalone website's demo), its Apps is the one Apps.
-- **Live entries** — `PhoneActions.Entries`: a contribution renders the
-  entries it offers right now, each a `PhoneMenuEntry` (the thing itself on
-  the menu's card; a tap closes the menu), fanned out after the actions as
-  one column. Mounted while the menu is closed too (inert), so a popover an
-  entry opened outlives the menu. The action bar uses it for an item that is
-  under way: `ActionBar.Item` `phone: { promoted }` (a `{ subscribe,
-  isPromoted }` store) — while it reads true the item is its own entry here (its row form) and not a row
-  of More (the music button while music plays). It joins at once and leaves
-  only while the menu is open or as it next opens, and More keeps a row it
-  opened with until it closes, so nothing it opened is torn down by the move.
+- **One ordered menu** — `PhoneActions.Action` holds both kinds of menu
+  item, in its jsonc's order, nearest the ⋯ first: a bubble opening its sheet
+  (`{ id, label, icon, component }`), or **live entries** (`{ id, kind:
+  "entries", component }`): a component rendering the entries it offers right
+  now, each a `PhoneMenuEntry` (the thing itself on the menu's card; a tap
+  closes the menu; a card holding no control is not drawn, and a step
+  offering none takes no room). So an entry can sit nearest the thumb ("←
+  Back to Isle") or after the bubbles (Reload, music). The fan is one column
+  from the button toward the open side; each step flies out of the button.
+  Entries are mounted while the menu is closed too (inert), so a popover an
+  entry opened outlives the menu.
+- **Chrome regions** — a piece of desktop chrome is a chrome region
+  (`defineChromeRegion`, `primitives/action-presentation/chrome-region`): a render slot of
+  `ChromeAction`s, each saying at most where a phone puts it (`phone`:
+  omitted, a row of its region's sheet; `"fan"`, its own ⋯ entry; `{
+  promoted }`, an entry while under way; `"own-action"`, the ⋯ has it
+  already). The button names no region: a region's OWNER draws its phone
+  home with this plugin's two renderers —
+  `PhoneRegionRows({ region, close })` in the sheet it opens from the ⋯
+  (every action as a full-width labelled row, `RowsOnlyItem` refusing one
+  without a row form; audience-gated, the developer mark after the label;
+  less the ones placed elsewhere, and a promoted one promoted as the sheet
+  opened), and `PhoneRegionEntries({ region, everyAction? })` as a `kind:
+  "entries"` item ("fan" ones, promoted ones while promoted; `everyAction`:
+  the menu IS the region's home). Each hands its actions a `ChromeDismiss`
+  (the sheet's / the menu's close). The regions today: `ActionBar.Item`
+  (More, and its promoted music entry), `ActionBar.Glance` (the collapsed
+  bar's chips, Reload: every one an entry), `AppLauncherSlots.Head` (Back to
+  <app>, an entry nearest the ⋯) and `.Foot` (All apps — `own-action`: the
+  home app's tile in the Apps grid stands for it). The phone audit's
+  `chrome-parity` pass (`debug/phone-audit`) fails a desktop chrome action
+  with no phone counterpart.
+- **One tab on a phone** — a phone draws no tab bar and no rail (neither has
+  a phone path: the surface is the focused tab alone), so the tab bar's
+  actions have nothing to carry over and no Tabs sheet exists: switching
+  apps (Apps) swaps the one tab's app.
 - **App-scoped actions** — `PhoneActions.Action` `app` (an `AppRef`): offered
   only while that app is the focused one of the tab set drawing the button
   (Keyboard Party's Party settings).
@@ -138,25 +166,24 @@ nothing sits in the top-right corner over an app's header.
 
 ## Plugin reference
 
-- Description: The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its sub-actions (PhoneActions.Action: Apps, Wish, More — the action bar — and the focused app's own, an action scoped to its app) out as labelled bubbles toward the open side, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged.
+- Description: The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its menu (PhoneActions.Action, one ordered list: Back to <app>, Apps, Wish, More — the action bar — the focused app's own, Reload, music playing) out toward the open side: a labelled bubble opening its sheet, or live entries drawn as themselves while offered, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged. PhoneRegionRows / PhoneRegionEntries draw any chrome region (defineChromeRegion) on a phone — as a sheet's rows, or as entries in the menu — so a region's owner draws its phone home in one line and its actions write no phone code.
 - Web:
   - Slots:
     - `PhoneActions.Action`
     - `PhoneActions.Badge`
-    - `PhoneActions.Entries`
   - Slot contributors:
     - `PhoneActions.Action` ← `apps-core.app-launcher`
     - `PhoneActions.Action` ← `apps.keyboard-party.shell`
     - `PhoneActions.Action` ← `shell.global-action-bar`
     - `PhoneActions.Action` ← `wish`
     - `PhoneActions.Badge` ← `shell.global-action-bar`
-    - `PhoneActions.Entries` ← `shell.global-action-bar`
   - Contributes:
     - `Apps.Overlay` "Overlay" → `PhoneActionButton`
     - `ThemeEngine.FixedTheme` "Phone action button"
-  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 39 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/dom/viewport-insets` ×4
     - `primitives/slot-render` ×4
+    - `primitives/action-presentation/chrome-region` ×3
     - `primitives/css/coords` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/ui-kit` ×2
@@ -164,8 +191,10 @@ nothing sits in the top-right corner over an app's header.
     - `apps-core/chrome-theme.chromeTheme`
     - `apps-core/tabs.useTabs`
     - `apps-core.Apps`
+    - `audience/developer-mark.ForAudience`
     - `hints.useHintAnchor`
     - `network/live/live-state.foldResource`
+    - `primitives/action-presentation/action-form.RowsOnlyItem`
     - `primitives/css/center.Center`
     - `primitives/css/fill.fillClasses`
     - `primitives/css/layer.layerClasses`
@@ -176,6 +205,7 @@ nothing sits in the top-right corner over an app's header.
     - `primitives/dom/input-mode.useIsPhone`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`
+    - `primitives/kept-state.KeepScope`
     - `ui/icons.Icon`
     - `ui/theme-engine.ThemeEngine`
   - Exports (types):
@@ -184,10 +214,13 @@ nothing sits in the top-right corner over an app's header.
     - `PhoneActionSheetProps`
     - `PhoneBadgeContribution`
     - `PhoneEntriesContribution`
+    - `PhoneFanContribution`
     - `PhoneTab`
   - Exports (values):
     - `PhoneActions`
     - `PhoneMenuEntry`
+    - `PhoneRegionEntries`
+    - `PhoneRegionRows`
     - `PhoneTabBar`
     - `usePhoneMenuOpen`
 - Cross-plugin:

@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-primitives-action-presentation-chrome-region",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Chrome regions: a piece of desktop chrome as a render slot of declared actions, drawn by its owner on both frames."
+}

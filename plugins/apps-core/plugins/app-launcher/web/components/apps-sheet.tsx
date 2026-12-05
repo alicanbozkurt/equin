@@ -2,7 +2,12 @@ import { useMemo } from "react";
 import { afterOpen } from "@plugins/primitives/plugins/link-gesture/core";
 import { useListedApps } from "@plugins/apps-core/web";
 import { useActivateApp, useTabs } from "@plugins/apps-core/plugins/tabs/web";
-import type { PhoneActionSheetProps } from "@plugins/apps-core/plugins/phone-actions/web";
+import {
+  PhoneRegionEntries,
+  PhoneRegionRows,
+  type PhoneActionSheetProps,
+} from "@plugins/apps-core/plugins/phone-actions/web";
+import { AppLauncherSlots } from "../slots";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   DataView,
@@ -45,7 +50,8 @@ const GRID_VIEW_OPTIONS: { icons: IconsViewOptions<AppRow> } = {
  * fields and tiles as the launcher's grid and Home's gallery — the focused
  * app of the tab set the sheet is drawn for marked (an embed's own, for its
  * "Demo Apps"; never the page-wide active app). A tile switches app exactly as the rail does and closes the
- * sheet.
+ * sheet. Headed by the launcher popover's lines (`AppLauncherSlots.Head` /
+ * `Foot`, chrome regions) as rows — those a phone puts here.
  */
 export function AppsSheet({ close }: PhoneActionSheetProps) {
   const listed = useListedApps();
@@ -67,6 +73,8 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
       <Text as="div" variant="caption" tone="muted">
         Apps
       </Text>
+      <PhoneRegionRows region={AppLauncherSlots.Head} close={close} />
+      <PhoneRegionRows region={AppLauncherSlots.Foot} close={close} />
       <DataView<AppRow>
         rows={rows}
         readiness={listed}
@@ -84,5 +92,18 @@ export function AppsSheet({ close }: PhoneActionSheetProps) {
         emptyState="No apps."
       />
     </Stack>
+  );
+}
+
+/**
+ * The launcher's actions the phone puts in the ⋯ menu itself (`phone:
+ * "fan"`: Back to <app>), read from the tab set drawing the button.
+ */
+export function LauncherFanEntries() {
+  return (
+    <>
+      <PhoneRegionEntries region={AppLauncherSlots.Head} />
+      <PhoneRegionEntries region={AppLauncherSlots.Foot} />
+    </>
   );
 }

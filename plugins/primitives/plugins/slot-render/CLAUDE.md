@@ -366,6 +366,7 @@ the outcome too, with no separate code path.
     - `SlotRender.ListMiddleware` ← `reorder.slot-middleware`
     - `SlotRender.ItemMiddleware` ← `primitives.error-boundary`
     - `SlotRender.ItemMiddleware` ← `primitives.ui-context.element-picker`
+    - `SlotRender.ItemAttrs` ← `primitives.action-presentation.chrome-region`
     - `SlotRender.ItemAttrs` ← `primitives.ui-context.element-picker`
     - `SlotRender.Order` ← `reorder.slot-middleware`
   - Uses:
@@ -428,9 +429,9 @@ the outcome too, with no separate code path.
     - `useSlotLayout`
     - `useSlotOrder`
 - Cross-plugin:
-  - Imported by: 107 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 108 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×37
-    - `primitives` ×15
+    - `primitives` ×16
     - `conversations` ×14
     - `apps-core` ×6
     - `tasks` ×5

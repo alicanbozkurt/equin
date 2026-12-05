@@ -8,6 +8,9 @@
 //   off-screen    a control outside the screen no scroller brings in
 //   hint-anchor   a hint anchor on screen on a laptop, with nothing to point
 //                 at on a phone
+//   chrome-parity a chrome action the laptop shows that the phone's ⋯ menu
+//                 and its sheets do not offer, or a control hand-written in
+//                 desktop chrome outside any chrome region (chrome-parity.ts)
 //
 // Usage:
 //   ./equin run plugins/debug/plugins/phone-audit/e2e/phone-audit.ts \
@@ -50,6 +53,7 @@ import {
   type FindingKind,
   type PageAudit,
 } from "./audit-page";
+import { desktopChrome, parityFindings, phoneChrome } from "./chrome-parity";
 
 export const e2e = {
   kind: "test",
@@ -134,6 +138,7 @@ await withBrowser(async (h) => {
       anchorPresence,
       HINT_ANCHOR_ATTR,
     );
+    const laptopChrome = await desktopChrome(onLaptop.page);
 
     const page = onPhone.page;
     await load(page, url);
@@ -156,13 +161,6 @@ await withBrowser(async (h) => {
       });
     }
 
-    const counts = Object.fromEntries(
-      FINDING_KINDS.map((k) => [
-        k,
-        audit.findings.filter((f) => f.kind === k).length,
-      ]),
-    ) as Record<FindingKind, number>;
-
     const prefix = join(out, slug(route));
     const screenshots: string[] = [];
     const plain = await snap(page, prefix, "phone");
@@ -178,6 +176,18 @@ await withBrowser(async (h) => {
       (id) => document.getElementById(id)?.remove(),
       OVERLAY_ID,
     );
+
+    // Last, as it opens the ⋯ menu and each of its sheets: every chrome
+    // action the laptop showed must be reachable there.
+    audit.findings.push(
+      ...parityFindings(laptopChrome, await phoneChrome(page)),
+    );
+    const counts = Object.fromEntries(
+      FINDING_KINDS.map((k) => [
+        k,
+        audit.findings.filter((f) => f.kind === k).length,
+      ]),
+    ) as Record<FindingKind, number>;
 
     results.push({ route, url, audit, counts, screenshots });
     printRoute(route, audit, counts);

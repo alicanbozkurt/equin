@@ -96,40 +96,50 @@ export interface PhoneBadgeContribution {
   component: ComponentType;
 }
 
-/** Entries that come and go in the menu; see `PhoneActions.Entries`. */
+/**
+ * Entries that come and go in the menu, at their place in its order: renders
+ * the entries this contribution offers right now, each one a
+ * `PhoneMenuEntry`, and nothing while it offers none. Mounted for as long as
+ * the button is drawn, open or not, so it may run the hooks that decide — and
+ * an entry's own state (a popover it opened) outlives the menu closing. A
+ * chrome region's owner contributes its `PhoneRegionEntries` here.
+ */
 export interface PhoneEntriesContribution {
-  /**
-   * Renders the entries this contribution offers right now, each one a
-   * `PhoneMenuEntry`, and nothing while it offers none. Mounted for as long
-   * as the button is drawn, open or not, so it may run the hooks that decide
-   * — and an entry's own state (a popover it opened) outlives the menu
-   * closing.
-   */
+  id: string;
+  kind: "entries";
   component: ComponentType;
 }
 
+/** One item of the ⋯ menu: a bubble opening its sheet, or live entries. */
+export type PhoneFanContribution =
+  PhoneActionContribution | PhoneEntriesContribution;
+
+/** Whether a menu item is live entries rather than a sheet's bubble. */
+export function isPhoneEntries<T extends object>(
+  item: T,
+): item is Extract<T, { kind: "entries" }> {
+  return "kind" in item && item.kind === "entries";
+}
+
 /**
- * The phone action button's sub-actions, fanned out from it in this slot's
- * order (`config/apps-core/phone-actions/action.jsonc`): each is a labelled
- * bubble that opens its own bottom sheet. The button names no contributor.
+ * The phone action button's menu, fanned out from it in this slot's order
+ * (`config/apps-core/phone-actions/action.jsonc`), nearest the ⋯ first: each
+ * item is a labelled bubble that opens its own bottom sheet
+ * (`PhoneActionContribution`), or live entries drawn as themselves while they
+ * are offered (`PhoneEntriesContribution`: Back to <app>, Reload, music
+ * playing). One ordered list, so an entry can sit nearest the thumb. The
+ * button names no contributor.
  *
  * `Badge` — what the button carries at its corner: what the desktop chrome a
  * phone does not draw would show (the health report's dot). In slot order,
  * side by side.
  */
 export const PhoneActions = {
-  Action: defineRenderSlot<PhoneActionContribution>({
-    docLabel: (p) => p.label,
+  Action: defineRenderSlot<PhoneFanContribution>({
+    docLabel: (p) => (isPhoneEntries(p) ? "Entries" : p.label),
     layout: "items",
   }),
   Badge: defineRenderSlot<PhoneBadgeContribution>({
     docLabel: () => "Badge",
   }),
-  /**
-   * Entries the menu shows only while they are offered — what is under way
-   * right now (music playing), drawn by its owner as itself rather than as a
-   * bubble opening a sheet. Fanned out after the actions, nearest first in
-   * this slot's order, each a `PhoneMenuEntry`; a tap on one closes the menu.
-   */
-  Entries: defineRenderSlot<PhoneEntriesContribution>(),
 };
