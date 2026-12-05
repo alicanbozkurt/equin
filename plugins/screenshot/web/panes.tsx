@@ -20,7 +20,7 @@ export const screenshotPane = Pane.define({
 function ScreenshotBody() {
   const { id } = screenshotPane.useParams();
   return (
-    <PaneChrome pane={screenshotPane}>
+    <PaneChrome pane={screenshotPane} layout="fill">
       <ScreenshotView id={id} />
     </PaneChrome>
   );

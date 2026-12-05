@@ -116,7 +116,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
       - `react-compiler:no-silent-skips` — `web/internal/code-chain.tsx` (debt)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/go/web/components/go-block.tsx`, `plugins/go/web/components/go-cap.tsx`, `plugins/go/web/components/go-echo.tsx`, `plugins/go/web/components/go-table.tsx`, `plugins/go/web/components/picked-box.tsx`, `plugins/task/web/components/task-card.tsx` (debt)
   - Test helpers:
     - Web: `@plugins/active-data/web/testing`
       - `activeDataPlugin`
@@ -19175,7 +19175,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Exemptions:
     - Exempts itself from:
       - `boundaries/no-platform-api` — `server/internal/checkout-root.ts`, `server/internal/commit-values.ts`, `server/internal/contained-path.ts`, `server/internal/checkout-raw.ts`, `server/internal/resolve-worktree-path.ts` (debt)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/commit-detail/web/components/commit-diff-view.tsx`, `plugins/commit-detail/web/components/commit-message.tsx`, `plugins/file-resolve/web/internal/file-disambiguation.tsx` (debt)
   - Plugins:
     - **`code-api`** — Typed contracts for the worktree code reads: the code.* live values (file, file-diff, dir, commit-info, commit-files, push-files). A leaf library so both code-explorer (routes, handlers, explorer UI) and the conversation file-pane/commits-graph/docs-button consumers import the contracts without forming a code-explorer ⇄ file-pane import cycle.
       - Core:
@@ -57955,7 +57955,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/theme-engine/theme-customizer`
           - Exemptions:
             - Exempted by:
-              - `active-data` (1 debt)
+              - `active-data` (6 debt)
               - `apps-core` (1 debt)
               - `apps/agent-manager` (1 debt)
               - `apps/browser` (1 debt)
@@ -57976,7 +57976,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `auth` (3 debt)
               - `backup` (1 debt)
               - `build` (5 debt)
-              - `code-explorer` (1 debt)
+              - `code-explorer` (3 debt)
               - `companions/menu-bar` (1 debt)
               - `companions/panel` (1 debt)
               - `config_v2` (7 debt)
@@ -58009,7 +58009,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `reorder` (1 debt)
               - `reports` (1 debt)
               - `review` (6 debt)
-              - `screenshot` (1 debt)
+              - `screenshot` (4 debt)
               - `search` (1 debt)
               - `shell` (1 debt)
               - `stats` (1 debt)
@@ -68324,7 +68324,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Exemptions:
     - Exempts itself from:
       - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
-      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/draw-on-app/web/components/live-draw-overlay.tsx`, `web/components/prompt-form.tsx`, `web/components/screenshot-view.tsx`, `web/components/tools-pane.tsx` (debt)
   - Shared:
     - Exports (values): `saveScreenshotFile`
   - Plugins:

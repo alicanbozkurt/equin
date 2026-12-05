@@ -60,7 +60,7 @@
 - Exemptions:
   - Exempts itself from:
     - `react-compiler:no-silent-skips` — `web/components/prompt-form.tsx`, `web/components/screenshot-button.tsx` (debt)
-    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts/no-spacing-in-feature` — `plugins/draw-on-app/web/components/live-draw-overlay.tsx`, `web/components/prompt-form.tsx`, `web/components/screenshot-view.tsx`, `web/components/tools-pane.tsx` (debt)
 - Shared:
   - Exports (values): `saveScreenshotFile`
 - Sub-plugins:

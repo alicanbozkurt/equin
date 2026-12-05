@@ -19,10 +19,17 @@ export default [
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
-    paths: ["."],
+    paths: [
+      "plugins/go/web/components/go-block.tsx",
+      "plugins/go/web/components/go-cap.tsx",
+      "plugins/go/web/components/go-echo.tsx",
+      "plugins/go/web/components/go-table.tsx",
+      "plugins/go/web/components/picked-box.tsx",
+      "plugins/task/web/components/task-card.tsx",
+    ],
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Not migrated to surface parts yet: 6 files state their own insets (padding or margin classes, rail-*, <Inset>). The entry goes when this app is built from parts.",
+      "Content that still states its own insets: the go block's chips, table and picked box, and the task card. The plugin side pane is on the pane part (layout fill, rollout batch 5); the plugin detail it hosts is plugin-meta/plugin-view's. The rest of the plugin is linted.",
   },
 ] satisfies Exemptions;

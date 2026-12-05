@@ -33,7 +33,7 @@ function usePluginConvSideTitle({
 function PluginConvSideBody() {
   const { pluginId } = pluginConvSidePane.useParams();
   return (
-    <PaneChrome pane={pluginConvSidePane}>
+    <PaneChrome pane={pluginConvSidePane} layout="fill">
       <PluginDetailForId pluginId={pluginId} />
     </PaneChrome>
   );

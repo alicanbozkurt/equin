@@ -43,7 +43,7 @@ function CommitDetailBody() {
 
   if (info.kind === "not-found" || info.kind === "unavailable") {
     return (
-      <PaneChrome pane={commitDetailPane}>
+      <PaneChrome pane={commitDetailPane} layout="fill">
         <PaneMessage>
           <Placeholder>
             {info.kind === "not-found" ? info.reason : info.message}
@@ -53,7 +53,7 @@ function CommitDetailBody() {
     );
   }
   return (
-    <PaneChrome pane={commitDetailPane}>
+    <PaneChrome pane={commitDetailPane} layout="fill">
       {/* One scroll for the whole pane (PaneChrome's): the message scrolls
           away, the file list's toolbar pins at the top, an open file's row
           pins under it while its diff scrolls. */}

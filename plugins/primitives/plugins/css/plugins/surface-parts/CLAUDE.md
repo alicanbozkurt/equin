@@ -393,7 +393,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/theme-engine/theme-customizer`
 - Exemptions:
   - Exempted by:
-    - `active-data` (1 debt)
+    - `active-data` (6 debt)
     - `apps-core` (1 debt)
     - `apps/agent-manager` (1 debt)
     - `apps/browser` (1 debt)
@@ -414,7 +414,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `auth` (3 debt)
     - `backup` (1 debt)
     - `build` (5 debt)
-    - `code-explorer` (1 debt)
+    - `code-explorer` (3 debt)
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
@@ -447,7 +447,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `reorder` (1 debt)
     - `reports` (1 debt)
     - `review` (6 debt)
-    - `screenshot` (1 debt)
+    - `screenshot` (4 debt)
     - `search` (1 debt)
     - `shell` (1 debt)
     - `stats` (1 debt)

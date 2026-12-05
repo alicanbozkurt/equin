@@ -262,7 +262,7 @@ Behavior:
   - Exempts itself from:
     - `check-thread-safety/no-blocking-check-work` — `check/index.ts` (debt)
     - `react-compiler:no-silent-skips` — `web/internal/code-chain.tsx` (debt)
-    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts/no-spacing-in-feature` — `plugins/go/web/components/go-block.tsx`, `plugins/go/web/components/go-cap.tsx`, `plugins/go/web/components/go-echo.tsx`, `plugins/go/web/components/go-table.tsx`, `plugins/go/web/components/picked-box.tsx`, `plugins/task/web/components/task-card.tsx` (debt)
 - Test helpers:
   - Web: `@plugins/active-data/web/testing`
     - `activeDataPlugin`
