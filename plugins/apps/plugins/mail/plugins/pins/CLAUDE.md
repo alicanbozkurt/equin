@@ -4,8 +4,9 @@ A thread's two marks in the Inbox, both the user's own:
 
 - **Lock** (`locked`): Done is off for it — its row's and the reader's Done,
   `e`, and every **Done all** leave it — so it cannot be dropped by
-  accident. It keeps its own row in the Inbox (no `fold`), so a bundle's
-  Done all can always clear the whole bundle. Delete still works. Enforced by the
+  accident. It stays in its bundle (Lock only turns Done off; Pin is what
+  takes a thread out), so a bundle's Done all leaves it there, the bundle
+  row holding the locked threads left. Delete still works. Enforced by the
   cache's triage endpoint too (`mailOpLocked`), so a Done sent by ids alone
   (the selection bar) leaves it.
 - **Pin** (`pinned`): it keeps its own row in the Inbox, out of its bundle

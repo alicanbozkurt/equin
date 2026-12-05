@@ -39,7 +39,8 @@ below (the reader alone, ← back to the list), the stack on a phone.
   on: `MAIL_INBOX_VIEW_SORTED`): the same window, folded BY THE CACHE
   (`MAIL_INBOX_FOLD = { by: "fold", head: "foldHead" }`, DataView's headed
   fold, `FoldByHeadRule`) — needs you, sorting / could not sort, Direct
-  mail, pinned and locked mail keep their own rows (their `fold` is null:
+  mail and pinned mail keep their own rows (a locked one stays in its
+  bundle; Done all leaves it there) (their `fold` is null:
   sorting's `mailInboxFoldOf`); everything else is ONE row per bundle at its
   newest mail's place inside the date sections, opening in place. **A bundle
   row stands for the whole bundle**: the Inbox read answers the loose

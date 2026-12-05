@@ -6,7 +6,6 @@ const row = (over: Partial<Parameters<typeof mailInboxFoldOf>[0]> = {}) => ({
   needsYou: false,
   sortState: "sorted" as const,
   pinned: null,
-  locked: null,
   ...over,
 });
 
@@ -16,12 +15,17 @@ describe("mailInboxFoldOf", () => {
     expect(mailInboxFoldOf(row({ bundle: "l:Label_1" }))).toBe("l:Label_1");
   });
 
-  test("needs you, pinned, locked and unsorted mail keep their own row", () => {
+  test("needs you, pinned and unsorted mail keep their own row", () => {
     expect(mailInboxFoldOf(row({ needsYou: true }))).toBeNull();
     expect(mailInboxFoldOf(row({ pinned: true }))).toBeNull();
-    expect(mailInboxFoldOf(row({ locked: true }))).toBeNull();
     expect(mailInboxFoldOf(row({ sortState: "sorting" }))).toBeNull();
     expect(mailInboxFoldOf(row({ sortState: "failed" }))).toBeNull();
+  });
+
+  test("a locked thread stays in its bundle: only Pin takes it out", () => {
+    // The rule is handed the whole derived row: a lock on it changes nothing.
+    const locked = { ...row(), locked: true };
+    expect(mailInboxFoldOf(locked)).toBe("going-out");
   });
 
   test("Direct does not fold; no bundle (sorting off) neither", () => {

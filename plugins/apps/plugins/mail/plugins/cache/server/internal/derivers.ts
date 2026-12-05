@@ -85,8 +85,8 @@ export function defineMailRowDeriver(d: MailRowDeriver): MailRowDeriver {
  * The Inbox's fold rule: which bundle a thread folds under there (`fold`),
  * from its derived columns as every deriver answered them — null when it
  * keeps a row of its own. One function, not a deriver: the columns it reads
- * come from several (sorting's bundle and needs-you, pins' locked and
- * pinned), so it runs after all of them (`derivedOf`).
+ * come from several (sorting's bundle and needs-you, pins' pinned), so it
+ * runs after all of them (`derivedOf`).
  */
 export type MailFoldRule = {
   id: string;
