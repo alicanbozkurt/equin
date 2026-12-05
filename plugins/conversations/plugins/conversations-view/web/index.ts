@@ -14,6 +14,7 @@ export default {
       // In the icon rail: the same DataView list, every conversation its
       // avatar wearing its status dot.
       component: ConversationsSidebar,
+      rail: "cells",
       // This section fills the sidebar column and scrolls internally; keep that
       // bound in reorder edit mode so it doesn't overflow onto sibling sections.
       fill: true,

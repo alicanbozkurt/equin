@@ -23,8 +23,12 @@ export const RailCellFaultPayloadSchema = z.object({
   // `off-axis`: a rail cell whose centre is off the rail's axis.
   // `outside-cell`: text written straight into a box holding a cell (the one
   // content outside a cell the rail still draws).
-  cause: z.enum(["off-axis", "outside-cell"]),
+  // `no-cell`: a sidebar region declared `rail: "cells"` that draws something
+  // but no cell, rule or known-empty list in the rail — so nothing of it.
+  cause: z.enum(["off-axis", "outside-cell", "no-cell"]),
   element: ElementInfoSchema,
+  // The region's title, for `no-cell`.
+  region: z.string().optional(),
   // How far the cell's centre is off the axis (px); null for `outside-cell`.
   offPx: z.number().nullable(),
   message: z.string(),
@@ -32,7 +36,7 @@ export const RailCellFaultPayloadSchema = z.object({
 export type RailCellFaultPayload = z.infer<typeof RailCellFaultPayloadSchema>;
 
 // Fingerprint = sha256(cause, element source line else lineage else
-// description), first 16 hex. Which element and why is the defect; how many
+// description, and the region's title for `no-cell`), first 16 hex. Which element and why is the defect; how many
 // pixels off varies with the theme and is not part of it.
 export async function railCellFaultFingerprint(
   data: RailCellFaultPayload,
@@ -41,6 +45,9 @@ export async function railCellFaultFingerprint(
     [
       data.cause,
       data.element.source ?? data.element.path ?? data.element.element,
+      // A region's first element is often drawn by a shared primitive (a
+      // section), so its source line alone does not say which region.
+      ...(data.region === undefined ? [] : [data.region]),
     ].join("\0"),
   ).then((h) => h.slice(0, 16));
 }

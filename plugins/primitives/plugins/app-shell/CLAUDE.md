@@ -89,14 +89,18 @@ keeps its drawer.
   `ResourceErrorInline` (`block`, `inline`) is the error mark — never draw a
   second rail-only copy of it beside. A region
   that draws its loading or failure some other way (a hand-written spinner,
-  a `Placeholder` saying "Loading…") is not drawn at rest.
+  a `Placeholder` saying "Loading…") is not drawn at rest — and, in a
+  region declared `rail: "cells"` with nothing else to draw, is filed as a
+  `no-cell` fault (below).
 - **What is still expressible**, `useRailAxisGuard` measures on every layout
   and content change of a resting rail and files as a `rail-cell-fault`
   report (`reports/rail-cell-fault`): a cell or a holder placed by its own
   positioning or grid template (absolute offsets, a transform, a second grid
   column — kept, as windowed rows and tables place themselves that way), and
   text written straight into a holder (a text node is no element, so CSS
-  cannot hide it).
+  cannot hide it), and a region declared `rail: "cells"` that draws
+  something but holds no cell, rule, space or known-empty list (`no-cell`,
+  below).
   - Cells come from the primitives: `SidebarMenuButton`, `Row size="nav"`,
     `TreeRowChrome` (tree, list and tag-picker rows), data-table outline rows,
     the app launcher. `rail="none"` (Row, TreeRowChrome) makes a full-sidebar
@@ -124,7 +128,31 @@ Nav entries (`AppShellSidebarNav`) collapse to their icon by themselves. A
 custom region (`AppShellSidebarComponent`) is drawn as **its own tree in both
 forms**. There is no field to give a second component for the rail, so a
 region's rail can never be a copy of its list with its own read, order or
-grouping that drifts from the full sidebar. Places' and Conversations' rails
+grouping that drifts from the full sidebar.
+
+A region **says what it draws in the rail**: `rail` is required (a type
+error to forget), and only says which, never how:
+
+- `rail: "cells"` — its tree, of which the rail draws the cells (below).
+  Every region today is one.
+- `rail: "none"` — nothing at rest, cells included (ui-kit `useRailForms`
+  takes the whole region off); the peek draws it in full. For a region with
+  no place to go or state to show in one glyph.
+
+A region declared `"cells"` that, in a resting rail, draws something but
+holds no rail cell, rule, space (`railSpaceProps`) or known-empty list
+(`railEmptyProps`) is filed as a `rail-cell-fault` report, cause `no-cell`
+(`useRailAxisGuard`, the element being the region's first, its title in the
+report). "Settled" is no timer: each state a region shows is in the same
+commit as the region, drawn by a primitive in the rail — not known yet is
+`Loading`'s spinner cell, a failure the error mark, rows not read yet a
+space, a list read and empty the DataView's `railEmptyProps` mark (a
+`hideWhenEmpty` section hidden while loading draws `RailLoadingMark`, hidden
+empty the same mark) — so
+every frame the rail lays out is checked as it is. A region that draws no
+element at all (not mounted, a lazy body, nothing to show) draws nothing in
+either form and is not checked. The shell renders each region inside
+ui-kit's `SidebarRailRegion` (a `contents` box carrying the declaration). Places' and Conversations' rails
 did until 2026-12-04: research/2026-12-04-primitives-sidebar-rail-one-path.md.
 Its glyphs are rail cells, its headings `SidebarRailRule`; nothing else is
 drawn there (the rail-cell model above).
@@ -177,12 +205,12 @@ Rows stay in the tab order. Keyboard focus inside peeks the rail, and the
 focused row is the same element in both forms, so the focus stays on it as
 the sidebar widens.
 
-**Checked, not declared.** A region that draws a label of its own and does
-not adapt it needs nothing: the label is no cell, so the rail does not draw
-it. What is still expressible (text straight in a box that holds a cell, a
-box that positions a cell off the axis) `useRailAxisGuard` (above) files as a
-`rail-cell-fault` report, whatever spelling the region used. So a collapsed
-form needs no field to claim it: the layout is what is checked.
+**Declared once, then checked.** A region that draws a label of its own and
+does not adapt it needs nothing: the label is no cell, so the rail does not
+draw it. Its one declaration is `rail`; what is still expressible (text
+straight in a box that holds a cell, a box that positions a cell off the
+axis, a `cells` region with no cell) `useRailAxisGuard` (above) files as a
+`rail-cell-fault` report, whatever spelling the region used.
 
 Examples:
 - Mail's sidebar: nav Rows and the tag picker.
@@ -230,8 +258,8 @@ reads what is on screen rather than a per-app flag.
   - Slot contributors:
     - `AppShell.Framing` ← `ui.sidebar-framing`
     - `AppShell.Brand` ← `apps-core.app-launcher`
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×16
+  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×18
     - `primitives/pane` ×5
     - `primitives/collapsible` ×3
     - `primitives/css/spacing` ×2

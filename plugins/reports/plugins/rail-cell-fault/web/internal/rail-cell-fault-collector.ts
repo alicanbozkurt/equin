@@ -19,13 +19,16 @@ export function collectRailCellFault(d: RailCellFault): void {
     selector: meta.selector,
   };
   const message =
-    d.cause === "off-axis"
-      ? `The rail cell ${element.element} sits ${d.offPx?.toFixed(1) ?? "?"}px off the rail's axis.`
-      : `${element.element} is drawn in the rail outside any rail cell.`;
+    d.cause === "no-cell"
+      ? `The sidebar region "${d.region}" declares rail: "cells" but draws no rail cell at rest, so the rail shows nothing of it.`
+      : d.cause === "off-axis"
+        ? `The rail cell ${element.element} sits ${d.offPx?.toFixed(1) ?? "?"}px off the rail's axis.`
+        : `${element.element} is drawn in the rail outside any rail cell.`;
   const data = {
     cause: d.cause,
     element,
     offPx: d.offPx,
+    ...(d.cause === "no-cell" ? { region: d.region } : {}),
     message,
   } satisfies RailCellFaultPayload;
   void report({

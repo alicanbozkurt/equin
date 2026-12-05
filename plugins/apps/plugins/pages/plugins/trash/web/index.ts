@@ -17,6 +17,7 @@ export default {
       title: "Trash",
       icon: symbol("delete"),
       component: PagesTrash,
+      rail: "cells",
       // In the icon rail: its glyph alone, still opening the trash dialog.
     }),
     TrashItemActions({

@@ -26,6 +26,7 @@ export default {
       icon: symbol("folder-special"),
       // In the icon rail: the same DataView list, every place its glyph.
       component: PlacesSidebar,
+      rail: "cells",
     }),
     FileExplorer.Sidebar({
       id: "storage",
@@ -33,6 +34,7 @@ export default {
       icon: symbol("hard-drive"),
       // In the icon rail: the same reading as a ring.
       component: StorageMeter,
+      rail: "cells",
     }),
     ...placeContributions,
     ConfigV2.WebRegister({ descriptor: placesConfig }),

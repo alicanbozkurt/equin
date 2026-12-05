@@ -12,6 +12,7 @@ export default {
       title: "Search",
       icon: symbol("search"),
       component: PagesSearch,
+      rail: "cells",
       // In the icon rail: the search glyph alone, still opening the search
       // dialog in one click (`rail:` classes on the field-shaped row).
     }),

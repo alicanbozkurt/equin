@@ -90,7 +90,9 @@ naming the pane, the path and the component path.
   - Exports (types):
     - `LoadingProps`
     - `LoadingVariant`
-  - Exports (values): `Loading`
+  - Exports (values):
+    - `Loading`
+    - `RailLoadingMark`
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --muted`

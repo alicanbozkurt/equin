@@ -91,6 +91,7 @@ export default {
       title: "Sites",
       icon: symbol("language"),
       component: SitesSidebarSection,
+      rail: "cells",
       // In the icon rail: its heading a hairline, each row its monogram
       // wearing its status dot (SidebarStatusMark).
     }),

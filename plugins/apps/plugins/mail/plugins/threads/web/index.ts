@@ -26,6 +26,7 @@ export default {
       title: "Mailboxes",
       icon: symbol("inbox"),
       component: MailSidebar,
+      rail: "cells",
       // In the icon rail: the rows are nav Rows and the tag picker, the
       // rest says how it reads there with `rail:` (the prototype's 800px).
     }),

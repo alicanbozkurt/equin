@@ -50,6 +50,7 @@ export default {
       title: "Pages",
       icon: symbol("description"),
       component: PagesSidebar,
+      rail: "cells",
       // In the icon rail: every section a hairline, every page row its icon
       // alone (tree and list rows are rail-aware), the open one marked.
     }),
@@ -58,6 +59,7 @@ export default {
       title: "New page",
       icon: symbol("add"),
       component: NewPageItem,
+      rail: "cells",
       // In the icon rail: the + glyph alone, still creating a page in one click.
     }),
     PageDetail.HeaderTool({

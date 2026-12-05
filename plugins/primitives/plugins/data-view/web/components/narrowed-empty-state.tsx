@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  Button,
+  railEmptyProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Inline } from "@plugins/primitives/plugins/css/plugins/inline/web";
 import { dataPart } from "../../core";
@@ -10,7 +13,8 @@ import { dataPart } from "../../core";
  * itself is empty ("No prototypes yet") while rows exist behind the
  * narrowing. Names what narrows the view, with one button per narrowing to
  * take it off. Built by the body, so every view type draws it unchanged in
- * its own empty-state place.
+ * its own empty-state place. Known to hold nothing that matches: in an app
+ * sidebar's icon rail it is drawn as nothing, and says so (`railEmptyProps`).
  */
 export function NarrowedEmptyState({
   query,
@@ -32,7 +36,12 @@ export function NarrowedEmptyState({
       : `Nothing matches “${query}”.`
     : "Nothing matches the current filter.";
   return (
-    <Stack align="center" gap="sm" {...dataPart("dv.narrowed-empty")}>
+    <Stack
+      align="center"
+      gap="sm"
+      {...dataPart("dv.narrowed-empty")}
+      {...railEmptyProps}
+    >
       <span>{message}</span>
       <Inline gap="sm" justify="center">
         {searched ? (

@@ -62,6 +62,7 @@ export default {
       title: "Servers",
       icon: symbol("dns"),
       component: ServersSidebarSection,
+      rail: "cells",
       // In the icon rail: its heading a hairline, each row its monogram
       // wearing its status dot (SidebarStatusMark).
     }),

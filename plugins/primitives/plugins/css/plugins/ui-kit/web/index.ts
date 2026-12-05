@@ -172,10 +172,13 @@ export {
 export {
   railCellFaultSink,
   railCellProps,
+  railEmptyProps,
   railSpaceProps,
   SidebarRailCell,
+  SidebarRailRegion,
   SidebarRailRule,
   type RailCellFault,
+  type SidebarRailRegionForm,
 } from "./components/sidebar-rail-cell";
 export {
   Tooltip,

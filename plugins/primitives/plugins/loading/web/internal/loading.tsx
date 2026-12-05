@@ -58,9 +58,11 @@ const spinnerClass = cn("size-4", rigidClass());
  * The loading mark, drawn in an app sidebar's icon rail only: one rail cell
  * holding the spinner. In the full form it is no box at all (`hidden`; the
  * rail's cell rule displays it as the cell, the way `SidebarRailRule` is
- * drawn), so the skeleton or words beside it are the full form alone.
+ * drawn), so the skeleton or words beside it are the full form alone. Drawn
+ * alone where the full form shows nothing while loading (a DataView section
+ * hidden until its rows are known): the rail still says "not known yet".
  */
-function RailLoadingMark() {
+export function RailLoadingMark() {
   return (
     <span
       aria-hidden

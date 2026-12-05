@@ -598,6 +598,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PortalForwardScopeValue`
     - `RailCellFault`
     - `SheetDetent`
+    - `SidebarRailRegionForm`
     - `SidebarToggleGlyph`
     - `SidebarToggleIcons`
     - `SurfaceLevel`
@@ -664,6 +665,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `PortalThemeScopeProvider`
     - `railCellFaultSink`
     - `railCellProps`
+    - `railEmptyProps`
     - `railSpaceProps`
     - `ScrollArea`
     - `ScrollBar`
@@ -708,6 +710,7 @@ yes/no guard: `useConfirmDialog` (`imperative-dialog/plugins/confirm`); native
     - `SidebarProvider`
     - `SidebarRail`
     - `SidebarRailCell`
+    - `SidebarRailRegion`
     - `SidebarRailRule`
     - `SidebarSeparator`
     - `SidebarTrigger`

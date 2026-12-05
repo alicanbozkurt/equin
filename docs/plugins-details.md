@@ -56023,8 +56023,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors:
           - `AppShell.Framing` ← `ui.sidebar-framing`
           - `AppShell.Brand` ← `apps-core.app-launcher`
-        - Uses: 43 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
-          - `primitives/css/ui-kit` ×16
+        - Uses: 45 symbols — full list in [`plugins/primitives/plugins/app-shell/REFERENCE.md`](../plugins/primitives/plugins/app-shell/REFERENCE.md)
+          - `primitives/css/ui-kit` ×18
           - `primitives/pane` ×5
           - `primitives/collapsible` ×3
           - `primitives/css/spacing` ×2
@@ -58266,6 +58266,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PortalForwardScopeValue`
               - `RailCellFault`
               - `SheetDetent`
+              - `SidebarRailRegionForm`
               - `SidebarToggleGlyph`
               - `SidebarToggleIcons`
               - `SurfaceLevel`
@@ -58332,6 +58333,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PortalThemeScopeProvider`
               - `railCellFaultSink`
               - `railCellProps`
+              - `railEmptyProps`
               - `railSpaceProps`
               - `ScrollArea`
               - `ScrollBar`
@@ -58376,6 +58378,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `SidebarProvider`
               - `SidebarRail`
               - `SidebarRailCell`
+              - `SidebarRailRegion`
               - `SidebarRailRule`
               - `SidebarSeparator`
               - `SidebarTrigger`
@@ -58761,9 +58764,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 175 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 177 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
-          - `primitives/css/ui-kit` ×19
+          - `primitives/css/ui-kit` ×20
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
@@ -58776,6 +58779,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text` ×3
           - `primitives/css/toggle-chip` ×3
           - `primitives/kept-state` ×3
+          - `primitives/loading` ×3
           - `primitives/row-actions` ×3
           - `config_v2` ×2
           - `primitives/collapsible` ×2
@@ -58788,7 +58792,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/dom/input-mode` ×2
           - `primitives/hover-reveal` ×2
           - `primitives/latest-ref` ×2
-          - `primitives/loading` ×2
           - `primitives/search` ×2
           - `primitives/shortcuts` ×2
           - `primitives/sortable-list` ×2
@@ -62137,7 +62140,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `LoadingProps`
           - `LoadingVariant`
-        - Exports (values): `Loading`
+        - Exports (values):
+          - `Loading`
+          - `RailLoadingMark`
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --muted`

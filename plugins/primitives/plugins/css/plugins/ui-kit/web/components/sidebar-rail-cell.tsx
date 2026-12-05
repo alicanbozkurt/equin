@@ -30,6 +30,15 @@ const RAIL_OFF_ATTRIBUTE = "data-rail-off";
 /** A box laid out in a resting rail but never drawn there. */
 const RAIL_SPACE_ATTRIBUTE = "data-rail-space";
 
+/**
+ * A custom sidebar region's root (`SidebarRailRegion`), carrying what the
+ * region declared it draws in the rail: `cells` or `none`.
+ */
+const RAIL_REGION_ATTRIBUTE = "data-rail-region";
+
+/** A list known to hold nothing (see {@link railEmptyProps}). */
+const RAIL_EMPTY_ATTRIBUTE = "data-rail-empty";
+
 /** The props that make an element a rail glyph cell (see {@link RAIL_CELL_ATTRIBUTE}). */
 export const railCellProps = { [RAIL_CELL_ATTRIBUTE]: "glyph" } as const;
 
@@ -41,6 +50,53 @@ export const railCellProps = { [RAIL_CELL_ATTRIBUTE]: "glyph" } as const;
  * holds none is not laid out there at all.
  */
 export const railSpaceProps = { [RAIL_SPACE_ATTRIBUTE]: "" } as const;
+
+/**
+ * The props of an element that says "this list is known to hold nothing":
+ * its rows were read and there are none (a DataView's empty list). Drawn as
+ * nothing in the rail like any box that is no cell — it only tells
+ * {@link useRailAxisGuard} that a `cells` region showing no cell is empty,
+ * not one that forgot its rail form. Not for "not known yet" (that is a
+ * spinner cell, `Loading`) nor for a failure (the error mark).
+ */
+export const railEmptyProps = { [RAIL_EMPTY_ATTRIBUTE]: "" } as const;
+
+/**
+ * What a custom sidebar region draws in the icon rail, declared by the
+ * region (app-shell's `AppShellSidebarComponent.rail`):
+ * - `cells` — its own tree, of which only rail cells are drawn (rows,
+ *   glyphs, rules, the loading and error marks). A `cells` region that,
+ *   in a resting rail, draws something but holds no cell, rule, space or
+ *   known-empty list is filed as a `rail-cell-fault` (`no-cell`).
+ * - `none` — nothing: the whole region is not drawn in the resting rail,
+ *   cells included, and comes back in the peek.
+ */
+export type SidebarRailRegionForm = "cells" | "none";
+
+/**
+ * The box around one custom sidebar region (app-shell renders it around
+ * every `AppShellSidebarComponent`): no box of its own (`contents`), it
+ * carries the region's declared rail form and its title for the guard.
+ */
+export function SidebarRailRegion({
+  rail,
+  title,
+  children,
+}: {
+  rail: SidebarRailRegionForm;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      {...{ [RAIL_REGION_ATTRIBUTE]: rail }}
+      data-rail-region-title={title}
+      className="contents"
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * Sorts the boxes of `rail` for the rail's CSS (app.css, "THE ICON RAIL'S
@@ -57,6 +113,8 @@ export const railSpaceProps = { [RAIL_SPACE_ATTRIBUTE]: "" } as const;
  * report-1796472395-3arahh). What is not sorted yet is laid out, never hidden: a subtree measuring itself in its
  * own layout effects, before this pass, reads a real layout. The pass walks
  * the holders and their children only (an off box or a cell ends a branch).
+ * A region declared `rail: "none"` ({@link SidebarRailRegion}) holds nothing,
+ * whatever it contains, so it is off as a whole.
  */
 export function useRailForms(rail: HTMLElement | null): void {
   React.useLayoutEffect(() => {
@@ -73,6 +131,9 @@ export function useRailForms(rail: HTMLElement | null): void {
         // becomes a holder.
         const outer = cell.parentElement?.closest(`[${RAIL_CELL_ATTRIBUTE}]`);
         if (outer && rail.contains(outer)) continue;
+        // A region with no rail form keeps none of its cells.
+        const region = cell.closest(`[${RAIL_REGION_ATTRIBUTE}="none"]`);
+        if (region && rail.contains(region)) continue;
         for (
           let el = cell.parentElement;
           el !== null && el !== rail && !holders.has(el);
@@ -107,7 +168,11 @@ export function useRailForms(rail: HTMLElement | null): void {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: [RAIL_CELL_ATTRIBUTE, RAIL_SPACE_ATTRIBUTE],
+        attributeFilter: [
+          RAIL_CELL_ATTRIBUTE,
+          RAIL_SPACE_ATTRIBUTE,
+          RAIL_REGION_ATTRIBUTE,
+        ],
       },
       () => sort,
     );
@@ -148,19 +213,25 @@ export function SidebarRailRule() {
 const AXIS_TOLERANCE_PX = 0.75;
 
 /**
- * A glyph the icon rail drew off its axis ({@link useRailAxisGuard}):
+ * A glyph the icon rail drew wrong ({@link useRailAxisGuard}):
  * `off-axis` — a rail cell whose centre is `offPx` off the rail's axis;
  * `outside-cell` — text written straight into a box that holds a cell (the
- * one content outside a cell the rail still draws).
+ * one content outside a cell the rail still draws);
+ * `no-cell` — a region declared `rail: "cells"` that draws something but
+ * holds no cell, rule, space or known-empty list, so the rail draws none of
+ * it: `element` is the region's first element (its own source line),
+ * `region` its title.
  * Carried as the element, so the consumer that files it (a plugin that knows
  * the app's lineage, which this primitive must not) reads what it needs.
  */
-export interface RailCellFault {
-  cause: "off-axis" | "outside-cell";
-  element: Element;
-  /** How far the cell's centre is off the axis (px); null for `outside-cell`. */
-  offPx: number | null;
-}
+export type RailCellFault =
+  | {
+      cause: "off-axis" | "outside-cell";
+      element: Element;
+      /** How far the cell's centre is off the axis (px); null for `outside-cell`. */
+      offPx: number | null;
+    }
+  | { cause: "no-cell"; element: Element; region: string; offPx: null };
 
 /**
  * Where a rail glyph off the axis goes. `reports/rail-cell-fault` registers
@@ -203,13 +274,68 @@ function restWidthPx(doc: Document): number {
   return 5 * parseFloat(getComputedStyle(doc.documentElement).fontSize);
 }
 
+/**
+ * A region declared `rail: "cells"` that draws something and none of it in
+ * the rail. Read from the DOM itself, never from the sort's attributes: both
+ * passes read in the same frame, before the sort writes.
+ *
+ * Settled is not a time: the state a region shows is in the same commit as
+ * the region, drawn by the primitives — not known yet is a spinner cell
+ * (`Loading`), failed the error mark, an empty list {@link railEmptyProps},
+ * rows not read yet a space. So every frame the rail lays out is settled;
+ * a region that draws nothing at all (no element: not mounted yet, a lazy
+ * body, nothing to show) draws nothing in either form and is not checked.
+ *
+ * Judged per region, not per piece: one cell, rule, space or empty mark
+ * anywhere in it (hidden or not) passes the whole region, so a text-only
+ * control beside an empty list is not filed; a region whose body crashed
+ * (an error card, no cell) is filed beside the crash report.
+ *
+ * Compensates for: `rail: "cells"` declares the rail form without proving
+ * it — a region can still be built from boxes that are no cell (a
+ * hand-written list, a "Loading…" placeholder) and draw nothing in the rail.
+ * Only building a region from rail-aware primitives alone would close it,
+ * which the shell cannot require of an arbitrary component
+ * (task-1796477930-mqwelp).
+ */
+export function regionWithoutCell(
+  rail: HTMLElement,
+  filed: WeakSet<Element>,
+): RailCellFault | null {
+  for (const region of rail.querySelectorAll(
+    `[${RAIL_REGION_ATTRIBUTE}="cells"]`,
+  )) {
+    const first = region.firstElementChild;
+    // Filed already: look on, so a second region is not hidden behind it.
+    if (first === null || filed.has(first)) continue;
+    if (
+      region.querySelector(
+        `[${RAIL_CELL_ATTRIBUTE}], [${RAIL_SPACE_ATTRIBUTE}], [${RAIL_EMPTY_ATTRIBUTE}]`,
+      ) !== null
+    )
+      continue;
+    return {
+      cause: "no-cell",
+      element: first,
+      region: region.getAttribute("data-rail-region-title") ?? "",
+      offPx: null,
+    };
+  }
+  return null;
+}
+
 /** The first fault of a pass over the rail, or null. */
-function findFault(rail: HTMLElement): RailCellFault | null {
+function findFault(
+  rail: HTMLElement,
+  filed: WeakSet<Element>,
+): RailCellFault | null {
   const box = rail.getBoundingClientRect();
   // Wider than 5rem, the peek is opening (its width animates) or the rail
   // is no rail: nothing to check.
   if (box.width === 0 || box.width >= restWidthPx(rail.ownerDocument))
     return null;
+  const empty = regionWithoutCell(rail, filed);
+  if (empty !== null) return empty;
   const axis = box.left + rail.clientLeft + rail.clientWidth / 2;
   let offAxis: RailCellFault | null = null;
   for (const el of rail.querySelectorAll(
@@ -237,8 +363,9 @@ function findFault(rail: HTMLElement): RailCellFault | null {
 
 /**
  * Whenever the rail at rest lays out or its content changes, checks that
- * every glyph cell is centred on the rail's axis and that no text is written
- * straight into a box holding a cell, and files the first fault it finds
+ * every glyph cell is centred on the rail's axis, that no text is written
+ * straight into a box holding a cell, and that every region declared
+ * `rail: "cells"` draws one (see `regionWithoutCell`), and files the first fault it finds
  * ({@link railCellFaultSink}; one per pass, each element once). The rail draws
  * nothing but cells and every holder stacks what it holds, so a label, a
  * caption, a wrapper shrunk to a cell or two cells side by side cannot move a
@@ -260,7 +387,7 @@ export function useRailAxisGuard(
   const [filed] = React.useState(() => new WeakSet<Element>());
   const check = React.useCallback(() => {
     if (rail === null || !atRest) return;
-    const fault = findFault(rail);
+    const fault = findFault(rail, filed);
     if (fault === null || filed.has(fault.element)) return;
     filed.add(fault.element);
     railCellFaultSink.emit(fault);

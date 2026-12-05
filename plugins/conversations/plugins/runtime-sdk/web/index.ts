@@ -33,6 +33,7 @@ export default {
       title: "Claude account",
       icon: symbol("person"),
       component: ClaudeAccountFoot,
+      rail: "cells",
       // In the icon rail: the account's avatar (the same trigger and menu),
       // its week as a ring above it.
     }),

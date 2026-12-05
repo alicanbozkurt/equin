@@ -3,6 +3,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRailRegion,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
@@ -33,12 +34,17 @@ const SIDEBAR_NAV_ICON_CLASS =
  * (e.g. the Pages tree pane) — so an entry looks the same wherever it appears.
  *
  * A region is drawn as itself in every form: in the icon rail its own tree is
- * restyled by the `rail:` variant (app-shell CLAUDE.md, "The icon rail").
+ * restyled by the `rail:` variant (app-shell CLAUDE.md, "The icon rail"),
+ * inside the box that carries its declared rail form (`SidebarRailRegion`).
  */
 export function SidebarItem(item: AppShellSidebarItem) {
   if (item.component) {
     const Comp = item.component;
-    return <Comp />;
+    return (
+      <SidebarRailRegion rail={item.rail} title={item.title}>
+        <Comp />
+      </SidebarRailRegion>
+    );
   }
   if (item.opens) return <SidebarNavOpensItem {...item} target={item.opens} />;
   return <SidebarNavRow {...item} onClick={item.onClick} isActive={false} />;

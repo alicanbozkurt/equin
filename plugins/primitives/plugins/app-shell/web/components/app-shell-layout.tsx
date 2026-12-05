@@ -8,6 +8,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
+  type SidebarRailRegionForm,
   type SidebarToggleIcons,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Bar } from "@plugins/primitives/plugins/bar/web";
@@ -110,6 +111,16 @@ export type AppShellSidebarComponent = {
   title: string;
   icon: IconRef;
   component: React.ComponentType;
+  /**
+   * What the region draws in the icon rail at rest — required, so a region
+   * cannot forget it has one. `"cells"`: its own tree, of which the rail
+   * draws only the rail cells (a `cells` region that draws something but
+   * no cell, rule or known-empty list there is filed as a
+   * `rail-cell-fault`, `no-cell`). `"none"`: nothing — the whole region is
+   * not drawn at rest, and comes back in the peek. There is no component
+   * form: a second rail copy could drift from the list.
+   */
+  rail: SidebarRailRegionForm;
   onClick?: never;
   opens?: never;
   badge?: never;

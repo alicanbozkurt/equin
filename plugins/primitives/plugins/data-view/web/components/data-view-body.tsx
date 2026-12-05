@@ -1,4 +1,8 @@
-import { ControlSizeProvider } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  ControlSizeProvider,
+  railEmptyProps,
+} from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { RailLoadingMark } from "@plugins/primitives/plugins/loading/web";
 import {
   type ReactNode,
   useCallback,
@@ -1306,6 +1310,14 @@ function DataViewBodyInner<TRow>(
     [origin, rows, readFields],
   );
   const effectiveRows: readonly unknown[] = origin ? origin.rows : laidOut;
+  // Read, and nothing in it: the read complete (a paged read that can still
+  // grow has not said), no row laid out, none pending a value, and (a
+  // sectioned read) no section either.
+  const knownEmpty =
+    (paging === undefined || paging.complete) &&
+    effectiveRows.length === 0 &&
+    notKnown.length === 0 &&
+    (origin?.kind !== "sectioned" || origin.sections.length === 0);
   // The extents of the `extent: true` fields, once per view over its rows
   // (none asked: no row visited).
   const fieldExtents = useFieldExtents(
@@ -1798,6 +1810,15 @@ function DataViewBodyInner<TRow>(
   if (sectionHidden) {
     return framed(
       <>
+        {/* Hidden, the section still says its state to an app sidebar's
+            icon rail: not known yet is the rail's spinner cell, read and
+            empty the known-empty mark (ui-kit \`railEmptyProps\`), so a
+            region of such sections is never one that forgot its rail form. */}
+        {bodyState.kind === "loading" ? (
+          <RailLoadingMark />
+        ) : (
+          <span aria-hidden hidden {...railEmptyProps} />
+        )}
         {rowOrderReader}
         {treeView
           ? treeView.readers
@@ -2068,6 +2089,13 @@ function DataViewBodyInner<TRow>(
                     // own order carries the move — no snap-back while the write
                     // is in flight, for every producer (see the hook).
                     <>
+                      {/* Known to hold nothing: drawn as nothing, it tells
+                          an app sidebar's icon rail guard that a region
+                          showing no cell is empty, not one that forgot its
+                          rail form (ui-kit `railEmptyProps`). */}
+                      {knownEmpty ? (
+                        <span aria-hidden hidden {...railEmptyProps} />
+                      ) : null}
                       {/* The paged read's far pages, above its rows. */}
                       {flatPlaceholders ? (
                         <PagePlaceholders

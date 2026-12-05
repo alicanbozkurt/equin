@@ -11,6 +11,7 @@ import {
 const LABEL: Record<RailCellFaultPayload["cause"], string> = {
   "off-axis": "off axis",
   "outside-cell": "text in a holder",
+  "no-cell": "region draws no cell",
 };
 
 export function RailCellFaultKindView({ report }: { report: Report }) {
@@ -23,6 +24,7 @@ export function RailCellFaultKindView({ report }: { report: Report }) {
         {LABEL[d.cause]}
       </Badge>
       <span className="truncate" title={d.element.path}>
+        {d.region !== undefined ? `${d.region} — ` : ""}
         {d.element.element}
       </span>
     </Inline>
