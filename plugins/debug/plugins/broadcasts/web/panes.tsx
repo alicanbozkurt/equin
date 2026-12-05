@@ -18,7 +18,7 @@ export const broadcastsPane = Pane.define({
 
 function BroadcastsBody() {
   return (
-    <PaneChrome pane={broadcastsPane}>
+    <PaneChrome pane={broadcastsPane} layout="fill">
       <BroadcastsPanel />
     </PaneChrome>
   );

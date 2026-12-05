@@ -18,7 +18,7 @@ export const renderProfilerPane = Pane.define({
 
 function RenderProfilerBody() {
   return (
-    <PaneChrome pane={renderProfilerPane}>
+    <PaneChrome pane={renderProfilerPane} layout="fill">
       <RenderProfilerPane />
     </PaneChrome>
   );

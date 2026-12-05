@@ -56,7 +56,7 @@ function CallsBody(): ReactElement {
   const openPane = useOpenPane();
   const selectedId = claudeCliCallDetailPane.useRouteEntry()?.params.callId;
   return (
-    <PaneChrome pane={claudeCliCallsPane}>
+    <PaneChrome pane={claudeCliCallsPane} layout="fill">
       <CallsView
         selectedId={selectedId}
         linkTo={(callId) =>

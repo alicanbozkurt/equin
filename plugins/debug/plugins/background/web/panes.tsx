@@ -31,7 +31,7 @@ function BackgroundBody(): ReactElement {
   const openPane = useOpenPane();
   const open = backgroundEntryPane.useRouteEntry()?.params;
   return (
-    <PaneChrome pane={backgroundPane}>
+    <PaneChrome pane={backgroundPane} layout="fill">
       <BackgroundView
         selectedKey={open === undefined ? undefined : backgroundEntryKey(open)}
         linkTo={(e) =>

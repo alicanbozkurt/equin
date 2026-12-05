@@ -24,6 +24,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "The tree column is on the pane part. Two pane bodies still pad themselves: the landing pane (a centred column under a max width, 40px around) and the page and block panes (the editor's reading column, which also needs the pane's overlay layer, not available on the part yet). The rest is content inside a pane, a popover or the sidebar (rows, headers, the cover, the trashed-page banner). The rest of the app is linted.",
+      "The tree column is on the pane part. Two pane bodies still pad themselves: the landing pane (a centred column under a max width, 32px around) and the page and block panes (the editor's reading column, which also needs the pane's overlay layer, not available on the part yet). The rest is content inside a pane, a popover or the sidebar (rows, headers, the cover, the trashed-page banner). The rest of the app is linted.",
   },
 ] satisfies Exemptions;

@@ -18,7 +18,7 @@ export const iconsPane = Pane.define({
 
 function IconsBody() {
   return (
-    <PaneChrome pane={iconsPane}>
+    <PaneChrome pane={iconsPane} layout="fill">
       <IconsPage />
     </PaneChrome>
   );

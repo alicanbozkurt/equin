@@ -24,7 +24,7 @@ export const bootProfilePane = Pane.define({
 
 function BootProfileBody() {
   return (
-    <PaneChrome pane={bootProfilePane}>
+    <PaneChrome pane={bootProfilePane} layout="fill">
       <BootProfileLive />
     </PaneChrome>
   );
@@ -47,7 +47,7 @@ export const bootProfileDetailPane = Pane.define({
 function BootProfileDetailBody() {
   const { id } = bootProfileDetailPane.useParams();
   return (
-    <PaneChrome pane={bootProfileDetailPane}>
+    <PaneChrome pane={bootProfileDetailPane} layout="fill">
       <BootProfileDetail id={id} />
     </PaneChrome>
   );
@@ -66,7 +66,7 @@ export const bootProfileListPane = Pane.define({
 
 function BootProfileListBody() {
   return (
-    <PaneChrome pane={bootProfileListPane}>
+    <PaneChrome pane={bootProfileListPane} layout="fill">
       <BootProfileList />
     </PaneChrome>
   );

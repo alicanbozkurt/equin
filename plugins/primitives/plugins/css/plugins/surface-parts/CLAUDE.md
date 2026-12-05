@@ -385,6 +385,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/events/sources`
     - `apps/places/places-map`
     - `backup`
+    - `debug/mcp-tools`
     - `primitives/pane`
     - `primitives/section-card`
     - `tasks/automations`
@@ -419,7 +420,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
     - `conversations` (75 debt)
-    - `debug` (1 debt)
+    - `debug` (52 debt)
     - `fields/date` (1 debt)
     - `fields/formatted-text` (1 debt)
     - `fields/json` (1 debt)

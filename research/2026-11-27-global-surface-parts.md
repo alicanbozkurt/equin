@@ -1168,6 +1168,81 @@ Pairs: ba-1796474477-ez52zx (Feeds), ba-1796474479-mfapqy ba-1796474480-knvicp b
 
 Not compared: loading and failed states of the sites index and Activity (no forced read reached one); Feeds scrolled (shorter than the window); a window wider than the cap on a real pane (the exhibit measures it); phone width; light theme; a classic-scrollbar system.
 
+## Rollout batch 3 (2026-12-05, task-1796473545-dz08yg)
+
+Decision D6 = A, third batch: the agent manager (`conversations` and `apps/agent-manager`), Pages (`apps/pages`) and the Debug panes under `plugins/debug`. Surfaces only, as before: each moved pane's body is `<PaneChrome layout>`, content inside is as it was written. Each app is its own push. Where this note and "Rollout batch 2" disagree about which apps are on the part, this note is what is on main.
+
+**In short.** Thirty-two panes moved (31 `fill`, 1 `flow`), 28 were left, no prop was added and no local part was declared. Nothing moved on screen. Almost every pane that could move is a full-height body or a DataView, so the move is one word; the batch-2 forecast of "16px section stacks" found one (the MCP tool pane). What is left is the two cases already owned by other tasks: `inset="document"` and 12px / 8px bodies (task-1796473408-vaxlex), and page-like columns (task-1796473401-leladq).
+
+### Panes
+
+| App | Pane | Before | Now |
+|---|---|---|---|
+| Agent manager | all conversations, the conversation (transcript), before / after, app preview, push profiling, commits graph, conversation file tree, file peek, shell output, sub-agent report | default body (a DataView, or a full-height body with its own scrollers) | `fill` |
+| Pages | the page-tree column (`pages-tree`) | default body (a full-height column of sidebar items) | `fill` |
+| Debug | reports, queue, MCP tools, broadcasts, profiling, icons, render profiler, memory, worktree cleanup, config orphans, logs, log channel, background, slow events, trace detail, boot profile, boot profile detail, boot profile list, Claude CLI calls, slow-op detail | default body | `fill` |
+| Debug | MCP tool | default body, a `rail-lg` on the body's stack | `flow`, the `rail-lg` gone, its four whole-body states (unavailable, loading, failed, no such tool) each in a `Part.StandIn` |
+
+The conversation pane is a plain move: its body is a clipped full-height box and the transcript scrolls in its own scroller, so the pane's scroller was never the transcript's.
+
+Left as written, with the measured value:
+
+| Pane | Body inset | Why it is left |
+|---|---|---|
+| Agent manager: welcome (`/agents`) | its own scroller; centred column `max-w-2xl`, 24px inline, 32px under | Page-like: a candidate for the `page` layout (note above), not read against its tokens here |
+| Agent manager: agents list | `<Inset pad="lg">`, 16px on every side, around a DataView and a slot | Would move: an `<Inset>` publishes no rail, so the list's bands and its `Loading` rows pay the pane edge again inside it (the double inset of batch 1, finding 3); on `flow` they pay it once. Not measured, read from the code. The user's call |
+| Agent manager: agent detail, system agent detail, agent side pane | `<Inset pad="xl">` then `px-xl pb-xl`: 24px | 24px |
+| Agent manager: conversation summary, workflow node | `inset="document"`: 16px inline, 12px above and under | task-1796473408-vaxlex |
+| Pages: landing (`/pages`) | `<Inset x="2xl" y="2xl">` (32px) under `max-w-2xl` | Page-like |
+| Pages: page, block | the editor's reading column (`max-w-reading`) with its own rail; the pane's `overlay` holds the outline and the find bar | Page-like, and `layout` refuses `overlay` (the part's overlay layer is frozen). Their pending / missing / failed branches stay on the default body with them |
+| Debug: report detail, health monitor, read set, heap snapshot, job / dead job / emission / trigger detail, live-state health, Claude CLI call detail, tab memory, op detail, live-state emit (13) | `inset="document"`: 16px / 12px | task-1796473408-vaxlex |
+| Debug: build profile detail | `<Inset pad="sm">`: 8px | 8px |
+| Debug: tests, test health, test file | a nested `Scroll`, `<Inset pad="md">`: 12px (the tests pane's empty and computing states 16px) | 12px, and two insets in one body |
+| Debug: background entry | `rail-lg` on its stack: 16px | A clean `flow` move, but its body (`EntryDetail`) lives in `infra/background/catalog`, another plugin with its own debt entry; it moves with that plugin |
+
+### The counts
+
+| Count | Value |
+|---|---|
+| Panes moved onto the part | 32 (31 `fill`, 1 `flow`): agent manager 10, Pages 1, Debug 21 |
+| Panes left | 28: agent manager 7, Pages 3, Debug 18 |
+| Props added to `Part.Pane` / `PaneChrome` | 0 / 0 |
+| Local parts declared | 0 |
+| `Part.StandIn` written | 4 (the MCP tool pane) |
+| Spacing statements removed | 1 (`rail-lg` on the MCP tool body) |
+| Debt entries, before | 4 whole-plugin entries (`.`): `conversations`, `apps/agent-manager`, `apps/pages`, `debug` |
+| Debt entries, after | `conversations` 75 files, `apps/pages` 16 files, `debug` 52 files (what the rule reports with the entry removed). `apps/agent-manager` keeps its whole-plugin entry: its one pane is left |
+| What is left in those files | The unmigrated pane bodies above; otherwise content inside a pane, a card, a popover or the transcript (rows, strips above a list, banners, the prompt bar) |
+
+The three file lists are as long as the generated counts said the whole-plugin entries covered (75, 16, 52): finding 4 of batch 2 again. A `fill` move removes no spacing statement, so in these apps the entry only changes from a plugin to a list of files; new files are linted.
+
+### What the batch showed
+
+1. **The remaining default-body panes are almost all `fill`.** 31 of 32. The agent manager's and Debug's panes are tools with their own height and scrollers (a Gantt, a transcript, a table), not stacks of cards.
+2. **A pane whose body lives in another plugin moves with that plugin.** The background entry pane is registered in Debug and drawn by `infra/background/catalog`. A rollout by app misses it; the remaining rollout should go by where the body is written.
+3. **`layout` and `overlay` exclude each other, and the page panes need both.** Until the part has its overlay layer the page and block panes cannot move, whatever the `page` layout (note above) gives them.
+4. **No state was found unwrapped.** The one `flow` pane's four states are stand-ins. The `fill` panes' states (`Center h-full`, `PaneMessage`, a DataView's skeleton) pay their own edge as before.
+
+### Visual result
+
+Main against the build, 1400x1000, dark, toasts and hints hidden: 19 states of the agent manager's and Pages' moved panes (Debug panes need no visual check). All conversations; the conversation, and a missing one; before / after, and a missing pair; push profiling; the commits graph loaded, loading and failed (by `surface-shots.ts`'s `force`); the file tree; the file peek on a file, a missing file and an ambiguous name; an unknown shell; an invalid sub-agent link; the page-tree column beside a conversation, scrolled, and in the Pages app.
+
+By measurement: **no box moved in a pane body in any state.** What differs is data: the two hosts' rows (a running conversation in main's sidebar shifts the rows under it by 32px; the page tree's Recent list is in another order), counts and relative times. Three middle column headers of the all-conversations table stand 0.5 to 1px further left on the build: the table sizes those columns from its rows, which differ; its toolbar, first and last columns are at the same place. In the failed commits state the pane header's Close button stood 9.5px apart in the first capture: captured four more times a side, main itself draws it at two positions (1292, 1310) and the build at 1292 four times; the global action bar's health chip arrives late beside it.
+
+By eye (an independent agent, without the numbers, all 19 pairs): "No pane body moved, changed padding, gained or lost a scrollbar, stopped filling its height, or changed background or border." It named two things outside a pane body: main's sidebar is one row longer (data), and the Close button of the failed commits state, covered above.
+
+Pairs: ba-1796474857-mhknfk ba-1796474859-k6pseu (all conversations; sidebar scrolled, reloaded), ba-1796474860-j7sll6 ba-1796474862-7y4dal (conversation; missing), ba-1796474864-ipi3cj ba-1796474865-z9imau (before / after; missing pair), ba-1796474867-2n42of (push profiling), ba-1796474868-sbpqco ba-1796474870-y9641c ba-1796474871-4nkd54 (commits; loading; failed), ba-1796474877-ksi3qr (file tree), ba-1796474878-jfwcyz ba-1796474880-sadziw ba-1796474882-p1xvsw (file peek; missing; ambiguous), ba-1796474883-sz9weq (unknown shell), ba-1796474885-6ge5sd (invalid sub-agent link), ba-1796474887-qgh6b8 ba-1796474888-3kokxs ba-1796474890-3me0kh (page tree beside a conversation; scrolled; in Pages).
+
+Not compared: the app preview pane (its iframe never settles for the capture script on either host); the all-conversations list in a forced loading or failed state (the page holds no read under the key the script could name) and scrolled then reloaded (the script scrolled the sidebar, the longer scroller); a shell output and a sub-agent report with content, push profiling and file tree in their loading and failed states; the Debug panes (by the task's rule), so the MCP tool pane's `flow` move is checked by reading only; phone width; light theme; a classic-scrollbar system.
+
+### Review
+
+An independent agent reviewed the diff against the merge base: no blocking finding. It confirmed by reading the code and the stylesheet that a `fill` region is the same box as the default body (height chain, pinned bands, kept scroll name), that no moved pane uses `overlay`, `inset` or a nested `PaneScroll`, that the transcript's own scroller (`data-pane-scroll`) is untouched, that the MCP tool pane's four states are direct stand-ins and its body is hosted nowhere else, and that each narrowed file list is exactly what states an inset. Applied: the conversations debt reason names the agent side pane. Noted, not changed: `flow` pads by the part's tokens where `rail-lg` used `--space-lg` (equal by default, as batch 2), and a `flow` region is an open rail region where `rail-lg` was a closed one, which only a bleeding table's last row line reads (the MCP tool pane's tables sit in cards).
+
+### Next batch
+
+The rollout by app is nearly spent: what is left waits on the 12px / 8px / `inset="document"` task, is a candidate for the `page` layout that landed the same day (the two landing panes), or on the part's overlay layer (Pages' page and block panes). Still unread, all small: the panes registered in the agent manager or Debug from other plugins (`stats`, `plugin-meta/exhibits`, `code-explorer/commit-detail`, `active-data/plugin-link`, `screenshot`, `infra/deps`, `infra/background/catalog`, `shell/notifications/pane`), then prototypes, file-explorer and mail, held since batch 1. The agents list needs the user's answer (it would move).
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

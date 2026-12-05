@@ -18,7 +18,7 @@ export const worktreeCleanupPane = Pane.define({
 
 function WorktreeCleanupBody() {
   return (
-    <PaneChrome pane={worktreeCleanupPane}>
+    <PaneChrome pane={worktreeCleanupPane} layout="fill">
       <WorktreeCleanupPanel />
     </PaneChrome>
   );

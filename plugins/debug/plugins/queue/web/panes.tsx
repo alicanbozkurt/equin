@@ -106,7 +106,7 @@ export function QueueTabs(): ReactElement {
 function QueueBody(): ReactElement {
   const tab = parseTab(queuePane.useParams().tab);
   return (
-    <PaneChrome pane={queuePane}>
+    <PaneChrome pane={queuePane} layout="fill">
       <TabBody tab={tab} />
     </PaneChrome>
   );

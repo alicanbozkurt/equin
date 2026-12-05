@@ -12,6 +12,7 @@ import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { SectionCard } from "@plugins/primitives/plugins/section-card/web";
 import { CopyButton } from "@plugins/primitives/plugins/copy-to-clipboard/web";
 import { HighlightedCode } from "@plugins/primitives/plugins/syntax-highlight/web";
@@ -45,42 +46,50 @@ export function useCatalogTool(
 /** The detail of one tool, read from the (already loaded) catalog. */
 export function ToolDetail({ name }: { name: string }): ReactElement {
   const result = useCatalogTool(name);
-  // The ready body opens its own region (`rail-lg`); a state standing in for
-  // it has nothing padding it, so it opens the pane's reading region.
+  // The ready body stands on the pane's `flow` region; a state standing in
+  // for it is a `Part.StandIn` (a `fill` body), so it pays its own edge.
   switch (result.status) {
     case "unavailable":
       return (
-        <PaneMessage>
-          <Placeholder tone="muted">{result.message}</Placeholder>
-        </PaneMessage>
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder tone="muted">{result.message}</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "loading":
       return (
-        <PaneMessage>
-          <Loading variant="rows" />
-        </PaneMessage>
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading variant="rows" />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "error":
       return (
-        <PaneMessage>
-          <ResourceErrorInline
-            variant="block"
-            subject="the MCP tool catalog"
-            error={result.error}
-            refetch={result.refetch}
-          />
-        </PaneMessage>
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the MCP tool catalog"
+              error={result.error}
+              refetch={result.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "ready":
       break;
   }
   if (result.data === null) {
     return (
-      <PaneMessage>
-        <Placeholder tone="error">
-          No MCP tool named {name} is registered in this backend.
-        </Placeholder>
-      </PaneMessage>
+      <Part.StandIn>
+        <PaneMessage>
+          <Placeholder tone="error">
+            No MCP tool named {name} is registered in this backend.
+          </Placeholder>
+        </PaneMessage>
+      </Part.StandIn>
     );
   }
   return <ToolDetailBody tool={result.data} />;
@@ -90,7 +99,7 @@ function ToolDetailBody({ tool }: { tool: McpCatalogTool }): ReactElement {
   const params = toolParams(tool);
   const schema = JSON.stringify(tool.inputSchema, null, 2);
   return (
-    <Stack gap="xl" className="rail-lg">
+    <Stack gap="xl">
       <Stack gap="xs">
         <Text as="h2" variant="heading">
           <Text variant="code">{tool.name}</Text>

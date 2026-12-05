@@ -29578,7 +29578,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Cross-plugin:
     - Imported by: `infra/host/io-health`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/boot-profile/web/components/boot-profile-detail.tsx`, `plugins/boot-profile/web/components/boot-profile-gantt.tsx`, `plugins/boot-profile/web/components/boot-profile-live.tsx`, `plugins/boot-profile/web/components/boot-summary.tsx`, `plugins/broadcasts/web/components/broadcasts-panel.tsx`, `plugins/browser-recordings/web/components/recording-footer.tsx`, `plugins/browser-recordings/web/components/recordings-section.tsx`, `plugins/browser-recordings/web/components/run-strip.tsx`, `plugins/config-orphans/web/components/config-orphans-panel.tsx`, `plugins/config-orphans/web/components/stranded-config-notice.tsx`, `plugins/icons/web/components/icons-page.tsx`, `plugins/live-state-health/web/components/live-state-health.tsx`, `plugins/logs/web/components/log-reader.tsx`, `plugins/logs/web/components/worktree-picker.tsx`, `plugins/mcp-tools/web/components/tools-view.tsx`, `plugins/memory/web/components/memory-panel.tsx`, `plugins/profiling/plugins/boot/web/components/boot-section.tsx`, `plugins/profiling/plugins/build/web/components/build-detail.tsx`, `plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx`, `plugins/profiling/plugins/ops/web/components/gantt-message.tsx`, `plugins/profiling/plugins/ops/web/components/op-detail.tsx`, `plugins/profiling/plugins/runtime/web/components/runtime-section.tsx`, `plugins/profiling/web/components/gantt-container.tsx`, `plugins/profiling/web/components/gantt-view.tsx`, `plugins/profiling/web/components/multi-span-lane.tsx`, `plugins/profiling/web/components/shared.tsx`, `plugins/profiling/web/components/wait-work-row.tsx`, `plugins/queue/web/components/detail-kit.tsx`, `plugins/queue/web/components/run-strip.tsx`, `plugins/render-profiler/web/components/initiator-row.tsx`, `plugins/render-profiler/web/components/remount-row.tsx`, `plugins/render-profiler/web/components/render-profiler-pane.tsx`, `plugins/reports/web/components/report-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-glance.tsx`, `plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx`, `plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx`, `plugins/tests/web/components/file-detail.tsx`, `plugins/tests/web/components/test-health.tsx`, `plugins/tests/web/components/tests-view.tsx`, `plugins/timeline/web/components/detail-strip.tsx`, `plugins/timeline/web/components/gantt-rows.tsx`, `plugins/timeline/web/components/timeline-view.tsx`, `plugins/timeline/web/components/worktree-group.tsx`, `plugins/trace/plugins/boot/web/components/boot-lane.tsx`, `plugins/trace/plugins/client-boot/web/components/client-boot-lane.tsx`, `plugins/trace/plugins/contention/web/components/contention-lane.tsx`, `plugins/trace/plugins/gates/web/components/gates-lane.tsx`, `plugins/trace/plugins/pane/web/components/trace-detail.tsx`, `plugins/trace/plugins/spans/web/components/spans-lane.tsx`, `plugins/trace/plugins/stall/web/components/stall-lane.tsx`, `plugins/worktree-cleanup/web/components/worktree-cleanup-panel.tsx` (debt)
   - Plugins:
     - **`backend-crash`** — Backend death report renderers: one-line Debug → Reports summaries for backend-crash (worktree, signal, uptime, Bun's panic line), backend-exit (worktree, exit code, booting or how long after ready) and backend-crash-loop (worktree, deaths and span, causes, looping or ended). The backend death report kinds, filed by the gateway through the report outbox for every backend (central and main included) death it did not cause, drained by main: backend-crash (a signal it did not send — the signal, Bun's panic line and bun.report link, the macOS crash report's location), backend-exit (an exit code nobody asked for — the code, whether it died booting or serving) and backend-crash-loop (a worktree that keeps dying: the deaths, their causes, the last one's stderr), each with the dead process's last stderr lines. Main's own deaths are filed by the next main backend that lives long enough to drain the outbox.
       - Web:
@@ -30748,7 +30748,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "debug-mcp-tool"
           - `Pane.Register` "debug-mcp-tools"
           - `DebugApp.Sidebar` "MCP tools"
-        - Uses: 30 symbols — full list in [`plugins/debug/plugins/mcp-tools/REFERENCE.md`](../plugins/debug/plugins/mcp-tools/REFERENCE.md)
+        - Uses: 31 symbols — full list in [`plugins/debug/plugins/mcp-tools/REFERENCE.md`](../plugins/debug/plugins/mcp-tools/REFERENCE.md)
           - `primitives/pane` ×7
           - `network/live/live-state` ×6
           - `primitives/data-view` ×3
@@ -30760,6 +30760,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/badge.Badge`
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/rigid.rigidClass`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/loading.Loading`
           - `primitives/markdown.Markdown`
@@ -30768,7 +30769,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/density --chrome-pad-x`
-          - `ui/tokens/density --space-lg`
           - `ui/tokens/shape --spacing`
     - **`memory`** — Browse Claude Code auto-memory files for the current project. The memory.files listing and memory.file content live values, each watched through the dir hub.
       - Web:
@@ -57884,6 +57884,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/events/sources`
               - `apps/places/places-map`
               - `backup`
+              - `debug/mcp-tools`
               - `primitives/pane`
               - `primitives/section-card`
               - `tasks/automations`
@@ -57918,7 +57919,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/panel` (1 debt)
               - `config_v2` (7 debt)
               - `conversations` (75 debt)
-              - `debug` (1 debt)
+              - `debug` (52 debt)
               - `fields/date` (1 debt)
               - `fields/formatted-text` (1 debt)
               - `fields/json` (1 debt)
