@@ -1648,13 +1648,22 @@ export class NotificationsClient {
    * is a `ForcedReadFailure`: surfaces draw it as a `loader-failed` read, and
    * it is never handed to `resourceErrorReportSink`. A push for the tuple
    * puts its value back. Throws when the page holds no such read.
+   *
+   * With no `params`, a key the page reads under params is found by the key
+   * alone, when exactly one read of it is being drawn (has an observer): a script cannot always
+   * spell a read's params (a set derived from loaded data). Several reads of
+   * the key throw, naming them, so the script says which.
    */
   forceRead(
     key: string,
     params: ResourceParams | undefined,
     to: ForcedReadState,
   ): void {
-    const query = cachedQuery(this.queryClient, key, params);
+    const query =
+      cachedQuery(this.queryClient, key, params) ??
+      (params === undefined || Object.keys(params).length === 0
+        ? this.onlyCachedReadOf(key)
+        : undefined);
     if (query === undefined)
       throw new Error(
         `forceRead: this page holds no cached read of ${key} ${JSON.stringify(params ?? {})}`,
@@ -1676,6 +1685,27 @@ export class NotificationsClient {
             error: null,
           },
     );
+  }
+
+  /**
+   * The one cached read of `key` that something on the page is reading,
+   * whatever its params, for `forceRead` (a read a pane left behind is not
+   * drawn, so forcing it would capture nothing). A scan
+   * of the cache: fine for a capture script's one call, never for a hot path
+   * (see `cachedQuery`).
+   */
+  private onlyCachedReadOf(key: string): Query | undefined {
+    const reads = this.queryClient.getQueryCache().findAll({
+      predicate: (query) =>
+        query.queryKey[0] === key && query.getObserversCount() > 0,
+    });
+    if (reads.length > 1)
+      throw new Error(
+        `forceRead: this page holds ${reads.length} cached reads of ${key}; name one by its params: ${reads
+          .map((query) => JSON.stringify(query.queryKey[1] ?? {}))
+          .join(", ")}`,
+      );
+    return reads[0];
   }
 
   private emitFailing(): void {

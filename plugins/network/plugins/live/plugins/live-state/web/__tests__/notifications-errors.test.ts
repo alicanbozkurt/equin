@@ -269,6 +269,38 @@ describe("NotificationsClient — failing reads", () => {
     expect(reported).toHaveLength(1);
   });
 
+  test("a read under params is forced by its key alone when it is the only one drawn", async () => {
+    const { qc, client } = await setup();
+    // A read held in the cache and drawn (it has an observer).
+    const draw = (set: string) => {
+      const queryKey = ["p", { set }];
+      qc.setQueryData(queryKey, { status: set });
+      const observer = new QueryObserver(qc, {
+        queryKey,
+        queryFn: () => Promise.resolve({ status: set }),
+        enabled: false,
+      });
+      unsubs.push(observer.subscribe(() => {}));
+    };
+    draw("a,b");
+    // A read nothing draws any more is not a candidate.
+    qc.setQueryData(["p", { set: "left-behind" }], { status: "old" });
+
+    client.forceRead("p", undefined, "loading");
+    expect(qc.getQueryState(["p", { set: "a,b" }])!.status).toBe("pending");
+    expect(qc.getQueryState(["p", { set: "left-behind" }])!.status).toBe(
+      "success",
+    );
+
+    // Two drawn reads of the key: the script has to say which.
+    draw("c");
+    expect(() => client.forceRead("p", {}, "loading")).toThrow(
+      /holds 2 cached reads of p/,
+    );
+    client.forceRead("p", { set: "c" }, "error");
+    expect(qc.getQueryState(["p", { set: "c" }])!.status).toBe("error");
+  });
+
   test("forcing a read the page does not hold throws", async () => {
     const { client } = await setup();
     expect(() => client.forceRead("absent", undefined, "loading")).toThrow(

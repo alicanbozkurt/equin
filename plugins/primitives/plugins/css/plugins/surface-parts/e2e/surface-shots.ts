@@ -9,7 +9,9 @@
 //   { "name": "<file name>", "path": "/app/route", "expand"?: ["Card title"],
 //     "scroll"?: 600, "at"?: [x, y], "reload"?: true, "css"?: "<rules>",
 //     "force"?: { "key": "automations.catalog", "params"?: { … },
-//                 "to": "loading" | "error" } }
+//                 "to": "loading" | "error" },
+//     "request"?: { "url": "/api/resources/attachments.bytes",
+//                   "to": "hold" | "fail" } }
 // `css` is a stylesheet added to the page before the capture: what a theme
 // value would draw (`[data-theme-scope] { --part-page-max-w: 100rem }`),
 // without a build.
@@ -23,7 +25,24 @@
 // typed as forced and files no report): a pane whose resolve
 // guard already answered stays mounted and draws its own body's state, which
 // no deploy shows on demand. A push for that read puts the value back, so the
-// capture follows at once.
+// capture follows at once. Without `params`, the read is found by its key
+// alone when the page holds one read of it (params a script cannot spell, a
+// set derived from loaded data).
+//
+// `request` acts on the network instead, for a screen `force` cannot reach: a
+// body that is replaced once its read lands (a player taking over its own
+// loading pane) holds no read to force afterwards. Every request of that
+// screen whose URL contains `url` is held back and never answered (`hold`:
+// the screen stays in its first loading state) or answered 500 (`fail`: its
+// failed state, after the client's own retries). The capture is then taken
+// after a fixed wait, since such a screen never becomes ready. It reaches a
+// read fetched over HTTP; one that arrives on the shared socket or in the
+// boot snapshot is not held (use `force`). Find the URL in the page's own
+// requests. Unlike `force`, the app cannot tell this from a real failure, so
+// each such state files what a real one files on the deploy it opens, marked
+// "(automated browser)": a slow page load for `hold`, a failed live read for
+// `fail` (twice 2026-12-05 on main). Use it only for a state `force` cannot
+// reach, and say in your report which reports the run filed.
 //
 // Usage:
 //   ./equin run plugins/primitives/plugins/css/plugins/surface-parts/e2e/surface-shots.ts \
@@ -71,6 +90,10 @@ const stateSchema = z.object({
       params: z.record(z.string(), z.string()).optional(),
       to: z.enum(["loading", "error"]),
     })
+    .optional(),
+  /** Hold back or fail every request whose URL contains `url`, for this screen. */
+  request: z
+    .object({ url: z.string().min(1), to: z.enum(["hold", "fail"]) })
     .optional(),
 });
 
@@ -184,9 +207,33 @@ await withBrowser(async (h) => {
 
   for (const state of states) {
     try {
-      await page.goto(pathUrl(state.path));
-      await waitForScreenReady(page);
-      await page.waitForTimeout(1500);
+      // The previous screen's interception does not reach this one.
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      const request = state.request;
+      if (request !== undefined) {
+        await page.route(
+          (url) => url.href.includes(request.url),
+          request.to === "hold"
+            ? // Never answered: the read stays pending while the page lives.
+              () => undefined
+            : (route) =>
+                route.fulfill({
+                  status: 500,
+                  contentType: "application/json",
+                  body: JSON.stringify({ error: "failed by surface-shots" }),
+                }),
+        );
+        // Not the `load` event: a held image, stylesheet or script would
+        // keep it from ever firing.
+        await page.goto(pathUrl(state.path), { waitUntil: "domcontentloaded" });
+        // Such a screen never becomes ready: a fixed wait, past boot, and
+        // past the client's retries before it draws a failure.
+        await page.waitForTimeout(request.to === "hold" ? 9000 : 20000);
+      } else {
+        await page.goto(pathUrl(state.path));
+        await waitForScreenReady(page);
+        await page.waitForTimeout(1500);
+      }
       for (const title of state.expand ?? []) {
         const trigger = page
           .locator('[aria-expanded="false"]')
