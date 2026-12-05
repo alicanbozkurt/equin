@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  */
 async function loadAsBrowser(): Promise<{
   afterLayout: typeof import("../internal/after-layout").afterLayout;
+  mod: typeof import("../internal/after-layout");
   deliverRoot: () => void;
 }> {
   vi.resetModules();
@@ -31,6 +32,7 @@ async function loadAsBrowser(): Promise<{
   const mod = await import("../internal/after-layout");
   return {
     afterLayout: mod.afterLayout,
+    mod,
     deliverRoot: () => {
       const entry = {
         target: document.documentElement,
@@ -80,5 +82,81 @@ describe("afterLayout's loop error", () => {
     afterLayout(settles);
     expect(deliverRoot).not.toThrow();
     expect(left).toBe(0);
+  });
+
+  it("names a read a settle loop's responses queued, when that read is what resizes", async () => {
+    const { mod } = await loadAsBrowser();
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    document.body.innerHTML =
+      '<div id="top" data-source="plugins/x/web/column.tsx:3"></div><div><div><div id="deep"></div></div></div>';
+    const top = document.getElementById("top")!;
+    const deep = document.getElementById("deep")!;
+    top.style.width = "100px";
+    top.style.height = "10px";
+    const measured = document.createElement("span");
+    measured.setAttribute("data-source", "plugins/x/web/fit.tsx:40");
+    const flip = () => {
+      top.style.width = top.style.width === "100px" ? "85px" : "100px";
+    };
+    const observer = {
+      observe() {},
+      unobserve() {},
+      disconnect() {},
+    } as unknown as ResizeObserver;
+    // The response commits nothing that resizes; the read its commit queues
+    // does — the read is the driver.
+    const release = mod.observeInPhase(observer, top, () =>
+      mod.commitInPhase(() => {
+        mod.afterLayout(flip, () => measured);
+      }),
+    );
+    expect(() =>
+      mod.runAsAfterLayout(() => mod.commitInPhase(flip), [deep]),
+    ).toThrow(
+      /committed by column\.tsx:3 ×3; read fit\.tsx:40 ×3; resized column\.tsx:3 /,
+    );
+    release();
+  });
+
+  it("names a subjectless read by where it was queued, once per pass, even when cancelled after it ran", async () => {
+    const { mod } = await loadAsBrowser();
+    document.body.innerHTML =
+      '<div id="top" data-source="plugins/x/web/column.tsx:3"></div><div><div><div id="deep"></div></div></div>';
+    const top = document.getElementById("top")!;
+    const deep = document.getElementById("deep")!;
+    top.style.width = "100px";
+    top.style.height = "10px";
+    const flip = () => {
+      top.style.width = top.style.width === "100px" ? "85px" : "100px";
+    };
+    const observer = {
+      observe() {},
+      unobserve() {},
+      disconnect() {},
+    } as unknown as ResizeObserver;
+    // Twenty reads a pass from one place (a row each); the first resizes. Each
+    // is cancelled once it ran, as a hook's cleanup does on the next commit.
+    function queueFitReads(): void {
+      for (let i = 0; i < 20; i++) {
+        const cancel = mod.afterLayout(() => {
+          if (i === 0) flip();
+          cancel();
+        });
+      }
+    }
+    const release = mod.observeInPhase(observer, top, () =>
+      mod.commitInPhase(queueFitReads),
+    );
+    let message = "";
+    try {
+      mod.runAsAfterLayout(() => mod.commitInPhase(flip), [deep]);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(
+      /committed by column\.tsx:3 ×3; read queueFitReads .*\(loop-names-reads\.test\.ts:\d+:\d+\) ×3; resized /,
+    );
+    expect(message).not.toMatch(/unknown/);
+    release();
   });
 });

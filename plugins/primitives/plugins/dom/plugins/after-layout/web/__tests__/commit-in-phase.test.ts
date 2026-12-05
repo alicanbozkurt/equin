@@ -220,9 +220,58 @@ describe("commitInPhase", () => {
         [deep],
       ),
     ).toThrow(
-      /after 10 passes in one frame: oscillator\.tsx:12 100×10→85×10→100×10 — /,
+      /after 10 passes in one frame, in its last 3 committed by oscillator\.tsx:12 ×3; resized oscillator\.tsx:12 100×10→85×10→100×10$/,
     );
     expect(answers).toBe(10);
+    release();
+  });
+
+  it("names the observer whose response drove the loop, not only the boxes it resized", () => {
+    // report-1796499500-17127d: the trail named the two most-resized boxes,
+    // and the observer whose answer resized them was among the "+4 more".
+    const { shallow, deep, deeper, widths } = tree();
+    shallow.setAttribute("data-source", "plugins/x/web/toolbar.tsx:578");
+    deep.setAttribute("data-source", "plugins/x/web/driver.tsx:7");
+    stubFrames();
+    const { observer } = fakeObserver();
+    const flip = (el: Element) =>
+      widths.set(el, widths.get(el) === 100 ? 85 : 100);
+    // The resized box's own observer answers without committing (as
+    // useElementSize's does: a measure next frame).
+    const releaseShallow = observeInPhase(observer, shallow, () => {});
+    const releaseDeep = observeInPhase(observer, deep, () =>
+      commitInPhase(() => {
+        flip(shallow);
+        flip(deep);
+      }),
+    );
+    expect(() =>
+      runAsAfterLayout(() => commitInPhase(() => flip(deep)), [deeper]),
+    ).toThrow(/, in its last 3 committed by driver\.tsx:7 ×3; resized /);
+    releaseShallow();
+    releaseDeep();
+  });
+
+  it("names an element with no source of its own by the component holding it", () => {
+    const { deep, deeper, widths } = tree();
+    deep.parentElement!.setAttribute(
+      "data-source",
+      "plugins/x/web/data-view.tsx:812",
+    );
+    deep.className = "sticky";
+    stubFrames();
+    const { observer } = fakeObserver();
+    const release = observeInPhase(observer, deep, () =>
+      commitInPhase(() =>
+        widths.set(deep, widths.get(deep) === 100 ? 85 : 100),
+      ),
+    );
+    expect(() =>
+      runAsAfterLayout(
+        () => commitInPhase(() => widths.set(deep, 85)),
+        [deeper],
+      ),
+    ).toThrow(/committed by div\.sticky in data-view\.tsx:812 ×3; /);
     release();
   });
 });

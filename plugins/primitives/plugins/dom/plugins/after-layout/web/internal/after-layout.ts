@@ -160,6 +160,26 @@ function unobserveNative(observer: ResizeObserver, el: Element): void {
  */
 let snapshot: Map<Observation, Box | null> | null = null;
 
+/** Set by every {@link commitInPhase}: {@link settle} clears it before each
+ * held-back response and reads it after, to tell which responses committed. */
+let committed = false;
+
+/**
+ * What committed in the running {@link settle} pass, recorded only in a
+ * settle's last {@link TRACED_PASSES} passes (null otherwise, so a frame that
+ * settles records nothing): the observations whose response committed, and
+ * the reads drained after them — those live when they ran (one its hook
+ * cancels later still drove the pass). A read queued in such a pass records
+ * where it was queued, as in {@link drain}'s own last passes. Named only if
+ * the settle loops (see {@link describeDrivers}).
+ */
+let settleTrace: PassTrace | null = null;
+
+interface PassTrace {
+  responders: Observation[];
+  reads: Entry[];
+}
+
 /**
  * A DOM without a layout engine (jsdom, which says so in its user agent) has
  * no frame to wait for and nothing a read could force: its reads run at once,
@@ -200,7 +220,8 @@ export function afterLayout(
     read,
     live: true,
     about,
-    origin: tracing ? queuedAt(new Error().stack) : null,
+    origin:
+      tracing || settleTrace !== null ? queuedAt(new Error().stack) : null,
   };
   pending.push(entry);
   if (!inPhase) schedulePhase();
@@ -256,6 +277,7 @@ export function runAsAfterLayout(
  */
 export function commitInPhase(update: () => void): void {
   if (inPhase && snapshot === null) snapshot = snapshotObservations();
+  committed = true;
   flushSync(update);
 }
 
@@ -450,11 +472,49 @@ function describeTrail(trail: ReadonlyMap<Observation, Box[]>): string {
   return named.join("; ") + (more > 0 ? ` (+${more} more)` : "");
 }
 
+/**
+ * An element by its `data-source` (the file:line that rendered it); else by
+ * tag and class, and the nearest ancestor that has one — the component whose
+ * markup holds it (a bare `div.sticky` names nothing a reader can open).
+ */
 function elementLabel(el: Element): string {
-  const source = el.getAttribute("data-source");
-  if (source !== null && source !== "") return source.split("/").pop()!;
+  const own = sourceOf(el);
+  if (own !== null) return own;
   const cls = el.classList[0];
-  return el.tagName.toLowerCase() + (cls === undefined ? "" : `.${cls}`);
+  const tag = el.tagName.toLowerCase() + (cls === undefined ? "" : `.${cls}`);
+  const holder = el.parentElement?.closest("[data-source]");
+  const within = holder ? sourceOf(holder) : null;
+  return within === null ? tag : `${tag} in ${within}`;
+}
+
+function sourceOf(el: Element): string | null {
+  const source = el.getAttribute("data-source");
+  return source === null || source === "" ? null : source.split("/").pop()!;
+}
+
+/**
+ * What drove a settle loop, over its last traced passes: the observations
+ * whose held-back response committed (`commitInPhase`) — named by their
+ * observed element, which the observer's component rendered or measures —
+ * and the reads those commits queued (by their subject, else where they were
+ * queued). Each label counted once per pass it committed in, most first. The
+ * resized boxes say what moved; this says whose answer moved them. Short,
+ * like {@link describeTrail}.
+ */
+function describeDrivers(passes: readonly PassTrace[]): string {
+  const counts = new Map<string, number>();
+  for (const pass of passes) {
+    const labels = new Set<string>();
+    for (const obs of pass.responders) labels.add(elementLabel(obs.el));
+    for (const e of pass.reads)
+      labels.add(`read ${subjectOf(e) ?? e.origin ?? "unknown"}`);
+    for (const l of labels) counts.set(l, (counts.get(l) ?? 0) + 1);
+  }
+  if (counts.size === 0) return "none named";
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+  const named = ranked.slice(0, 2).map(([l, n]) => (n > 1 ? `${l} ×${n}` : l));
+  const more = ranked.length - named.length;
+  return named.join("; ") + (more > 0 ? ` (+${more} more)` : "");
 }
 
 function formatBox(b: Box): string {
@@ -508,11 +568,17 @@ function settle(): void {
   // Each observation's boxes across the passes that resized it: what the
   // loop error names, so a report says WHICH observer kept resizing.
   const trail = new Map<Observation, Box[]>();
+  // What committed in each traced pass: what the loop error names as its
+  // driver.
+  const traced: PassTrace[] = [];
   for (let pass = 0; snapshot !== null; pass++) {
     if (pass >= MAX_SETTLE_PASSES) {
       snapshot = null;
+      // The driver first: a visitor's report keeps the head of a message
+      // (its one line is cut at 300 characters), and the driver is what it
+      // must keep.
       throw new Error(
-        `afterLayout: still resizing observed elements above the delivery after ${MAX_SETTLE_PASSES} passes in one frame: ${describeTrail(trail)} — an observer's response keeps resizing what it observes`,
+        `afterLayout: still resizing observed elements above the delivery after ${MAX_SETTLE_PASSES} passes in one frame, in its last ${TRACED_PASSES} committed by ${describeDrivers(traced)}; resized ${describeTrail(trail)}`,
       );
     }
     const before = snapshot;
@@ -543,8 +609,21 @@ function settle(): void {
       unobserveNative(obs.observer, obs.el);
       startNextFrame(obs);
     }
-    for (const obs of resized) obs.onHeldBack?.();
-    drain();
+    if (pass >= MAX_SETTLE_PASSES - TRACED_PASSES) {
+      settleTrace = { responders: [], reads: [] };
+      traced.push(settleTrace);
+    }
+    try {
+      for (const obs of resized) {
+        if (obs.onHeldBack === undefined) continue;
+        committed = false;
+        obs.onHeldBack();
+        if (committed) settleTrace?.responders.push(obs);
+      }
+      drain();
+    } finally {
+      settleTrace = null;
+    }
   }
 }
 
@@ -605,6 +684,8 @@ function drain(): void {
 function drainPass(): void {
   const batch = pending;
   pending = [];
+  if (settleTrace !== null)
+    for (const entry of batch) if (entry.live) settleTrace.reads.push(entry);
   // One reader's throw must not cost every other reader of the frame its
   // measure: each runs on its own, and the failures are rethrown after the
   // batch has committed — loudly, as an uncaught error naming them all.

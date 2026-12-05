@@ -90,9 +90,14 @@ answer moved something again, answered until the loop guard threw. When the phas
 commits resized is stopped (nothing left for the browser to hold back),
 restarted at the next frame, and answered now through its `onHeldBack` — which
 may commit and resize more, settled the same way (at most 10 passes, then it
-throws, naming the observations that kept resizing — their element's
-`data-source` or tag, and their last boxes — so a report says which observer
-loops). A phase that commits nothing reads nothing; the root's phase reaches
+throws, naming first what drove it in its last 3 passes — each observation
+whose `onHeldBack` committed, and each read those commits queued (its subject,
+else where it was queued), with the passes it committed in — then the observations that kept resizing and their last boxes; an
+element by its `data-source`, else tag and class `in` the nearest ancestor's
+`data-source`. The resized boxes say what moved, the drivers whose answer
+moved them (report-1796499500-17127d named only the two most-resized boxes;
+the driver was among "+4 more"). A phase that settles records nothing
+before a settle's last 3 passes, and builds no label). A phase that commits nothing reads nothing; the root's phase reaches
 every connected depth and reads no box.
 
 A commit can also **detach** an element that is still observed (a component
