@@ -1,3 +1,5 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { asPluginId } from "@plugins/framework/plugins/plugin-id/core";
 import { useMemo, type ReactElement } from "react";
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
@@ -63,7 +65,14 @@ export function FileDetail({ path }: { path: string }): ReactElement {
   const row = rowOrStale(useLive(testFileStatus, { id: path }));
   // The pane's resolve guard answered found; a row read pending again (a
   // reconnect) keeps the stale row, so `undefined` is only a first render.
-  if (row === undefined) return <Loading variant="rows" />;
+  if (row === undefined)
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <Loading variant="rows" />
+        </PaneMessage>
+      </Part.StandIn>
+    );
   return <FileDetailBody file={row} />;
 }
 
@@ -101,113 +110,108 @@ function FileDetailBody({ file }: { file: TestFileStatusRow }): ReactElement {
     [file.digest],
   );
   return (
-    <Inset pad="md">
-      <Stack gap="md">
-        <Stack gap="xs">
-          <Inline gap="xs">
-            <TestStatusDot
-              status={file.status}
-              lastOutcome={file.lastOutcome}
-            />
-            <Text variant="heading">{meta.label}</Text>
-            <Text tone="muted">— {meta.description}</Text>
-          </Inline>
-          <Text variant="code">{file.path}</Text>
-          <Inline gap="sm">
-            <Badge variant="muted">
-              {file.runner === "vitest" ? "jsdom (vitest)" : "bun:test"}
-            </Badge>
-            {file.cases !== null && (
-              <Text tone="muted" variant="caption">
-                {file.failedCases ?? 0} of {file.cases} cases failed
-              </Text>
-            )}
-            {file.durationMs !== null && (
-              <Text tone="muted" variant="caption">
-                {formatDuration(file.durationMs)}
-              </Text>
-            )}
-            <Text tone="faint" variant="caption" title={file.digest}>
-              digest {file.digest.slice(0, 10)}
-            </Text>
-          </Inline>
-          {file.lastRanAt !== null && (
-            <Text tone="muted" variant="caption">
-              Last ran <RelativeTime date={file.lastRanAt} /> by{" "}
-              {file.lastOrigin === null ? "?" : ORIGIN_LABEL[file.lastOrigin]}
-              {file.lastSlug !== null && ` in ${file.lastSlug}`}
-              {file.status === "stale" && " — on older code"}
-            </Text>
-          )}
-        </Stack>
+    <Stack gap="md">
+      <Stack gap="xs">
         <Inline gap="xs">
-          {runNow.kind === "available" && (
-            <Button
-              variant="outline"
-              onClick={async () => {
-                await runNow.mutateAsync({ body: { paths: [file.path] } });
-                toast({
-                  type: "tests-run-started",
-                  category: "confirmations",
-                  title: "Running 1 test file",
-                  description: `${file.path}: its verdict appears here when the run finishes.`,
-                });
-              }}
-            >
-              Run now
-            </Button>
-          )}
-          {investigable && (
-            <InvestigateAction
-              presentation="button"
-              noun="test"
-              subject={testFileSubject(file.path)}
-              categoryId={TESTS_CATEGORY_ID}
-              filedFrom={asPluginId("debug.tests")}
-              description="Launch an agent to find out why this test file fails and fix it."
-              placeholder="Extra context (optional)…"
-              brief={(userText) => testFileBrief(file, userText)}
-            />
-          )}
+          <TestStatusDot status={file.status} lastOutcome={file.lastOutcome} />
+          <Text variant="heading">{meta.label}</Text>
+          <Text tone="muted">— {meta.description}</Text>
         </Inline>
-        {file.status === "flaky" && (
-          <Card>
-            <Inset pad="sm">
-              <Text>
-                On the current code it passed {file.currentPassed}× and failed{" "}
-                {file.currentFailed}× (
-                {[
-                  ...new Set(
-                    file.history
-                      .filter((h) => h.current)
-                      .map((h) => `${h.outcome} by ${ORIGIN_LABEL[h.origin]}`),
-                  ),
-                ].join(", ")}
-                ). A verdict the digest cannot see — a fixture on disk, the
-                environment, timing — can also split runs.
-              </Text>
-            </Inset>
-          </Card>
+        <Text variant="code">{file.path}</Text>
+        <Inline gap="sm">
+          <Badge variant="muted">
+            {file.runner === "vitest" ? "jsdom (vitest)" : "bun:test"}
+          </Badge>
+          {file.cases !== null && (
+            <Text tone="muted" variant="caption">
+              {file.failedCases ?? 0} of {file.cases} cases failed
+            </Text>
+          )}
+          {file.durationMs !== null && (
+            <Text tone="muted" variant="caption">
+              {formatDuration(file.durationMs)}
+            </Text>
+          )}
+          <Text tone="faint" variant="caption" title={file.digest}>
+            digest {file.digest.slice(0, 10)}
+          </Text>
+        </Inline>
+        {file.lastRanAt !== null && (
+          <Text tone="muted" variant="caption">
+            Last ran <RelativeTime date={file.lastRanAt} /> by{" "}
+            {file.lastOrigin === null ? "?" : ORIGIN_LABEL[file.lastOrigin]}
+            {file.lastSlug !== null && ` in ${file.lastSlug}`}
+            {file.status === "stale" && " — on older code"}
+          </Text>
         )}
-        {failingRun !== undefined && (
-          <FailingCases opId={failingRun.opId} path={file.path} />
-        )}
-        <FileSpeed path={file.path} />
-        <SlowestCases path={file.path} />
-        <Stack gap="xs">
-          <Text variant="subheading">Recent runs</Text>
-          <DataView<TestFileRunRow>
-            overrides={runOverrides}
-            extraFields={runFields}
-            recipe="ledger"
-            views={["table"]}
-            defaultView="recent"
-            emptyState={<>No recorded run of this file.</>}
-            source={runsSource.scoped({ where: { path: file.path } })}
-          />
-        </Stack>
       </Stack>
-    </Inset>
+      <Inline gap="xs">
+        {runNow.kind === "available" && (
+          <Button
+            variant="outline"
+            onClick={async () => {
+              await runNow.mutateAsync({ body: { paths: [file.path] } });
+              toast({
+                type: "tests-run-started",
+                category: "confirmations",
+                title: "Running 1 test file",
+                description: `${file.path}: its verdict appears here when the run finishes.`,
+              });
+            }}
+          >
+            Run now
+          </Button>
+        )}
+        {investigable && (
+          <InvestigateAction
+            presentation="button"
+            noun="test"
+            subject={testFileSubject(file.path)}
+            categoryId={TESTS_CATEGORY_ID}
+            filedFrom={asPluginId("debug.tests")}
+            description="Launch an agent to find out why this test file fails and fix it."
+            placeholder="Extra context (optional)…"
+            brief={(userText) => testFileBrief(file, userText)}
+          />
+        )}
+      </Inline>
+      {file.status === "flaky" && (
+        <Card>
+          <Inset pad="sm">
+            <Text>
+              On the current code it passed {file.currentPassed}× and failed{" "}
+              {file.currentFailed}× (
+              {[
+                ...new Set(
+                  file.history
+                    .filter((h) => h.current)
+                    .map((h) => `${h.outcome} by ${ORIGIN_LABEL[h.origin]}`),
+                ),
+              ].join(", ")}
+              ). A verdict the digest cannot see — a fixture on disk, the
+              environment, timing — can also split runs.
+            </Text>
+          </Inset>
+        </Card>
+      )}
+      {failingRun !== undefined && (
+        <FailingCases opId={failingRun.opId} path={file.path} />
+      )}
+      <FileSpeed path={file.path} />
+      <SlowestCases path={file.path} />
+      <Stack gap="xs">
+        <Text variant="subheading">Recent runs</Text>
+        <DataView<TestFileRunRow>
+          overrides={runOverrides}
+          extraFields={runFields}
+          recipe="ledger"
+          views={["table"]}
+          defaultView="recent"
+          emptyState={<>No recorded run of this file.</>}
+          source={runsSource.scoped({ where: { path: file.path } })}
+        />
+      </Stack>
+    </Stack>
   );
 }
 

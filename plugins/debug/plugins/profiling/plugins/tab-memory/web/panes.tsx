@@ -16,7 +16,7 @@ export const tabMemoryPane = Pane.define({
 
 function TabMemoryBody(): ReactElement {
   return (
-    <PaneChrome pane={tabMemoryPane} inset="document">
+    <PaneChrome pane={tabMemoryPane} layout="flow">
       <TabMemoryPanel />
     </PaneChrome>
   );

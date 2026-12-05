@@ -1,7 +1,9 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import {
   Pane,
   PaneChrome,
+  PaneMessage,
   defineRoute,
   resolveFrom,
   resolveRow,
@@ -233,7 +235,7 @@ function JobDetailBody(): ReactElement {
   const { jobRowId } = jobDetailPane.useParams();
   const key = parseJobKey(jobRowId);
   return (
-    <PaneChrome pane={jobDetailPane} inset="document">
+    <PaneChrome pane={jobDetailPane} layout="flow">
         {key === null ? (
           <Text tone="muted">This job is no longer listed.</Text>
         ) : key.kind === "live" ? (
@@ -262,7 +264,13 @@ function QueueRowDetail({ graphileId }: { graphileId: string }) {
   const now = useNow(30_000);
   switch (read.status) {
     case "loading":
-      return <Loading />;
+      return (
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
+      );
     case "error":
       return read.stale !== undefined ? (
         <JobDetail
@@ -271,12 +279,16 @@ function QueueRowDetail({ graphileId }: { graphileId: string }) {
           runTarget={runTarget}
         />
       ) : (
-        <ResourceErrorInline
-          variant="block"
-          subject="the job queue"
-          error={read.error}
-          refetch={read.refetch}
-        />
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the job queue"
+              error={read.error}
+              refetch={read.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "ready":
       return read.found ? (
@@ -296,17 +308,27 @@ function FollowedRun({ graphileId }: { graphileId: string }) {
   const runs = useLive(jobRuns, { where: { jobId: graphileId }, limit: 1 });
   const runTarget = useRunTarget();
   return foldResource(runs, {
-    loading: () => <Loading />,
+    loading: () => (
+      <Part.StandIn>
+        <PaneMessage>
+          <Loading />
+        </PaneMessage>
+      </Part.StandIn>
+    ),
     error: (error, stale) =>
       stale?.[0] !== undefined ? (
         <JobDetail row={fromRun(stale[0])} followed runTarget={runTarget} />
       ) : (
-        <ResourceErrorInline
-          variant="block"
-          subject="the job's runs"
-          error={error}
-          refetch={runs.refetch}
-        />
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the job's runs"
+              error={error}
+              refetch={runs.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       ),
     ready: (rows) =>
       rows[0] !== undefined ? (
@@ -331,15 +353,25 @@ function RunDetailById({ runId }: { runId: string }) {
   }
   switch (read.status) {
     case "loading":
-      return <Loading />;
+      return (
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
+      );
     case "error":
       return (
-        <ResourceErrorInline
-          variant="block"
-          subject="the run"
-          error={read.error}
-          refetch={read.refetch}
-        />
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the run"
+              error={read.error}
+              refetch={read.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       );
     case "ready":
       // Overwritten in its job's ring under a mounted pane.
@@ -369,8 +401,16 @@ function DeadDetailBody(): ReactElement {
   const { deadId } = deadDetailPane.useParams();
   const job = rowOrStale(useLive(deadJobs, { id: deadId }));
   return (
-    <PaneChrome pane={deadDetailPane} inset="document">
-      {job !== undefined ? <DeadJobDetail job={job} /> : <Loading />}
+    <PaneChrome pane={deadDetailPane} layout="flow">
+      {job !== undefined ? (
+        <DeadJobDetail job={job} />
+      ) : (
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
+      )}
     </PaneChrome>
   );
 }
@@ -406,7 +446,7 @@ function EmissionDetailBody(): ReactElement {
   const emission = rowOrStale(useLive(eventEmissions, { id: emissionId }));
   const triggers = useLive(eventTriggers);
   return (
-    <PaneChrome pane={emissionDetailPane} inset="document">
+    <PaneChrome pane={emissionDetailPane} layout="flow">
         {emission !== undefined ? (
           <EmissionDetail
             emission={emission}
@@ -418,7 +458,11 @@ function EmissionDetailBody(): ReactElement {
             })}
           />
         ) : (
-          <Loading />
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       )}
     </PaneChrome>
   );
@@ -467,11 +511,15 @@ function TriggerDetailBody(): ReactElement {
     ready: (rows) => rows.find((t) => t.id === triggerId),
   });
   return (
-    <PaneChrome pane={triggerDetailPane} inset="document">
+    <PaneChrome pane={triggerDetailPane} layout="flow">
         {trigger !== undefined ? (
           <TriggerDetail trigger={trigger} />
         ) : (
-          <Loading />
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       )}
     </PaneChrome>
   );

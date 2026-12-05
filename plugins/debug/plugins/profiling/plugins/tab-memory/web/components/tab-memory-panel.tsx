@@ -1,3 +1,5 @@
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { useState, type ReactElement } from "react";
 import {
   CartesianGrid,
@@ -324,16 +326,26 @@ export function TabMemoryPanel(): ReactElement {
 
   if (result.status === "error") {
     return (
-      <ResourceErrorInline
-        variant="block"
-        subject="tab memory samples"
-        error={result.error}
-        refetch={result.refetch}
-      />
+      <Part.StandIn>
+        <PaneMessage>
+          <ResourceErrorInline
+            variant="block"
+            subject="tab memory samples"
+            error={result.error}
+            refetch={result.refetch}
+          />
+        </PaneMessage>
+      </Part.StandIn>
     );
   }
   if (result.status === "loading") {
-    return <Placeholder>Loading…</Placeholder>;
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <Placeholder>Loading…</Placeholder>
+        </PaneMessage>
+      </Part.StandIn>
+    );
   }
   const data = result.data;
   const domain: [number, number] = [

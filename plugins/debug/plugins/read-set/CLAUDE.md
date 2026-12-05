@@ -96,25 +96,20 @@ session chain are never written. Refused on main (403). Spawns nothing.
   - Contributes:
     - `Pane.Register` "debug-read-set"
     - `DebugApp.Sidebar` "Read-set"
-  - Uses:
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/collapsible` ×4
+    - `primitives/pane` ×4
+    - `primitives/css/text` ×2
     - `apps/debug/shell.DebugApp`
-    - `network/live.useLive`
     - `network/live/live-state.ResourceErrorInline`
-    - `primitives/collapsible.Collapsible`
-    - `primitives/collapsible.CollapsibleChevron`
-    - `primitives/collapsible.CollapsibleContent`
-    - `primitives/collapsible.CollapsibleTrigger`
+    - `network/live.useLive`
     - `primitives/css/badge.Badge`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Stack`
-    - `primitives/css/text.SectionLabel`
-    - `primitives/css/text.Text`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/ui-kit.Button`
     - `primitives/loading.Loading`
-    - `primitives/pane.defineRoute`
-    - `primitives/pane.Pane`
-    - `primitives/pane.PaneChrome`
     - `primitives/search.SearchInput`
   - Exports (values): `readSetPane`
 - Server:

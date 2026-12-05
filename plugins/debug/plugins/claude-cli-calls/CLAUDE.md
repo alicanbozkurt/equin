@@ -16,8 +16,8 @@
     - `Pane.Register` "claude-cli-call-detail"
     - `Pane.Register` "claude-cli-calls"
     - `DebugApp.Sidebar` "Claude CLI Calls"
-  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×6
+  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×7
     - `primitives/data-view` ×4
     - `infra/claude-cli` ×2
     - `network/live` ×2
@@ -26,6 +26,7 @@
     - `fields/date/format.useDateFormatter`
     - `primitives/css/badge.Badge`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/relative-time.RelativeTime`

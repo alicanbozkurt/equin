@@ -138,9 +138,9 @@ files a task about the `test-file` subject under the Tests category.
     - `DataViewSlots.CollectionItemAction` "tests.case-timings:investigate" → `CollectionInvestigate`
     - `DebugApp.Sidebar` "Test health"
     - `DebugApp.Sidebar` "Tests"
-  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×7
     - `primitives/data-view` ×6
-    - `primitives/pane` ×6
     - `primitives/css/status-dot` ×3
     - `config_v2` ×2
     - `network/live/live-state` ×2
@@ -159,7 +159,8 @@ files a task about the `test-file` subject under the Tests category.
     - `primitives/css/grid.Grid`
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
-    - `primitives/css/scroll.Scroll`
+    - `primitives/css/placeholder.Placeholder`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
     - `primitives/loading.Loading`

@@ -381,19 +381,14 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by:
-    - `apps/deploy/deployments`
-    - `apps/events/sources`
-    - `apps/places/places-map`
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug` ×10
+    - `tasks` ×4
+    - `apps` ×3
+    - `primitives` ×2
     - `auth`
     - `backup`
-    - `debug/mcp-tools`
-    - `primitives/pane`
-    - `primitives/section-card`
-    - `tasks/automations`
-    - `tasks/decisions/inbox`
-    - `tasks/supervisor-roles/pane`
-    - `tasks/supervisor-roles/spend`
+    - `infra/background/catalog`
 - Exemptions:
   - Exempted by:
     - `active-data` (1 debt)
@@ -422,7 +417,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
     - `conversations` (75 debt)
-    - `debug` (52 debt)
+    - `debug` (50 debt)
     - `fields/date` (1 debt)
     - `fields/formatted-text` (1 debt)
     - `fields/json` (1 debt)

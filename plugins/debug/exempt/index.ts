@@ -21,7 +21,6 @@ export default [
       "plugins/mcp-tools/web/components/tools-view.tsx",
       "plugins/memory/web/components/memory-panel.tsx",
       "plugins/profiling/plugins/boot/web/components/boot-section.tsx",
-      "plugins/profiling/plugins/build/web/components/build-detail.tsx",
       "plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx",
       "plugins/profiling/plugins/ops/web/components/gantt-message.tsx",
       "plugins/profiling/plugins/ops/web/components/op-detail.tsx",
@@ -42,7 +41,6 @@ export default [
       "plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx",
       "plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx",
       "plugins/tests/web/components/file-detail.tsx",
-      "plugins/tests/web/components/test-health.tsx",
       "plugins/tests/web/components/tests-view.tsx",
       "plugins/timeline/web/components/detail-strip.tsx",
       "plugins/timeline/web/components/gantt-rows.tsx",
@@ -60,6 +58,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Twenty-one panes are on the pane part (20 layout fill, the MCP tool pane layout flow). Pane bodies that still pad themselves: thirteen panes on inset document (16px / 12px), the build profile detail (8px), the three Tests panes (12px), and the background entry pane (16px, its body lives in infra/background/catalog). The rest is content inside a pane (strips above a list, rows, cards). The rest of the plugin is linted.",
+      "Thirty-nine panes are on the pane part (20 layout fill, 19 layout flow: rollout batches 3 and 4). No pane body listed by those batches pads itself any more. What these files still state is content inside a pane: strips above a list, rows, cards, a Gantt's own geometry. The rest of Debug is linted.",
   },
 ] satisfies Exemptions;

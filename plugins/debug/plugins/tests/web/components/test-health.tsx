@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import type { BoardSpec } from "@plugins/primitives/plugins/metrics/core";
 import { BoardView } from "@plugins/primitives/plugins/metrics/web";
-import { Inset } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   flakeRateMetric,
   pushGateWallMetric,
@@ -57,8 +56,6 @@ const HEALTH: BoardSpec = {
 /** Debug → Test health: the `tests` metrics over a chosen range. */
 export function TestHealth(): ReactElement {
   return (
-    <Inset pad="md">
-      <BoardView spec={HEALTH} storageKey="debug.tests.health" viewId="main" />
-    </Inset>
+    <BoardView spec={HEALTH} storageKey="debug.tests.health" viewId="main" />
   );
 }

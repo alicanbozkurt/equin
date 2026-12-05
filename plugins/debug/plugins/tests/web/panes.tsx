@@ -7,7 +7,6 @@ import {
   useOpenPane,
   type ResolveResult,
 } from "@plugins/primitives/plugins/pane/web";
-import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { debugApp } from "@plugins/apps/plugins/debug/plugins/shell/core";
 import { TEST_STATUSES, testFileStatus, type TestStatus } from "../core";
@@ -41,17 +40,13 @@ function TestsBody(): ReactElement {
   const setParams = testsPane.useSetParams();
   const open = testFilePane.useRouteEntry()?.params;
   return (
-    <PaneChrome pane={testsPane}>
-      <Scroll>
-        <TestsView
-          status={asStatus(status)}
-          onStatus={(s) => setParams({ status: s })}
-          selectedPath={open?.path}
-          linkTo={(path) =>
-            openPane.to(testFilePane, { path }, { mode: "push" })
-          }
-        />
-      </Scroll>
+    <PaneChrome pane={testsPane} layout="flow">
+      <TestsView
+        status={asStatus(status)}
+        onStatus={(s) => setParams({ status: s })}
+        selectedPath={open?.path}
+        linkTo={(path) => openPane.to(testFilePane, { path }, { mode: "push" })}
+      />
     </PaneChrome>
   );
 }
@@ -70,10 +65,8 @@ export const testHealthPane = Pane.define({
 
 function TestHealthBody(): ReactElement {
   return (
-    <PaneChrome pane={testHealthPane}>
-      <Scroll>
-        <TestHealth />
-      </Scroll>
+    <PaneChrome pane={testHealthPane} layout="flow">
+      <TestHealth />
     </PaneChrome>
   );
 }
@@ -94,10 +87,8 @@ export const testFilePane = Pane.define({
 function TestFileBody(): ReactElement {
   const { path } = testFilePane.useParams();
   return (
-    <PaneChrome pane={testFilePane}>
-      <Scroll>
-        <FileDetail path={path} />
-      </Scroll>
+    <PaneChrome pane={testFilePane} layout="flow">
+      <FileDetail path={path} />
     </PaneChrome>
   );
 }

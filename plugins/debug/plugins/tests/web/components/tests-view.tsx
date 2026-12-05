@@ -1,3 +1,6 @@
+import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { useMemo, type ReactElement } from "react";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -74,30 +77,52 @@ export function TestsView(props: TestsViewProps): ReactElement {
   const generation = useLive(testDigestGeneration);
   const files = useLive(testFileStatus);
   if (generation.status === "loading" || files.status === "loading")
-    return <Loading variant="rows" />;
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <Loading variant="rows" />
+        </PaneMessage>
+      </Part.StandIn>
+    );
   if (generation.status === "error")
-    return <ResourceErrorInline variant="block" error={generation.error} />;
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <ResourceErrorInline variant="block" error={generation.error} />
+        </PaneMessage>
+      </Part.StandIn>
+    );
   if (files.status === "error")
-    return <ResourceErrorInline variant="block" error={files.error} />;
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <ResourceErrorInline variant="block" error={files.error} />
+        </PaneMessage>
+      </Part.StandIn>
+    );
   const gen = generation.data;
   // Not known yet is a state: before the first digests land, no file has a
   // status to show.
   if (gen.generation === null) {
     if (gen.state === "failed")
       return (
-        <Inset pad="lg">
-          <Text tone="destructive">
-            Computing this checkout's test digests failed: {gen.error}
-          </Text>
-        </Inset>
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder tone="error">
+              Computing this checkout's test digests failed: {gen.error}
+            </Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       );
     return (
-      <Inset pad="lg">
-        <Loading
-          variant="spinner"
-          label={`Computing test digests for this checkout${gen.headSha ? ` @ ${shortSha(gen.headSha)}` : ""}…`}
-        />
-      </Inset>
+      <Part.StandIn>
+        <PaneMessage>
+          <Loading
+            variant="spinner"
+            label={`Computing test digests for this checkout${gen.headSha ? ` @ ${shortSha(gen.headSha)}` : ""}…`}
+          />
+        </PaneMessage>
+      </Part.StandIn>
     );
   }
   return <TestsBody {...props} generation={gen} files={files.data} />;
@@ -140,8 +165,7 @@ function TestsBody({
 
   return (
     <Stack gap="md">
-      <Inset pad="md">
-        <Stack gap="md">
+      <Stack gap="md">
           <Line>
             <Fill>
               <Stack gap="2xs">
@@ -195,8 +219,8 @@ function TestsBody({
             status={status}
             onStatus={onStatus}
           />
-        </Stack>
-      </Inset>
+      </Stack>
+      <Part.Full>
       <DataView<TestTreeRow>
         rows={rows}
         fields={FIELDS}
@@ -220,6 +244,7 @@ function TestsBody({
           )
         }
       />
+      </Part.Full>
     </Stack>
   );
 }

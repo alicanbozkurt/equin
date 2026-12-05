@@ -20,7 +20,7 @@
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/css/clip.Clip`
     - `primitives/css/placeholder.Placeholder`
-    - `primitives/css/spacing.Inset`
+    - `primitives/css/surface-parts.Part`
     - `primitives/loading.Loading`
     - `primitives/pane.defineRoute`
     - `primitives/pane.Pane`

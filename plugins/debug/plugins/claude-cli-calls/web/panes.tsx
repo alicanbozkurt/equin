@@ -1,7 +1,9 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import {
   Pane,
   PaneChrome,
+  PaneMessage,
   defineRoute,
   resolveRow,
   useOpenPane,
@@ -73,8 +75,16 @@ function CallDetailBody(): ReactElement {
   // mounted; a failed re-read keeps the row as last seen (`rowOrStale`).
   const call = rowOrStale(useLive(claudeCliCalls, { id: callId }));
   return (
-    <PaneChrome pane={claudeCliCallDetailPane} inset="document">
-      {call !== undefined ? <ClaudeCliCallDetail call={call} /> : <Loading />}
+    <PaneChrome pane={claudeCliCallDetailPane} layout="flow">
+      {call !== undefined ? (
+        <ClaudeCliCallDetail call={call} />
+      ) : (
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
+      )}
     </PaneChrome>
   );
 }

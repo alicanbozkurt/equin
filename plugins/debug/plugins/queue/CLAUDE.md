@@ -37,8 +37,8 @@
     - `trigger-actions` "enabled" → `TriggerEnabledAction`
     - `trigger-actions` "delete" → `DeleteTriggerAction`
     - `DebugApp.Sidebar` "Queue"
-  - Uses: 55 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×7
+  - Uses: 57 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×8
     - `network/live/live-state` ×6
     - `network/live` ×5
     - `primitives/data-view` ×5
@@ -59,6 +59,7 @@
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/css/switch.Switch`
     - `primitives/css/text.Text`

@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { PaneChrome, PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
@@ -36,10 +37,12 @@ export function ReportDetail() {
 
   if (read.status === "loading") {
     return (
-      <PaneChrome pane={reportDetailPane}>
-        <PaneMessage>
-          <Loading />
-        </PaneMessage>
+      <PaneChrome pane={reportDetailPane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
@@ -50,29 +53,31 @@ export function ReportDetail() {
     read.status === "error" ? read.stale : read.found ? read.row : undefined;
   if (report === undefined) {
     return (
-      <PaneChrome pane={reportDetailPane}>
-        {read.status === "error" ? (
-          <PaneMessage>
-            <ResourceErrorInline
-              variant="inline"
-              subject="this report"
-              error={read.error}
-              refetch={read.refetch}
-            />
-          </PaneMessage>
-        ) : (
-          <Center className="h-full">
-            <Text as="div" variant="body" className="text-muted-foreground">
-              Report not found.
-            </Text>
-          </Center>
-        )}
+      <PaneChrome pane={reportDetailPane} layout="flow">
+        <Part.StandIn>
+          {read.status === "error" ? (
+            <PaneMessage>
+              <ResourceErrorInline
+                variant="inline"
+                subject="this report"
+                error={read.error}
+                refetch={read.refetch}
+              />
+            </PaneMessage>
+          ) : (
+            <Center className="h-full">
+              <Text as="div" variant="body" className="text-muted-foreground">
+                Report not found.
+              </Text>
+            </Center>
+          )}
+        </Part.StandIn>
       </PaneChrome>
     );
   }
 
   return (
-    <PaneChrome pane={reportDetailPane} inset="document">
+    <PaneChrome pane={reportDetailPane} layout="flow">
       {/* No scroller of its own: the pane's is the one scroll, and a nested
           one would clip the Occurrences table's bleed to the pane edge. */}
       <ControlSizeProvider size="xs">

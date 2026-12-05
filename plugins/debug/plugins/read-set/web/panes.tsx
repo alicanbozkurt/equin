@@ -19,7 +19,7 @@ export const readSetPane = Pane.define({
 
 function ReadSetBody(): ReactElement {
   return (
-    <PaneChrome pane={readSetPane} inset="document">
+    <PaneChrome pane={readSetPane} layout="flow">
       <ReadSetView />
     </PaneChrome>
   );

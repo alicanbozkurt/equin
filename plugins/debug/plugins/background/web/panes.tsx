@@ -73,7 +73,7 @@ export const backgroundEntryPane = Pane.define({
 function BackgroundEntryBody(): ReactElement {
   const { kind, name } = backgroundEntryPane.useParams();
   return (
-    <PaneChrome pane={backgroundEntryPane}>
+    <PaneChrome pane={backgroundEntryPane} layout="flow">
       <EntryDetail kind={kind} name={name} />
     </PaneChrome>
   );

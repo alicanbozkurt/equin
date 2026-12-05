@@ -152,9 +152,9 @@ measured overhead on a real worktree workload is still an open task.
   - Contributes:
     - `Pane.Register` "debug-health-monitor"
     - `DebugApp.Sidebar` "Health"
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `stats/commits` ×7
-    - `primitives/pane` ×3
+    - `primitives/pane` ×4
     - `primitives/css/text` ×2
     - `apps/debug/shell.DebugApp`
     - `fields/date/format.useDateFormatter`
@@ -167,6 +167,7 @@ measured overhead on a real worktree workload is still an open task.
     - `primitives/css/rigid.Rigid`
     - `primitives/css/spacing.Stack`
     - `primitives/css/status-dot.StatusDot`
+    - `primitives/css/surface-parts.Part`
     - `primitives/relative-time.RelativeTime`
   - Exports (values): `healthMonitorPane`
 - Server:

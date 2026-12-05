@@ -137,9 +137,9 @@ The bell re-rings at most every 6 h.
     - `Core.Root` → `TabMemoryRecorder`
     - `Pane.Register` "debug-tab-memory"
     - `DebugApp.Sidebar` "Tab memory"
-  - Uses: 31 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 33 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `stats/commits` ×7
-    - `primitives/pane` ×5
+    - `primitives/pane` ×6
     - `primitives/data-view` ×3
     - `infra/endpoints` ×2
     - `primitives/css/text` ×2
@@ -151,6 +151,7 @@ The bell re-rings at most every 6 h.
     - `network/live.useLive`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/networking/page-transport.pageTransport`
     - `primitives/relative-time.RelativeTime`
     - `primitives/scope/automation.AUTOMATED_BROWSER`

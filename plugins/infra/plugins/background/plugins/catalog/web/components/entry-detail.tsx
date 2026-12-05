@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement, ReactNode } from "react";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
@@ -28,16 +29,20 @@ export function EntryDetail({
   name: string;
 }): ReactElement {
   const result = useEntry(kind, name);
-  // A state stands in for the body: a PaneMessage, on the pane header's edge.
+  // The ready body stands on the pane's `flow` region; a state standing in
+  // for it is a `Part.StandIn` (a `fill` body), so it pays its own edge.
   switch (result.status) {
     case "loading":
       return (
+        <Part.StandIn>
         <PaneMessage>
           <Loading variant="rows" />
         </PaneMessage>
+        </Part.StandIn>
       );
     case "error":
       return (
+        <Part.StandIn>
         <PaneMessage>
           <ResourceErrorInline
             variant="block"
@@ -46,6 +51,7 @@ export function EntryDetail({
             refetch={result.refetch}
           />
         </PaneMessage>
+        </Part.StandIn>
       );
     case "ready":
       break;
@@ -53,11 +59,13 @@ export function EntryDetail({
   const entry = result.data;
   if (entry === null) {
     return (
+      <Part.StandIn>
       <PaneMessage>
         <Placeholder tone="error">
           Nothing named {name} runs in this backend any more.
         </Placeholder>
       </PaneMessage>
+      </Part.StandIn>
     );
   }
   return <EntryDetailBody entry={entry} />;
@@ -66,7 +74,7 @@ export function EntryDetail({
 function EntryDetailBody({ entry }: { entry: BackgroundEntry }): ReactElement {
   const { trigger } = entry;
   return (
-    <Stack gap="xl" className="rail-lg">
+    <Stack gap="xl">
       <Stack gap="xs">
         <Text variant="eyebrow" tone="muted">
           {entry.group}

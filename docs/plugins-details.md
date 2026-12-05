@@ -29590,7 +29590,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Cross-plugin:
     - Imported by: `infra/host/io-health`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/boot-profile/web/components/boot-profile-detail.tsx`, `plugins/boot-profile/web/components/boot-profile-gantt.tsx`, `plugins/boot-profile/web/components/boot-profile-live.tsx`, `plugins/boot-profile/web/components/boot-summary.tsx`, `plugins/broadcasts/web/components/broadcasts-panel.tsx`, `plugins/browser-recordings/web/components/recording-footer.tsx`, `plugins/browser-recordings/web/components/recordings-section.tsx`, `plugins/browser-recordings/web/components/run-strip.tsx`, `plugins/config-orphans/web/components/config-orphans-panel.tsx`, `plugins/config-orphans/web/components/stranded-config-notice.tsx`, `plugins/icons/web/components/icons-page.tsx`, `plugins/live-state-health/web/components/live-state-health.tsx`, `plugins/logs/web/components/log-reader.tsx`, `plugins/logs/web/components/worktree-picker.tsx`, `plugins/mcp-tools/web/components/tools-view.tsx`, `plugins/memory/web/components/memory-panel.tsx`, `plugins/profiling/plugins/boot/web/components/boot-section.tsx`, `plugins/profiling/plugins/build/web/components/build-detail.tsx`, `plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx`, `plugins/profiling/plugins/ops/web/components/gantt-message.tsx`, `plugins/profiling/plugins/ops/web/components/op-detail.tsx`, `plugins/profiling/plugins/runtime/web/components/runtime-section.tsx`, `plugins/profiling/web/components/gantt-container.tsx`, `plugins/profiling/web/components/gantt-view.tsx`, `plugins/profiling/web/components/multi-span-lane.tsx`, `plugins/profiling/web/components/shared.tsx`, `plugins/profiling/web/components/wait-work-row.tsx`, `plugins/queue/web/components/detail-kit.tsx`, `plugins/queue/web/components/run-strip.tsx`, `plugins/render-profiler/web/components/initiator-row.tsx`, `plugins/render-profiler/web/components/remount-row.tsx`, `plugins/render-profiler/web/components/render-profiler-pane.tsx`, `plugins/reports/web/components/report-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-glance.tsx`, `plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx`, `plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx`, `plugins/tests/web/components/file-detail.tsx`, `plugins/tests/web/components/test-health.tsx`, `plugins/tests/web/components/tests-view.tsx`, `plugins/timeline/web/components/detail-strip.tsx`, `plugins/timeline/web/components/gantt-rows.tsx`, `plugins/timeline/web/components/timeline-view.tsx`, `plugins/timeline/web/components/worktree-group.tsx`, `plugins/trace/plugins/boot/web/components/boot-lane.tsx`, `plugins/trace/plugins/client-boot/web/components/client-boot-lane.tsx`, `plugins/trace/plugins/contention/web/components/contention-lane.tsx`, `plugins/trace/plugins/gates/web/components/gates-lane.tsx`, `plugins/trace/plugins/pane/web/components/trace-detail.tsx`, `plugins/trace/plugins/spans/web/components/spans-lane.tsx`, `plugins/trace/plugins/stall/web/components/stall-lane.tsx`, `plugins/worktree-cleanup/web/components/worktree-cleanup-panel.tsx` (debt)
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/boot-profile/web/components/boot-profile-detail.tsx`, `plugins/boot-profile/web/components/boot-profile-gantt.tsx`, `plugins/boot-profile/web/components/boot-profile-live.tsx`, `plugins/boot-profile/web/components/boot-summary.tsx`, `plugins/broadcasts/web/components/broadcasts-panel.tsx`, `plugins/browser-recordings/web/components/recording-footer.tsx`, `plugins/browser-recordings/web/components/recordings-section.tsx`, `plugins/browser-recordings/web/components/run-strip.tsx`, `plugins/config-orphans/web/components/config-orphans-panel.tsx`, `plugins/config-orphans/web/components/stranded-config-notice.tsx`, `plugins/icons/web/components/icons-page.tsx`, `plugins/live-state-health/web/components/live-state-health.tsx`, `plugins/logs/web/components/log-reader.tsx`, `plugins/logs/web/components/worktree-picker.tsx`, `plugins/mcp-tools/web/components/tools-view.tsx`, `plugins/memory/web/components/memory-panel.tsx`, `plugins/profiling/plugins/boot/web/components/boot-section.tsx`, `plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx`, `plugins/profiling/plugins/ops/web/components/gantt-message.tsx`, `plugins/profiling/plugins/ops/web/components/op-detail.tsx`, `plugins/profiling/plugins/runtime/web/components/runtime-section.tsx`, `plugins/profiling/web/components/gantt-container.tsx`, `plugins/profiling/web/components/gantt-view.tsx`, `plugins/profiling/web/components/multi-span-lane.tsx`, `plugins/profiling/web/components/shared.tsx`, `plugins/profiling/web/components/wait-work-row.tsx`, `plugins/queue/web/components/detail-kit.tsx`, `plugins/queue/web/components/run-strip.tsx`, `plugins/render-profiler/web/components/initiator-row.tsx`, `plugins/render-profiler/web/components/remount-row.tsx`, `plugins/render-profiler/web/components/render-profiler-pane.tsx`, `plugins/reports/web/components/report-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-glance.tsx`, `plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx`, `plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx`, `plugins/tests/web/components/file-detail.tsx`, `plugins/tests/web/components/tests-view.tsx`, `plugins/timeline/web/components/detail-strip.tsx`, `plugins/timeline/web/components/gantt-rows.tsx`, `plugins/timeline/web/components/timeline-view.tsx`, `plugins/timeline/web/components/worktree-group.tsx`, `plugins/trace/plugins/boot/web/components/boot-lane.tsx`, `plugins/trace/plugins/client-boot/web/components/client-boot-lane.tsx`, `plugins/trace/plugins/contention/web/components/contention-lane.tsx`, `plugins/trace/plugins/gates/web/components/gates-lane.tsx`, `plugins/trace/plugins/pane/web/components/trace-detail.tsx`, `plugins/trace/plugins/spans/web/components/spans-lane.tsx`, `plugins/trace/plugins/stall/web/components/stall-lane.tsx`, `plugins/worktree-cleanup/web/components/worktree-cleanup-panel.tsx` (debt)
   - Plugins:
     - **`backend-crash`** — Backend death report renderers: one-line Debug → Reports summaries for backend-crash (worktree, signal, uptime, Bun's panic line), backend-exit (worktree, exit code, booting or how long after ready) and backend-crash-loop (worktree, deaths and span, causes, looping or ended). The backend death report kinds, filed by the gateway through the report outbox for every backend (central and main included) death it did not cause, drained by main: backend-crash (a signal it did not send — the signal, Bun's panic line and bun.report link, the macOS crash report's location), backend-exit (an exit code nobody asked for — the code, whether it died booting or serving) and backend-crash-loop (a worktree that keeps dying: the deaths, their causes, the last one's stderr), each with the dead process's last stderr lines. Main's own deaths are filed by the next main backend that lives long enough to drain the outbox.
       - Web:
@@ -30141,8 +30141,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Pane.Register` "claude-cli-call-detail"
           - `Pane.Register` "claude-cli-calls"
           - `DebugApp.Sidebar` "Claude CLI Calls"
-        - Uses: 22 symbols — full list in [`plugins/debug/plugins/claude-cli-calls/REFERENCE.md`](../plugins/debug/plugins/claude-cli-calls/REFERENCE.md)
-          - `primitives/pane` ×6
+        - Uses: 24 symbols — full list in [`plugins/debug/plugins/claude-cli-calls/REFERENCE.md`](../plugins/debug/plugins/claude-cli-calls/REFERENCE.md)
+          - `primitives/pane` ×7
           - `primitives/data-view` ×4
           - `infra/claude-cli` ×2
           - `network/live` ×2
@@ -30151,6 +30151,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/date/format.useDateFormatter`
           - `primitives/css/badge.Badge`
           - `primitives/css/status-dot.StatusDot`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/loading.Loading`
           - `primitives/relative-time.RelativeTime`
@@ -30259,9 +30260,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Pane.Register` "debug-health-monitor"
           - `DebugApp.Sidebar` "Health"
-        - Uses: 24 symbols — full list in [`plugins/debug/plugins/health-monitor/REFERENCE.md`](../plugins/debug/plugins/health-monitor/REFERENCE.md)
+        - Uses: 26 symbols — full list in [`plugins/debug/plugins/health-monitor/REFERENCE.md`](../plugins/debug/plugins/health-monitor/REFERENCE.md)
           - `stats/commits` ×7
-          - `primitives/pane` ×3
+          - `primitives/pane` ×4
           - `primitives/css/text` ×2
           - `apps/debug/shell.DebugApp`
           - `fields/date/format.useDateFormatter`
@@ -30274,6 +30275,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/rigid.Rigid`
           - `primitives/css/spacing.Stack`
           - `primitives/css/status-dot.StatusDot`
+          - `primitives/css/surface-parts.Part`
           - `primitives/relative-time.RelativeTime`
         - Exports (values): `healthMonitorPane`
       - Server:
@@ -31126,7 +31128,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.ResourceErrorInline`
               - `primitives/css/clip.Clip`
               - `primitives/css/placeholder.Placeholder`
-              - `primitives/css/spacing.Inset`
+              - `primitives/css/surface-parts.Part`
               - `primitives/loading.Loading`
               - `primitives/pane.defineRoute`
               - `primitives/pane.Pane`
@@ -31329,10 +31331,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Profiling.Section` → `OpSection`
               - `Pane.Register` "debug-profiling-op-detail"
-            - Uses: 41 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
+            - Uses: 43 symbols — full list in [`plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/ops/REFERENCE.md)
               - `debug/profiling/ops/op-gantt` ×8
               - `debug/profiling` ×8
-              - `primitives/pane` ×4
+              - `primitives/pane` ×5
               - `primitives/css/badge` ×2
               - `primitives/css/spacing` ×2
               - `primitives/css/text` ×2
@@ -31345,6 +31347,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/clip.Clip`
               - `primitives/css/cluster.Cluster`
               - `primitives/css/placeholder.Placeholder`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/toggle-chip.SegmentedControl`
               - `primitives/css/ui-kit.cn`
               - `primitives/loading.Loading`
@@ -31498,9 +31501,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Core.Root` → `TabMemoryRecorder`
               - `Pane.Register` "debug-tab-memory"
               - `DebugApp.Sidebar` "Tab memory"
-            - Uses: 31 symbols — full list in [`plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md)
+            - Uses: 33 symbols — full list in [`plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md`](../plugins/debug/plugins/profiling/plugins/tab-memory/REFERENCE.md)
               - `stats/commits` ×7
-              - `primitives/pane` ×5
+              - `primitives/pane` ×6
               - `primitives/data-view` ×3
               - `infra/endpoints` ×2
               - `primitives/css/text` ×2
@@ -31512,6 +31515,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.useLive`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/networking/page-transport.pageTransport`
               - `primitives/relative-time.RelativeTime`
               - `primitives/scope/automation.AUTOMATED_BROWSER`
@@ -31627,8 +31631,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger-actions` "enabled" → `TriggerEnabledAction`
           - `trigger-actions` "delete" → `DeleteTriggerAction`
           - `DebugApp.Sidebar` "Queue"
-        - Uses: 55 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
-          - `primitives/pane` ×7
+        - Uses: 57 symbols — full list in [`plugins/debug/plugins/queue/REFERENCE.md`](../plugins/debug/plugins/queue/REFERENCE.md)
+          - `primitives/pane` ×8
           - `network/live/live-state` ×6
           - `network/live` ×5
           - `primitives/data-view` ×5
@@ -31649,6 +31653,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/inline.Inline`
           - `primitives/css/line.Line`
           - `primitives/css/scroll.Scroll`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/surface.Surface`
           - `primitives/css/switch.Switch`
           - `primitives/css/text.Text`
@@ -31842,25 +31847,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `Pane.Register` "debug-read-set"
           - `DebugApp.Sidebar` "Read-set"
-        - Uses:
+        - Uses: 21 symbols — full list in [`plugins/debug/plugins/read-set/REFERENCE.md`](../plugins/debug/plugins/read-set/REFERENCE.md)
+          - `primitives/collapsible` ×4
+          - `primitives/pane` ×4
+          - `primitives/css/text` ×2
           - `apps/debug/shell.DebugApp`
-          - `network/live.useLive`
           - `network/live/live-state.ResourceErrorInline`
-          - `primitives/collapsible.Collapsible`
-          - `primitives/collapsible.CollapsibleChevron`
-          - `primitives/collapsible.CollapsibleContent`
-          - `primitives/collapsible.CollapsibleTrigger`
+          - `network/live.useLive`
           - `primitives/css/badge.Badge`
           - `primitives/css/cluster.Cluster`
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/text.SectionLabel`
-          - `primitives/css/text.Text`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/ui-kit.Button`
           - `primitives/loading.Loading`
-          - `primitives/pane.defineRoute`
-          - `primitives/pane.Pane`
-          - `primitives/pane.PaneChrome`
           - `primitives/search.SearchInput`
         - Exports (values): `readSetPane`
       - Server:
@@ -32007,7 +32007,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sources` "Fixed" → `ReportsSource`
           - `sources` "Website visitors" → `ReportsSource`
           - `sources` "All" → `ReportsSource`
-        - Uses: 35 symbols — full list in [`plugins/debug/plugins/reports/REFERENCE.md`](../plugins/debug/plugins/reports/REFERENCE.md)
+        - Uses: 36 symbols — full list in [`plugins/debug/plugins/reports/REFERENCE.md`](../plugins/debug/plugins/reports/REFERENCE.md)
           - `primitives/data-view` ×7
           - `primitives/pane` ×6
           - `network/live` ×2
@@ -32024,6 +32024,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/cluster.Cluster`
           - `primitives/css/scroll.Scroll`
           - `primitives/css/spacing.Stack`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/loading.Loading`
@@ -32707,9 +32708,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.CollectionItemAction` "tests.case-timings:investigate" → `CollectionInvestigate`
           - `DebugApp.Sidebar` "Test health"
           - `DebugApp.Sidebar` "Tests"
-        - Uses: 46 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+        - Uses: 48 symbols — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+          - `primitives/pane` ×7
           - `primitives/data-view` ×6
-          - `primitives/pane` ×6
           - `primitives/css/status-dot` ×3
           - `config_v2` ×2
           - `network/live/live-state` ×2
@@ -32728,7 +32729,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/grid.Grid`
           - `primitives/css/inline.Inline`
           - `primitives/css/line.Line`
-          - `primitives/css/scroll.Scroll`
+          - `primitives/css/placeholder.Placeholder`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/css/ui-kit.Button`
           - `primitives/loading.Loading`
@@ -40365,13 +40367,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
     - **`background`** — Umbrella for what the app runs on its own: the catalog every background mechanism reports into, and the page that lists it.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/catalog/web/components/background-view.tsx` (debt)
       - Plugins:
         - **`catalog`** — Background activity catalog, browser half: the live read of one entry across both halves of the catalog, the countdown to its next run, and the catalog list (a DataView grouped by kind, with status, trigger in words, next and last run) and entry detail (scope, declaring plugin, recent runs with a row-action slot the mounting app fills, Run now) components — mounted as panes by Debug → Background activity. Background activity catalog: defineBackgroundKind registers a provider (a mechanism that runs things on its own: jobs, warm-ups, timers) that lists its entries with trigger, scope and latest run, its recent runs and an optional Run now; the catalog merges every provider into the pushed background.catalog value (throttled), serves background.recent-runs per entry and POST /api/background/run-now, fills event-triggered entries' event names from contributed BackgroundTriggerSource annotations, and names no provider. Background activity catalog, central half: defineBackgroundKind registers a provider for what the machine-wide central runtime runs on its own, merged into the pushed background.central-catalog value (every entry scope central) with background.central-recent-runs per entry.
           - Web:
             - Slots: `RecentRunActions`
             - Slot contributors: `RecentRunActions` ← `debug.background.investigate`
-            - Uses: 23 symbols — full list in [`plugins/infra/plugins/background/plugins/catalog/REFERENCE.md`](../plugins/infra/plugins/background/plugins/catalog/REFERENCE.md)
+            - Uses: 24 symbols — full list in [`plugins/infra/plugins/background/plugins/catalog/REFERENCE.md`](../plugins/infra/plugins/background/plugins/catalog/REFERENCE.md)
               - `network/live/live-state` ×6
               - `primitives/data-view` ×4
               - `infra/endpoints` ×2
@@ -40381,6 +40383,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
               - `primitives/loading.Loading`
@@ -40456,7 +40459,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/density --chrome-pad-x`
-              - `ui/tokens/density --space-lg`
               - `ui/tokens/shape --spacing`
             - Imported by:
               - `debug/background`
@@ -57373,9 +57375,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-size-body`
               - `ui/tokens/type-scale --font-weight-normal`
               - `ui/tokens/type-scale --line-height-body`
-            - Imported by: 104 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
+            - Imported by: 105 plugins — full list in [`plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/placeholder/REFERENCE.md)
               - `apps` ×31
-              - `debug` ×19
+              - `debug` ×20
               - `primitives` ×13
               - `conversations` ×6
               - `page` ×6
@@ -57567,11 +57569,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useScrollsSideways`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --space-sm`
-            - Imported by: 107 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
+            - Imported by: 106 plugins — full list in [`plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/scroll/REFERENCE.md)
               - `conversations` ×30
               - `apps` ×24
               - `primitives` ×19
-              - `debug` ×10
+              - `debug` ×9
               - `page` ×5
               - `build` ×2
               - `companions` ×2
@@ -57698,11 +57700,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×79
               - `primitives` ×60
-              - `debug` ×39
+              - `debug` ×38
               - `ui` ×33
               - `page` ×26
               - `tasks` ×20
@@ -57939,19 +57941,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by:
-              - `apps/deploy/deployments`
-              - `apps/events/sources`
-              - `apps/places/places-map`
+            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `debug` ×10
+              - `tasks` ×4
+              - `apps` ×3
+              - `primitives` ×2
               - `auth`
               - `backup`
-              - `debug/mcp-tools`
-              - `primitives/pane`
-              - `primitives/section-card`
-              - `tasks/automations`
-              - `tasks/decisions/inbox`
-              - `tasks/supervisor-roles/pane`
-              - `tasks/supervisor-roles/spend`
+              - `infra/background/catalog`
           - Exemptions:
             - Exempted by:
               - `active-data` (1 debt)
@@ -57980,7 +57977,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/panel` (1 debt)
               - `config_v2` (7 debt)
               - `conversations` (75 debt)
-              - `debug` (52 debt)
+              - `debug` (50 debt)
               - `fields/date` (1 debt)
               - `fields/formatted-text` (1 debt)
               - `fields/json` (1 debt)

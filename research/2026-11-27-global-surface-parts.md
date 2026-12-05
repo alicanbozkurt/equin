@@ -1243,6 +1243,83 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 The rollout by app is nearly spent: what is left waits on the 12px / 8px / `inset="document"` task, is a candidate for the `page` layout that landed the same day (the two landing panes), or on the part's overlay layer (Pages' page and block panes). Still unread, all small: the panes registered in the agent manager or Debug from other plugins (`stats`, `plugin-meta/exhibits`, `code-explorer/commit-detail`, `active-data/plugin-link`, `screenshot`, `infra/deps`, `infra/background/catalog`, `shell/notifications/pane`), then prototypes, file-explorer and mail, held since batch 1. The agents list needs the user's answer (it would move).
 
+## Rollout batch 4 (2026-12-05, task-1796477015-8ekdek)
+
+Decisions D6 = A (roll out), D9 = A and D10 = A (a pane that pads 12px joins its app's 16px; each main-app pair is shown to the user before it lands). This batch is the panes batch 3 left for their inset: `inset="document"` (16px inline, 12px above and under), 12px and 8px bodies, the background entry pane, and the agents list. Surfaces only, as before. Where this note and "Rollout batch 3" disagree about which panes are on the part, this note is what is on main.
+
+**In short.** Eighteen Debug panes moved onto `layout="flow"` and are pushed; three agent-manager panes are migrated and held, because each moves on screen. No prop was added and no local part was declared. A `document` pane on `flow` gets 4px more above and under its content; a state standing in for the body is a `Part.StandIn` and sits 12px higher than it did (it no longer pays the region's block padding on top of its own).
+
+### Panes
+
+| App | Pane | Before | Now |
+|---|---|---|---|
+| Debug | report detail, health monitor, read set, heap snapshot, job / dead job / emission / trigger detail, live-state health, Claude CLI call detail, tab memory, op detail, live-state emit (13) | `inset="document"`: 16px / 12px | `flow`: 16px on every side. Whole-body `Loading`, `Placeholder` and block errors are a `Part.StandIn` around a `PaneMessage` |
+| Debug | report detail's loading, failed and missing branches | a second `<PaneChrome>` on the default body | the same `flow` pane, each a `Part.StandIn` |
+| Debug | build profile detail | `<Inset pad="sm">`: 8px around the Gantt card | `flow`, the `<Inset>` gone: 16px. Its five states are stand-ins |
+| Debug | test health, test file | a nested `<Scroll>`, `<Inset pad="md">`: 12px | `flow`, both gone. Their DataViews and charts stand on the 16px edge (inside the `<Inset>` their bands paid the pane edge a second time: 28px) |
+| Debug | tests | a nested `<Scroll>`; header in `<Inset pad="md">` (12px) over an edge-to-edge DataView; computing and failed states in `<Inset pad="lg">` | `flow`; header on 16px; the DataView in a `Part.Full`, so its rows still fill edge to edge; every state a stand-in (the failed one is a `Placeholder` now) |
+| Debug | background entry (body in `infra/background/catalog`) | `rail-lg` on its stack; states in a `PaneMessage` | `flow`, the `rail-lg` gone, three stand-ins |
+
+Migrated and held for the user (D10), not on main:
+
+| Pane | What moves | By how much |
+|---|---|---|
+| Agent manager: agents list | The list's toolbar, rows and "+ Agent" line stand 16px further out on each side, level with the pane title; the loading skeleton is 16px wider on each side. The failed state does not move | 16px. Cause: the `<Inset>` published no rail, so every band inside paid the pane edge a second time (finding 3 of batch 1) |
+| Agent manager: conversation summary | The button and the card (or the "No summary yet" line) sit 4px lower. Loading and failed states (stand-ins) would sit 12px higher | 4px / 12px |
+| Agent manager: workflow node | Content sits 4px lower. Loading and failed states (stand-ins) would sit 12px higher | 4px / 12px |
+
+Read and left, with the reason:
+
+| Pane | Body | Why |
+|---|---|---|
+| Debug: Exhibits list, Dependencies, Notifications (`plugin-meta/exhibits`, `infra/deps`, `shell/notifications/pane`) | default body, a DataView | Not this batch's kind (no inset of their own): each is a one-word `fill` move. Dependencies draws its "no computer" line bare on the pane edge |
+| Debug: exhibit viewer, exhibit stage | its own two-axis scroller under `<Inset pad="lg">`; a `SurfaceOverlay` | Their own scroller or overlay: `fill` candidates, content first |
+| Agent manager: screenshot, commit detail (`screenshot`, `code-explorer/commit-detail`) | default body: a full-height editor; one scroll over a message and a DataView | `fill` candidates; main-app panes, so each needs its pairs |
+| Agent manager: plugin side pane (`active-data/plugin-link`) | hosts the plugin detail | Left with the plugin detail since batch 2 (two insets in one body, its own scroller) |
+
+### The counts
+
+| Count | Value |
+|---|---|
+| Panes moved onto the part and pushed | 18, all `flow` (Debug) |
+| Panes migrated and held | 3 (agent manager) |
+| Panes read and left | 8 (above) |
+| Props added to `Part.Pane` / `PaneChrome` | 0 / 0 |
+| Local parts declared | 0 |
+| `Part.StandIn` written | 34 in the Debug panes; 4 in the held panes |
+| `Part.Full` written | 1 (the Tests list) |
+| Spacing statements removed | 7: four `<Inset>` in the Tests panes, one in the build profile detail, `rail-lg` on the background entry, and (held) the agents list's `<Inset>` |
+| Debt entries, before | `debug` 52 files; `infra/background` the whole plugin; `conversations` 75 files |
+| Debt entries, after | `debug` 50 files (build profile detail and test health are clean); `infra/background` 1 file (the list pane's `rail-follow` line); `conversations` unchanged, also once the held panes land (their files still pad a card or another pane) |
+
+### What the batch showed
+
+1. **`document` to `flow` is 4px on the block axis and nothing else.** Thirteen panes, one word each. The inline edge is the same token.
+2. **A state in a `document` pane was 12px lower than in any other pane.** The region's block padding stacked on the state's own. As a stand-in it sits where every pane's state sits. `PaneMessage`'s doc already said not to put a state in a `document` body; sixteen states did.
+3. **A bare line of text is content, not a stand-in.** "This job is no longer listed." and an inline error stand on `text` in the flow region. Only what pays its own edge (`Loading`, `Placeholder`, a block error) needs the marker.
+4. **A DataView that should stay edge to edge under a padded header is a `Part.Full`.** The Tests list is the first real use in a pane: without it the rows' fills stop 16px short of the pane edge.
+5. **A state beside a slot cannot be a stand-in.** The agents list draws its loading rows in a stack next to its `List` slot, so they stay content. They are right there (16px), because `flow` is a paid region.
+
+### Visual result
+
+Debug panes: none, by the task's rule; checked by reading and by an independent review.
+
+Agent manager, main against the build, 1400x1000, dark: 7 states. By measurement: the agents list's toolbar and rows moved 16px outward on each side and nothing moved vertically; its failed state did not move; the summary pane's content moved 4px down in three states; the workflow pane's "Step not found." line moved 4px down. The skeleton of the loading agents list has no text, so the measurement did not see it: the pair shows it 16px wider on each side.
+
+By eye (an independent agent, without the numbers, all 7 pairs): the same moves and no other. Its judgement: the summary and workflow panes are slightly better (the gap under the header now equals the side inset); the agents list is worse to its eye: the list is tighter, and its rows now start about 26px left of the pane title's text (the title stands after the header's lead glyph; the rows start on the pane edge, as every list pane's do). The failed agents list: no change.
+
+Pairs: ba-1796477682-9gahqf ba-1796477684-nvylwg ba-1796477685-hhni8e (agents list; loading; read failed), ba-1796477687-gmx0gi ba-1796477689-rg7hlk (summary; no summary yet), ba-1796477690-8l3qzd (workflow node, step not found).
+
+Not compared: the summary and workflow panes' loading and failed states (no forced read reached them: their reads are keyed by a typed query the script cannot name), so their 12px is read from the code; a workflow node with a real step; the agents list with a contributed `List` section (none exists); phone width; light theme; a classic-scrollbar system.
+
+### Review
+
+An independent agent reviewed the diff against the merge base: no blocking finding. It traced every `Part.StandIn` to its pane and found each the region's one child (`ResourceView`, `foldResource` and `matchResource` return their arm with no wrapper). Applied: the Tests list's DataView sat inside the padded region, its fills 16px short of the edge (now a `Part.Full`); the Tests pane's computing and failed states were content, not stand-ins; one comment. Noted, not changed: `EntryDetail` is exported from `infra/background/catalog` and now throws outside a pane on the part (one host today); the op detail's inline error stays content while the report detail's is a stand-in (as each was written); indentation in files the formatter does not cover.
+
+### Next batch
+
+What is left by a rollout of surfaces: the `fill` candidates read above; prototypes, file-explorer and mail, held since batch 1; the page-like panes (task-1796473401-leladq); Pages' page and block panes (the part's overlay layer). The three held panes land on the user's answer.
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

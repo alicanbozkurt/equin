@@ -87,10 +87,10 @@ The orphan reconciler lives in `op-log/plugins/op-store` (`reconcile.ts`).
   - Contributes:
     - `Profiling.Section` → `OpSection`
     - `Pane.Register` "debug-profiling-op-detail"
-  - Uses: 41 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug/profiling/ops/op-gantt` ×8
     - `debug/profiling` ×8
-    - `primitives/pane` ×4
+    - `primitives/pane` ×5
     - `primitives/css/badge` ×2
     - `primitives/css/spacing` ×2
     - `primitives/css/text` ×2
@@ -103,6 +103,7 @@ The orphan reconciler lives in `op-log/plugins/op-store` (`reconcile.ts`).
     - `primitives/css/clip.Clip`
     - `primitives/css/cluster.Cluster`
     - `primitives/css/placeholder.Placeholder`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/toggle-chip.SegmentedControl`
     - `primitives/css/ui-kit.cn`
     - `primitives/loading.Loading`

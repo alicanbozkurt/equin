@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { useMemo, useState, type ReactElement } from "react";
 import type { StatusTone } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import {
@@ -45,7 +46,11 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
-import { PaneChrome, useOpenPane } from "@plugins/primitives/plugins/pane/web";
+import {
+  PaneChrome,
+  PaneMessage,
+  useOpenPane,
+} from "@plugins/primitives/plugins/pane/web";
 import {
   Stack,
   selfClass,
@@ -271,9 +276,13 @@ export function OpDetailBody(): ReactElement {
   const result = useLive(opsHistory, { id: opId });
 
   return (
-    <PaneChrome pane={opDetailPane} inset="document">
+    <PaneChrome pane={opDetailPane} layout="flow">
       {result.status === "loading" ? (
-        <Loading />
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       ) : result.status === "error" ? (
         <ResourceErrorInline
           variant="inline"
@@ -282,9 +291,17 @@ export function OpDetailBody(): ReactElement {
           refetch={result.refetch}
         />
       ) : result.status === "unavailable" ? (
-        <Placeholder tone="muted">{result.message}</Placeholder>
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder tone="muted">{result.message}</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       ) : !result.found ? (
-        <Placeholder tone="muted">Op not found.</Placeholder>
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder tone="muted">Op not found.</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       ) : result.row.closedBy === null ? (
         <LiveOpDetail row={result.row} />
       ) : (

@@ -61,7 +61,7 @@ All reports are listed — noise is surfaced via the badge, never filtered out.
     - `sources` "Fixed" → `ReportsSource`
     - `sources` "Website visitors" → `ReportsSource`
     - `sources` "All" → `ReportsSource`
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×7
     - `primitives/pane` ×6
     - `network/live` ×2
@@ -78,6 +78,7 @@ All reports are listed — noise is surfaced via the badge, never filtered out.
     - `primitives/css/cluster.Cluster`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/loading.Loading`

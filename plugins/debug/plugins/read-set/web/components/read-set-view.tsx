@@ -1,3 +1,5 @@
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { useMemo, useState, type ReactElement } from "react";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
 import { useLive } from "@plugins/network/plugins/live/web";
@@ -179,16 +181,26 @@ export function ReadSetView(): ReactElement {
   const result = useLive(resourcesDebug);
 
   if (result.status === "loading") {
-    return <Loading variant="rows" />;
+    return (
+      <Part.StandIn>
+        <PaneMessage>
+          <Loading variant="rows" />
+        </PaneMessage>
+      </Part.StandIn>
+    );
   }
   if (result.status === "error") {
     return (
-      <ResourceErrorInline
-        variant="block"
-        subject="the resource registry"
-        error={result.error}
-        refetch={result.refetch}
-      />
+      <Part.StandIn>
+        <PaneMessage>
+          <ResourceErrorInline
+            variant="block"
+            subject="the resource registry"
+            error={result.error}
+            refetch={result.refetch}
+          />
+        </PaneMessage>
+      </Part.StandIn>
     );
   }
   return (
