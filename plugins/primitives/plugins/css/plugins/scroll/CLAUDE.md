@@ -44,6 +44,16 @@ whole subtree: a full restyle of a long transcript (~37k elements, 0.3–0.7 s)
 between a click and the fold it started. The `css:no-unanchored-has` check
 rejects that shape anywhere.
 
+## A clipping box ends a bleed
+
+A `<Scroll axis="x" bleed>` (a markdown table) inside a bleed region grows
+past its column up to the region's width. Any box between them that clips
+would cut it off, with nothing left to scroll (the decisions panel's card in a
+transcript did). So every box that clips or scrolls ends the region: `Clip` /
+`clipClasses` (x or both) and every non-bleeding `Scroll` wear `bleed-stop`
+(`--bleed-region: off`, ui-kit's `app.css`). Inside one, the table stays that
+box's width and scrolls in its own box.
+
 ## Scope
 
 Owns only overflow + the fill policy. **Sizing stays in `className`** — `h-*` /

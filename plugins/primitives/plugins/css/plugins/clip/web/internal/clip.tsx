@@ -7,9 +7,11 @@ export type ClipAxis = "both" | "x" | "y";
 const CLIP_CLASS: Record<ClipAxis, string> = {
   // An inline clip is not a surface region: `part-reset` keeps a surface part
   // inside it (`primitives/css/surface-parts`) from stepping out by a region's
-  // distance into the clipped edge. A block-only clip clips nothing sideways.
-  both: "overflow-hidden part-reset",
-  x: "overflow-x-hidden part-reset",
+  // distance into the clipped edge, and `bleed-stop` keeps a markdown table
+  // inside from bleeding past it (scroll's bleed region) where it would be cut
+  // off. A block-only clip clips nothing sideways.
+  both: "overflow-hidden part-reset bleed-stop",
+  x: "overflow-x-hidden part-reset bleed-stop",
   y: "overflow-y-hidden",
 };
 
@@ -24,8 +26,8 @@ const CLIP_CLASS: Record<ClipAxis, string> = {
  * own (a child's margin can collapse through it).
  */
 const STICKY_THROUGH_CLASS: Record<ClipAxis, string> = {
-  both: "overflow-clip part-reset",
-  x: "overflow-x-clip part-reset",
+  both: "overflow-clip part-reset bleed-stop",
+  x: "overflow-x-clip part-reset bleed-stop",
   y: "overflow-y-clip",
 };
 

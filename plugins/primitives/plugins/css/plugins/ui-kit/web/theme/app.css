@@ -3105,6 +3105,13 @@
  * `Line`, a `Grid`, a `Center`: a part in one cell would step out over its
  * neighbours). */
 @utility part-reset { --part-out-fill: 0px; --part-out-edge: 0px; } /* twmerge: standalone -- two custom properties, no box property; composes with everything. */
+/* `bleed-stop` ends a bleed region (primitives/css/scroll: a markdown table
+ * in a transcript may grow past the reading column, up to the pane): a box
+ * that clips or scrolls (`Clip`, `Scroll`) cannot show content drawn past its
+ * edge, so a table inside it bleeding to the pane's width would be cut off
+ * with nothing left to scroll. Inside it, the table stays the box's width and
+ * scrolls in its own box. */
+@utility bleed-stop { --bleed-region: off; } /* twmerge: standalone -- one custom property, no box property; composes with everything. */
 @utility p-none { padding: 0; }                /* twmerge: extend p */
 @utility p-2xs  { padding: var(--space-2xs); --part-out-fill: 0px; --part-out-edge: 0px; } /* twmerge: extend p */
 @utility p-xs   { padding: var(--space-xs); --part-out-fill: 0px; --part-out-edge: 0px; }  /* twmerge: extend p */

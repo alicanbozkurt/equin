@@ -86,6 +86,14 @@ const OVERFLOW_CLASS: Record<ScrollAxis, string> = {
 const PART_RESET = "part-reset";
 
 /**
+ * A scroller ends the bleed region it sits in (`bleed-stop`): content bleeding
+ * past its edge would be clipped by it with nothing left to scroll. Not on a
+ * bleeding scroller itself — the region (`y`) and the bleeding table's box
+ * (`x`) are what bleed is made of.
+ */
+const BLEED_STOP = "bleed-stop";
+
+/**
  * The pure overflow + fill class map — the single source of truth for Scroll's
  * geometry, exported so the component and the pure test share one definition.
  *
@@ -101,10 +109,13 @@ export function scrollClasses(opts: {
   fill: boolean;
   hideScrollbar: boolean;
   isolate: boolean;
+  /** The scroller is a bleed region (`y`) or bleeds (`x`). Default false. */
+  bleed?: boolean;
 }): string {
   return [
     OVERFLOW_CLASS[opts.axis],
     PART_RESET,
+    opts.bleed === true && opts.axis !== "both" ? null : BLEED_STOP,
     opts.fill
       ? opts.axis === "x"
         ? "min-w-0 flex-1"
@@ -211,7 +222,7 @@ export function Scroll({
     <As
       ref={scrollRef}
       className={cn(
-        scrollClasses({ axis, fill, hideScrollbar, isolate }),
+        scrollClasses({ axis, fill, hideScrollbar, isolate, bleed }),
         bleeds ? null : className,
       )}
       // A vertical scroller is where a wide grid table may scroll sideways
