@@ -17,11 +17,17 @@ import { afterLayout } from "@plugins/primitives/plugins/dom/plugins/after-layou
  * divider's parent: an item mounting or unmounting its content, an adaptive
  * bar hiding an occupant that came to nothing), never polled.
  *
- * Judged after layout, not in the effect: a divider in an adaptive bar's `⋯`
- * bucket is an occupant the bar moves into its panel in its OWN layout effect,
- * which runs after this one — the area is where the divider sits once the bar
- * has placed it. `placement` names that placement (the form the bar gave it),
- * so a move re-judges against the new neighbours.
+ * Always judged after layout, never in the effect nor in the observer's
+ * callback. A divider in an adaptive bar's `⋯` bucket is an occupant the bar
+ * moves into its panel in its OWN layout effect, which runs after this one, so
+ * the area is where the divider sits once the bar has placed it. `placement`
+ * names that placement (the form the bar gave it), so a move re-judges against
+ * the new neighbours. A mutation only queues the next judge: the observer
+ * watches the area's whole subtree, where a live row or a ticking label mutates
+ * many times a frame, and a judge run in the callback read `getComputedStyle`
+ * on a dirty document, forcing a style recalc per delivery per divider. That
+ * froze an agent-manager tab for 7.7–60 s (report-1796472203-9ljo1f). After
+ * layout the reads are free, and a frame's mutations cost one judge.
  *
  * Returns the verdict and the callback ref for the rule's element (`null`
  * while it is not mounted, e.g. in edit mode — never judged then).
@@ -54,8 +60,24 @@ export function useOrphanRule(
       }
       if (parent) setOrphan(isOrphan(unit));
     };
-    const observer = new MutationObserver(judge);
-    const cancel = afterLayout(judge, () => el);
+    // Whether a judge waits for the next after-layout phase: every mutation
+    // until it runs joins it. A flag, not the cancel `afterLayout` returns: a
+    // read run at once (jsdom) returns after it already ran.
+    let queued = false;
+    let cancel = () => {};
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      cancel = afterLayout(
+        () => {
+          queued = false;
+          judge();
+        },
+        () => el,
+      );
+    };
+    const observer = new MutationObserver(queue);
+    queue();
     return () => {
       cancel();
       observer.disconnect();
