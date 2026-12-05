@@ -165,6 +165,8 @@ global action bar's `e2e/focus-restore.ts` checks this in Chromium.
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.OverlayPanel`
     - `primitives/css/ui-kit.PopoverPadding`
+    - `primitives/dom/element-size.layoutHeightPx`
+    - `primitives/dom/element-size.layoutWidthPx`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/latest-ref.useLatestRef`
     - `primitives/overlay/popup-open.PopupAnchorRest`

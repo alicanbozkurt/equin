@@ -1,7 +1,11 @@
 import { Children, useRef, useState, type ReactNode } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  clientWidthPx,
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { fitCount } from "./fit-count";
 
 export interface FitRowProps {
@@ -51,7 +55,8 @@ export function FitRow({
   // count — before paint, since the fit decides the layout — and again when
   // the items or the count change; a re-render only when the fit changes. It
   // settles: a shorter count only lets more items in, and more items shown
-  // only shorten the count.
+  // only shorten the count. Every width is a layout width (fractional,
+  // untransformed): the same boxes give the same fit in either form.
   useResizeObserver(
     () => {
       const row = rowRef.current;
@@ -62,17 +67,16 @@ export function FitRow({
       if (row === null) return;
       const style = getComputedStyle(row);
       const maxWidth = Number.parseFloat(style.maxWidth);
-      const budget = Number.isNaN(maxWidth)
-        ? row.clientWidth
-        : Math.max(row.clientWidth, maxWidth);
+      const room = clientWidthPx(row);
+      const budget = Number.isNaN(maxWidth) ? room : Math.max(room, maxWidth);
       const widths = itemRefs.current
         .slice(0, n)
-        .map((el) => el?.getBoundingClientRect().width ?? 0);
+        .map((el) => (el ? layoutWidthPx(el) : 0));
       const next = fitCount({
         widths,
         total: all,
         gap: Number.parseFloat(style.columnGap) || 0,
-        moreWidth: moreRef.current?.getBoundingClientRect().width ?? 0,
+        moreWidth: moreRef.current ? layoutWidthPx(moreRef.current) : 0,
         budget,
       });
       setShown((prev) => (prev === next ? prev : next));

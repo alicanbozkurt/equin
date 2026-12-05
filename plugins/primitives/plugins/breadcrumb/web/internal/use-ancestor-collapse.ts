@@ -1,5 +1,8 @@
 import { useRef, useState, type RefObject } from "react";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { planFold } from "./fold-plan";
 
 /** Marks a visible ancestor crumb with its index in the trail. */
@@ -96,10 +99,9 @@ export function useAncestorCollapse({
       const rootRect = root.getBoundingClientRect();
       // Visual px per layout px (a CSS transform on an ancestor); 1 when the
       // trail is not laid out at all, so nothing divides by zero.
+      const rootWidth = layoutWidthPx(root);
       const scale =
-        root.offsetWidth > 0 && rootRect.width > 0
-          ? rootRect.width / root.offsetWidth
-          : 1;
+        rootWidth > 0 && rootRect.width > 0 ? rootRect.width / rootWidth : 1;
       const leftOf = (el: Element) => el.getBoundingClientRect().left / scale;
 
       if (seen.current === null || seen.current.trailKey !== trailKey) {

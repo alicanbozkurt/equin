@@ -22,6 +22,8 @@ a fixed "first one, +N" would leave room unused.
   - Uses:
     - `primitives/css/line.Line`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/element-size.clientWidthPx`
+    - `primitives/dom/element-size.layoutWidthPx`
     - `primitives/dom/element-size.useResizeObserver`
   - Exports (types): `FitRowProps`
   - Exports (values):

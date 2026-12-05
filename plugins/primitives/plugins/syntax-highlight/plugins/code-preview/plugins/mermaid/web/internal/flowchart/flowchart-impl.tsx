@@ -11,7 +11,11 @@ import type {
   Flowchart as FlowchartModel,
 } from "../../../core";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutHeightPx,
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { participantHue } from "../hues";
 import { iconFor, nodeIcon } from "../icons";
@@ -62,16 +66,16 @@ export function Flowchart({ diagram }: { diagram: FlowchartModel }) {
         nodeSizes.set(
           node.id,
           shapeSize(node.shape, {
-            width: el.offsetWidth,
-            height: el.offsetHeight,
+            width: layoutWidthPx(el),
+            height: layoutHeightPx(el),
           }),
         );
       }
       const labelSizes = new Map<string, Size>();
       for (const [key, el] of edgeLabelRefs.current) {
         labelSizes.set(key, {
-          width: el.offsetWidth,
-          height: el.offsetHeight,
+          width: layoutWidthPx(el),
+          height: layoutHeightPx(el),
         });
       }
       setLayout(layoutFlowchart(diagram, nodeSizes, labelSizes));

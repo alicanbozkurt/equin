@@ -6,7 +6,11 @@ import {
   type ReactNode,
 } from "react";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutHeightPx,
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import type { HintPlacement } from "../../core";
 import {
   centerCard,
@@ -307,7 +311,7 @@ function useMeasuredSize(ref: React.RefObject<HTMLElement | null>): Size {
   const measure = () => {
     const el = ref.current;
     if (!el) return;
-    const next = { width: el.offsetWidth, height: el.offsetHeight };
+    const next = { width: layoutWidthPx(el), height: layoutHeightPx(el) };
     setSize((prev) =>
       prev.width === next.width && prev.height === next.height ? prev : next,
     );

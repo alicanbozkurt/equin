@@ -12,7 +12,11 @@ import {
   OverlayPanel,
   type PopoverPadding,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutHeightPx,
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import {
   type ComponentProps,
   type ReactNode,
@@ -289,8 +293,8 @@ function FloatingActionPanel({
   // the trigger's closed, each plus the panel's frame. The content keeps its
   // size whatever the panel's (it does not shrink), so what is measured is
   // what the content wants, and the CSS transition on width/height animates
-  // every change. offsetWidth/Height are layout px, unscaled by zoom, which is
-  // what the style takes.
+  // every change. Read as layout px (`layoutWidthPx` / `layoutHeightPx`:
+  // fractional, untransformed), which is what the style takes.
   useResizeObserver(
     [contentRef, triggerRef],
     () => {
@@ -299,8 +303,8 @@ function FloatingActionPanel({
       const box = open ? contentRef.current : triggerRef.current;
       if (!panel || !box) return;
       const frame = panelFrame(panel);
-      const width = box.offsetWidth + frame.width;
-      const height = box.offsetHeight + frame.height;
+      const width = layoutWidthPx(box) + frame.width;
+      const height = layoutHeightPx(box) + frame.height;
       return () => {
         panel.style.width = `${width}px`;
         panel.style.height = `${height}px`;

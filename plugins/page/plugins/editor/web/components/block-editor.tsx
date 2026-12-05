@@ -52,7 +52,10 @@ import {
   useLatestRef,
 } from "@plugins/primitives/plugins/latest-ref/web";
 import { useEdgeAutoScroll } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  clientWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import {
   canIndent,
   canOutdent,
@@ -1076,7 +1079,7 @@ function SelectionLayer({
   useResizeObserver(containerRef, () => {
     const surface = containerRef.current;
     if (!surface) return;
-    surfaceWidth.set(surface.clientWidth);
+    surfaceWidth.set(clientWidthPx(surface));
   });
 
   // ---- Clipboard (DOM copy/cut/paste on the focused container) -------------

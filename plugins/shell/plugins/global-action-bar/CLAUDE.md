@@ -165,9 +165,10 @@ tab bar, which an embed does not paint.
     - `PhoneActions.Action` "More" → `PhoneBarSheet`
     - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
     - `PhoneActions.Entries` → `PhonePromotedEntries`
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 37 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps-core/phone-actions` ×3
     - `apps-core/tabs` ×3
+    - `primitives/dom/element-size` ×3
     - `shell/action-bar` ×3
     - `audience/developer-mark` ×2
     - `config_v2` ×2
@@ -181,7 +182,6 @@ tab bar, which an embed does not paint.
     - `primitives/css/control-panel.ControlPanelPopover`
     - `primitives/css/spacing.Stack`
     - `primitives/css/theme-boundary.Theme`
-    - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/movable.useDragGesture`
     - `primitives/dom/web-storage.defineStore`
     - `primitives/embed.isChromelessDocument`

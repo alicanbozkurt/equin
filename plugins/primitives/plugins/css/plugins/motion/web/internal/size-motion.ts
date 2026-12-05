@@ -26,6 +26,7 @@ interface Box {
 
 function measure(el: HTMLElement): Box {
   // offset* = the border box, immune to a running `scale` (an enter).
+  // eslint-disable-next-line element-size/no-rounded-width-in-measure -- an animation's from/to box: it decides no layout, so nothing it reads moves with what it sets
   const w = el.offsetWidth;
   const h = el.offsetHeight;
   const r = Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;

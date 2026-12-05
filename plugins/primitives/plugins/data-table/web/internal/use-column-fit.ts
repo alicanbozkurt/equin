@@ -1,5 +1,8 @@
 import { useRef, useState, type CSSProperties } from "react";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  clientWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useScrollsSideways } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { floorAtLabel } from "../../core";
 
@@ -110,7 +113,7 @@ export function useColumnFit(
         const visible = pane
           ? pane.getBoundingClientRect().left +
             pane.clientLeft +
-            pane.clientWidth -
+            clientWidthPx(pane) -
             (box.left + pane.scrollLeft)
           : box.width;
         available = Math.min(box.width, visible);
@@ -118,7 +121,7 @@ export function useColumnFit(
         // The box is the scroller: its content box is the room.
         const style = getComputedStyle(container);
         available =
-          container.clientWidth -
+          clientWidthPx(container) -
           parseFloat(style.paddingLeft) -
           parseFloat(style.paddingRight);
       }

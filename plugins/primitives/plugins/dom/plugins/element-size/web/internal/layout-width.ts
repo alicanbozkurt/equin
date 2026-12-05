@@ -21,7 +21,64 @@ export function layoutWidthPx(el: Element): number {
   const width = Number.parseFloat(style.width);
   if (!Number.isFinite(width)) return 0;
   if (style.boxSizing === "border-box") return width;
-  return width + insetOf(style);
+  // A content-box `width` is the content box less any scrollbar gutter.
+  return width + insetOf(style) + scrollbarInlinePx(el, style);
+}
+
+/** `el`'s LAYOUT border-box height: the block-axis twin of
+ *  {@link layoutWidthPx} (fractional, transforms excluded, 0 without a box). */
+export function layoutHeightPx(el: Element): number {
+  const style = getComputedStyle(el);
+  const height = Number.parseFloat(style.height);
+  if (!Number.isFinite(height)) return 0;
+  if (style.boxSizing === "border-box") return height;
+  const borders =
+    lengthPx(style.borderTopWidth) + lengthPx(style.borderBottomWidth);
+  // A content-box `height` is the content box less any scrollbar gutter.
+  const scrollbar =
+    el instanceof HTMLElement
+      ? Math.max(0, Math.round(el.offsetHeight - el.clientHeight - borders))
+      : 0;
+  return (
+    height +
+    lengthPx(style.paddingTop) +
+    lengthPx(style.paddingBottom) +
+    borders +
+    scrollbar
+  );
+}
+
+/**
+ * `el`'s padding-box width less a vertical scrollbar, in layout pixels: what
+ * `clientWidth` measures, without rounding the box to a whole pixel — the room
+ * a scroller or a clipping row gives its content (padding included). The
+ * scrollbar gutter's thickness is the one whole-pixel term
+ * ({@link scrollbarInlinePx}): a scrollbar is drawn whole and does not move
+ * with what the box holds.
+ */
+export function clientWidthPx(el: Element): number {
+  const style = getComputedStyle(el);
+  const width = Number.parseFloat(style.width);
+  if (!Number.isFinite(width)) return 0;
+  const padding = lengthPx(style.paddingLeft) + lengthPx(style.paddingRight);
+  // A content-box `width` already leaves the gutter out.
+  if (style.boxSizing !== "border-box") return width + padding;
+  const borders =
+    lengthPx(style.borderLeftWidth) + lengthPx(style.borderRightWidth);
+  return width - borders - scrollbarInlinePx(el, style);
+}
+
+/**
+ * The inline size of `el`'s vertical scrollbar gutter (a classic scrollbar,
+ * or one `scrollbar-gutter: stable` reserves — on an `overflow: hidden` box
+ * too), read off `offsetWidth − clientWidth − borders` and rounded: whole
+ * pixels, 0 for an overlay scrollbar or a non-HTML element.
+ */
+function scrollbarInlinePx(el: Element, style: CSSStyleDeclaration): number {
+  if (!(el instanceof HTMLElement)) return 0;
+  const borders =
+    lengthPx(style.borderLeftWidth) + lengthPx(style.borderRightWidth);
+  return Math.max(0, Math.round(el.offsetWidth - el.clientWidth - borders));
 }
 
 /** `el`'s horizontal padding plus border, in layout pixels: what its box

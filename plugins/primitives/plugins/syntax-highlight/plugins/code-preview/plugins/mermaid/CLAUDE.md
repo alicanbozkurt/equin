@@ -12,6 +12,8 @@
     - `primitives/css/coords.Placed`
     - `primitives/css/scroll.Scroll`
     - `primitives/css/spacing.Inset`
+    - `primitives/dom/element-size.layoutHeightPx`
+    - `primitives/dom/element-size.layoutWidthPx`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/lazy-component.lazyComponent`
     - `primitives/loading.Loading`

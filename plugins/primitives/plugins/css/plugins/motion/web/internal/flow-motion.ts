@@ -76,6 +76,7 @@ function layoutPoint(el: HTMLElement, origin: DOMRect): Point {
   const rect = el.getBoundingClientRect();
   const t = drawnTranslate(el);
   return {
+    // eslint-disable-next-line element-size/no-rounded-width-in-measure -- a glide's start point: it decides no layout
     x: rect.left + rect.width / 2 - t.x - el.offsetWidth / 2 - origin.left,
     y: rect.top + rect.height / 2 - t.y - el.offsetHeight / 2 - origin.top,
   };
@@ -102,6 +103,7 @@ function glide(el: HTMLElement, dx: number, dy: number): void {
 /** Records every item's layout position, moving nothing — the flow's resting
  *  state (a first attach, a resize). */
 function record(f: Flow, el: HTMLElement): void {
+  // eslint-disable-next-line element-size/no-rounded-width-in-measure -- the reflow check's baseline, compared with the same whole-px read; decides no layout
   f.width = el.offsetWidth;
   const origin = el.getBoundingClientRect();
   for (const item of f.items) f.pos.set(item, layoutPoint(item, origin));

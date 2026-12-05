@@ -1,5 +1,8 @@
 import { defineReportSink } from "@plugins/primitives/plugins/report-sink/core";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  clientWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
 import { useEffect, useRef, type RefObject } from "react";
 
@@ -68,6 +71,7 @@ export function usePanelOverflowGuard(
     const root = ref.current;
     const surface = root?.closest<HTMLElement>(".cp-surface");
     if (!root || !surface || reported.current || !root.isConnected) return;
+    // eslint-disable-next-line element-size/no-rounded-width-in-measure -- weighed against root.scrollWidth (whole px); decides no layout
     const panelWidth = root.clientWidth;
     // `clientWidth` is 0 for a panel that is not laid out (a closing popup).
     if (panelWidth === 0) return;
@@ -151,7 +155,7 @@ function measureOverflow(
   for (const cell of showing.querySelectorAll<HTMLElement>("[data-cp-cell]")) {
     const excess = cell.scrollWidth - cell.clientWidth;
     if (
-      cell.clientWidth > 0 &&
+      clientWidthPx(cell) > 0 &&
       excess > EPSILON &&
       getComputedStyle(cell).overflowX === "visible"
     ) {

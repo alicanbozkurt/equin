@@ -240,6 +240,9 @@ function SheetPanel({
       if (!shown || sheet === null) return;
       const box = sheet.getBoundingClientRect();
       const style = getComputedStyle(sheet);
+      // The layout viewport's width (scrollbar excluded): one box nothing in
+      // the page resizes, and it has no fractional read.
+      // eslint-disable-next-line element-size/no-rounded-width-in-measure -- the viewport, not a box this measure's decision moves
       const viewport = document.documentElement.clientWidth;
       setPlace({
         top: box.bottom,

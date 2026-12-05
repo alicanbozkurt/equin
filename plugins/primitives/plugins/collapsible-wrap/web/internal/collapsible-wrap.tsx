@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import { z } from "zod";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import {
   defineKept,
   useKept,
@@ -65,11 +68,11 @@ function effectiveChildren(parent: HTMLElement): HTMLElement[] {
  * the tallest chip moves between rows, producing a few-px vertical shift at the
  * collapse boundary. Walks through `display:contents` reorder wrappers so a
  * zero-height wrapper never collapses the clamp to 0, and filters dnd-kit's
- * zero-area / off-screen measuring artifacts (offsetHeight <= 1, offsetWidth 0).
+ * zero-area / off-screen measuring artifacts (offsetHeight <= 1, no layout width).
  */
 function uniformRowHeight(wrap: HTMLElement): number {
   const children = effectiveChildren(wrap).filter(
-    (c) => c.offsetHeight > 1 && c.offsetWidth > 0,
+    (c) => c.offsetHeight > 1 && layoutWidthPx(c) > 0,
   );
   if (children.length === 0) return 0;
   let h = 0;

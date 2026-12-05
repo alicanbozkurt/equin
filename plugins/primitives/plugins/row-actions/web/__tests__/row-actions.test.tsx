@@ -8,6 +8,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { setTouchMode } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
+import { fakeLayoutWidths } from "@plugins/primitives/plugins/dom/plugins/element-size/web/testing";
 import { useActionForm } from "@plugins/primitives/plugins/action-presentation/plugins/action-form/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
 import {
@@ -263,24 +264,15 @@ describe('RowActions chrome="float" — a chip over a picture', () => {
 
 describe("RowActions — a pinned cluster folds rather than cover its row", () => {
   const CLUSTER_WIDTH = 152;
-  const offsetWidth = Object.getOwnPropertyDescriptor(
-    HTMLElement.prototype,
-    "offsetWidth",
-  )!;
   // jsdom lays nothing out: the anchor row is `rowWidth` wide, every other
   // box (the cluster) the width its buttons would take side by side.
-  const layOut = (rowWidth: number) =>
-    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
-      configurable: true,
-      get(this: HTMLElement) {
-        return this.classList.contains("group/row-actions")
-          ? rowWidth
-          : CLUSTER_WIDTH;
-      },
-    });
-  afterEach(() =>
-    Object.defineProperty(HTMLElement.prototype, "offsetWidth", offsetWidth),
-  );
+  let restore = (): void => {};
+  const layOut = (rowWidth: number) => {
+    restore = fakeLayoutWidths((el) =>
+      el.classList.contains("group/row-actions") ? rowWidth : CLUSTER_WIDTH,
+    );
+  };
+  afterEach(() => restore());
 
   const row = (
     <div className={rowActionsAnchor}>

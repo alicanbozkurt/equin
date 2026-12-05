@@ -123,6 +123,10 @@ function MillerRowHost() {
   useResizeObserver(
     ref,
     () => {
+      // One box, read the way the scroll math beside it reads the row
+      // (`row.clientWidth` against whole-px scroll offsets); the columns it
+      // shares out scroll inside the row and never resize it.
+      // eslint-disable-next-line element-size/no-rounded-width-in-measure -- one scroller box, matched to its whole-px scroll math; its content never resizes it
       if (ref.current) setRowWidth(ref.current.clientWidth);
     },
     // Measured before paint: the row's width decides every column's share.

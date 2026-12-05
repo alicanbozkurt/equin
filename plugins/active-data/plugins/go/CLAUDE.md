@@ -158,10 +158,11 @@ back the same way.
   - Contributes:
     - `ActiveData.Tag` "go" → `GoBlock`
     - `TextEditorSlots.Plugin` → `GoRegionPlugin`
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×3
     - `active-data` ×2
     - `primitives/css/clip` ×2
+    - `primitives/dom/element-size` ×2
     - `conversations/conversation-view.usePromptComposer`
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/css/center.Center`
@@ -173,7 +174,6 @@ back the same way.
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/dom/copy-source-text.copiesAsText`
-    - `primitives/dom/element-size.useResizeObserver`
     - `primitives/loading.Loading`
     - `primitives/markdown.Markdown`
     - `primitives/text-editor/token-extension.registerTokenFamily`

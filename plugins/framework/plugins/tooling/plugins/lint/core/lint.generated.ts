@@ -134,6 +134,7 @@ export const lintEntries: CollectedEntry[] = [
   { pluginPath: "primitives/plugins/dom/plugins/audio-context", id: "primitives.dom.audio-context", loader: () => import("@plugins/primitives/plugins/dom/plugins/audio-context/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/box-presence", id: "primitives.dom.box-presence", loader: () => import("@plugins/primitives/plugins/dom/plugins/box-presence/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/element-fullscreen", id: "primitives.dom.element-fullscreen", loader: () => import("@plugins/primitives/plugins/dom/plugins/element-fullscreen/lint"), dependsOn: [] },
+  { pluginPath: "primitives/plugins/dom/plugins/element-size", id: "primitives.dom.element-size", loader: () => import("@plugins/primitives/plugins/dom/plugins/element-size/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/input-mode", id: "primitives.dom.input-mode", loader: () => import("@plugins/primitives/plugins/dom/plugins/input-mode/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/media-element", id: "primitives.dom.media-element", loader: () => import("@plugins/primitives/plugins/dom/plugins/media-element/lint"), dependsOn: [] },
   { pluginPath: "primitives/plugins/dom/plugins/speech-synthesis", id: "primitives.dom.speech-synthesis", loader: () => import("@plugins/primitives/plugins/dom/plugins/speech-synthesis/lint"), dependsOn: [] },

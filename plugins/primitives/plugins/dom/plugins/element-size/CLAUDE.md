@@ -112,6 +112,27 @@ stubs the measurement source itself (e.g. `expandable`'s `offsetHeight`
 fixture), and a test needing to drive resizes installs a drivable observer via
 `vi.stubGlobal`.
 
+## A measure reads layout widths, never `offsetWidth` / `clientWidth`
+
+`layoutWidthPx(el)` (border box), `layoutHeightPx(el)`, `clientWidthPx(el)`
+(padding box less a scrollbar) and `inlineInsetPx(el)` (padding + border) read
+a box in its own CSS pixels, fractional, transforms excluded.
+`offsetWidth` / `clientWidth` round each box to a whole pixel on its own, so
+a fit decision built from several boxes whose exact total never moves reads
+differently as the split between them moves — the DataView toolbar's views
+strip read its room 368 px unfolded and 369 px folded and flipped every pass
+(report-1796430664-d5vkzl, report-1796387248-81y2tz).
+
+The lint rule `element-size/no-rounded-width-in-measure` (closed) refuses an
+`offsetWidth` / `clientWidth` read anywhere a measure reaches: the callback of
+`useResizeObserver` / `useResizeObserverSet`, the read of `afterLayout`
+(inline, by local name, through `useCallback` / `useEventCallback`, and every
+same-file function they call). A `clientWidth` against the same box's
+`scrollWidth` passes (whole px, no fractional twin). A read that must stay
+whole px carries `eslint-disable-next-line` with its reason. No flaw: the DOM
+hands these reads to whoever holds the element, so no primitive can withhold
+them. Faking them in a jsdom test: `fakeLayoutWidths` from `web/testing`.
+
 ## Don't hand-roll `new ResizeObserver`
 
 Enforced by the `resize-observer-safety` lint rule
@@ -123,7 +144,7 @@ different need, extend the primitive rather than allowlisting a copy.
 
 ## Plugin reference
 
-- Description: Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom. layoutWidthPx(el) / inlineInsetPx(el) read a box's layout width and horizontal padding+border, fractional and untransformed — the width a fit decision reads (never offsetWidth, which rounds each box on its own).
+- Description: Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom. layoutWidthPx(el) / layoutHeightPx(el) / clientWidthPx(el) / inlineInsetPx(el) read a box's layout width, height, padding-box width (less a scrollbar) and horizontal padding+border, fractional and untransformed — the widths a measure reads; its lint rule no-rounded-width-in-measure refuses offsetWidth / clientWidth in a useResizeObserver / useResizeObserverSet callback or an afterLayout read (each rounds its box on its own, so a fit decision summing them can flip every pass).
 - Web:
   - Uses:
     - `primitives/dom/after-layout.afterLayout`
@@ -137,7 +158,9 @@ different need, extend the primitive rather than allowlisting a copy.
     - `ElementSize`
     - `ResizeTarget`
   - Exports (values):
+    - `clientWidthPx`
     - `inlineInsetPx`
+    - `layoutHeightPx`
     - `layoutWidthPx`
     - `lengthPx`
     - `useElementSize`
@@ -160,6 +183,9 @@ different need, extend the primitive rather than allowlisting a copy.
   - Exempts itself from:
     - `resize-observer-safety/no-raw-resize-observer` — `web/internal/element-size.ts` (sanctioned)
     - `react-compiler:no-silent-skips` — `web/internal/element-size.ts` (debt)
+- Test helpers:
+  - Web: `@plugins/primitives/plugins/dom/plugins/element-size/web/testing`
+    - `fakeLayoutWidths` — Answer `layoutWidthPx` / `clientWidthPx` for the boxes a test names: every element `widthOf` returns a number for reads that many layout px as its computed `width` (border-box, no padding, border or scrollbar), so `layoutWidthPx(el)` and `clientWidthPx(el)` both read it.
 - Sub-plugins:
   - **`resize-loop-trace`** — Names the observers behind a 'ResizeObserver loop completed with undelivered notifications' error, which the browser raises with no stack: installResizeLoopTrace() (imported first by main.tsx) wraps…
 

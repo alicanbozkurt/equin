@@ -252,6 +252,7 @@ each, moved, never drawn twice — and unfolds once the row has room again.
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.ControlSizeProvider`
     - `primitives/css/ui-kit.SURFACE_LEVELS`
+    - `primitives/dom/element-size.layoutWidthPx`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/input-mode.useIsTouch`
     - `primitives/dom/scroll-reveal.focusElement`

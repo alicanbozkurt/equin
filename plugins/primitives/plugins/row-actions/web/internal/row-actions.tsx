@@ -28,7 +28,10 @@ import {
   Stack,
 } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { focusElement } from "@plugins/primitives/plugins/dom/plugins/scroll-reveal/web";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useIsTouch } from "@plugins/primitives/plugins/dom/plugins/input-mode/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { InlinePopover } from "@plugins/primitives/plugins/overlay/plugins/popover/web";
@@ -464,8 +467,9 @@ function ReservedPlaceholder({
  * The buttons' width is read while they are unfolded and kept while folded —
  * folded, the cluster is one trigger wide, so a button that appears in the
  * popover is not counted until the next unfold — and it unfolds once the row
- * has room for them again. `offsetWidth`, not the bounding box: a row mid-fold
- * motion is transformed, and both boxes are laid-out widths either way.
+ * has room for them again. Both are layout widths (`layoutWidthPx`):
+ * fractional, so the same exact widths always give the same verdict, and
+ * untransformed, so a row mid-fold motion reads its laid-out width.
  */
 function useFoldsToFit(
   clusterRef: RefObject<HTMLElement | null>,
@@ -477,8 +481,8 @@ function useFoldsToFit(
     const cluster = clusterRef.current;
     const anchor = cluster?.closest(ANCHOR_SELECTOR);
     if (!cluster || !(anchor instanceof HTMLElement)) return;
-    if (!folded) unfoldedWidth.current = cluster.offsetWidth;
-    const fold = unfoldedWidth.current > anchor.offsetWidth * FOLD_SHARE;
+    if (!folded) unfoldedWidth.current = layoutWidthPx(cluster);
+    const fold = unfoldedWidth.current > layoutWidthPx(anchor) * FOLD_SHARE;
     if (fold !== folded) setFolded(fold);
   };
   useResizeObserver(

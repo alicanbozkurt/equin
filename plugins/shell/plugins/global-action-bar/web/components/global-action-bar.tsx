@@ -13,7 +13,11 @@ import { SlotItemLayout } from "@plugins/primitives/plugins/slot-render/web";
 import { useConfig } from "@plugins/config_v2/web";
 import { KeepScope } from "@plugins/primitives/plugins/kept-state/web";
 import { useRef, useState, type ReactNode } from "react";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  layoutHeightPx,
+  layoutWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useDragGesture } from "@plugins/primitives/plugins/dom/plugins/movable/web";
 import { isChromelessDocument } from "@plugins/primitives/plugins/embed/web";
 import {
@@ -229,8 +233,8 @@ function FloatingBar({
     const el = hitboxRef.current;
     if (!el) return;
     // Layout size, not the drawn box: the hitbox is scaled up while dragged.
-    const width = el.offsetWidth;
-    const height = el.offsetHeight;
+    const width = layoutWidthPx(el);
+    const height = layoutHeightPx(el);
     setFootprint((was) =>
       was.width === width && was.height === height ? was : { width, height },
     );

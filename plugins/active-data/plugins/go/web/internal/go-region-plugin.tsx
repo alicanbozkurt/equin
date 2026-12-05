@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  clientWidthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { RootNode, TextNode, type LexicalEditor } from "lexical";
 import {
@@ -75,7 +78,7 @@ function paintBoxes(
     const rect = range.getBoundingClientRect();
     const x = Math.max(0, padL - 6);
     const y = rect.top - rootRect.top + root.scrollTop - 3;
-    const w = root.clientWidth - x - Math.max(0, padR - 6);
+    const w = clientWidthPx(root) - x - Math.max(0, padR - 6);
     const h = rect.height + 6;
     layers.push(boxLayer(color, w, h));
     positions.push(`${x}px ${y}px`);

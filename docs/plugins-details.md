@@ -324,10 +324,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `ActiveData.Tag` "go" → `GoBlock`
           - `TextEditorSlots.Plugin` → `GoRegionPlugin`
-        - Uses: 24 symbols — full list in [`plugins/active-data/plugins/go/REFERENCE.md`](../plugins/active-data/plugins/go/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/active-data/plugins/go/REFERENCE.md`](../plugins/active-data/plugins/go/REFERENCE.md)
           - `primitives/css/ui-kit` ×3
           - `active-data` ×2
           - `primitives/css/clip` ×2
+          - `primitives/dom/element-size` ×2
           - `conversations/conversation-view.usePromptComposer`
           - `network/live/live-state.ResourceErrorInline`
           - `primitives/css/center.Center`
@@ -339,7 +340,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `primitives/dom/copy-source-text.copiesAsText`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/loading.Loading`
           - `primitives/markdown.Markdown`
           - `primitives/text-editor/token-extension.registerTokenFamily`
@@ -39560,9 +39560,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Shortcuts.Shortcut` "hints.tour-back (ArrowLeft)"
       - `Shortcuts.Shortcut` "hints.tour-end (Escape)"
       - `Shortcuts.Shortcut` "hints.tour-next (ArrowRight)"
-    - Uses: 31 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
+    - Uses: 33 symbols — full list in [`plugins/hints/REFERENCE.md`](../plugins/hints/REFERENCE.md)
       - `network/live/live-state` ×3
       - `primitives/css/ui-kit` ×3
+      - `primitives/dom/element-size` ×3
       - `primitives/overlay/popup-open` ×3
       - `apps-core/tabs` ×2
       - `primitives/dom/in-view` ×2
@@ -39576,7 +39577,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/viewport-overlay.ViewportOverlay`
       - `primitives/css/z-layers/stack.defineZLayer`
       - `primitives/dom/box-presence.generatesBox`
-      - `primitives/dom/element-size.useResizeObserver`
       - `primitives/dom/input-mode.useIsPhone`
       - `primitives/dom/scroll-reveal.revealElement`
       - `primitives/latest-ref.useEventCallback`
@@ -51751,7 +51751,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Editor.TurnInto` ×2
           - `Editor.BlockMenuItem` ← `page.open-as-page`
         - Contributes: `IdKinds.Kind` "block"
-        - Uses: 102 symbols — full list in [`plugins/page/plugins/editor/REFERENCE.md`](../plugins/page/plugins/editor/REFERENCE.md)
+        - Uses: 103 symbols — full list in [`plugins/page/plugins/editor/REFERENCE.md`](../plugins/page/plugins/editor/REFERENCE.md)
           - `network/live/live-state` ×6
           - `primitives/text-editor/caret-trigger` ×5
           - `primitives/undo-redo` ×5
@@ -51770,6 +51770,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/text-editor/caret-motion` ×3
           - `reorder` ×3
           - `primitives/css/motion` ×2
+          - `primitives/dom/element-size` ×2
           - `primitives/dom/scroll-reveal` ×2
           - `primitives/latest-ref` ×2
           - `primitives/text-editor/token-extension/node` ×2
@@ -51789,7 +51790,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/text.Text`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/dom/auto-scroll.useEdgeAutoScroll`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/tree-focus.useTreeFocus`
           - `primitives/icon-button.IconButton`
           - `primitives/loading.Loading`
@@ -56117,22 +56117,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Slots: `BreadcrumbSlots.Separator`
         - Slot contributors: `BreadcrumbSlots.Separator` ← `ui.breadcrumb-separator`
-        - Uses:
+        - Uses: 21 symbols — full list in [`plugins/primitives/plugins/breadcrumb/REFERENCE.md`](../plugins/primitives/plugins/breadcrumb/REFERENCE.md)
+          - `primitives/css/ui-kit` ×9
+          - `primitives/dom/element-size` ×2
           - `primitives/css/fill.fillClasses`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
           - `primitives/css/spacing.Stack`
-          - `primitives/css/ui-kit.Button`
-          - `primitives/css/ui-kit.cn`
-          - `primitives/css/ui-kit.DropdownMenu`
-          - `primitives/css/ui-kit.DropdownMenuContent`
-          - `primitives/css/ui-kit.DropdownMenuItem`
-          - `primitives/css/ui-kit.DropdownMenuSub`
-          - `primitives/css/ui-kit.DropdownMenuSubContent`
-          - `primitives/css/ui-kit.DropdownMenuSubTrigger`
-          - `primitives/css/ui-kit.DropdownMenuTrigger`
           - `primitives/css/yield.yieldClass`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/link-gesture.activationProps`
           - `primitives/loading.Loading`
           - `primitives/row-actions.RowActions`
@@ -56264,6 +56256,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/motion.Presence`
           - `primitives/css/surface.Surface`
           - `primitives/css/ui-kit.cn`
+          - `primitives/dom/element-size.layoutWidthPx`
           - `primitives/dom/element-size.useResizeObserver`
           - `primitives/icon-button.IconButton`
           - `primitives/kept-state.defineKept`
@@ -56738,8 +56731,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `line/no-raw-single-line-provider` — `web/internal/column.tsx` (sanctioned)
         - **`control-panel`** — The control-panel vocabulary: ControlPanel plus its closed set of members (Section, Subhead, Row, Setting, Block, Group, RuleList, RuleRow, Field, Footer, Empty, Stack, LabelMark) and its four surfaces: ControlPanelPopover (a menu of choices), ControlPanelPane (a settings pane), ControlPanelCard (a titled settings card under a gear — sections drawn as headings over prose) and ControlPanelForm (a record's fields as a form: label over description beside a control column aligned at every depth, nesting as tinted boxes). The container draws the hairlines, the row is a grid so every label starts at one x, selection has one language per meaning, and width is a role rather than a measurement.
           - Web:
-            - Uses: 26 symbols — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Uses: 27 symbols — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `primitives/css/ui-kit` ×12
+              - `primitives/dom/element-size` ×2
               - `primitives/row-actions` ×2
               - `primitives/css/fill.Fill`
               - `primitives/css/rail.useRailGuard`
@@ -56747,7 +56741,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/switch.SwitchIndicator`
               - `primitives/css/text.Text`
-              - `primitives/dom/element-size.useResizeObserver`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/icon-button.IconButton`
               - `primitives/latest-ref.useEventCallback`
@@ -56896,6 +56889,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `primitives/css/line.Line`
               - `primitives/css/ui-kit.cn`
+              - `primitives/dom/element-size.clientWidthPx`
+              - `primitives/dom/element-size.layoutWidthPx`
               - `primitives/dom/element-size.useResizeObserver`
             - Exports (types): `FitRowProps`
             - Exports (values):
@@ -58587,13 +58582,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/notifications`
     - **`data-table`** — Sortable/filterable flex-layout data table primitive.
       - Web:
-        - Uses: 43 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
+        - Uses: 44 symbols — full list in [`plugins/primitives/plugins/data-table/REFERENCE.md`](../plugins/primitives/plugins/data-table/REFERENCE.md)
           - `primitives/css/ui-kit` ×13
           - `primitives/multi-select` ×5
           - `primitives/css/sticky/stack` ×3
           - `primitives/css/text` ×3
+          - `primitives/dom/element-size` ×3
           - `primitives/css/sticky` ×2
-          - `primitives/dom/element-size` ×2
           - `primitives/link-gesture` ×2
           - `primitives/row-actions` ×2
           - `primitives/virtual-rows/row-fold` ×2
@@ -60237,7 +60232,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `element-fullscreen/no-raw-request-fullscreen` — `web/internal/fullscreen-support.ts` (sanctioned)
             - Exempted by: `primitives/dom/element-fullscreen` (0 debt)
-        - **`element-size`** — Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom. layoutWidthPx(el) / inlineInsetPx(el) read a box's layout width and horizontal padding+border, fractional and untransformed — the width a fit decision reads (never offsetWidth, which rounds each box on its own).
+        - **`element-size`** — Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom. layoutWidthPx(el) / layoutHeightPx(el) / clientWidthPx(el) / inlineInsetPx(el) read a box's layout width, height, padding-box width (less a scrollbar) and horizontal padding+border, fractional and untransformed — the widths a measure reads; its lint rule no-rounded-width-in-measure refuses offsetWidth / clientWidth in a useResizeObserver / useResizeObserverSet callback or an afterLayout read (each rounds its box on its own, so a fit decision summing them can flip every pass).
           - Web:
             - Uses:
               - `primitives/dom/after-layout.afterLayout`
@@ -60251,7 +60246,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ElementSize`
               - `ResizeTarget`
             - Exports (values):
+              - `clientWidthPx`
               - `inlineInsetPx`
+              - `layoutHeightPx`
               - `layoutWidthPx`
               - `lengthPx`
               - `useElementSize`
@@ -60274,6 +60271,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from:
               - `resize-observer-safety/no-raw-resize-observer` — `web/internal/element-size.ts` (sanctioned)
               - `react-compiler:no-silent-skips` — `web/internal/element-size.ts` (debt)
+          - Test helpers:
+            - Web: `@plugins/primitives/plugins/dom/plugins/element-size/web/testing`
+              - `fakeLayoutWidths` — Answer `layoutWidthPx` / `clientWidthPx` for the boxes a test names: every element `widthOf` returns a number for reads that many layout px as its computed `width` (border-box, no padding, border or scrollbar), so `layoutWidthPx(el)` and `clientWidthPx(el)` both read it.
           - Plugins:
             - **`resize-loop-trace`** — Names the observers behind a 'ResizeObserver loop completed with undelivered notifications' error, which the browser raises with no stack: installResizeLoopTrace() (imported first by main.tsx) wraps the page's ResizeObserver to remember the callbacks of the current pass, where each observer was created and the size each observation last reported. When the loop error fires it reads which observations are still out of date (resized or detached since they last reported, or never reported) — exactly the notifications the browser held back — and emits, on resizeLoopReportSink, ONE report per episode (loop errors less than a second apart, cut at 10 s): its first error's pass, held-back observations and next step, with how many errors it raised and for how long. claimsResizeLoopError(e) tells the window-error reporter the tracer reports this one.
               - Web:
@@ -62909,6 +62909,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.cn`
               - `primitives/css/ui-kit.OverlayPanel`
               - `primitives/css/ui-kit.PopoverPadding`
+              - `primitives/dom/element-size.layoutHeightPx`
+              - `primitives/dom/element-size.layoutWidthPx`
               - `primitives/dom/element-size.useResizeObserver`
               - `primitives/latest-ref.useLatestRef`
               - `primitives/overlay/popup-open.PopupAnchorRest`
@@ -64270,6 +64272,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/ui-kit.SURFACE_LEVELS`
+          - `primitives/dom/element-size.layoutWidthPx`
           - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/input-mode.useIsTouch`
           - `primitives/dom/scroll-reveal.focusElement`
@@ -65012,6 +65015,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/css/coords.Placed`
                   - `primitives/css/scroll.Scroll`
                   - `primitives/css/spacing.Inset`
+                  - `primitives/dom/element-size.layoutHeightPx`
+                  - `primitives/dom/element-size.layoutWidthPx`
                   - `primitives/dom/element-size.useResizeObserver`
                   - `primitives/lazy-component.lazyComponent`
                   - `primitives/loading.Loading`
@@ -68497,9 +68502,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PhoneActions.Action` "More" → `PhoneBarSheet`
           - `PhoneActions.Badge` "Badge" → `PhoneBarBadge`
           - `PhoneActions.Entries` → `PhonePromotedEntries`
-        - Uses: 35 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
+        - Uses: 37 symbols — full list in [`plugins/shell/plugins/global-action-bar/REFERENCE.md`](../plugins/shell/plugins/global-action-bar/REFERENCE.md)
           - `apps-core/phone-actions` ×3
           - `apps-core/tabs` ×3
+          - `primitives/dom/element-size` ×3
           - `shell/action-bar` ×3
           - `audience/developer-mark` ×2
           - `config_v2` ×2
@@ -68513,7 +68519,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/control-panel.ControlPanelPopover`
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/movable.useDragGesture`
           - `primitives/dom/web-storage.defineStore`
           - `primitives/embed.isChromelessDocument`

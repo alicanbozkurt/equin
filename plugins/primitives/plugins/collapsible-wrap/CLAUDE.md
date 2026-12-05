@@ -71,6 +71,7 @@ when `overflowing || expanded`.
     - `primitives/css/motion.Presence`
     - `primitives/css/surface.Surface`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/element-size.layoutWidthPx`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/icon-button.IconButton`
     - `primitives/kept-state.defineKept`
