@@ -87,6 +87,8 @@ function payloadOf(input: RecordSlowOpInput): SlowOpReportPayload {
     operation,
     durationMs,
     ownMs,
+    // What this trip's own time was made of, for the title.
+    ...(input.ownSplit !== undefined && { ownSplit: input.ownSplit }),
     thresholdMs,
     ...(input.latency === true && { latency: true as const }),
     // Optional cold-start attribution — surfaced in the report title/desc.

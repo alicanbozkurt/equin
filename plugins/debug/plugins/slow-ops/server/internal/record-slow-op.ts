@@ -29,6 +29,7 @@ import { foldSlowOpBatch, type FoldedBatch, type FoldItem } from "./fold-batch";
 import { isBackgroundInput, type RecordSlowOpInput } from "./input";
 import { buildCallerUpsert, buildOpUpsert } from "./merge-sql";
 import { incidentsFor } from "./report-groups";
+import { ownSplitLabel } from "./time-label";
 import { findingsBook, judge, type Finding } from "./evidence";
 import { slowOpCallersProducer, slowOpsProducer } from "./producer";
 
@@ -221,8 +222,11 @@ function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
     what:
       `${input.operationKind} ${input.operation} ` +
       `${Math.round(input.ownMs)}ms` +
+      (input.ownSplit ? ` own = ${ownSplitLabel(input.ownSplit)}` : "") +
       (Math.round(input.ownMs) !== Math.round(input.durationMs)
-        ? ` ${input.latency === true ? "latency" : "own"} of ${Math.round(input.durationMs)}ms`
+        ? input.ownSplit
+          ? `, of ${Math.round(input.durationMs)}ms`
+          : ` ${input.latency === true ? "latency" : "own"} of ${Math.round(input.durationMs)}ms`
         : "") +
       ` (threshold ${input.thresholdMs}ms)`,
     ms: input.ownMs,

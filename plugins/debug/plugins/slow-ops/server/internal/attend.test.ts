@@ -130,3 +130,29 @@ describe("attend", () => {
     expect(unplaced.timing).toEqual({ clock: "attended" });
   });
 });
+
+describe("attend — the own-time split", () => {
+  test("time taken off is taken off the split too, awaited work first", () => {
+    const out = attend(
+      input({
+        operationKind: "bg",
+        operation: "mail-cache:sync",
+        ownMs: 30_000,
+        ownSplit: {
+          cpuMs: 1000,
+          stalledMs: 4000,
+          sharedMs: 0,
+          awaitedMs: { db: 25_000 },
+        },
+      }),
+      clock({ darkWakeDuring: () => 26_000 }),
+    );
+    expect(out.ownMs).toBe(4000);
+    expect(out.ownSplit).toEqual({
+      cpuMs: 1000,
+      stalledMs: 3000,
+      sharedMs: 0,
+      awaitedMs: {},
+    });
+  });
+});

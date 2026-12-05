@@ -124,6 +124,18 @@ const slowSpanSchema = z.object({
   selfMs: sinceAdded,
   // Taken off the span's own time by the run-time cap (absent when 0).
   unattributedMs: z.number().optional(),
+  // What its own time was made of (runtime-profiler `SlowSpan.ownSplit`).
+  ownSplit: z
+    .object({
+      cpuMs: z.number(),
+      stalledMs: z.number(),
+      sharedMs: z.number(),
+      awaitedMs: wholeRecord(z.number(), {
+        reason:
+          "one key per kind of work awaited off the thread — `io` and the plain leaf span kinds, a closed handful",
+      }),
+    })
+    .optional(),
   detail: spanDetailSchema.optional(),
 });
 

@@ -10,6 +10,7 @@ import {
 } from "../../core";
 import { TRANSPORT_LAYER, UNATTRIBUTED_LAYER } from "../../shared/endpoints";
 import { describeWaits } from "./wait-layers";
+import { ownSplitLabel, timeLabel } from "./time-label";
 import {
   memorySection,
   stacksSection,
@@ -60,23 +61,6 @@ export const slowOpKind = ReportKind({
     };
   },
 });
-
-/**
- * `1502ms own of 2500ms` when time was excluded, else the one duration. When
- * the run-time cap found time the thread provably did not run, it leads:
- * `≤1502ms own, ≥900ms unattributed wait, of 2500ms` — at a glance the op was
- * (partly) waiting on something nobody named, not working.
- */
-function timeLabel(d: SlowOpReportPayload): string {
-  const wall = Math.round(d.durationMs);
-  const unattributed = Math.round(d.waits?.[UNATTRIBUTED_LAYER] ?? 0);
-  if (d.ownMs !== undefined && unattributed > 0)
-    return `≤${Math.round(d.ownMs)}ms own, ≥${unattributed}ms unattributed wait, of ${wall}ms`;
-  if (d.ownMs === undefined || Math.round(d.ownMs) === wall) return `${wall}ms`;
-  if (d.latency === true)
-    return `${Math.round(d.ownMs)}ms latency of ${wall}ms`;
-  return `${Math.round(d.ownMs)}ms own of ${wall}ms`;
-}
 
 /**
  * The per-op findings seen while the person waited (D26 step 3): each would
@@ -200,10 +184,12 @@ function renderDescription(row: ReportRow, d: SlowOpReportPayload): string {
     lines.push(
       `**At least ${Math.round(d.waits![UNATTRIBUTED_LAYER]!)}ms of it was ` +
         `waiting, not work:** the thread could not have run this op longer ` +
-        `than its own time shown (an upper bound: the thread's CPU over the ` +
-        `span, which every op on it shares). Look for the await nobody named ` +
-        `before looking for slow code — see \`${UNATTRIBUTED_LAYER}\` below.`,
+        `than its own time shown (an upper bound: the thread time next to the ` +
+        `op's own touchpoints, plus what it awaited off the thread while the ` +
+        `thread was idle). Look for the await nobody named before looking for ` +
+        `slow code — see \`${UNATTRIBUTED_LAYER}\` below.`,
     );
+  if (d.ownSplit) lines.push(...ownSplitSection(d.ownSplit));
   lines.push(`**Threshold:** ${d.thresholdMs}ms`);
   if (d.transportColdStart) {
     const socketMs = d.waits?.[TRANSPORT_LAYER] ?? d.transportWaitMs;
@@ -247,4 +233,35 @@ function renderDescription(row: ReportRow, d: SlowOpReportPayload): string {
   lines.push(`**First seen:** ${row.firstSeenAt.toISOString()}`);
   lines.push(`**Last seen:** ${row.lastSeenAt.toISOString()}`);
   return lines.join("\n");
+}
+
+/**
+ * What the title's own-time parts mean, and which one to chase: the parts
+ * are measured, so the reading follows from the largest.
+ */
+function ownSplitSection(
+  s: NonNullable<SlowOpReportPayload["ownSplit"]>,
+): string[] {
+  const out = [
+    "",
+    `**What its own time was:** ${ownSplitLabel(s)}.`,
+    "- *CPU* — the JS thread computing, in the stretches next to this op's " +
+      "own recorder calls: profile it (Debug → Profiling, the stack sampler).",
+    "- *stalled off-CPU* — event-loop stalls in those stretches while the thread was " +
+      "off CPU: descheduled on a loaded host (check the trace's host load) or " +
+      "blocked in a syscall (a sync read, a `spawnSync` — the stall's stacks " +
+      "name it). Not computing.",
+    "- *awaiting DB / I/O* — its queries' and file or child-process calls' " +
+      "time while the thread was idle: the database or the disk answering. " +
+      "On a loaded host each round trip grows; count the calls before " +
+      "blaming one.",
+  ];
+  if (Math.round(s.sharedMs) > 0)
+    out.push(
+      "- *also credited to other ops* — CPU and stall time the profiler credited to this " +
+        "op and to another one (a stretch between two ops' calls: it cannot " +
+        "tell whose turn it was), so CPU + stalled is an upper bound by " +
+        "this much.",
+    );
+  return out;
 }

@@ -80,6 +80,7 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
         operation: span.label,
         durationMs: span.durationMs,
         ownMs,
+        ...(span.ownSplit && { ownSplit: span.ownSplit }),
         ...(span.latency === true && { latency: true as const }),
         thresholdMs: threshold,
         source: "server-slow-op",
@@ -116,6 +117,8 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
           ...(span.unattributedMs !== undefined && {
             unattributedMs: span.unattributedMs,
           }),
+          // What the judged own time was made of (attended: fitted to it).
+          ...(input.ownSplit && { ownSplit: input.ownSplit }),
           ...(span.detail && { spanDetail: span.detail }),
         },
       });

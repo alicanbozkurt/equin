@@ -1,5 +1,6 @@
 import type {
   GateHolder,
+  OwnSplit,
   SpanDetail,
   WaitBreakdown,
 } from "@plugins/infra/plugins/runtime-profiler/core";
@@ -47,6 +48,11 @@ export interface RecordSlowOpInput {
   // against `thresholdMs` (the funnel drops an item under it); the excluded
   // time stays visible per layer in `waits`. See "Own time" in CLAUDE.md.
   ownMs: number;
+  // What `ownMs` was made of, for a server entry span the run-time cap could
+  // split (runtime-profiler `SlowSpan.ownSplit`): thread CPU, off-CPU loop
+  // stalls, and work awaited off the thread by kind — kept fitted to `ownMs`
+  // (`attend` refits it). Report payload and trace only, never the row.
+  ownSplit?: OwnSplit;
   // Set when the op is a latency leaf (runtime-profiler
   // `recordSpan(…, { latency: true })`: a delivery, a watch hearing a write):
   // its judged part is time something waited — the OS, a lane — never work

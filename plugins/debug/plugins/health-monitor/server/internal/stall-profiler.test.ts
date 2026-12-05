@@ -203,7 +203,11 @@ test("samplesInStall keeps the samples taken during the block, nothing around it
   });
   const samples = [at(50), at(120), at(400), at(900), at(905), at(null)];
   // The tick due at 200 ran at 900: the block began after the turn at 100.
-  const kept = samplesInStall(samples, { t0: 200, t1: 900 }, 100);
+  const kept = samplesInStall(
+    samples,
+    { t0: 200, t1: 900, offCpuMs: 700 },
+    100,
+  );
   expect(kept.map((s) => s.atMs)).toEqual([120, 400, 900]);
 });
 
@@ -229,14 +233,14 @@ describe("freezeEvidence", () => {
       { window, earlier: [] },
       // A short unrelated stall, and the block: the tick due at 3_900 ran at 7_100.
       [
-        { t0: 1_500, t1: 2_100 },
-        { t0: 3_900, t1: 7_100 },
+        { t0: 1_500, t1: 2_100, offCpuMs: 600 },
+        { t0: 3_900, t1: 7_100, offCpuMs: 3_200 },
       ],
       3_250,
       10_000,
       100,
     );
-    expect(block).toEqual({ t0: 3_900, t1: 7_100 });
+    expect(block).toEqual({ t0: 3_900, t1: 7_100, offCpuMs: 3_200 });
     expect(section.scope).toBe("block");
     expect(section.nSamples).toBe(4);
     expect(section.spanMs).toBe(3_300);
@@ -249,7 +253,7 @@ describe("freezeEvidence", () => {
     const window = [at(1_000, "ordinary"), at(9_000, "ordinary")];
     const { section } = freezeEvidence(
       { window, earlier: [] },
-      [{ t0: 3_900, t1: 7_100 }],
+      [{ t0: 3_900, t1: 7_100, offCpuMs: 3_200 }],
       3_250,
       10_000,
       100,
@@ -263,7 +267,7 @@ describe("freezeEvidence", () => {
   test("the block's first samples may sit in the batch drained before", () => {
     const { section } = freezeEvidence(
       { window: [at(5_000, "blocker")], earlier: [at(4_000, "blocker")] },
-      [{ t0: 3_900, t1: 7_100 }],
+      [{ t0: 3_900, t1: 7_100, offCpuMs: 3_200 }],
       3_250,
       10_000,
       100,
@@ -275,7 +279,7 @@ describe("freezeEvidence", () => {
     const window = [at(1_000), at(2_000), at(3_000)];
     const { section, block } = freezeEvidence(
       { window, earlier: [at(500)] },
-      [{ t0: 1_500, t1: 2_100 }],
+      [{ t0: 1_500, t1: 2_100, offCpuMs: 600 }],
       3_250,
       10_000,
       100,

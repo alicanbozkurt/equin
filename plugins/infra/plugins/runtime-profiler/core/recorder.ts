@@ -1,4 +1,5 @@
 import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core";
+import { fitOwnSplit, type OwnSplit } from "./own-split";
 // Zero-dependency, isomorphic runtime profiling recorder.
 //
 // This module imports only the launcher env reader (a leaf, browser-safe, and no Node APIs) so it can
@@ -108,6 +109,22 @@ import { readEnv } from "@plugins/infra/plugins/launcher/plugins/env-names/core"
 // unmetered fetch) reads as unattributed wait, which is what it is from this
 // thread: name it to have it judged. No clock installed (the web, a bare
 // test): no cap.
+//
+// ## Own time split: what the cap's bound was made of
+//
+// The cap's two halves are kept apart, per op (`SlowSpan.ownSplit`, fitted
+// to the own time a monitor judges): the thread's CPU in the stretches
+// credited to it (`cpuMs`), the registered loop stalls in them while the
+// thread was off CPU (`stalledMs` — descheduled on a loaded host, or blocked
+// in a syscall), and the work it awaited off the thread while the thread was
+// idle, by what (`awaitedMs`: `db`, `io`). `sharedMs` marks the on-thread part
+// that was also credited to another op (see "The turn ledger"). Judged as one
+// sum, host overload read as an op's own work: `bg
+// conversations:status-reconcile` 27,072 ms "own" at load 91–130 (main,
+// 2026-12-04 18:52 UTC) while the whole backend ran ~16 s of CPU. A stall's
+// off-CPU part is measured when it is registered: its length less the
+// thread's CPU since the loop's previous turn (`LoopStall.offCpuMs`), so a
+// CPU hog's own block is CPU, not CPU and stall again.
 //
 // ## Claims: one slow op, filed once
 //
@@ -386,6 +403,13 @@ export interface SlowSpan {
    * `excludedMs`; absent when 0 or when no thread CPU clock is installed.
    */
   unattributedMs?: number;
+  /**
+   * What the span's own time (`durationMs − excludedMs`) was made of: thread
+   * CPU, off-CPU loop stalls, and work awaited off the thread by kind (see
+   * "Own time split" in the module header). Entry spans only, and only with a
+   * thread CPU clock installed.
+   */
+  ownSplit?: OwnSplit;
   /**
    * Time this span spent inside enclosed ops that were filed as their own slow
    * op, by claimant (`<kind> <label>` → ms, a union per claimant). For a
@@ -678,6 +702,7 @@ let readThreadCpuMs: (() => number) | undefined;
  */
 export function installThreadCpuClock(fn: (() => number) | undefined): void {
   readThreadCpuMs = fn;
+  lastLoopTurnCpu = undefined;
   turnCpuMs = undefined;
   turnOwner = undefined;
   turnRingCount = 0;
@@ -777,19 +802,35 @@ function touchTurn(
   const t = now();
   // A block that just ended may not have met the probe yet: register it, or
   // a blocking syscall (no CPU) in this stretch reads as idle.
-  observeLoopLate(t);
+  observeLoopLate(t, cpu);
   if (turnCpuMs !== undefined) {
+    // The stretch's CPU, plus the registered stalls' OFF-CPU part in it (a
+    // stall the thread spent computing is already in the CPU: counting its
+    // length again credited a CPU hog's block twice).
+    const cpuMs = Math.max(0, cpu - turnCpuMs);
     const credit = Math.min(
       t - turnWallMs,
-      Math.max(0, cpu - turnCpuMs) + loopStallOverlap(turnWallMs, t),
+      cpuMs + loopStallOffCpuOverlap(turnWallMs, t),
     );
     if (credit > 0) {
       threadBusyMs += credit;
+      const cpuPart = Math.min(credit, cpuMs);
+      const stalledPart = credit - cpuPart;
       const prev = turnOwner;
-      if (prev && !prev.closed && prev.ranMs !== undefined)
-        prev.ranMs += credit;
-      if (owner && owner !== prev && !owner.closed && owner.ranMs !== undefined)
-        owner.ranMs += credit;
+      const a =
+        prev && !prev.closed && prev.ranMs !== undefined ? prev : undefined;
+      const b =
+        owner && owner !== prev && !owner.closed && owner.ranMs !== undefined
+          ? owner
+          : undefined;
+      // Both ends credited in full: the stretch is the tail of one's turn and
+      // the head of the other's, and the runtime cannot say where one ended
+      // (see "The turn ledger"). Crediting either alone could hide a CPU hog
+      // whose block ran up to another op's touchpoint, so both keep it, and
+      // each marks it shared.
+      const shared = a && b ? credit : 0;
+      if (a) creditRun(a, cpuPart, stalledPart, shared);
+      if (b) creditRun(b, cpuPart, stalledPart, shared);
     }
   }
   turnCpuMs = cpu;
@@ -799,6 +840,18 @@ function touchTurn(
   turnRingWall[slot] = t;
   turnRingBusy[slot] = threadBusyMs;
   turnRingCount++;
+}
+
+function creditRun(
+  ctx: EntryContext,
+  cpuMs: number,
+  stalledMs: number,
+  sharedMs: number,
+): void {
+  ctx.ranMs! += cpuMs + stalledMs;
+  ctx.ranCpuMs = (ctx.ranCpuMs ?? 0) + cpuMs;
+  ctx.ranStalledMs = (ctx.ranStalledMs ?? 0) + stalledMs;
+  if (sharedMs > 0) ctx.ranSharedMs = (ctx.ranSharedMs ?? 0) + sharedMs;
 }
 
 /** A touchpoint by whatever is running now (see "The turn ledger"). */
@@ -1108,6 +1161,14 @@ export interface EntryContext {
    */
   ranMs?: number;
   /**
+   * `ranMs` split (see "Own time split"): the thread CPU of the credited
+   * stretches, their off-CPU stall time, and the part of both also credited
+   * to another entry. Kept beside `ranMs` whenever it is.
+   */
+  ranCpuMs?: number;
+  ranStalledMs?: number;
+  ranSharedMs?: number;
+  /**
    * The run-time cap's cuts (`selfMs`'s) of the entries that closed under
    * this one, handed up as each closes — `EntryCost.unattributedMs` sums
    * them with this entry's own. Lazily created.
@@ -1122,6 +1183,8 @@ export interface EntryContext {
    * would clip, the unsafe direction for one. Lazily created.
    */
   offThreadMs?: number;
+  /** `offThreadMs` by what was awaited: a leaf's kind (`db`), or `io`. Lazily created. */
+  offThreadBy?: Record<string, number>;
   /**
    * Waits still IN PROGRESS in this entry's subtree (`beginWait`): registered
    * on the waiting entry and every open ancestor, removed when the wait ends.
@@ -2224,6 +2287,10 @@ const LOOP_STALL_CAP = 64;
 const loopStalls: LoopStall[] = [];
 // The last turn of the loop seen: a probe tick, or an answer read late.
 let lastLoopTurn: number | undefined;
+// The thread CPU clock at that turn (undefined without a clock, or when that
+// turn did not read it), so a stall registered next knows how much of it the
+// thread spent computing.
+let lastLoopTurnCpu: number | undefined;
 // The probe's cadence, learned from its own calls: an observed answer is late
 // against the same due time and tolerance as a tick.
 let loopProbe: { periodMs: number; toleranceMs: number } | undefined;
@@ -2237,6 +2304,14 @@ export interface LoopStall {
   t0: number;
   /** When it finally ran: the block's end. */
   t1: number;
+  /**
+   * The part of `[t0, t1]` the thread was off CPU — descheduled, or blocked
+   * in a syscall: its length less the thread's CPU since the loop's previous
+   * turn (a lower bound; its error is the CPU between that turn and `t0`, at
+   * most one probe period plus its tolerance). The whole length when no
+   * thread CPU clock was read. See "Own time split".
+   */
+  offCpuMs: number;
 }
 
 /**
@@ -2254,11 +2329,18 @@ export function noteLoopTurn(
 ): LoopStall | null {
   loopProbe = { periodMs, toleranceMs };
   const t = now();
-  const late = registerLateTurn(t);
+  const cpu = readThreadCpuMs?.();
+  const late = registerLateTurn(t, cpu);
   const observed = observedStall;
   observedStall = null;
   lastLoopTurn = t;
-  if (observed && late) return { t0: observed.t0, t1: late.t1 };
+  lastLoopTurnCpu = cpu;
+  if (observed && late)
+    return {
+      t0: observed.t0,
+      t1: late.t1,
+      offCpuMs: observed.offCpuMs + late.offCpuMs,
+    };
   return late ?? observed;
 }
 
@@ -2277,21 +2359,46 @@ export function noteLoopObserved(): void {
   observeLoopLate(now());
 }
 
-// `noteLoopObserved`'s registration alone, at `t`.
-function observeLoopLate(t: number): void {
-  const stall = registerLateTurn(t);
+// `noteLoopObserved`'s registration alone, at `t`. `cpu` is the thread CPU
+// clock at `t` when the caller already read it; else it is read only once a
+// stall registers (an on-time answer costs no clock read).
+function observeLoopLate(t: number, cpu?: number): void {
+  if (!loopIsLate(t)) return;
+  const cpuNow = cpu ?? readThreadCpuMs?.();
+  const stall = registerLateTurn(t, cpuNow);
   if (!stall) return;
   lastLoopTurn = t;
-  observedStall = observedStall ? { t0: observedStall.t0, t1: t } : stall;
+  lastLoopTurnCpu = cpuNow;
+  observedStall = observedStall
+    ? {
+        t0: observedStall.t0,
+        t1: t,
+        offCpuMs: observedStall.offCpuMs + stall.offCpuMs,
+      }
+    : stall;
+}
+
+// Whether a turn at `t` is later than the probe's tolerance allows.
+function loopIsLate(t: number): boolean {
+  if (lastLoopTurn === undefined || loopProbe === undefined) return false;
+  return t - (lastLoopTurn + loopProbe.periodMs) > loopProbe.toleranceMs;
 }
 
 // A turn at `t`: registers `[due, t]` when it is later than the probe's
-// tolerance allows, and returns it.
-function registerLateTurn(t: number): LoopStall | null {
+// tolerance allows, and returns it. `cpu` is the thread CPU clock at `t`.
+function registerLateTurn(
+  t: number,
+  cpu: number | undefined,
+): LoopStall | null {
   if (lastLoopTurn === undefined || loopProbe === undefined) return null;
   const due = lastLoopTurn + loopProbe.periodMs;
   if (t - due <= loopProbe.toleranceMs) return null;
-  const stall = { t0: due, t1: t };
+  const length = t - due;
+  const offCpuMs =
+    cpu !== undefined && lastLoopTurnCpu !== undefined
+      ? Math.min(length, Math.max(0, length - (cpu - lastLoopTurnCpu)))
+      : length;
+  const stall = { t0: due, t1: t, offCpuMs };
   loopStalls.push(stall);
   if (loopStalls.length > LOOP_STALL_CAP) loopStalls.shift();
   return stall;
@@ -2311,9 +2418,24 @@ export function loopStallsSince(fromMs: number): LoopStall[] {
   for (let i = loopStalls.length - 1; i >= 0; i--) {
     const s = loopStalls[i]!;
     if (s.t1 <= fromMs) break;
-    out.push({ t0: s.t0, t1: s.t1 });
+    out.push({ t0: s.t0, t1: s.t1, offCpuMs: s.offCpuMs });
   }
   return out.reverse();
+}
+
+// How much of `[start, end]` the registered stalls cover while the thread was
+// off CPU: each stall's off-CPU share of its length, over its overlap (where
+// in the stall the thread computed is unknown, so it is spread evenly).
+function loopStallOffCpuOverlap(start: number, end: number): number {
+  let ms = 0;
+  for (let i = loopStalls.length - 1; i >= 0; i--) {
+    const s = loopStalls[i]!;
+    if (s.t1 <= start) break;
+    const lo = s.t0 > start ? s.t0 : start;
+    const hi = s.t1 < end ? s.t1 : end;
+    if (hi > lo) ms += ((hi - lo) * s.offCpuMs) / (s.t1 - s.t0);
+  }
+  return ms;
 }
 
 // How much of `[start, end]` the registered stalls cover.
@@ -2696,6 +2818,8 @@ function record(
   unattributedSelfMs = 0,
   /** Who the record ran for — see `Aggregate.byClient`. */
   client?: string,
+  /** What the own time was made of — see `SlowSpan.ownSplit`. */
+  ownSplit?: OwnSplit,
 ): boolean {
   if (profilingDisabled()) return false;
   // Drop spans produced inside a runWithoutProfiling scope before any aggregate,
@@ -2819,6 +2943,7 @@ function record(
     selfMs,
     excludedMs,
     ...(unattributedMs > 0 && { unattributedMs }),
+    ...(ownSplit && { ownSplit }),
     ...(claims && { claims }),
     detail,
   });
@@ -2871,6 +2996,7 @@ function record(
       selfMs,
       excludedMs,
       ...(unattributedMs > 0 && { unattributedMs }),
+      ...(ownSplit && { ownSplit }),
       ...(claims && { claims }),
       ...(latency && { latency: true as const }),
       detail,
@@ -3071,7 +3197,7 @@ export function recordSpan(
   // A plain leaf (a query) is the entry's own work done off this thread: the
   // run-time cap counts it (see "Run-time cap"). A latency leaf is a window
   // spent waiting, never work.
-  if (!opts?.latency) addOffThread(cur, durationMs);
+  if (!opts?.latency) addOffThread(cur, durationMs, kind);
   let waits = opts?.waits;
   let waitMs = 0;
   if (waits) for (const layer in waits) waitMs += waits[layer]!;
@@ -3520,7 +3646,7 @@ function chargeWaitIn(
   const waiter = nearestOpen(cur);
   // An `io` wait is work done off the thread on the waiter's behalf: the
   // run-time cap counts it (see "Run-time cap").
-  if (kind === "io") addOffThread(cur, ms);
+  if (kind === "io") addOffThread(cur, ms, "io");
   for (let a: EntryContext | undefined = cur; a; a = a.parent) {
     if (a.closed) continue;
     let track = a.layerUnions.get(layer);
@@ -3691,7 +3817,7 @@ export function beginDeferredWait(
     // Under its floor it is no wait worth naming, but still work the caller
     // awaited off the thread (the disk): the run-time cap counts it — a
     // loader of 500 cold 30 ms reads is 15 s of its own work, not idle time.
-    else if (wait.kind === "io") addOffThread(wait.cur, ms);
+    else if (wait.kind === "io") addOffThread(wait.cur, ms, "io");
   };
 }
 
@@ -3952,12 +4078,38 @@ function ranBoundMs(ctx: EntryContext): number {
  * an answer that sat unread behind other turns did not take that long to
  * produce. Only the run-time cap reads it.
  */
-function addOffThread(cur: EntryContext | undefined, ms: number): void {
+function addOffThread(
+  cur: EntryContext | undefined,
+  ms: number,
+  /** What was awaited, for the own-time split: a leaf's kind, or `io`. */
+  what: string,
+): void {
   if (!(ms > 0) || readThreadCpuMs === undefined) return;
   const owner = nearestOpen(cur);
   if (!owner) return;
   const idle = ms - threadBusySince(now() - ms);
-  if (idle > 0) owner.offThreadMs = (owner.offThreadMs ?? 0) + idle;
+  if (idle > 0) {
+    owner.offThreadMs = (owner.offThreadMs ?? 0) + idle;
+    const by = (owner.offThreadBy ??= {});
+    by[what] = (by[what] ?? 0) + idle;
+  }
+}
+
+/**
+ * An entry's own-time split, fitted to `ownMs` (see "Own time split").
+ * Undefined without a thread CPU clock (nothing was split).
+ */
+function ownSplitOf(ctx: EntryContext, ownMs: number): OwnSplit | undefined {
+  if (ctx.ranMs === undefined || !readThreadCpuMs) return undefined;
+  return fitOwnSplit(
+    {
+      cpuMs: ctx.ranCpuMs ?? 0,
+      stalledMs: ctx.ranStalledMs ?? 0,
+      sharedMs: ctx.ranSharedMs ?? 0,
+      awaitedMs: ctx.offThreadBy ?? {},
+    },
+    ownMs,
+  );
 }
 
 /**
@@ -4152,6 +4304,7 @@ function closeEntry(
     unattributedMs,
     uncappedSelfMs - selfMs,
     ctx.client,
+    ownSplitOf(ctx, Math.max(0, wall - excludedRaw - unattributedMs)),
   );
   // A root entry filed as its own slow op is a claim on its lane: a later
   // run of the lane queued behind it waited on an op already filed.
@@ -4291,6 +4444,7 @@ export function resetRuntimeProfile(): void {
   flightRingHead = 0;
   loopStalls.length = 0;
   lastLoopTurn = undefined;
+  lastLoopTurnCpu = undefined;
   loopProbe = undefined;
   observedStall = null;
   turnCpuMs = undefined;

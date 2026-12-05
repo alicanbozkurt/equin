@@ -48,6 +48,8 @@ export {
   __contribute,
   __pushBand,
 } from "./recorder";
+export { fitOwnSplit, ownSplitTotal } from "./own-split";
+export type { OwnSplit } from "./own-split";
 export type {
   ContextRunner,
   BootHookScope,

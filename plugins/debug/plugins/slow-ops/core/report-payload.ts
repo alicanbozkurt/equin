@@ -43,6 +43,18 @@ export const SlowOpReportPayloadSchema = z.object({
   // "Own time" in CLAUDE.md). Absent on reports filed before it existed, which
   // judged the wall `durationMs`.
   ownMs: z.number().optional(),
+  // What `ownMs` was made of (a server entry span with a thread CPU clock:
+  // runtime-profiler's `OwnSplit`, fitted to it) — the title leads with it,
+  // so host overload reads as stalls and awaited database time, not as the
+  // op's work. Absent on client signals and on reports filed before it.
+  ownSplit: z
+    .object({
+      cpuMs: z.number(),
+      stalledMs: z.number(),
+      sharedMs: z.number(),
+      awaitedMs: z.record(z.string(), z.number()),
+    })
+    .optional(),
   // A latency leaf's report (a delivery, a watch hearing a write): `ownMs` is
   // time waited, not work, and is worded so (`RecordSlowOpInput.latency`).
   latency: z.literal(true).optional(),

@@ -487,6 +487,101 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
     ]);
   });
 
+  // The host-overload shape (status-reconcile, main 2026-12-04 18:52 UTC):
+  // the op runs a short slice, issues a query, and the process is
+  // descheduled while it waits — the probe ticks 400 ms late with no CPU.
+  test("the own-time split names CPU, the off-CPU stall and awaited DB apart", async () => {
+    const seen = captureSlow();
+    noteLoopTurn(100, 50); // the probe's baseline at t=0
+    await recordEntrySpan("bg", "reconcile", async () => {
+      cpu += 40;
+      fakeNow += 40;
+      noteTurn(); // the statement is issued: its slice ends here
+      fakeNow = 100;
+      noteLoopTurn(100, 50); // on time
+      fakeNow = 600;
+      noteLoopTurn(100, 50); // due 200, ran 600: descheduled, no CPU
+      fakeNow = 700;
+      recordSpan("db", "select", 660);
+    });
+    const span = seen.find((s) => s.label === "reconcile")!;
+    expect(span.durationMs).toBe(700);
+    expect(span.durationMs - span.excludedMs).toBe(700);
+    // 40 ms computing, 400 ms off CPU inside a stall, and the 260 ms of the
+    // query's window the thread was neither: the database's.
+    expect(span.ownSplit).toEqual({
+      cpuMs: 40,
+      stalledMs: 400,
+      sharedMs: 0,
+      awaitedMs: { db: 260 },
+    });
+  });
+
+  test("a CPU hog's own block is CPU, never CPU and stall again", async () => {
+    const seen = captureSlow();
+    noteLoopTurn(100, 50);
+    const parked = deferred();
+    const run = recordEntrySpan("bg", "hog", async () => {
+      cpu += 800; // one synchronous 800 ms block
+      fakeNow += 800;
+      await parked.promise;
+    });
+    // The probe ticks late after the block (CPU throughout it), then on time
+    // while the op sits parked on an await nobody names.
+    noteLoopTurn(100, 50);
+    for (let t = 900; t <= 1800; t += 100) {
+      fakeNow = t;
+      noteLoopTurn(100, 50);
+    }
+    parked.resolve();
+    await run;
+    const span = seen.find((s) => s.label === "hog")!;
+    expect(span.durationMs).toBe(1800);
+    // Before, the block counted as its 800 ms of CPU plus its 700 ms stall.
+    expect(span.durationMs - span.excludedMs).toBe(800);
+    expect(span.ownSplit).toEqual({
+      cpuMs: 800,
+      stalledMs: 0,
+      sharedMs: 0,
+      awaitedMs: {},
+    });
+  });
+
+  test("a stretch between two ops' touchpoints is credited to both, and marked shared", async () => {
+    const seen = captureSlow();
+    const pa = deferred();
+    const pb = deferred();
+    const a = recordEntrySpan("bg", "a", async () => {
+      cpu += 100;
+      fakeNow += 100;
+      await pa.promise;
+      cpu += 30; // a's last slice, between b's open and a's close
+      fakeNow += 30;
+    });
+    const b = recordEntrySpan("bg", "b", async () => {
+      cpu += 50;
+      fakeNow += 50;
+      recordSpan("db", "q", 0);
+      await pb.promise;
+    });
+    pa.resolve();
+    await a;
+    pb.resolve();
+    await b;
+    const sa = seen.find((s) => s.label === "a")!;
+    const sb = seen.find((s) => s.label === "b")!;
+    // a's last 30 ms ran after b's touchpoint: the ledger cannot tell whose
+    // it was, so both keep it and say so.
+    expect(sa.ownSplit).toEqual({
+      cpuMs: 130,
+      stalledMs: 0,
+      sharedMs: 30,
+      awaitedMs: {},
+    });
+    expect(sb.ownSplit?.cpuMs).toBe(80);
+    expect(sb.ownSplit?.sharedMs).toBe(30);
+  });
+
   test("without a thread CPU clock nothing is capped", async () => {
     installThreadCpuClock(undefined);
     const seen = captureSlow();
@@ -500,6 +595,7 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
     const span = seen.find((s) => s.label === "uncapped")!;
     expect(span.selfMs).toBe(1000);
     expect(span.unattributedMs).toBeUndefined();
+    expect(span.ownSplit).toBeUndefined();
   });
 });
 
@@ -3006,7 +3102,7 @@ describe("event-loop stalls — a query is not charged the time the loop was blo
     expect(span.waits).toEqual({ "event-loop": 2310 });
     expect(span.selfMs).toBe(90);
     // The tick after returns the block, so its stacks are still attributed.
-    expect(stall).toEqual({ t0: 200, t1: 2510 });
+    expect(stall).toEqual({ t0: 200, t1: 2510, offCpuMs: 2310 });
   });
 
   test("several answers read late after one block register it once", () => {
@@ -3023,7 +3119,11 @@ describe("event-loop stalls — a query is not charged the time the loop was blo
     expect(a.waits).toEqual({ "event-loop": 800 });
     expect(b.waits).toEqual({ "event-loop": 800 });
     fakeNow = 1010;
-    expect(noteLoopTurn(100, 100)).toEqual({ t0: 200, t1: 1000 });
+    expect(noteLoopTurn(100, 100)).toEqual({
+      t0: 200,
+      t1: 1000,
+      offCpuMs: 800,
+    });
   });
 
   test("a query whose own decode blocked after its answer arrived on time keeps its time", () => {
@@ -3041,7 +3141,7 @@ describe("event-loop stalls — a query is not charged the time the loop was blo
     expect(span.waits).toBeUndefined();
     expect(span.selfMs).toBe(800);
     // The probe still registers the block, for every OTHER call in flight.
-    expect(stall).toEqual({ t0: 200, t1: 900 });
+    expect(stall).toEqual({ t0: 200, t1: 900, offCpuMs: 700 });
   });
 
   test("an observed answer and a late tick after it return one joined stall", () => {
@@ -3050,7 +3150,11 @@ describe("event-loop stalls — a query is not charged the time the loop was blo
     fakeNow = 800;
     noteLoopObserved(); // stall 200..800
     fakeNow = 1500; // and the loop blocked again: tick due 900, ran 1500
-    expect(noteLoopTurn(100, 100)).toEqual({ t0: 200, t1: 1500 });
+    expect(noteLoopTurn(100, 100)).toEqual({
+      t0: 200,
+      t1: 1500,
+      offCpuMs: 1200,
+    });
   });
 
   test("before the probe has ticked, an observed answer registers nothing", () => {

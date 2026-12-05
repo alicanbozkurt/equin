@@ -3,6 +3,7 @@ import {
   HIDDEN_LAYER,
   SLEEP_LAYER,
 } from "../../shared/endpoints";
+import { fitOwnSplit } from "@plugins/infra/plugins/runtime-profiler/core";
 import type { RecordSlowOpInput } from "./input";
 
 /**
@@ -59,10 +60,14 @@ export function attend(
     ? input.durationMs - input.ownMs
     : (input.waits?.[HIDDEN_LAYER] ?? 0);
   const off = Math.max(0, slept + dark - Math.max(0, alreadyOff));
+  const ownMs = Math.max(0, input.ownMs - off);
   return {
     ...input,
     timing: ATTENDED,
-    ownMs: Math.max(0, input.ownMs - off),
+    ownMs,
+    // Its parts are bounds on the larger own time: refitted, they still sum
+    // to what is judged.
+    ...(input.ownSplit && { ownSplit: fitOwnSplit(input.ownSplit, ownMs) }),
     waits: {
       ...input.waits,
       ...(slept > 0 && { [SLEEP_LAYER]: slept }),

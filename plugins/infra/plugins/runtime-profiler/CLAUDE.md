@@ -401,9 +401,17 @@ callback's context is its listener's, not the op the answer is for, so pg's
 parse of a reply stays in the stretch that ends at the statement's span,
 which its issuer owns. The ledger reads the thread CPU clock at each
 and credits the stretch since the previous touchpoint — its CPU, plus the
-registered loop stalls in it (a blocking syscall burns no CPU), never more
-than its wall — in full to BOTH ends' innermost open entries
-(`EntryContext.ranMs`). An entry's opener owns the stretch up to its open,
+OFF-CPU part of the registered loop stalls in it (a blocking syscall, or the
+process descheduled, burns no CPU), never more than its wall — in full to
+BOTH ends' innermost open entries (`EntryContext.ranMs`). A stall's off-CPU
+part (`LoopStall.offCpuMs`) is measured as it registers: its length less the
+thread's CPU since the loop's previous turn (a lower bound: it also takes
+off the CPU between that turn and the stall's start, at most one probe
+period plus its tolerance, and the off-CPU share is spread evenly over the
+stall, so a stretch inside it can be credited up to ~200 ms less than it
+blocked). Before, a stall's whole length was added to
+the stretch's CPU, so a CPU hog's own block counted twice (an 800 ms block
+read 1500 ms on the ledger's test). An entry's opener owns the stretch up to its open,
 the entry the stretch after it; at its close the reverse.
 
 An entry is judged on at most `ranBoundMs` = its `ranMs` plus the work it
@@ -423,6 +431,40 @@ its query's time the thread spent on them. Measured on the recorder's tests:
 an op awaiting a 5 ms query behind ten 100 ms replay loaders reads 20 ms own
 of 1020 ms (1000 ms unattributed), where the whole-window cap it replaced
 read 1020; a 900 ms CPU hog in the same replay keeps its 910.
+
+**Both ends, on purpose — and marked.** A stretch between two different
+ops' touchpoints is the tail of one's turn and the head of the other's, and
+nothing says where one ended. Crediting one end only (or half each) would
+let a CPU hog whose block ran up to another op's touchpoint lose it; so both
+keep it, summed over ops it is counted twice, and each records the part it
+shares (`OwnSplit.sharedMs`): its own time is an upper bound by that much.
+
+### Own time split (`SlowSpan.ownSplit`, `fitOwnSplit`)
+
+The cap's bound is kept in its parts, per entry, and handed with the span
+fitted to its own time (`durationMs − excludedMs`):
+
+- `cpuMs` — the thread's CPU in the stretches credited to it;
+- `stalledMs` — the off-CPU stall time in them: the thread descheduled on a
+  loaded host, or blocked in a syscall. Not computing;
+- `awaitedMs` — work awaited off the thread while it was idle, by kind:
+  `db` (plain `db` leaves: its queries), `io` (file calls, `io` waits), any
+  other plain leaf kind by name;
+- `sharedMs` — of `cpuMs + stalledMs`, the part also credited to another op.
+
+The parts are upper bounds whose sum is the cap; own time can be less (its
+wall less waits and children was smaller, or attended time took sleep off),
+so `fitOwnSplit` trims awaited work first (a SUM over calls — concurrent
+queries overlap in it), then stalls, then CPU. Why: judged as one sum, host
+overload read as an op's own work — `bg conversations:status-reconcile`
+27,072 ms "own" of 32,225 ms at load 91–130 on 18 cores (main, 2026-12-04
+18:52 UTC) while the whole backend ran ~16 s of CPU on every thread, and
+deferred-contract, mail sync, enrich and triage backfill were each first
+read as their own work. slow-ops leads its title with the split (`27072ms
+own = 1000ms CPU + 3000ms stalled off-CPU + 23072ms awaiting DB`), the trace's trigger detail and the slowest ring carry it, and the
+`get_runtime_profile` tool shows it. Filing still judges the sum: a blocking
+syscall's stall and an N+1 loop's round trips are the op's, and nothing on
+macOS tells a thread's descheduling from its blocking per thread.
 
 What the cap takes off is **unattributed wait**: `SlowSpan.unattributedMs`
 and `Aggregate.unattributedTotalMs`, never a cost. slow-ops shows it as the
@@ -866,6 +908,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `LeafSpanOptions`
     - `LoopStall`
     - `OriginClass`
+    - `OwnSplit`
     - `ParentBreakdown`
     - `RunTrackedOptions`
     - `SlowSpan`
@@ -895,6 +938,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `currentCallerKind`
     - `currentEntryLabel`
     - `currentOriginClass`
+    - `fitOwnSplit`
     - `gateWaitHooks`
     - `getRuntimeProfile`
     - `getSelfMeter`
@@ -913,6 +957,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `noteTurn`
     - `onSlowSpan`
     - `onSlowWait`
+    - `ownSplitTotal`
     - `profilerNowMs`
     - `readGateGauges`
     - `recordEntrySpan`

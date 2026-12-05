@@ -223,6 +223,17 @@ kind's `waitedOn`: supervisor batches do not rank it first or always show it).
 Storage is unchanged. Rows keep wall-clock `durationMs` / `totalMs` / `maxMs`
 plus the per-layer `waits`, so the list's Wait column shows the excluded share.
 The report's `ownMs` drives its title and message ("1502ms own of 2500ms").
+
+**A server span's own time is named by its parts** (`ownSplit`, the
+runtime-profiler's `SlowSpan.ownSplit`: thread CPU, off-CPU loop stalls,
+work awaited off the thread by kind, and the on-thread part shared with
+another op). The hook hands it on, `attend` refits it when it takes time off
+(`fitOwnSplit`), and the title leads with it: `≤27072ms own = 1000ms CPU +
+3000ms stalled off-CPU + 23072ms awaiting DB, ≥2295ms unattributed wait, of
+32225ms` (`server/internal/time-label.ts`); the
+description says what each part means and the trace's trigger detail carries
+it. Report payload and trace only: the row does not keep it. Filing still
+judges the sum — see runtime-profiler, "Own time split", for why.
 Design: `research/2026-10-30-global-slow-op-own-time.md`.
 
 ## One cause, one report

@@ -4,6 +4,7 @@ import { basename } from "path";
 import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import { getConversation } from "@plugins/tasks/plugins/tasks-core/server";
 import {
+  type OwnSplit,
   type SpanDetail,
   type SpanKind,
   type SpanMeasures,
@@ -32,7 +33,7 @@ Kinds: \`http\` (routes; the span encloses the per-route dedupe/concurrency gate
 
 Detail: a span may carry \`detail.variant\` (which instance ran — a loader's canonical params) and \`detail.measures\` (\`subscribers\` / \`frameChars\` on \`deliver:<key>\`, and \`sinceChangeMs\` there when the change has a wall clock — change → send, which counts what the span's own first-notify → send duration cannot: a writing transaction held open, or a serving thread slow to read the NOTIFY; \`ids\` on a scoped refill loader or a route; \`replyReads\` / \`replyBytes\` on a \`db\` statement — its reply's socket reads, one event-loop turn each, ≤ 8 KB each over a macOS Unix socket); each aggregate's \`measuresMax\` is the largest value of each measure across its records, so the widest fan-out / largest frame is visible even when no single span was slow.
 
-Wall-clock decomposition: EVERY entry — including composite ones like \`flush\` — decomposes its per-call time into \`waitMs\` (time covered by named gate/pool waits at ANY depth of its subtree; gate waits propagate to every open ancestor as an interval UNION over the entry's own timeline, so waitMs ≤ wall even with many concurrent waiters), \`childMs\` (time covered by direct-child entries), and \`selfMs\` (the remainder — own orchestration; on composite spans a conservative upper bound of own work), capped at what the thread could have run (its CPU over the span, loop stalls, io waits, queries): the cut is \`unattributedMs\` — time the thread provably did not run the op, an await nobody named (waiting, not work). The \`waits\` map names each gate layer's union ms. Reading a composite: a flush with \`childMs\` ≈ avg, \`waits\` naming \`background-acquire\`/\`db-acquire\`, and small \`selfMs\` spent its wall awaiting gate-blocked children — it did no work itself. Reading a leaf: mostly \`waitMs\` = head-of-line-blocked (the op itself is fast); mostly \`selfMs\` = genuinely slow.
+Wall-clock decomposition: EVERY entry — including composite ones like \`flush\` — decomposes its per-call time into \`waitMs\` (time covered by named gate/pool waits at ANY depth of its subtree; gate waits propagate to every open ancestor as an interval UNION over the entry's own timeline, so waitMs ≤ wall even with many concurrent waiters), \`childMs\` (time covered by direct-child entries), and \`selfMs\` (the remainder — own orchestration; on composite spans a conservative upper bound of own work), capped at what the thread could have run (its CPU over the span, loop stalls, io waits, queries): the cut is \`unattributedMs\` — time the thread provably did not run the op, an await nobody named (waiting, not work). A slowest span's \`ownSplit\` says what its own time (wall − waits − child ops − unattributed) was: \`cpuMs\` (the JS thread computing), \`stalledMs\` (loop stalls with the thread off CPU — descheduled on a loaded host, or a blocking syscall), \`awaitedMs\` by kind (\`db\` queries, \`io\` files/children, while the thread was idle), and \`sharedMs\` (on-thread time also credited to another op: an upper bound by that much). The \`waits\` map names each gate layer's union ms. Reading a composite: a flush with \`childMs\` ≈ avg, \`waits\` naming \`background-acquire\`/\`db-acquire\`, and small \`selfMs\` spent its wall awaiting gate-blocked children — it did no work itself. Reading a leaf: mostly \`waitMs\` = head-of-line-blocked (the op itself is fast); mostly \`selfMs\` = genuinely slow.
 
 Wait layers: \`background-acquire\` (per-backend background DB query gate slot; background = the chain's ROOT entry is flush/push/cascade/job, so a \`sub\`-origin loader never charges here), \`background-tx-acquire\` (background DB transaction lease gate — the \`pool.connect()\` a \`db.transaction()\` takes), \`db-acquire\` (pg pool connect), \`heavy-read-acquire\`/\`heavy-read-local\` (host-wide heavy git/fs read slots), \`read-admit\` (resource read admission), \`read-coalesce\` (joined an in-flight resource read), \`endpoint-concurrency\` (per-route concurrency gate), \`endpoint-dedupe\` (joined an in-flight identical GET — joiners show endpoint-dedupe ≈ wall, selfMs ≈ 0), \`git-coalesce:<name>\` (joined an in-flight git recompute), \`git-memo-hit:<name>\`/\`git-memo-miss:<name>\` (0ms markers — memo hit-rate, not blocking).
 
@@ -120,6 +121,7 @@ Default: profiles the current conversation's worktree server. Pass \`worktree\` 
           childMs: number;
           selfMs: number;
           unattributedMs?: number;
+          ownSplit?: OwnSplit;
           atMs: number;
           parent: { kind: SpanKind; label: string } | null;
           waits?: Record<string, number>;
@@ -172,6 +174,7 @@ Default: profiles the current conversation's worktree server. Pass \`worktree\` 
           ...(s.unattributedMs !== undefined && {
             unattributedMs: s.unattributedMs,
           }),
+          ...(s.ownSplit && { ownSplit: s.ownSplit }),
           atMs: s.atMs,
           parent: s.parent,
           waits: s.waits,
