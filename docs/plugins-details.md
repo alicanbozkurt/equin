@@ -39103,6 +39103,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `apps/browser/engine` (0 debt)
                   - `installer/window` (0 debt)
                   - `primitives/dom/auto-scroll` (0 debt)
+                  - `primitives/dom/auto-scroll/resize-anchor` (0 debt)
                   - `primitives/dom/scroll-reveal` (0 debt)
                   - `primitives/embed/frame/agent` (0 debt)
             - **`shared-work-safety`** — shared-work-safety lint rule: per-run-memo (a module-level Map / WeakMap keyed by a run's file set — a RepoFiles, or a value holding one such as a CodegenPass — is spelled sharedMemo(name, produce) from packages/shared-work, so the work it memoizes is shared work by construction and no check is charged for whatever it happened to ask first)
@@ -58218,7 +58219,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — `useIsPhone()`: a real phone, or a tab in Mobile view — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 32 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 33 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×5
               - `primitives/dom/gestures` ×3
               - `primitives/dom/after-layout` ×2
@@ -58231,6 +58232,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/action-presentation/action-form.ActionFormShield`
               - `primitives/css/motion.useSizeMotion`
               - `primitives/css/rail.useRailGuard`
+              - `primitives/dom/auto-scroll/resize-anchor.useAnchorAcrossResize`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/viewport-insets.useReserveBottom`
@@ -60085,6 +60087,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit`
               - `primitives/data-view`
               - `primitives/dom/auto-scroll`
+              - `primitives/dom/auto-scroll/resize-anchor`
               - `primitives/dom/element-size`
               - `primitives/dom/layout-host`
               - `primitives/dom/page-styles`
@@ -60215,6 +60218,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `primitives/dom/auto-scroll`
               - Core:
                 - Exports (values): `FOLLOW_MOTION_ATTR`
+            - **`resize-anchor`** — useAnchorAcrossResize(box, anchorAttr): when `box` changes width (a sidebar resting as its icon rail, peeking, or back to full), every scroller inside it keeps the first marked element the reader saw at the same place on screen, instead of keeping its scroll offset in pixels while the content above re-lays out. A child of auto-scroll with no ui-kit import, so ui-kit's sidebar can use it without the cycle auto-scroll → ui-kit.
+              - Web:
+                - Uses:
+                  - `primitives/dom/after-layout.watchMutations`
+                  - `primitives/dom/element-size.layoutWidthPx`
+                  - `primitives/dom/element-size.useResizeObserver`
+                - Exports (values): `useAnchorAcrossResize`
+              - Cross-plugin:
+                - Imported by: `primitives/css/ui-kit`
+              - Exemptions:
+                - Exempts itself from: `scroll-safety/no-adhoc-scroll-write` — `web` (sanctioned)
         - **`box-presence`** — Whether an element generates a box at all: generatesBox(el) — false when it left the document, is display: contents, or sits under display: none; visibility: hidden and a 0×0 box still count. The one layout read behind every "is this anchor / cell / child drawn?" question (a popover's anchor-lost rule, the adaptive bar, the rail guard), so a host without a layout engine (jsdom, which answers getClientRects() with [] for every element) declares itself once and is answered from computed display. Its lint rule (no-raw-box-presence) sends every other getClientRects().length read here.
           - Cross-plugin:
             - Imported by:
@@ -60335,8 +60349,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
-              - `primitives` ×28
+            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+              - `primitives` ×29
               - `apps` ×18
               - `shell` ×2
               - `active-data/go`

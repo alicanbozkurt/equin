@@ -48,6 +48,13 @@ keeps its drawer.
   cells (below); peeking, the box is the full width and everything
   draws in full. The sidebar root carries `data-rail="rest" | "peek"`; the
   peek widens the container (`group-data-[rail=peek]:`), never the gap.
+- **Every form shows from the same row.** A region's list is the same rows in
+  the same order in every form, and its scroller keeps the row at its top edge
+  across a form change (auto-scroll's `useAnchorAcrossResize`, anchored on
+  rail cells, run by the sidebar itself): the forms lay out what lies above
+  that row differently (a heading is a hairline in the rail), so an offset kept
+  in pixels showed another part of the list collapsed than expanded. Nothing
+  for a region to do: its rows are rail cells already.
 - **The rail owns its geometry: rail cells** (ui-kit
   `components/sidebar-rail-cell.tsx`, rules in `app.css` "THE ICON RAIL'S
   GEOMETRY"). At rest, every glyph is a rail cell (`data-rail-cell`): one

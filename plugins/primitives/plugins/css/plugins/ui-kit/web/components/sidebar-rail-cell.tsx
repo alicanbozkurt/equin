@@ -19,7 +19,7 @@ import { defineReportSink } from "@plugins/primitives/plugins/report-sink/core";
  * glyph that has no pill of its own (an avatar, a meter), wrap it in
  * {@link SidebarRailCell}. Outside a rail, the attribute does nothing.
  */
-const RAIL_CELL_ATTRIBUTE = "data-rail-cell";
+export const RAIL_CELL_ATTRIBUTE = "data-rail-cell";
 
 /** A box holding a rail cell; kept by {@link useRailForms} alone. */
 const RAIL_HOLDS_ATTRIBUTE = "data-rail-holds";
