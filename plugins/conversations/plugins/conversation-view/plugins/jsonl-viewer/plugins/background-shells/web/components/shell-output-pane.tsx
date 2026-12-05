@@ -57,7 +57,7 @@ function Muted({ children }: { children: ReactNode }) {
 export function ShellOutputPaneBody() {
   const { shellId, conv } = shellOutputPane.useParams();
   return (
-    <PaneChrome pane={shellOutputPane}>
+    <PaneChrome pane={shellOutputPane} layout="fill">
       <ShellOutputView conversationId={conv} shellId={shellId} />
     </PaneChrome>
   );

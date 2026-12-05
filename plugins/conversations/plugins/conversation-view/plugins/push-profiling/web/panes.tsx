@@ -28,7 +28,7 @@ export const convPushProfilingPane = Pane.define({
 function ConvPushProfilingBody() {
   const { conv } = convPushProfilingPane.useParams();
   return (
-    <PaneChrome pane={convPushProfilingPane}>
+    <PaneChrome pane={convPushProfilingPane} layout="fill">
       <PushProfilingPaneBody convId={conv} />
     </PaneChrome>
   );

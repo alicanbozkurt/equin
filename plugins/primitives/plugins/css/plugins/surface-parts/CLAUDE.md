@@ -418,7 +418,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
-    - `conversations` (1 debt)
+    - `conversations` (75 debt)
     - `debug` (1 debt)
     - `fields/date` (1 debt)
     - `fields/formatted-text` (1 debt)

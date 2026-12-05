@@ -31,7 +31,7 @@ export function ConvExplorerBody() {
 function Pending({ children }: { children: ReactNode }) {
   return (
     <PendingFileBrowserProvider>
-      <PaneChrome pane={convFileTreePane}>
+      <PaneChrome pane={convFileTreePane} layout="fill">
         <PaneMessage>{children}</PaneMessage>
       </PaneChrome>
     </PendingFileBrowserProvider>
@@ -99,7 +99,7 @@ function RoutedExplorer({
   const navigator = useBesidePreviewNavigator("computer", dir ?? worktree, go);
   return (
     <FileBrowserProvider navigator={navigator} root={worktree} preview="pane">
-      <PaneChrome pane={convFileTreePane}>
+      <PaneChrome pane={convFileTreePane} layout="fill">
         <FileBrowserBody />
       </PaneChrome>
     </FileBrowserProvider>

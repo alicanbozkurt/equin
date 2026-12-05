@@ -101,7 +101,7 @@ function AppPreviewPaneBody() {
   );
   return (
     <ReloadFrameContext.Provider value={reload}>
-      <PaneChrome pane={appPreviewPane}>
+      <PaneChrome pane={appPreviewPane} layout="fill">
         <AppFrame
           // A new route is a new document: remount rather than let the old
           // frame's in-app navigation outlive the URL that named it.

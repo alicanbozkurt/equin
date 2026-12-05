@@ -28,7 +28,7 @@ export const convCommitsGraphPane = Pane.define({
 function ConvCommitsGraphBody() {
   const { conv } = convCommitsGraphPane.useParams();
   return (
-    <PaneChrome pane={convCommitsGraphPane}>
+    <PaneChrome pane={convCommitsGraphPane} layout="fill">
       <CommitsGraphBody convId={conv} />
     </PaneChrome>
   );

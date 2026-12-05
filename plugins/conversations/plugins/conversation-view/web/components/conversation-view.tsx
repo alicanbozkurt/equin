@@ -88,7 +88,7 @@ function ConversationBody({
       root={conversation.worktreePath}
     >
       <ActiveRelateSync />
-      <PaneChrome pane={conversationPane}>
+      <PaneChrome pane={conversationPane} layout="fill">
         <Clip fill as={Stack} className="h-full">
           {/* The toolbar strip under the header. Its glyphs and counters wear
               the palette's `toolbarForeground` (the inherited text colour by

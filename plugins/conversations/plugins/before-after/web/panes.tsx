@@ -100,7 +100,7 @@ function FullScreenAction(): ReactNode {
 function BeforeAfterBody(): ReactNode {
   return (
     <CompareStateProvider>
-      <PaneChrome pane={beforeAfterPane}>
+      <PaneChrome pane={beforeAfterPane} layout="fill">
         <BeforeAfterContent />
       </PaneChrome>
     </CompareStateProvider>

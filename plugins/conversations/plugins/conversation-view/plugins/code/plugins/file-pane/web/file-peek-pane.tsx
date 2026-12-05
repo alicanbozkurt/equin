@@ -203,7 +203,7 @@ function FilePeekPaneContent() {
   if (resolved.status === "loading") {
     return (
       <FilePeekHeaderProvider value={header}>
-        <PaneChrome pane={filePeekPane}>
+        <PaneChrome pane={filePeekPane} layout="fill">
           <PaneMessage>
             <Loading label="Resolving…" />
           </PaneMessage>
@@ -217,7 +217,7 @@ function FilePeekPaneContent() {
   if (resolved.status === "error" || resolved.status === "unavailable") {
     return (
       <FilePeekHeaderProvider value={header}>
-        <PaneChrome pane={filePeekPane}>
+        <PaneChrome pane={filePeekPane} layout="fill">
           <PaneMessage>
             {resolved.status === "error" ? (
               <ResourceErrorInline
@@ -238,7 +238,7 @@ function FilePeekPaneContent() {
   if (resolved.status === "ambiguous") {
     return (
       <FilePeekHeaderProvider value={header}>
-        <PaneChrome pane={filePeekPane}>
+        <PaneChrome pane={filePeekPane} layout="fill">
           <FileDisambiguation
             query={filePath}
             matches={resolved.matches}
@@ -261,7 +261,7 @@ function FilePeekPaneContent() {
 
   return (
     <FilePeekHeaderProvider value={header}>
-      <PaneChrome pane={filePeekPane}>
+      <PaneChrome pane={filePeekPane} layout="fill">
         <FileContent file={file} line={line} renderers={renderers} />
       </PaneChrome>
     </FilePeekHeaderProvider>

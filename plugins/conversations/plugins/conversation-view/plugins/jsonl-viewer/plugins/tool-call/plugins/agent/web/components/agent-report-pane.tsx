@@ -19,7 +19,7 @@ export function AgentReportPaneBody() {
   const subagent = SubagentRefSchema.safeParse(params);
 
   return (
-    <PaneChrome pane={agentReportPane}>
+    <PaneChrome pane={agentReportPane} layout="fill">
       {!subagent.success ? (
         <Inset pad="lg">
           <Text as="div" variant="body" className="text-muted-foreground">

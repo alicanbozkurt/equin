@@ -46,7 +46,7 @@ function AllConversationsView(): ReactElement {
   const openPane = useOpenPane();
 
   return (
-    <PaneChrome pane={allConversationsPane}>
+    <PaneChrome pane={allConversationsPane} layout="fill">
       <DataView<ConversationListLiveRow>
         views={["table", "list"]}
         source={allConversationsSource}
