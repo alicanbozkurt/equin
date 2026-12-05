@@ -31,7 +31,7 @@ export function sshCommand(server: Server): string {
  */
 export function ServerHeaderBar({ server }: { server: Server }) {
   return (
-    <Inset x="md" t="xs" b="sm">
+    <Inset t="xs" b="sm">
       <Stack direction="row" align="start" gap="md">
         <ServerMark />
         <Fill>

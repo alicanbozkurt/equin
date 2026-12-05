@@ -23,7 +23,6 @@ export default [
       "plugins/servers/web/components/delete-server-dialog.tsx",
       "plugins/servers/web/components/server-create-form.tsx",
       "plugins/servers/web/components/server-header.tsx",
-      "plugins/servers/web/components/server-page.tsx",
       "plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx",
       "plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx",
       "plugins/ssh-setup/web/components/generate-key-step.tsx",
@@ -31,6 +30,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "One pane is not on the pane part: a server's page pads its body px-md (12px) around its section stacks, under a max width. The sites index, a site's page, Feeds and Activity are on the pane part's page layout; their files still state their page header's own inset (Inset y=lg, t=xs b=lg): content inside the pane. The other files state insets inside a pane or a card (the replay player's bars and step list, session rows, banners, dialogs, the add-server form's buttons, key setup) or on an exhibit stage. The servers list and the replay pane are on the pane part; the rest of the app is linted.",
+      "Every pane is on the pane part but the add-server form (inset document). The sites index, a site's page, a server's page, Feeds and Activity are on its page layout; their files still state their page header's own inset (Inset y=lg, t=xs b=lg, t=xs b=sm): content inside the pane. The other files state insets inside a pane or a card (the replay player's bars and step list, session rows, banners, dialogs, the add-server form's buttons, key setup) or on an exhibit stage. The servers list and the replay pane are on the pane part; the rest of the app is linted.",
   },
 ] satisfies Exemptions;

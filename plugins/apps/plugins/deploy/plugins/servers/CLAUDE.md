@@ -69,7 +69,7 @@ plus `sshKey`.
     - `ServerDetail.Section` "Connection" → `ServerEditForm`
     - `ServerDetail.Section` "Danger zone" → `ServerDeleteAction`
     - `item-actions` "open-console" → `OpenConsoleAction`
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×6
     - `primitives/css/ui-kit` ×5
     - `primitives/data-view` ×4
@@ -86,6 +86,7 @@ plus `sshKey`.
     - `primitives/css/inline.Inline`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/rigid.Rigid`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/detail-sections.defineDetailSections`
@@ -171,10 +172,10 @@ plus `sshKey`.
     - `serverFields`
     - `serversRoute`
 - Cross-plugin:
-  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 21 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/type-scale` ×9
     - `ui/tokens/color-palette` ×6
-    - `ui/tokens/density` ×4
+    - `ui/tokens/density` ×3
     - `ui/tokens/shape` ×2
     - `ui/tokens/font-family --font-mono`
   - Imported by:

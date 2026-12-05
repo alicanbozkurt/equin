@@ -29,7 +29,7 @@ export type ServerDetailColumn = "main" | "side";
 export const ServerDetail = defineDetailSections<
   { server: Server },
   { column: ServerDetailColumn }
->();
+>({ inset: "none" });
 
 /** A piece of the server page's header, handed the open server. */
 export interface ServerHeaderPart {

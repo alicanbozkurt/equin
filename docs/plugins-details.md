@@ -2031,7 +2031,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-feeds/syndication`
           - `apps/deploy/site-messages/inbox`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/analytics/plugins/dashboard/web/components/ranked-panel.tsx`, `plugins/analytics/plugins/sessions/web/components/replay-player.tsx`, `plugins/analytics/plugins/sessions/web/components/session-lane.tsx`, `plugins/analytics/plugins/sessions/web/components/session-timeline.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-section.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx`, `plugins/box-link/plugins/site-row/exhibits/internal/site-row-exhibit.tsx`, `plugins/box-link/plugins/site-row/web/components/site-row.tsx`, `plugins/deploy-history/web/components/activity-page.tsx`, `plugins/deployments/web/components/site-banner.tsx`, `plugins/deployments/web/components/site-card.tsx`, `plugins/deployments/web/components/site-overview.tsx`, `plugins/deployments/web/components/site-page.tsx`, `plugins/deployments/web/components/sites-index.tsx`, `plugins/health/web/components/verify-connection.tsx`, `plugins/remote-deploy/web/components/site-parts.tsx`, `plugins/servers/web/components/delete-server-dialog.tsx`, `plugins/servers/web/components/server-create-form.tsx`, `plugins/servers/web/components/server-header.tsx`, `plugins/servers/web/components/server-page.tsx`, `plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx`, `plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx`, `plugins/ssh-setup/web/components/generate-key-step.tsx` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/analytics/plugins/dashboard/web/components/ranked-panel.tsx`, `plugins/analytics/plugins/sessions/web/components/replay-player.tsx`, `plugins/analytics/plugins/sessions/web/components/session-lane.tsx`, `plugins/analytics/plugins/sessions/web/components/session-timeline.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-section.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx`, `plugins/box-link/plugins/site-row/exhibits/internal/site-row-exhibit.tsx`, `plugins/box-link/plugins/site-row/web/components/site-row.tsx`, `plugins/deploy-history/web/components/activity-page.tsx`, `plugins/deployments/web/components/site-banner.tsx`, `plugins/deployments/web/components/site-card.tsx`, `plugins/deployments/web/components/site-overview.tsx`, `plugins/deployments/web/components/site-page.tsx`, `plugins/deployments/web/components/sites-index.tsx`, `plugins/health/web/components/verify-connection.tsx`, `plugins/remote-deploy/web/components/site-parts.tsx`, `plugins/servers/web/components/delete-server-dialog.tsx`, `plugins/servers/web/components/server-create-form.tsx`, `plugins/servers/web/components/server-header.tsx`, `plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx`, `plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx`, `plugins/ssh-setup/web/components/generate-key-step.tsx` (debt)
       - Core:
         - Exports (values): `DEPLOY_CATEGORY_ID`
       - Plugins:
@@ -3757,7 +3757,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ServerDetail.Section` "Connection" → `ServerEditForm`
               - `ServerDetail.Section` "Danger zone" → `ServerDeleteAction`
               - `item-actions` "open-console" → `OpenConsoleAction`
-            - Uses: 45 symbols — full list in [`plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md)
+            - Uses: 46 symbols — full list in [`plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md)
               - `primitives/pane` ×6
               - `primitives/css/ui-kit` ×5
               - `primitives/data-view` ×4
@@ -3774,6 +3774,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/inline.Inline`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/rigid.Rigid`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
               - `primitives/detail-sections.defineDetailSections`
@@ -3859,10 +3860,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `serverFields`
               - `serversRoute`
           - Cross-plugin:
-            - Uses tokens: 22 vars — full list in [`plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md)
+            - Uses tokens: 21 vars — full list in [`plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/servers/REFERENCE.md)
               - `ui/tokens/type-scale` ×9
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/density` ×4
+              - `ui/tokens/density` ×3
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
             - Imported by:
@@ -57940,10 +57941,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
+              - `apps` ×4
               - `tasks` ×4
-              - `apps` ×3
               - `primitives` ×2
               - `auth`
               - `backup`
@@ -57957,7 +57958,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/agent-manager` (1 debt)
               - `apps/browser` (1 debt)
               - `apps/chord` (1 debt)
-              - `apps/deploy` (23 debt)
+              - `apps/deploy` (22 debt)
               - `apps/desktop` (1 debt)
               - `apps/events` (2 debt)
               - `apps/file-explorer` (1 debt)

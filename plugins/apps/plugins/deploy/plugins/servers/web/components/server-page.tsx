@@ -13,16 +13,14 @@ import { ServerHeaderBar } from "./server-header";
  */
 export function ServerPage({ server }: { server: Server }) {
   return (
-    // The site page's measure (centred, capped), so moving between a site and
-    // its server does not shift the page; the section stacks bring their own
-    // inline padding, so the header matches it rather than the site's.
-    <Stack gap="none" className="mx-auto w-full max-w-[1180px] px-md pb-2xl">
+    // One block of the pane's page column (`layout="page"`), the site page's:
+    // moving between a site and its server does not shift the page.
+    <Stack gap="lg">
       <ServerHeaderBar server={server} />
-      <Stack direction="row" align="start" gap="none">
+      <Stack direction="row" align="start" gap="2xl">
         <Fill>{column("main", server)}</Fill>
-        {/* 340px cards, as the site Overview's rail: the column adds the
-            section stack's inline padding around them. */}
-        <Rigid className="w-[372px] max-w-full">{column("side", server)}</Rigid>
+        {/* 340px cards, as the site Overview's rail. */}
+        <Rigid className="w-[340px] max-w-full">{column("side", server)}</Rigid>
       </Stack>
     </Stack>
   );

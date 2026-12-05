@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import {
   ResourceErrorInline,
   useCombinedResources,
@@ -112,19 +113,23 @@ function ExistingServerBody({ serverId }: { serverId: string }) {
   switch (combined.status) {
     case "loading":
       return (
-        <PaneChrome pane={serverDetailPane}>
-          <Loading variant="rows" />
+        <PaneChrome pane={serverDetailPane} layout="page">
+          <Part.StandIn>
+            <Loading variant="rows" />
+          </Part.StandIn>
         </PaneChrome>
       );
     case "error":
       return (
-        <PaneChrome pane={serverDetailPane}>
-          <ResourceErrorInline
-            variant="block"
-            subject="the server"
-            error={combined.error}
-            refetch={combined.refetch}
-          />
+        <PaneChrome pane={serverDetailPane} layout="page">
+          <Part.StandIn>
+            <ResourceErrorInline
+              variant="block"
+              subject="the server"
+              error={combined.error}
+              refetch={combined.refetch}
+            />
+          </Part.StandIn>
         </PaneChrome>
       );
     case "ready":
@@ -135,10 +140,12 @@ function ExistingServerBody({ serverId }: { serverId: string }) {
 
   if (!row) {
     return (
-      <PaneChrome pane={serverDetailPane}>
-        <PaneMessage>
-          <Placeholder>Server not found.</Placeholder>
-        </PaneMessage>
+      <PaneChrome pane={serverDetailPane} layout="page">
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder>Server not found.</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
@@ -147,7 +154,7 @@ function ExistingServerBody({ serverId }: { serverId: string }) {
   // The page body is the header plus the one section slot split into two
   // columns: identity, health, SSH setup and sites are peer contributions.
   return (
-    <PaneChrome pane={serverDetailPane}>
+    <PaneChrome pane={serverDetailPane} layout="page">
       <ServerPage server={server} />
     </PaneChrome>
   );
