@@ -437,7 +437,7 @@ Why the rules in [CLAUDE.md](CLAUDE.md) are what they are. Read before changing 
 
 ## Internals
 
-- **String order is `C` collation** (initdb `--no-locale`) so SQL order
+- **String order is `C` collation** (`database/core`'s `DATABASE_LOCALE`) so SQL order
   equals in-memory code-point order; the group value tiebreak relies on it.
 
 ## Wire params

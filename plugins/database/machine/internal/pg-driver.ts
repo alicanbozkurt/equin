@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { z } from "zod";
+import { queryOne } from "@plugins/database/plugins/sql-rows/core";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Socket } from "node:net";
@@ -26,6 +28,10 @@ import {
   loadDatabaseConfig,
   loadedDatabaseConfig,
   buildConnectionString,
+  CURRENT_DATABASE_COLLATION_SQL,
+  describeDatabaseCollation,
+  hasCSemantics,
+  type DatabaseCollation,
 } from "@plugins/database/core";
 import {
   BOOT_DDL_QUERY_DEADLINE_MS,
@@ -825,19 +831,64 @@ function isMissingDatabase(err: unknown): boolean {
 }
 
 const PG_READY_TIMEOUT_MS = 30_000;
-let readyPromise: Promise<void> | null = null;
+let readyPromise: Promise<DatabaseCollation> | null = null;
 
-async function awaitDbReady(): Promise<void> {
+const DatabaseCollationRow = z.object({
+  provider: z.string(),
+  collate: z.string(),
+  locale: z.string().nullable(),
+});
+
+/**
+ * Fails the boot of a database whose default collation lacks `C` semantics
+ * (`database/core`'s DATABASE_LOCALE): the live layer pages, compares and
+ * filters text in byte order with A–Z-only case folding, and a language
+ * locale breaks that silently, and sorts 4–14× slower.
+ *
+ * No flaw: every creator in this repo states the locale (`createDatabaseSql`,
+ * `INITDB_LOCALE_ARGS`), but a database made outside it — imported from a
+ * system Postgres, as main's was — has no spelling we control.
+ */
+function assertCollation(c: DatabaseCollation, serving: boolean): void {
+  if (hasCSemantics(c)) return;
+  const what =
+    `database "${runtimeNamespace()}" sorts text by ${describeDatabaseCollation(c)}, ` +
+    `not C: the live layer assumes byte order and A–Z-only case folding ` +
+    `(database/core's DATABASE_LOCALE)`;
+  // Main's database is still on libc en_US.UTF-8 until its move (D40,
+  // dec-1796305243-hjo6ik; procedure: task-1796305213-9llfh3): it boots with a
+  // warning. The push after the swap deletes this branch, and main fails like
+  // every other database.
+  if (isHostSingleton()) {
+    if (serving)
+      dbLog.publish(
+        `[database] ${what} — allowed on main until its move (D40)`,
+        "stderr",
+      );
+    return;
+  }
+  throw new Error(
+    `[database] ${what}. Recreate it with createDatabaseSql (a fork does), or dump and restore it into one.`,
+  );
+}
+
+/**
+ * Waits until the database answers, and reads its default collation on the
+ * same round trip (the probe's query IS the catalog read).
+ */
+async function awaitDbReady(): Promise<DatabaseCollation> {
   if (readyPromise) return readyPromise;
   readyPromise = (async () => {
     let lastErr: unknown = null;
-    await retryUntil(
+    return await retryUntil(
       async () => {
         try {
           const client = await pool().connect();
           try {
-            await client.query("SELECT 1");
-            return true;
+            return await queryOne(client, {
+              sql: CURRENT_DATABASE_COLLATION_SQL,
+              row: DatabaseCollationRow,
+            });
           } finally {
             client.release();
           }
@@ -1023,7 +1074,7 @@ export const pgDriver: DatabaseDriverImpl = {
   async ready({ serving }) {
     await loadDatabaseConfig();
     try {
-      await awaitDbReady();
+      assertCollation(await awaitDbReady(), serving);
     } catch (err) {
       // An `exec` child of a checkout whose database was never forked (a fresh
       // worktree, never built): not a crash, the plainest case of a database

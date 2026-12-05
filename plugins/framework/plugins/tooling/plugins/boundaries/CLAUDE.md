@@ -275,7 +275,7 @@ takes a `debt` exemption on the check's id.
     - `conversations/workspace/scratch` (3 debt)
     - `conversations/workspace/worktree` (1 debt)
     - `database` (1 debt)
-    - `database/admin` (4 debt)
+    - `database/admin` (5 debt)
     - `database/client-tools` (1 debt)
     - `database/connection` (2 debt)
     - `database/embedded` (4 debt)

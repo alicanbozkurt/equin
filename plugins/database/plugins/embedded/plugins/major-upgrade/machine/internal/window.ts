@@ -1,6 +1,7 @@
 import { mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { INITDB_LOCALE_ARGS } from "@plugins/database/core";
 import {
   exists,
   readdir,
@@ -149,9 +150,7 @@ export async function prepareAndCheck(
       host.user,
       "-A",
       "trust",
-      "--no-locale",
-      "--encoding",
-      "UTF8",
+      ...INITDB_LOCALE_ARGS,
     ],
     { timeoutMs: INITDB_BOUND_MS },
   );

@@ -16,6 +16,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { INITDB_LOCALE_ARGS } from "@plugins/database/core";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -75,9 +76,7 @@ async function main(): Promise<void> {
       PG_USER,
       "-A",
       "trust",
-      "--no-locale",
-      "--encoding",
-      "UTF8",
+      ...INITDB_LOCALE_ARGS,
     ]);
     try {
       run(binDir, "pg_ctl", [

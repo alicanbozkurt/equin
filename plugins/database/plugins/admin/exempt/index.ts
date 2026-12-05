@@ -7,6 +7,7 @@ export default [
       "server/internal/backup.ts",
       "server/internal/fork.ts",
       "server/internal/pool.ts",
+      "server/internal/relocale.ts",
       "server/internal/temp-name.ts",
     ],
     kind: "debt",

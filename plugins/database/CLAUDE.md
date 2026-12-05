@@ -29,6 +29,30 @@ one that catches everybody once:
 through a raw `pg` client it is a `Date`; through a drizzle column it is a `Date`.
 Nothing in the SQL shows which.
 
+## Every database sorts as `C`
+
+Every app database is created with one declared locale, `DATABASE_LOCALE`
+(`core/internal/database-locale.ts`): Postgres's **builtin** provider, locale
+`C` — byte order, A–Z-only case folding, no OS library involved. Every creator
+states it: `createDatabaseSql(name)` (forks, `ensureDatabase`, the base
+database, the migrations check's scratch) and `INITDB_LOCALE_ARGS` (the start
+script, the smoke test, the major upgrade's new cluster) — never the template's
+default.
+
+Why `C`: the live layer pages, compares and filters text in byte order and folds
+case on A–Z only, in SQL and in memory alike (`network/live`'s `key-order`, the
+filter's `compareScalars` / `asciiLower`, pinned by its parity test). A
+language locale (libc `en_US.UTF-8`, which main's database carried from its
+2026-05 import until D40) breaks that silently and sorted text 4–14× slower
+(task-1796304918-h35uck). `C.UTF-8` keeps the order but folds `É` → `é` in SQL
+only. A list shown to people in human-language order says so at that query (or
+sorts in the app) — never the database default.
+
+The machine driver's readiness probe reads the database's collation on the same
+round trip and **fails the boot** of any database without `C` semantics
+(builtin `C`, or libc `C` / `POSIX` — every database made before the
+declaration). Main warns instead until its database is moved (D40).
+
 ## `db` over the host's driver: `DatabaseDriver`
 
 `db` (`server/internal/driver.ts`) is a forwarding Proxy over the booted host's
@@ -578,11 +602,18 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - `packages/timed-fs.readFile`
     - `packages/timed-fs.readFileSync`
   - Exports (types):
+    - `DatabaseCollation`
     - `DatabaseConfig`
     - `DatabaseProvider`
   - Exports (values):
     - `buildConnectionString`
+    - `createDatabaseSql`
+    - `CURRENT_DATABASE_COLLATION_SQL`
     - `DATABASE_CONFIG_PATH`
+    - `DATABASE_LOCALE`
+    - `describeDatabaseCollation`
+    - `hasCSemantics`
+    - `INITDB_LOCALE_ARGS`
     - `libpqEnvSync`
     - `loadDatabaseConfig`
     - `loadedDatabaseConfig`

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createDatabaseSql } from "@plugins/database/core";
 import { pgClientBin } from "@plugins/database/plugins/client-tools/server";
 import { FORKED_AT_SETTING } from "@plugins/database/plugins/fork-point/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
@@ -129,7 +130,7 @@ export async function forkDatabase(
     // 60 s default — see ./database-ddl.
     await runDatabaseDdl(
       `fork ${source} → ${target}: CREATE DATABASE ${temp} copies the template database`,
-      `CREATE DATABASE "${temp}"`,
+      createDatabaseSql(temp),
     );
     const subprocessEnv = {
       ...process.env,

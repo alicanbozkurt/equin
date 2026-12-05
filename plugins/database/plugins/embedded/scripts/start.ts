@@ -39,7 +39,11 @@ import { spawnSync } from "node:child_process";
 import type { Client } from "pg";
 import { z } from "zod";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
-import { buildConnectionString } from "@plugins/database/core";
+import {
+  buildConnectionString,
+  createDatabaseSql,
+  INITDB_LOCALE_ARGS,
+} from "@plugins/database/core";
 import { createDbClient } from "@plugins/database/plugins/connection/server";
 import {
   judgePidFile,
@@ -436,9 +440,7 @@ async function startPostmaster(
         PG_USER,
         "-A",
         "trust",
-        "--no-locale",
-        "--encoding",
-        "UTF8",
+        ...INITDB_LOCALE_ARGS,
       ],
       { stdio: "pipe" },
     );
@@ -528,7 +530,7 @@ async function ensureBaseDatabase(client: Client): Promise<void> {
 
   console.log(`pg: creating base database "${PG_BASE_DATABASE}"`);
   try {
-    await client.query(`CREATE DATABASE "${PG_BASE_DATABASE}"`);
+    await client.query(createDatabaseSql(PG_BASE_DATABASE));
   } catch (err: any) {
     // 42P04 duplicate_database: another starter won the race between the
     // SELECT above and this CREATE. That is the one tolerated error — the

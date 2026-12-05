@@ -23,6 +23,13 @@ export type {
   DatabaseToDrop,
 } from "./internal/databases";
 export { forkDatabase } from "./internal/fork";
+export {
+  moveDatabaseToDeclaredLocale,
+  revertLocaleMove,
+  dropLocaleMoveBackup,
+  relocaleBackupName,
+} from "./internal/relocale";
+export type { RelocaleOutcome, RelocaleTimings } from "./internal/relocale";
 export type { ForkOutcome } from "./internal/fork";
 // What the fork found while matching the declared set against the source
 // catalog: `ForkPlanError` is the deterministic refusal (see ./internal/fork-plan

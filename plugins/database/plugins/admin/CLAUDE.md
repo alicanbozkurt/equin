@@ -240,6 +240,8 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `ForkSchemaExclusion`
     - `KeptForLink`
     - `KeptLinkToLeftOut`
+    - `RelocaleOutcome`
+    - `RelocaleTimings`
     - `SchemaCatalog`
     - `TableStat`
     - `UndeclaredSchema`
@@ -257,6 +259,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `describeUndeclaredSchema`
     - `dropDatabase`
     - `dropDatabaseIfIdle`
+    - `dropLocaleMoveBackup`
     - `ensureDatabase`
     - `ExcludeFromBackup`
     - `ExcludeFromFork`
@@ -272,17 +275,20 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `isForkTempName`
     - `keptLinksToLeftOut`
     - `listDatabases`
+    - `moveDatabaseToDeclaredLocale`
     - `openHeldClient`
     - `openShortLivedClient`
     - `reclaimForkTemp`
     - `recreateDatabase`
+    - `relocaleBackupName`
+    - `revertLocaleMove`
 - Cross-plugin:
-  - Imported by: 43 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
     - `apps` ×7
     - `infra` ×7
+    - `framework` ×6
     - `database` ×5
-    - `framework` ×5
     - `build` ×2
     - `network` ×2
     - `auth/privileged-access`
@@ -291,7 +297,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `reports/engine`
     - `shell/notifications`
 - Exemptions:
-  - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/temp-name.ts` (debt)
+  - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/relocale.ts`, `server/internal/temp-name.ts` (debt)
 - Test helpers:
   - Server: `@plugins/database/plugins/admin/server/testing`
     - `assertExclusionsClosed` — Check a plugin's `ExcludeFromBackup` / `ExcludeFromFork` declarations against its own drizzle tables, without a database: no kept table may have a foreign key to a table whose rows are left out (pg_restore would fail re-adding it).

@@ -14,7 +14,7 @@ import { defineCliCommand } from "@plugins/framework/plugins/cli/core";
 export default defineCliCommand({
   name: "db",
   description:
-    "Database operations: worktree forks, the cluster's major upgrade",
+    "Database operations: worktree forks, the cluster's major upgrade, a database's locale move",
   subcommands: [
     defineCliCommand<[string | undefined], { replace?: boolean }>({
       name: "fork",
@@ -40,6 +40,46 @@ export default defineCliCommand({
         },
       ],
       run: () => import("./fork"),
+    }),
+    defineCliCommand<
+      [string | undefined],
+      { revert?: boolean; dropBackup?: boolean; main?: boolean; jobs?: string }
+    >({
+      name: "relocale",
+      description:
+        "Move [target]'s database onto the declared locale (builtin C, " +
+        "database/core's DATABASE_LOCALE): its backend is held down, the data " +
+        "dumped, restored into a database created with that locale, compared " +
+        "table by table, and swapped in. The original is kept for --revert.",
+      arguments: [
+        {
+          name: "[target]",
+          description:
+            "namespace whose database moves (defaults to the current worktree)",
+        },
+      ],
+      options: [
+        {
+          flags: "--revert",
+          description:
+            "Put the kept original back. Every write made since the move is LOST.",
+        },
+        {
+          flags: "--drop-backup",
+          description:
+            "Drop the kept original, once the moved database is verified.",
+        },
+        {
+          flags: "--main",
+          description:
+            "Required when [target] is main's database: equin is offline for the move (D40).",
+        },
+        {
+          flags: "--jobs <n>",
+          description: "Parallel dump / restore workers (default 8).",
+        },
+      ],
+      run: () => import("./relocale"),
     }),
     defineCliCommand<
       [],

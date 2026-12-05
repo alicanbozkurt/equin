@@ -1,3 +1,4 @@
+import { createDatabaseSql } from "@plugins/database/core";
 import { queryOne, queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { NAMESPACE_RE } from "@plugins/infra/plugins/namespace/core";
 import type { HeldBackend } from "@plugins/infra/plugins/worktree/plugins/backend-hold/core";
@@ -135,7 +136,7 @@ export async function ensureDatabase(name: string): Promise<void> {
     // database-DDL bound, not the 60 s default.
     await runDatabaseDdl(
       `CREATE DATABASE ${name}: copies the template database`,
-      `CREATE DATABASE "${name}"`,
+      createDatabaseSql(name),
     );
   } catch (err) {
     if (

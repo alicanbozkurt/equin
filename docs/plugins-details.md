@@ -28130,11 +28130,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `packages/timed-fs.readFile`
       - `packages/timed-fs.readFileSync`
     - Exports (types):
+      - `DatabaseCollation`
       - `DatabaseConfig`
       - `DatabaseProvider`
     - Exports (values):
       - `buildConnectionString`
+      - `createDatabaseSql`
+      - `CURRENT_DATABASE_COLLATION_SQL`
       - `DATABASE_CONFIG_PATH`
+      - `DATABASE_LOCALE`
+      - `describeDatabaseCollation`
+      - `hasCSemantics`
+      - `INITDB_LOCALE_ARGS`
       - `libpqEnvSync`
       - `loadDatabaseConfig`
       - `loadedDatabaseConfig`
@@ -28209,6 +28216,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ForkSchemaExclusion`
           - `KeptForLink`
           - `KeptLinkToLeftOut`
+          - `RelocaleOutcome`
+          - `RelocaleTimings`
           - `SchemaCatalog`
           - `TableStat`
           - `UndeclaredSchema`
@@ -28226,6 +28235,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `describeUndeclaredSchema`
           - `dropDatabase`
           - `dropDatabaseIfIdle`
+          - `dropLocaleMoveBackup`
           - `ensureDatabase`
           - `ExcludeFromBackup`
           - `ExcludeFromFork`
@@ -28241,17 +28251,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `isForkTempName`
           - `keptLinksToLeftOut`
           - `listDatabases`
+          - `moveDatabaseToDeclaredLocale`
           - `openHeldClient`
           - `openShortLivedClient`
           - `reclaimForkTemp`
           - `recreateDatabase`
+          - `relocaleBackupName`
+          - `revertLocaleMove`
       - Cross-plugin:
-        - Imported by: 43 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+        - Imported by: 44 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
           - `debug` ×10
           - `apps` ×7
           - `infra` ×7
+          - `framework` ×6
           - `database` ×5
-          - `framework` ×5
           - `build` ×2
           - `network` ×2
           - `auth/privileged-access`
@@ -28260,7 +28273,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/engine`
           - `shell/notifications`
       - Exemptions:
-        - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/temp-name.ts` (debt)
+        - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/relocale.ts`, `server/internal/temp-name.ts` (debt)
       - Test helpers:
         - Server: `@plugins/database/plugins/admin/server/testing`
           - `assertExclusionsClosed` — Check a plugin's `ExcludeFromBackup` / `ExcludeFromFork` declarations against its own drizzle tables, without a database: no kept table may have a foreign key to a table whose rows are left out (pg_restore would fail re-adding it).
@@ -37741,7 +37754,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/workspace/scratch` (3 debt)
               - `conversations/workspace/worktree` (1 debt)
               - `database` (1 debt)
-              - `database/admin` (4 debt)
+              - `database/admin` (5 debt)
               - `database/client-tools` (1 debt)
               - `database/connection` (2 debt)
               - `database/embedded` (4 debt)
@@ -44930,8 +44943,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 97 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
-          - `framework` ×19
+        - Imported by: 98 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+          - `framework` ×20
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
@@ -50591,9 +50604,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withForegroundPriority`
     - **`string-hash`** — Portable string hashes in plain JS (no node:crypto, no Bun.hash), so every host — the Bun server, central and a browser page — computes the same value: hash53 (cyrb53, a 53-bit number, optionally seeded), hashHex (two seeded cyrb53s, ~106 bits as hex), hash64 (a 64-bit bigint), fnv1a32 (32-bit FNV-1a, for seeding), sha256Hex (a synchronous SHA-256, identical to node:crypto's hex digest), createSha256 (the same SHA-256, incremental over strings and bytes) and sha1Hex (SHA-1 for values already stored as one).
       - Cross-plugin:
-        - Imported by: 60 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
+        - Imported by: 61 plugins — full list in [`plugins/packages/plugins/string-hash/REFERENCE.md`](../plugins/packages/plugins/string-hash/REFERENCE.md)
           - `apps` ×18
-          - `database` ×6
+          - `database` ×7
           - `network` ×5
           - `framework` ×4
           - `debug` ×3

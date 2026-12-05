@@ -9,6 +9,7 @@ import {
   publishedMigrationRefs,
   type DryRunTarget,
 } from "@plugins/database/plugins/migrations/core";
+import { createDatabaseSql } from "@plugins/database/core";
 import { queryOne } from "@plugins/database/plugins/sql-rows/core";
 import { z } from "zod";
 import { dryRunPendingMigrations } from "@plugins/database/plugins/migrations/server";
@@ -262,7 +263,7 @@ async function schemaOnlyDryRun(
   // check opens itself (./internal/direct-db.ts). The name comes from the
   // shadow grammar (hex and underscores), so it is safe to quote.
   const created = await withDirectDb("postgres", (pool) =>
-    pool.query(`CREATE DATABASE "${scratch}"`),
+    pool.query(createDatabaseSql(scratch)),
   );
   if (created.kind !== "ok")
     return cannotVerify(
