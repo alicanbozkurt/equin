@@ -105,9 +105,6 @@ with `releaseDetailRoute` and `{ runId }` would make this chip a cross-app link.
     - `ui/icons.Icon`
   - Exports (values): `DeployRunItemActions`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/density --space-2xl`
-    - `ui/tokens/density --space-xl`
   - Imported by: `apps/deploy/deploy-history/rollback`
 - Sub-plugins:
   - **`investigate-failure`** — Contributes the site page's failure banner (the newest run failed: its leg, the CLI's message verbatim, what the box still serves, the action its refusal names as a remedy, Investigate) and the…

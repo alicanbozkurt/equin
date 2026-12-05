@@ -115,8 +115,7 @@ const chart = chartGroup.fragment(
 );
 
 /**
- * A page pane (`layout="page"`: Feeds; the sites index, a site and Activity
- * read at the same column):
+ * A page pane (`layout="page"`: the sites index, a site, Feeds, Activity):
  * the default column (1180px, 24px sides) with no inset above it, since each
  * page's header states its own, and the `2xl` step under it.
  */

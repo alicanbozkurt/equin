@@ -239,26 +239,21 @@ export function defineTabbedView<ViewProps extends object>(
     // An underline strip is a PAGE's section tabs: the whole page scrolls —
     // header, strip and tab body in one scroll — and the strip pins to the
     // top as it reaches it (`Sticky`, masked so the body scrolls under it).
-    // The strip is a direct child of the scrolled block, so it stays pinned
-    // for the page's whole length rather than only past its header.
+    // The host is no scroller: it is one block of whatever scrolls it (a
+    // pane's `layout="page"` body), so the page has the pane's one scroll.
+    // The strip is a direct child of that block, so it stays pinned for the
+    // page's whole length rather than only past its header.
     if (strip === "underline") {
       return (
         <>
           {probeNodes}
-          <Column
-            fill
-            className={className}
-            hideScrollbar
-            body={
-              <>
-                {header != null ? (
-                  <Inset b={switcherNode ? "lg" : "none"}>{header}</Inset>
-                ) : null}
-                {switcherNode ? <Sticky mask>{switcherNode}</Sticky> : null}
-                <Inset t={switcherNode ? "lg" : "none"}>{bodyNode}</Inset>
-              </>
-            }
-          />
+          <Stack gap="none" className={className}>
+            {header != null ? (
+              <Inset b={switcherNode ? "lg" : "none"}>{header}</Inset>
+            ) : null}
+            {switcherNode ? <Sticky mask>{switcherNode}</Sticky> : null}
+            <Inset t={switcherNode ? "lg" : "none"}>{bodyNode}</Inset>
+          </Stack>
         </>
       );
     }

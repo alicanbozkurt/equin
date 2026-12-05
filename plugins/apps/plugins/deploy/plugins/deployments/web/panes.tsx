@@ -9,6 +9,7 @@ import {
 } from "@plugins/primitives/plugins/pane/web";
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import {
   deployApp,
   deployIndexRoute,
@@ -55,7 +56,7 @@ export const sitesIndexPane = Pane.define({
 
 function SitesIndexBody(): ReactElement {
   return (
-    <PaneChrome pane={sitesIndexPane}>
+    <PaneChrome pane={sitesIndexPane} layout="page">
       <SitesIndex />
     </PaneChrome>
   );
@@ -77,13 +78,15 @@ function SiteBody(): ReactElement {
   const { deploymentId } = sitePane.useParams();
   const deployment = rowOrStale(useLive(deployments, { id: deploymentId }));
   return (
-    <PaneChrome pane={sitePane}>
+    <PaneChrome pane={sitePane} layout="page">
       {/* `useResolve` has already gated loading / error / gone: the body only
           ever renders once the row is found. */}
       {deployment !== undefined ? (
         <SitePage deployment={deployment} />
       ) : (
-        <Loading variant="rows" />
+        <Part.StandIn>
+          <Loading variant="rows" />
+        </Part.StandIn>
       )}
     </PaneChrome>
   );
@@ -124,8 +127,10 @@ function LegacyDeploymentBody(): ReactElement {
     openPane(sitePane, { deploymentId }, { mode: "root", replace: true });
   }, [openPane, deploymentId]);
   return (
-    <PaneChrome pane={legacyDeploymentPane}>
-      <Loading variant="rows" />
+    <PaneChrome pane={legacyDeploymentPane} layout="page">
+      <Part.StandIn>
+        <Loading variant="rows" />
+      </Part.StandIn>
     </PaneChrome>
   );
 }

@@ -454,7 +454,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
     - `DeploymentItemActions` "deploy" → `DeployAction`
     - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-  - Uses: 87 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 88 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×14
     - `primitives/data-view` ×7
     - `network/live/live-state` ×6
@@ -485,6 +485,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `primitives/css/rigid.Rigid`
     - `primitives/css/status-dot.StatusDot`
     - `primitives/css/sticky.Sticky`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/css/toggle-chip.SegmentedControl`
@@ -676,10 +677,8 @@ default, a left rail revealing each (`useRevealSection`).
     - `ui/tokens/color-palette --primary-text`
     - `ui/tokens/color-palette --success`
     - `ui/tokens/color-palette --warning`
-    - `ui/tokens/density --space-2xl`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
-    - `ui/tokens/density --space-xl`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --radius`

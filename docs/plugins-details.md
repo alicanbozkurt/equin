@@ -2915,9 +2915,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.Icon`
             - Exports (values): `DeployRunItemActions`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/density --space-2xl`
-              - `ui/tokens/density --space-xl`
             - Imported by: `apps/deploy/deploy-history/rollback`
           - Plugins:
             - **`investigate-failure`** — Contributes the site page's failure banner (the newest run failed: its leg, the CLI's message verbatim, what the box still serves, the action its refusal names as a remedy, Investigate) and the investigate row action to every failed run in a site's Deployments tab, launching an agent briefed on that failure (also offered on the health report's deployed-site row while its latest run failed) — the CLI's own message verbatim, the run's identity and pinned bundle, and where the transcript is.
@@ -3122,7 +3119,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DeploymentDetail.Section` "Danger zone" → `DangerZone`
               - `DeploymentItemActions` "deploy" → `DeployAction`
               - `DeploymentItemActions` "delete" → `DeleteDeploymentAction`
-            - Uses: 87 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+            - Uses: 88 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
               - `primitives/css/ui-kit` ×14
               - `primitives/data-view` ×7
               - `network/live/live-state` ×6
@@ -3153,6 +3150,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/rigid.Rigid`
               - `primitives/css/status-dot.StatusDot`
               - `primitives/css/sticky.Sticky`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
               - `primitives/css/toggle-chip.SegmentedControl`
@@ -3344,10 +3342,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --primary-text`
               - `ui/tokens/color-palette --success`
               - `ui/tokens/color-palette --warning`
-              - `ui/tokens/density --space-2xl`
               - `ui/tokens/density --space-md`
               - `ui/tokens/density --space-sm`
-              - `ui/tokens/density --space-xl`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/font-family --font-mono`
               - `ui/tokens/shape --radius`
@@ -57929,6 +57925,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
             - Imported by:
+              - `apps/deploy/deployments`
               - `apps/events/sources`
               - `apps/places/places-map`
               - `backup`
@@ -75461,8 +75458,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 377 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
-              - `apps` ×80
+            - Tokens used by: 376 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+              - `apps` ×79
               - `primitives` ×75
               - `conversations` ×50
               - `ui` ×30

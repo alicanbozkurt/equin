@@ -239,8 +239,8 @@ function SitesBody({
     .at(-1);
 
   return (
-    // The page column the site page reads at: centred, at most 1180px.
-    <Stack gap="none" className="mx-auto w-full max-w-[1180px] px-xl pb-2xl">
+    // One block of the pane's page column (`layout="page"`).
+    <Stack gap="none">
       <Inset y="lg">
         <Text as="h1" variant="title">
           Overview

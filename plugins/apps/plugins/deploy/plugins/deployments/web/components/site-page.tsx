@@ -61,7 +61,6 @@ export function SitePage({
       deploymentId={deployment.id}
       activeId={tab}
       onActiveChange={setTab}
-      className="mx-auto w-full max-w-[1180px] px-xl pb-2xl"
       header={
         <Stack gap="none">
           <SiteHeaderRow deployment={deployment} />

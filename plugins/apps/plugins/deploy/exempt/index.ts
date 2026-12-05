@@ -31,6 +31,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Five panes are not on the pane part: the sites index, a site's page and Activity pad their body px-xl pb-2xl (24px) under a 1180px max width (they move onto the pane part's page layout once their visible change is approved: a DataView in them stands 16px further out), a server's page px-md (12px) around its section stacks, and the old deployment address forwards to the site page. Feeds is on the page layout; its file still states its page header's own inset (Inset y=lg): content inside the pane. The other files state insets inside a pane or a card (the replay player's bars and step list, session rows, banners, dialogs, the add-server form's buttons, key setup) or on an exhibit stage. The servers list and the replay pane are on the pane part; the rest of the app is linted.",
+      "One pane is not on the pane part: a server's page pads its body px-md (12px) around its section stacks, under a max width. The sites index, a site's page, Feeds and Activity are on the pane part's page layout; their files still state their page header's own inset (Inset y=lg, t=xs b=lg): content inside the pane. The other files state insets inside a pane or a card (the replay player's bars and step list, session rows, banners, dialogs, the add-server form's buttons, key setup) or on an exhibit stage. The servers list and the replay pane are on the pane part; the rest of the app is linted.",
   },
 ] satisfies Exemptions;
