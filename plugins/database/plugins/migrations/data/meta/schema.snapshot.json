@@ -1,6 +1,6 @@
 {
-  "id": "5bd97d4d-d3fb-4a0b-9618-c7d0a32c730a",
-  "prevId": "99c61874-d95f-4c29-9aed-f72a9001f50e",
+  "id": "e7f750d3-f4ec-4ae8-9516-c54fbca63e83",
+  "prevId": "5bd97d4d-d3fb-4a0b-9618-c7d0a32c730a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14143,27 +14143,6 @@
               "expression": "finished_at",
               "isExpression": false,
               "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "test_file_results_path_digest_idx": {
-          "name": "test_file_results_path_digest_idx",
-          "columns": [
-            {
-              "expression": "path",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "digest",
-              "isExpression": false,
-              "asc": true,
               "nulls": "last"
             }
           ],

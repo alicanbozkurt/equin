@@ -24,12 +24,14 @@ const testFileResults = defineEntity(testFileResultsEntityRef, {
   primaryKey: "id",
   indexes: (t) => [
     // The status recompute reads one file's results; the cap job and Recent
-    // runs read them newest first.
+    // runs read them newest first. A file holds at most 64 results (the cap),
+    // so a digest is filtered among them, never by an index of its own: a
+    // (path, digest) one was the table's largest index (21 of 106 MB in a
+    // fork, 47 MB on main) and served 14 scans in its lifetime.
     index("test_file_results_path_finished_idx").on(
       t.path,
       t.finishedAt.desc(),
     ),
-    index("test_file_results_path_digest_idx").on(t.path, t.digest),
     index("test_file_results_op_idx").on(t.opId),
   ],
 });
