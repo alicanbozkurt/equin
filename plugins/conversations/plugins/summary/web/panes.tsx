@@ -28,7 +28,7 @@ export const convSummaryPane = Pane.define({
 function ConvSummaryBody() {
   const { conv } = convSummaryPane.useParams();
   return (
-    <PaneChrome pane={convSummaryPane} inset="document">
+    <PaneChrome pane={convSummaryPane} layout="flow">
       <SummaryPane convId={conv} />
     </PaneChrome>
   );

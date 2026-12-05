@@ -1,5 +1,6 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
-import { PaneChrome } from "@plugins/primitives/plugins/pane/web";
+import { PaneChrome, PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { ConversationFileLinks } from "@plugins/conversations/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
@@ -30,27 +31,35 @@ function WorkflowNodePaneContent({ convId }: { convId: string }) {
 
   if (state.phase === "loading") {
     return (
-      <PaneChrome pane={workflowNodePane} inset="document">
-        <Loading />
+      <PaneChrome pane={workflowNodePane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
   if (state.phase === "failed") {
     return (
-      <PaneChrome pane={workflowNodePane} inset="document">
-        <ResourceErrorInline
-          variant="block"
-          subject="the transcript"
-          error={state.error}
-          refetch={state.retry}
-        />
+      <PaneChrome pane={workflowNodePane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              subject="the transcript"
+              error={state.error}
+              refetch={state.retry}
+            />
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
 
   if (state.phase === "unreadable-input") {
     return (
-      <PaneChrome pane={workflowNodePane} inset="document">
+      <PaneChrome pane={workflowNodePane} layout="flow">
         <Stack gap="xs">
           <Text as="div" variant="body" className="text-muted-foreground">
             This call's input is not a workflow: there is no script to trace.
@@ -70,7 +79,7 @@ function WorkflowNodePaneContent({ convId }: { convId: string }) {
   const { graph, status, node } = state;
 
   return (
-    <PaneChrome pane={workflowNodePane} inset="document">
+    <PaneChrome pane={workflowNodePane} layout="flow">
       <Stack gap="md">
         {!node ? (
           <Text as="div" variant="body" className="text-muted-foreground">

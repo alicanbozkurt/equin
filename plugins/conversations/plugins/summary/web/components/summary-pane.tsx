@@ -1,7 +1,12 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { Button, cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@plugins/shell/plugins/notifications/web";
-import { ResourceView } from "@plugins/network/plugins/live/plugins/live-state/web";
+import {
+  ResourceErrorInline,
+  ResourceView,
+} from "@plugins/network/plugins/live/plugins/live-state/web";
 import {
   useEndpointMutation,
   getEndpointErrorMessage,
@@ -31,8 +36,31 @@ const PENDING_TIMEOUT_MS = 5 * 60 * 1000;
 export function SummaryPane({ convId }: { convId: string }) {
   const latestResult = useLatestConversationSummary(convId);
 
+  // The ready body stands on the pane's `flow` region; a loading or failed
+  // state standing in for it is a `Part.StandIn` (a `fill` body), so it pays
+  // its own edge.
   return (
-    <ResourceView resource={latestResult} fallback={<Loading />}>
+    <ResourceView
+      resource={latestResult}
+      fallback={
+        <Part.StandIn>
+          <PaneMessage>
+            <Loading />
+          </PaneMessage>
+        </Part.StandIn>
+      }
+      errorFallback={(error) => (
+        <Part.StandIn>
+          <PaneMessage>
+            <ResourceErrorInline
+              variant="block"
+              error={error}
+              refetch={latestResult.refetch}
+            />
+          </PaneMessage>
+        </Part.StandIn>
+      )}
+    >
       {(latest) => <SummaryPaneInner convId={convId} latest={latest} />}
     </ResourceView>
   );

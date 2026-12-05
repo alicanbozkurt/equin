@@ -12,10 +12,7 @@ import {
 } from "@plugins/primitives/plugins/pane/web";
 import { agentManagerApp } from "@plugins/apps/plugins/agent-manager/plugins/shell/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import {
-  Stack,
-  Inset,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { AgentSideBody } from "./components/agent-side-body";
 import { agentRows } from "../core";
@@ -113,18 +110,16 @@ function AgentsRoot(): ReactElement {
     systemAgentDetailPane.useRouteEntry()?.params.systemId;
 
   return (
-    <PaneChrome pane={agentsRootPane}>
-      <Inset pad="lg">
-        <Stack gap="xl">
-          <AgentsList
-            selectedId={selectedUserId}
-            selectedSystemId={selectedSystemId}
-          />
-          <Stack gap="lg">
-            <AgentsSlots.List.Render />
-          </Stack>
+    <PaneChrome pane={agentsRootPane} layout="flow">
+      <Stack gap="xl">
+        <AgentsList
+          selectedId={selectedUserId}
+          selectedSystemId={selectedSystemId}
+        />
+        <Stack gap="lg">
+          <AgentsSlots.List.Render />
         </Stack>
-      </Inset>
+      </Stack>
     </PaneChrome>
   );
 }

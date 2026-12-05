@@ -11,8 +11,8 @@
   - Contributes:
     - `renderer` "Workflow" → `ParsedToolView`
     - `Pane.Register` "workflow-node"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×6
+  - Uses: 40 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×7
     - `primitives/css/spacing` ×4
     - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
     - `primitives/collapsible` ×2
@@ -30,6 +30,7 @@
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/yield.yieldClass`

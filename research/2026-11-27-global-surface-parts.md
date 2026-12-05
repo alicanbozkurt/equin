@@ -1268,7 +1268,7 @@ The rollout by app is nearly spent: what is left waits on the 12px / 8px / `inse
 
 Decisions D6 = A (roll out), D9 = A and D10 = A (a pane that pads 12px joins its app's 16px; each main-app pair is shown to the user before it lands). This batch is the panes batch 3 left for their inset: `inset="document"` (16px inline, 12px above and under), 12px and 8px bodies, the background entry pane, and the agents list. Surfaces only, as before. Where this note and "Rollout batch 3" disagree about which panes are on the part, this note is what is on main.
 
-**In short.** Eighteen Debug panes moved onto `layout="flow"` and are pushed; three agent-manager panes are migrated and held, because each moves on screen. No prop was added and no local part was declared. A `document` pane on `flow` gets 4px more above and under its content; a state standing in for the body is a `Part.StandIn` and sits 12px higher than it did (it no longer pays the region's block padding on top of its own).
+**In short.** Twenty-one panes moved onto `layout="flow"`: eighteen Debug panes, and three agent-manager panes that each move on screen and landed on the user's answer (decision D14 = A). No prop was added and no local part was declared. A `document` pane on `flow` gets 4px more above and under its content; a state standing in for the body is a `Part.StandIn` and sits 12px higher than it did (it no longer pays the region's block padding on top of its own).
 
 ### Panes
 
@@ -1281,7 +1281,7 @@ Decisions D6 = A (roll out), D9 = A and D10 = A (a pane that pads 12px joins its
 | Debug | tests | a nested `<Scroll>`; header in `<Inset pad="md">` (12px) over an edge-to-edge DataView; computing and failed states in `<Inset pad="lg">` | `flow`; header on 16px; the DataView in a `Part.Full`, so its rows still fill edge to edge; every state a stand-in (the failed one is a `Placeholder` now) |
 | Debug | background entry (body in `infra/background/catalog`) | `rail-lg` on its stack; states in a `PaneMessage` | `flow`, the `rail-lg` gone, three stand-ins |
 
-Migrated and held for the user (D10), not on main:
+The three agent-manager panes. Each moves, so each was shown to the user first (D10) and pushed on D14 = A, the agents list included, which the by-eye check judged worse:
 
 | Pane | What moves | By how much |
 |---|---|---|
@@ -1303,15 +1303,15 @@ Read and left, with the reason:
 | Count | Value |
 |---|---|
 | Panes moved onto the part and pushed | 18, all `flow` (Debug) |
-| Panes migrated and held | 3 (agent manager) |
+| Panes that move on screen, pushed on D14 = A | 3 (agent manager), `flow` |
 | Panes read and left | 8 (above) |
 | Props added to `Part.Pane` / `PaneChrome` | 0 / 0 |
 | Local parts declared | 0 |
-| `Part.StandIn` written | 34 in the Debug panes; 4 in the held panes |
+| `Part.StandIn` written | 34 in the Debug panes; 4 in the agent-manager panes |
 | `Part.Full` written | 1 (the Tests list) |
-| Spacing statements removed | 7: four `<Inset>` in the Tests panes, one in the build profile detail, `rail-lg` on the background entry, and (held) the agents list's `<Inset>` |
+| Spacing statements removed | 7: four `<Inset>` in the Tests panes, one in the build profile detail, `rail-lg` on the background entry, and the agents list's `<Inset>` |
 | Debt entries, before | `debug` 52 files; `infra/background` the whole plugin; `conversations` 75 files |
-| Debt entries, after | `debug` 50 files (build profile detail and test health are clean); `infra/background` 1 file (the list pane's `rail-follow` line); `conversations` unchanged, also once the held panes land (their files still pad a card or another pane) |
+| Debt entries, after | `debug` 50 files (build profile detail and test health are clean); `infra/background` 1 file (the list pane's `rail-follow` line); `conversations` unchanged at 75 files (the three panes' files still pad a card or another pane) |
 
 ### What the batch showed
 
@@ -1339,7 +1339,7 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 ### Next batch
 
-What is left by a rollout of surfaces: the `fill` candidates read above; prototypes, file-explorer and mail, held since batch 1; the page-like panes (task-1796473401-leladq); Pages' page and block panes (the part's overlay layer). The three held panes land on the user's answer.
+What is left by a rollout of surfaces: the `fill` candidates read above; prototypes, file-explorer and mail, held since batch 1; the page-like panes (task-1796473401-leladq); Pages' page and block panes (the part's overlay layer).
 
 ## Note 2026-12-05: three 12px panes join 16px (task-1796473408-vaxlex)
 

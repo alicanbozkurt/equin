@@ -112,7 +112,7 @@ rollup (`server/internal/rollup-spec.ts`) on the launch's `task_id`. Read with
     - `Item.Avatar` → `AgentAvatarRow`
     - `conversationPane.Actions` "agent-avatar" → `AgentAvatarTitlePrefix`
     - `Agents.AgentActions` "delete" → `DeleteAgentAction`
-  - Uses: 65 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 64 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×8
     - `primitives/data-view` ×5
     - `conversations/conversation-ui/item` ×4
@@ -122,7 +122,6 @@ rollup (`server/internal/rollup-spec.ts`) on the launch's `task_id`. Read with
     - `infra/endpoints` ×3
     - `network/live/live-state` ×3
     - `network/live` ×3
-    - `primitives/css/spacing` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/css/text` ×2
     - `conversations/conversation-view.conversationPane`
@@ -135,6 +134,7 @@ rollup (`server/internal/rollup-spec.ts`) on the launch's `task_id`. Read with
     - `primitives/css/center.Center`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/row.Row`
+    - `primitives/css/spacing.Stack`
     - `primitives/css/surface-parts.Part`
     - `primitives/css/surface.Surface`
     - `primitives/editable-field.useEditableField`

@@ -100,6 +100,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Thirteen panes are on the pane part: ten on layout fill (the conversation, all conversations, before/after, app preview, push profiling, commits graph, file tree, file peek, shell output, sub-agent report) and three on layout page (the agent detail, system agent and agent side panes; agents/web/panes.tsx still states a view card's own p-lg and the agents list's inset). Pane bodies that still pad themselves: the agents list (16px by an <Inset>, which would move its loading rows), the summary and workflow-node panes (inset document, 16px / 12px). The rest is content inside a pane, a card, a popover or the transcript. The rest of the plugin is linted.",
+      "Sixteen panes are on the pane part: ten on layout fill (the conversation, all conversations, before/after, app preview, push profiling, commits graph, file tree, file peek, shell output, sub-agent report), three on layout page (the agent detail, system agent and agent side panes) and three on layout flow (the agents list, the conversation summary, the workflow node: rollout batch 4). No pane body listed by the rollout batches pads itself any more; agents/web/panes.tsx still states a view card's own p-lg. The rest is content inside a pane, a card, a popover or the transcript. The rest of the plugin is linted.",
   },
 ] satisfies Exemptions;

@@ -21128,7 +21128,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `Item.Avatar` → `AgentAvatarRow`
           - `conversationPane.Actions` "agent-avatar" → `AgentAvatarTitlePrefix`
           - `Agents.AgentActions` "delete" → `DeleteAgentAction`
-        - Uses: 65 symbols — full list in [`plugins/conversations/plugins/agents/REFERENCE.md`](../plugins/conversations/plugins/agents/REFERENCE.md)
+        - Uses: 64 symbols — full list in [`plugins/conversations/plugins/agents/REFERENCE.md`](../plugins/conversations/plugins/agents/REFERENCE.md)
           - `primitives/pane` ×8
           - `primitives/data-view` ×5
           - `conversations/conversation-ui/item` ×4
@@ -21138,7 +21138,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/endpoints` ×3
           - `network/live/live-state` ×3
           - `network/live` ×3
-          - `primitives/css/spacing` ×2
           - `primitives/css/status-dot` ×2
           - `primitives/css/text` ×2
           - `conversations/conversation-view.conversationPane`
@@ -21151,6 +21150,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/center.Center`
           - `primitives/css/placeholder.Placeholder`
           - `primitives/css/row.Row`
+          - `primitives/css/spacing.Stack`
           - `primitives/css/surface-parts.Part`
           - `primitives/css/surface.Surface`
           - `primitives/editable-field.useEditableField`
@@ -24819,8 +24819,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                     - Contributes:
                       - `renderer` "Workflow" → `ParsedToolView`
                       - `Pane.Register` "workflow-node"
-                    - Uses: 38 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md)
-                      - `primitives/pane` ×6
+                    - Uses: 40 symbols — full list in [`plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md`](../plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/REFERENCE.md)
+                      - `primitives/pane` ×7
                       - `primitives/css/spacing` ×4
                       - `conversations/conversation-view/jsonl-viewer/tool-call` ×3
                       - `primitives/collapsible` ×2
@@ -24838,6 +24838,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `primitives/css/line.Line`
                       - `primitives/css/rigid.rigidClass`
                       - `primitives/css/scroll.Scroll`
+                      - `primitives/css/surface-parts.Part`
                       - `primitives/css/text.Text`
                       - `primitives/css/ui-kit.cn`
                       - `primitives/css/yield.yieldClass`
@@ -27321,8 +27322,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `IdKinds.Kind` "summary"
           - `Pane.Register` "conv-summary"
-        - Uses: 25 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
-          - `primitives/pane` ×5
+        - Uses: 27 symbols — full list in [`plugins/conversations/plugins/summary/REFERENCE.md`](../plugins/conversations/plugins/summary/REFERENCE.md)
+          - `primitives/pane` ×6
           - `network/live/live-state` ×4
           - `infra/endpoints` ×2
           - `primitives/css/spacing` ×2
@@ -27332,6 +27333,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `network/live.useLive`
           - `primitives/css/badge.Badge`
           - `primitives/css/status-dot.STATUS_TONE_TEXT`
+          - `primitives/css/surface-parts.Part`
           - `primitives/css/text.Text`
           - `primitives/link-gesture.linkProps`
           - `primitives/loading.Loading`
@@ -57941,14 +57943,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
               - `apps` ×4
               - `tasks` ×4
+              - `conversations` ×3
               - `primitives` ×2
               - `auth`
               - `backup`
-              - `conversations/agents`
               - `infra/background/catalog`
               - `ui/theme-engine/theme-customizer`
           - Exemptions:

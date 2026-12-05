@@ -381,14 +381,14 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: 25 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
     - `apps` ×4
     - `tasks` ×4
+    - `conversations` ×3
     - `primitives` ×2
     - `auth`
     - `backup`
-    - `conversations/agents`
     - `infra/background/catalog`
     - `ui/theme-engine/theme-customizer`
 - Exemptions:

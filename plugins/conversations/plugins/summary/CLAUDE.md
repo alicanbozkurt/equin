@@ -11,8 +11,8 @@
   - Contributes:
     - `IdKinds.Kind` "summary"
     - `Pane.Register` "conv-summary"
-  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×5
+  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×6
     - `network/live/live-state` ×4
     - `infra/endpoints` ×2
     - `primitives/css/spacing` ×2
@@ -22,6 +22,7 @@
     - `network/live.useLive`
     - `primitives/css/badge.Badge`
     - `primitives/css/status-dot.STATUS_TONE_TEXT`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/link-gesture.linkProps`
     - `primitives/loading.Loading`
