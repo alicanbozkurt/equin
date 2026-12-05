@@ -54318,7 +54318,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from:
           - `surface-parts/no-part-pane-in-feature` — `exhibits/internal/in-surface-parts.tsx`, `exhibits/internal/recipe-record-list.tsx` (sanctioned)
-          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts/no-spacing-in-feature` — `web/components/exhibit-detail.tsx`, `web/components/exhibit-stage.tsx`, `web/components/exhibits-pane.tsx` (debt)
     - **`facets`** — Facet-based plugin metadata extraction and docgen pipeline
       - Cross-plugin:
         - Imported by:
@@ -58002,7 +58002,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `media/player` (1 debt)
               - `network/live` (1 debt)
               - `page` (1 debt)
-              - `plugin-meta/exhibits` (1 debt)
+              - `plugin-meta/exhibits` (3 debt)
               - `plugin-meta/facets` (1 debt)
               - `plugin-meta/plugin-view` (1 debt)
               - `primitives` (0 debt)
@@ -58011,7 +58011,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `review` (6 debt)
               - `screenshot` (4 debt)
               - `search` (1 debt)
-              - `shell` (1 debt)
+              - `shell` (6 debt)
               - `stats` (1 debt)
               - `tag-tree` (1 debt)
               - `tasks` (14 debt)
@@ -68555,7 +68555,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `tasks/supervisor-roles/pane`
       - `tasks/task-detail`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/global-action-bar/web/components/global-action-bar.tsx`, `plugins/health-report/web/components/health-row.tsx`, `plugins/notifications/plugins/native/web/components/native-notifications.tsx`, `plugins/notifications/web/components/bell-button.tsx`, `plugins/notifications/web/components/notification-view.tsx`, `plugins/notifications/web/components/notifications-panel.tsx` (debt)
   - Plugins:
     - **`action-bar`** — Shared cross-app action set. Defines the ActionBar.Item slot that plugins contribute their toolbar actions to, and the ActionBar.ViewOption slot for view options (surface mode, fullscreen, layout editing) folded behind the bar's gear popover; the global-action-bar plugin renders both, gating each contribution by the audience it declares (a developer-audience one shows only in Developer mode). ActionBar.Activity (background work as a ring around the collapsed bar's health dot) and ActionBar.Glance (compact chips beside it) keep that work visible while the floating bar is collapsed.
       - Web:

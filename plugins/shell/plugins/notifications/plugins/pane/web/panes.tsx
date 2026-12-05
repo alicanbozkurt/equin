@@ -19,7 +19,7 @@ export const notificationsPane = Pane.define({
 
 function NotificationsPaneBody(): ReactElement {
   return (
-    <PaneChrome pane={notificationsPane}>
+    <PaneChrome pane={notificationsPane} layout="fill">
       <NotificationsView />
     </PaneChrome>
   );

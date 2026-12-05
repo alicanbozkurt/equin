@@ -43,7 +43,7 @@ function ExhibitsBody(): ReactElement {
   const openPane = useOpenPane();
   const selected = exhibitPane.useRouteEntry()?.params.id;
   return (
-    <PaneChrome pane={exhibitsPane}>
+    <PaneChrome pane={exhibitsPane} layout="fill">
       <ExhibitsList
         selectedId={selected}
         linkTo={(id) => openPane.to(exhibitPane, { id }, { mode: "push" })}
@@ -57,7 +57,7 @@ function ExhibitBody(): ReactElement {
   const setParams = exhibitPane.useSetParams();
   const found = useExhibit(id);
   return (
-    <PaneChrome pane={exhibitPane}>
+    <PaneChrome pane={exhibitPane} layout="fill">
       {found.kind === "loading" ? (
         <Inset pad="lg">
           <Loading label="Loading exhibit…" />

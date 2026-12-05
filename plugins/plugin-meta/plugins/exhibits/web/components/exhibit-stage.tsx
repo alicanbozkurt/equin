@@ -109,7 +109,7 @@ function ExhibitStageBody(): ReactElement {
   const openPane = useOpenPane();
   const { revealed, groupProps } = useHoverReveal();
   return (
-    <PaneChrome pane={exhibitStagePane}>
+    <PaneChrome pane={exhibitStagePane} layout="fill">
       <SurfaceOverlay className="bg-background" {...groupProps}>
         {!parsed.ok ? (
           <Message>“{width ?? ""}” is not a width in px.</Message>
