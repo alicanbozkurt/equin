@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import type { LiveRowResult } from "./use-live";
@@ -21,6 +21,14 @@ export interface RowViewProps<Row> {
    * A failed re-read that already saw the row keeps rendering it.
    */
   subject?: string;
+  /**
+   * What every state drawn in place of the row stands in: loading, missing
+   * and the failed first read are each rendered as this component's child,
+   * the row itself never. For a host whose states need another box than its
+   * content (a pane on the pane part: `Part.StandIn`), so the failed read,
+   * which this component draws itself, cannot be the one left out.
+   */
+  stateFrame?: ComponentType<{ children: ReactNode }>;
 }
 
 /**
@@ -34,21 +42,24 @@ export function RowView<Row>({
   missing,
   fallback,
   subject,
+  stateFrame: StateFrame,
 }: RowViewProps<Row>): ReactNode {
+  const state = (node: ReactNode): ReactNode =>
+    StateFrame === undefined ? node : <StateFrame>{node}</StateFrame>;
   switch (row.status) {
     case "loading":
-      return fallback === undefined ? <Loading /> : fallback;
+      return state(fallback === undefined ? <Loading /> : fallback);
     case "error":
       if (row.stale !== undefined) return children(row.stale);
-      return (
+      return state(
         <ResourceErrorInline
           variant="block"
           subject={subject}
           error={row.error}
           refetch={row.refetch}
-        />
+        />,
       );
     case "ready":
-      return row.found ? children(row.row) : missing;
+      return row.found ? children(row.row) : state(missing);
   }
 }

@@ -7,9 +7,12 @@
 //
 // The screens are a JSON file: an array of
 //   { "name": "<file name>", "path": "/app/route", "expand"?: ["Card title"],
-//     "scroll"?: 600, "at"?: [x, y], "reload"?: true,
+//     "scroll"?: 600, "at"?: [x, y], "reload"?: true, "css"?: "<rules>",
 //     "force"?: { "key": "automations.catalog", "params"?: { … },
 //                 "to": "loading" | "error" } }
+// `css` is a stylesheet added to the page before the capture: what a theme
+// value would draw (`[data-theme-scope] { --part-page-max-w: 100rem }`),
+// without a build.
 // `expand` names section cards to open before the capture, if they are shut;
 // `scroll` scrolls the scroller under the point `at` (a screen of several
 // columns has several), or without `at` the screen's longest scroller (a
@@ -57,6 +60,8 @@ const stateSchema = z.object({
   scroll: z.number().optional(),
   /** A viewport point inside the scroller `scroll` is for. */
   at: z.tuple([z.number(), z.number()]).optional(),
+  /** A stylesheet added to the page before the capture (a what-if value). */
+  css: z.string().optional(),
   /** After scrolling, reload the page: the capture shows the offset it kept. */
   reload: z.boolean().optional(),
   /** Put one loaded live read into its loading or failed state, in the page. */
@@ -258,6 +263,8 @@ await withBrowser(async (h) => {
           });
         }
       }
+      if (state.css !== undefined)
+        await page.addStyleTag({ content: state.css });
       await page.mouse.move(1, 1);
       await page.waitForTimeout(800);
       if (state.force !== undefined) {

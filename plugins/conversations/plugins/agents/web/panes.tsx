@@ -1,3 +1,4 @@
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import type { ReactElement } from "react";
 import { useLive, rowOrStale } from "@plugins/network/plugins/live/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
@@ -132,24 +133,28 @@ function AgentDetailBody(): ReactElement {
   const { id } = agentDetailPane.useParams();
 
   return (
-    <PaneChrome pane={agentDetailPane}>
-      <AgentDetail key={id} agentId={id} />
-      <Stack gap="lg" className="px-xl pb-xl">
-        <AgentsSlots.View.Render>
-          {(v) => (
-            <Surface level="raised" as="section" className="p-lg">
-              <Stack gap="lg">
-                {v.title ? (
-                  <Text as="h2" variant="label">
-                    {v.title}
-                  </Text>
-                ) : null}
-                <v.component agentId={id} />
-              </Stack>
-            </Surface>
-          )}
-        </AgentsSlots.View.Render>
-      </Stack>
+    <PaneChrome pane={agentDetailPane} layout="page">
+      <AgentDetail
+        agentId={id}
+        below={
+          <Stack gap="lg">
+            <AgentsSlots.View.Render>
+              {(v) => (
+                <Surface level="raised" as="section" className="p-lg">
+                  <Stack gap="lg">
+                    {v.title ? (
+                      <Text as="h2" variant="label">
+                        {v.title}
+                      </Text>
+                    ) : null}
+                    <v.component agentId={id} />
+                  </Stack>
+                </Surface>
+              )}
+            </AgentsSlots.View.Render>
+          </Stack>
+        }
+      />
     </PaneChrome>
   );
 }
@@ -161,18 +166,20 @@ function SystemAgentDetailBody(): ReactElement {
 
   if (!descriptor) {
     return (
-      <PaneChrome pane={systemAgentDetailPane}>
-        <PaneMessage>
-          <Placeholder>
-            No system agent registered with id <code>{systemId}</code>.
-          </Placeholder>
-        </PaneMessage>
+      <PaneChrome pane={systemAgentDetailPane} layout="page">
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder>
+              No system agent registered with id <code>{systemId}</code>.
+            </Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
 
   return (
-    <PaneChrome pane={systemAgentDetailPane}>
+    <PaneChrome pane={systemAgentDetailPane} layout="page">
       <AgentsSlots.SystemAgent.Render>
         {(d) =>
           d.id === systemId ? (

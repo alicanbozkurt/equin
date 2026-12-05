@@ -6,7 +6,7 @@ export function AgentSideBody() {
   const { agentId } = agentSidePane.useParams();
 
   return (
-    <PaneChrome pane={agentSidePane}>
+    <PaneChrome pane={agentSidePane} layout="page">
       <AgentDetail agentId={agentId} />
     </PaneChrome>
   );

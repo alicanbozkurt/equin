@@ -4,11 +4,9 @@ import {
   ControlSizeProvider,
   Input,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import {
-  Stack,
-  Inset,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
-import { useCallback, useMemo, useState } from "react";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { foldResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { RowView, useLive } from "@plugins/network/plugins/live/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
@@ -61,12 +59,27 @@ async function patchAgent(
   await fetchEndpoint(updateAgent, { id }, { body: patch });
 }
 
-export function AgentDetail({ agentId }: { agentId: string }) {
+/**
+ * The body of an agent's pane (a `layout="page"` pane): the agent, then
+ * `below` (the detail pane's contributed views), which is drawn in every
+ * state of the agent's read. With nothing below (the side pane), a state
+ * (loading, failed, gone) stands in for the whole body; beside `below` it
+ * cannot (a stand-in is the body's only child), so it is one block of the
+ * page column.
+ */
+export function AgentDetail({
+  agentId,
+  below,
+}: {
+  agentId: string;
+  below?: ReactNode;
+}) {
   // Under the detail pane's resolve guard and in the unguarded side pane
   // alike: a deleted agent is its own state, never a spinner.
-  return (
+  const agent = (
     <RowView
       row={useLive(agentRows, { id: agentId })}
+      stateFrame={below === undefined ? Part.StandIn : undefined}
       fallback={
         <PaneMessage>
           <Loading variant="text" />
@@ -79,10 +92,17 @@ export function AgentDetail({ agentId }: { agentId: string }) {
         </PaneMessage>
       }
     >
-      {(agent) => (
-        <AgentDetailInner key={agentId} agentId={agentId} agent={agent} />
+      {(row) => (
+        <AgentDetailInner key={agentId} agentId={agentId} agent={row} />
       )}
     </RowView>
+  );
+  if (below === undefined) return agent;
+  return (
+    <Stack gap="xl">
+      {agent}
+      {below}
+    </Stack>
   );
 }
 
@@ -165,88 +185,84 @@ function AgentDetailInner({
   };
 
   return (
-    <Inset pad="xl">
-      <Stack gap="lg">
-        <Stack direction="row" gap="md" align="center">
-          <AvatarPicker
-            value={{
-              icon: agent.icon ?? DEFAULT_AGENT_AVATAR.icon,
-              color: agent.iconColor ?? DEFAULT_AGENT_AVATAR.color,
-            }}
-            onChange={(next) =>
-              save({ icon: next.icon, iconColor: next.color })
-            }
-            triggerLabel="Pick agent avatar"
-          >
-            {/* Hero avatar (48px) next to the name input — the comfortable header
+    <Stack gap="lg">
+      <Stack direction="row" gap="md" align="center">
+        <AvatarPicker
+          value={{
+            icon: agent.icon ?? DEFAULT_AGENT_AVATAR.icon,
+            color: agent.iconColor ?? DEFAULT_AGENT_AVATAR.color,
+          }}
+          onChange={(next) => save({ icon: next.icon, iconColor: next.color })}
+          triggerLabel="Pick agent avatar"
+        >
+          {/* Hero avatar (48px) next to the name input — the comfortable header
               region declares `lg` once; the avatar tracks it. */}
-            <ControlSizeProvider size="lg">
-              <Avatar
-                icon={agent.icon ?? DEFAULT_AGENT_AVATAR.icon}
-                color={agent.iconColor ?? DEFAULT_AGENT_AVATAR.color}
-                statusDot={
-                  latestStatus
-                    ? statusDotPaintClass(convStatusOnlyDot(latestStatus))
-                    : null
-                }
-                fallbackKey={agent.id}
-              />
-            </ControlSizeProvider>
-          </AvatarPicker>
-          <Input
-            bare
-            keep={nameField.keep}
-            onFocus={nameField.onFocus}
-            onBlur={nameField.onBlur}
-            placeholder="Untitled"
-            className="placeholder:text-muted-foreground w-full bg-transparent text-title outline-none focus:ring-0"
-          />
-        </Stack>
-        <Stack gap="xs">
-          <SectionLabel as="label">Model</SectionLabel>
-          <ModelSelect
-            value={model}
-            onChange={(m) => void onModelChange(m)}
-            offLabel="Default"
-            ariaLabel="Model"
-          />
-        </Stack>
-        <Stack gap="xs">
-          <SectionLabel as="label">Prompt</SectionLabel>
-          <div
-            onFocus={promptField.onFocus}
-            onBlur={(e) => {
-              if (e.currentTarget.contains(e.relatedTarget as Node | null))
-                return;
-              promptField.onBlur();
-            }}
-          >
-            <TextEditor
-              keep={promptField.keep}
-              placeholder="Instructions the agent runs with…"
-              minRows={12}
-              namespace={`agent-prompt-${agentId}`}
+          <ControlSizeProvider size="lg">
+            <Avatar
+              icon={agent.icon ?? DEFAULT_AGENT_AVATAR.icon}
+              color={agent.iconColor ?? DEFAULT_AGENT_AVATAR.color}
+              statusDot={
+                latestStatus
+                  ? statusDotPaintClass(convStatusOnlyDot(latestStatus))
+                  : null
+              }
+              fallbackKey={agent.id}
             />
-          </div>
-        </Stack>
-        {unavailable !== null && (
-          <Text as="div" variant="caption" tone="muted">
-            {unavailable}
-          </Text>
-        )}
-        <Stack gap="none" direction="row" justify="end">
-          <Button
-            onClick={launch}
-            loading={launching}
-            disabled={unavailable !== null || !promptField.value.trim()}
-            className="gap-xs"
-          >
-            <Icon icon={playArrowIcon} className="size-4" />
-            Launch
-          </Button>
-        </Stack>
-        <AgentLaunches agentId={agentId} />
+          </ControlSizeProvider>
+        </AvatarPicker>
+        <Input
+          bare
+          keep={nameField.keep}
+          onFocus={nameField.onFocus}
+          onBlur={nameField.onBlur}
+          placeholder="Untitled"
+          className="placeholder:text-muted-foreground w-full bg-transparent text-title outline-none focus:ring-0"
+        />
       </Stack>
-    </Inset>
+      <Stack gap="xs">
+        <SectionLabel as="label">Model</SectionLabel>
+        <ModelSelect
+          value={model}
+          onChange={(m) => void onModelChange(m)}
+          offLabel="Default"
+          ariaLabel="Model"
+        />
+      </Stack>
+      <Stack gap="xs">
+        <SectionLabel as="label">Prompt</SectionLabel>
+        <div
+          onFocus={promptField.onFocus}
+          onBlur={(e) => {
+            if (e.currentTarget.contains(e.relatedTarget as Node | null))
+              return;
+            promptField.onBlur();
+          }}
+        >
+          <TextEditor
+            keep={promptField.keep}
+            placeholder="Instructions the agent runs with…"
+            minRows={12}
+            namespace={`agent-prompt-${agentId}`}
+          />
+        </div>
+      </Stack>
+      {unavailable !== null && (
+        <Text as="div" variant="caption" tone="muted">
+          {unavailable}
+        </Text>
+      )}
+      <Stack gap="none" direction="row" justify="end">
+        <Button
+          onClick={launch}
+          loading={launching}
+          disabled={unavailable !== null || !promptField.value.trim()}
+          className="gap-xs"
+        >
+          <Icon icon={playArrowIcon} className="size-4" />
+          Launch
+        </Button>
+      </Stack>
+      <AgentLaunches agentId={agentId} />
+    </Stack>
   );
 }

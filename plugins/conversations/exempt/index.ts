@@ -26,8 +26,6 @@ export default [
       "plugins/agent-thread/web/components/agent-thread-view.tsx",
       "plugins/agent-thread/web/components/agent-thread.tsx",
       "plugins/agent-thread/web/components/composer.tsx",
-      "plugins/agents/web/components/agent-detail.tsx",
-      "plugins/agents/web/components/system-agent-detail.tsx",
       "plugins/agents/web/components/system-folder.tsx",
       "plugins/agents/web/panes.tsx",
       "plugins/before-after/web/components/artifacts-section.tsx",
@@ -102,6 +100,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Ten panes are on the pane part (the conversation, all conversations, before/after, app preview, push profiling, commits graph, file tree, file peek, shell output, sub-agent report), all layout fill. Pane bodies that still pad themselves: the agents list (16px by an <Inset>, which would move its loading rows), the agent detail, system agent and agent side panes (24px), the summary and workflow-node panes (inset document, 16px / 12px). The rest is content inside a pane, a card, a popover or the transcript. The rest of the plugin is linted.",
+      "Thirteen panes are on the pane part: ten on layout fill (the conversation, all conversations, before/after, app preview, push profiling, commits graph, file tree, file peek, shell output, sub-agent report) and three on layout page (the agent detail, system agent and agent side panes; agents/web/panes.tsx still states a view card's own p-lg and the agents list's inset). Pane bodies that still pad themselves: the agents list (16px by an <Inset>, which would move its loading rows), the summary and workflow-node panes (inset document, 16px / 12px). The rest is content inside a pane, a card, a popover or the transcript. The rest of the plugin is linted.",
   },
 ] satisfies Exemptions;
