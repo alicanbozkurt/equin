@@ -424,6 +424,39 @@
   );
 }
 
+/* Pane `page`: a page, not a pane of cards: one centred column under a max
+   width, on a wider side inset than `flow`'s and with its own block padding.
+   All four numbers are the app's theme's (`--part-page-*`, the surface-parts
+   token group), so a pane states only that it is a page. The max width is the
+   column's BOX (its side inset included, as a hand-written
+   `max-w-… px-…` column was): a pane narrower than it keeps the side inset
+   and nothing else. The mechanism is `reading`'s: the distance is stated
+   against the scroller's own width and computed on the region, once; the
+   `edge` is still the pane's, and the bars keep to the column. */
+.part-pane[data-layout="page"] {
+  --part-block-start: var(--part-page-pad-top);
+  --part-block-end: var(--part-page-pad-bottom);
+}
+.part-pane[data-layout="page"] > .part-body > .part-scroll,
+.part-pane[data-layout="page"] > .part-bars {
+  container-type: inline-size;
+}
+.part-pane[data-layout="page"] > .part-bars > .part-bar {
+  padding-inline: max(
+    var(--part-page-pad-x),
+    calc((100cqi - var(--part-page-max-w)) / 2 + var(--part-page-pad-x))
+  );
+}
+.part-pane[data-layout="page"] > .part-body > .part-scroll > .part-region {
+  /* As in `reading`: a row's fill starts one row pad out of the column, not
+     at the pane edge (the column's edge is not the pane's). */
+  --part-out-fill: var(--pad-row-x);
+  --part-out-edge: max(
+    var(--part-page-pad-x),
+    calc((100cqi - var(--part-page-max-w)) / 2 + var(--part-page-pad-x))
+  );
+}
+
 /* Pane `fill`: the body pays no inset — a DataView, a canvas, an editor
    fills it. There is nothing to step out of, and no rail is published: as in
    any pane today, a band that follows the rail (a DataView's rows) pays the

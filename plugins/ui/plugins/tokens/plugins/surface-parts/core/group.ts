@@ -29,6 +29,18 @@ export const surfacePartsGroup = defineTokenGroup("surface-parts", {
   partPaneGap: { default: "var(--space-md)", label: "Pane body gap" },
   partPaneBarMinH: { default: "2.25rem", label: "Pane bar min height" },
   partPaneBarPadY: { default: "var(--space-xs)", label: "Pane bar padding Y" },
+  // ── Page (a pane with `layout="page"`) ─────────────────────────────────
+  // One centred column: the pane says only that it is a page, these say how.
+  // Defaults: 24px on every side, as the account, Backup and agent panes
+  // wrote by hand, under the widest cap a page pane had (Deploy's 1180px).
+  // The column's box, its side inset included.
+  partPageMaxW: { default: "73.75rem", label: "Page column max width" },
+  partPagePadX: { default: "var(--space-xl)", label: "Page inset X" },
+  partPagePadTop: { default: "var(--space-xl)", label: "Page inset top" },
+  partPagePadBottom: {
+    default: "var(--space-xl)",
+    label: "Page inset bottom",
+  },
   // ── Card ───────────────────────────────────────────────────────────────
   // The card's text edge: its head, its bars and its body all stand on it.
   partCardPadX: { default: "var(--space-lg)", label: "Card inset X" },

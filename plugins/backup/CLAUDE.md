@@ -120,7 +120,7 @@ row with a rising count and a new source starting to fail mints its own.
     - `Pane.Register` "backup-run"
     - `DebugApp.Sidebar` "Backup"
     - `HealthReport.Row` "Backup"
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 26 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×5
     - `network/live` ×2
     - `primitives/css/spacing` ×2
@@ -131,7 +131,6 @@ row with a rising count and a new source starting to fail mints its own.
     - `config_v2.ConfigV2`
     - `fields/date/format.useDateFormatter`
     - `infra/endpoints.useEndpointMutation`
-    - `primitives/css/rail.useRailGuard`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
@@ -217,7 +216,6 @@ row with a rising count and a new source starting to fail mints its own.
 - Cross-plugin:
   - Uses tokens:
     - `ui/tokens/color-palette --muted-foreground`
-    - `ui/tokens/density --space-xl`
     - `ui/tokens/shape --spacing`
   - Imported by:
     - `apps/chord/song-index`
@@ -237,7 +235,7 @@ row with a rising count and a new source starting to fail mints its own.
   - Exempts itself from:
     - `ids:pk-declared` — `server/internal/tables.ts` (debt)
     - `boundaries/no-platform-api` — `server/internal/assemble-archive.ts`, `server/internal/reconcile-backups.ts` (debt)
-    - `surface-parts/no-spacing-in-feature` — `plugins/runs-arm/web/components/backup-run-sections.tsx`, `web/components/backup-panel.tsx` (debt)
+    - `surface-parts/no-spacing-in-feature` — `plugins/runs-arm/web/components/backup-run-sections.tsx` (debt)
 - Shared:
   - Exports (values): `runBackup`
 - Sub-plugins:

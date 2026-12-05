@@ -5,6 +5,7 @@ import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/
 import { typeScaleGroup } from "@plugins/ui/plugins/tokens/plugins/type-scale/core";
 import { shapeGroup } from "@plugins/ui/plugins/tokens/plugins/shape/core";
 import { shadowGroup } from "@plugins/ui/plugins/tokens/plugins/shadow/core";
+import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 import { chartGroup } from "@plugins/ui/plugins/tokens/plugins/chart/core";
 
 // The Deploy redesign prototype's dark palette (proto-1793181461-uvir4e `:root`).
@@ -114,6 +115,19 @@ const chart = chartGroup.fragment(
 );
 
 /**
+ * A page pane (`layout="page"`: Feeds; the sites index, a site and Activity
+ * read at the same column):
+ * the default column (1180px, 24px sides) with no inset above it, since each
+ * page's header states its own, and the `2xl` step under it.
+ */
+const surfaceParts = surfacePartsGroup.fragment(
+  both({
+    partPagePadTop: "0px",
+    partPagePadBottom: "var(--space-2xl)",
+  }),
+);
+
+/**
  * The Deploy app's own theme (dark only): the redesign prototype's graphite
  * ground with an indigo accent, Inter and JetBrains Mono. Selected for the app
  * in `config/ui/theme-engine/@app/deploy/theme.jsonc`. A group it does not
@@ -130,5 +144,6 @@ export const deployGraphiteTheme = defineTheme({
     shape,
     shadow,
     chart,
+    surfaceParts,
   ],
 });

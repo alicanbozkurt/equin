@@ -1091,6 +1091,45 @@ const wide = isolatedExhibit({
   },
 });
 
+// The page layout: one centred column whose BOX is at most the theme's page
+// max width (default 1180px), on the theme's page inset (24px) on every side;
+// the `edge` still the pane's. In a pane narrower than the cap only the inset
+// is left. A bar keeps to the column.
+function pageExhibit(id: string, width: number, textAt: number) {
+  return isolatedExhibit({
+    id,
+    label: `Pane page: a centred column under the theme's max width (${width}px pane)`,
+    widths: [width],
+    render: () => (
+      <PaneStage height={220}>
+        <Part.Pane
+          layout="page"
+          toolbar={<Fills id="page-bar">A bar keeps to the column.</Fills>}
+        >
+          <Text variant="body" as="p">
+            <Fills id="page-text">A page keeps to its column.</Fills>
+          </Text>
+          <Part.Rule data-geo="page-rule" />
+        </Part.Pane>
+      </PaneStage>
+    ),
+    geometry: {
+      dims: DIMS,
+      invariants: [
+        at("page-text", textAt),
+        at("page-bar", textAt),
+        // The bar, then the theme's block inset (24px) above the first block.
+        below("page-text", BAR + 24),
+        at("page-rule", 0),
+        { kind: "pinnedRight", slot: "page-rule" },
+        { kind: "noClip" },
+      ],
+    },
+  });
+}
+const page = pageExhibit("surface-parts/page", 1400, (1400 - 1180) / 2 + 24);
+const pageNarrow = pageExhibit("surface-parts/page-narrow", 900, 24);
+
 // Centred, the state is as tall as the `fill` body, so it centres in it.
 const stateCentredInFill = isolatedExhibit({
   id: "surface-parts/state-centred-in-fill",
@@ -1230,6 +1269,8 @@ export const proofExhibits: Exhibit[] = [
   cardBody,
   rhythm,
   wide,
+  page,
+  pageNarrow,
   stateInFill,
   stateCentredInFill,
   standIn,

@@ -136,10 +136,14 @@ const CardDepthContext = createContext(0);
  * - `wide`: the same centred column at the wide measure, for a page that is
  *   not prose but should not run the width of a large window (a dashboard, a
  *   detail of cards, a settings page).
+ * - `page`: the pane is a page: one centred column under a max width, on a
+ *   wider side inset than `flow`'s. The pane states only that; the column's
+ *   max width, its side inset and its block padding are the app's theme's
+ *   (`partPage*`, `ui/tokens/surface-parts`), never a prop.
  * - `fill`: the body pays no inset; its one child fills it (a DataView, a
  *   canvas, an editor).
  */
-export type PaneLayout = "flow" | "reading" | "wide" | "fill";
+export type PaneLayout = "flow" | "reading" | "wide" | "page" | "fill";
 
 export interface PartPaneProps {
   /** Bars pinned under the pane header: one, or an array of them. */

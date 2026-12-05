@@ -32,6 +32,7 @@
     - `deployIndexRoute`
 - Cross-plugin:
   - Uses tokens:
+    - `ui/tokens/density --space-2xl`
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-lg`
     - `ui/tokens/shadow --shadow-md`

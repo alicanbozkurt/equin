@@ -21,13 +21,10 @@ export default [
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
-    paths: [
-      "plugins/runs-arm/web/components/backup-run-sections.tsx",
-      "web/components/backup-panel.tsx",
-    ],
+    paths: ["plugins/runs-arm/web/components/backup-run-sections.tsx"],
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "The Backup pane's body still pads itself (py-xl rail-x-xl under a max width: another inset than the pane part's, so the pane is not on the part), and the run sections indent their nested lists (pl-md): content inside a card. The run pane is on the pane part; the rest of the app is linted.",
+      "The run sections indent their nested lists (pl-md): content inside a card. Both panes are on the pane part; the rest of the app is linted.",
   },
 ] satisfies Exemptions;

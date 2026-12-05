@@ -36,7 +36,7 @@ import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web"
 
 | Surface | Slots (props) |
 | --- | --- |
-| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `fill`. A real pane does not write it: `<PaneChrome layout toolbar footer>` renders it, and the pane's children are its body; the pane header stays `PaneChrome`'s. Written directly only where there is no pane (an exhibit's stage) |
+| `Part.Pane` | `toolbar` (0..n bars), `footer` (0..n bars), `overlay` (chrome floating over the body), `layout`: `flow` \| `reading` \| `wide` \| `page` \| `fill`. A real pane does not write it: `<PaneChrome layout toolbar footer>` renders it, and the pane's children are its body; the pane header stays `PaneChrome`'s. Written directly only where there is no pane (an exhibit's stage) |
 | `Part.Panel` | `header`, `toolbar` (0..n), `media`, `footer` (0..n), `skin`: `menu` \| `card`, `layout`: `flow` \| `fill`. Popover, menu, dialog, sheet, sidebar, floating card: the host floats and sizes it |
 | `Part.Card` | the head (`title`, `icon`, `hint`, `actions`, `meta`, `collapsible`: `open` \| `closed` \| a held `{ open, onOpenChange }`), `media`, `toolbar`, `footer`, `layout`: `flow` \| `fill`, `maxHeight`: `sm` \| `md` \| `lg`, `ref`. No children: a one-line card. A card in a card is drawn as a well. What `section-card` and `detail-sections` draw |
 
@@ -55,7 +55,7 @@ part placed directly in a bar (a `Head`, a `Card`, a `Callout`) takes a whole
 line, so one bar can be a multi-line header, or a card over a composer. A text
 field directly in a bar takes the line's spare room. A bar whose content
 rendered no DOM at all is not drawn (a slot-fed bar always is: it holds the
-slot's own boxes). In a `reading` or `wide` pane the bars keep to
+slot's own boxes). In a `reading`, `wide` or `page` pane the bars keep to
 the column.
 
 | Content part | Sits on | Props |
@@ -108,6 +108,7 @@ code for what happens inside your own component; between parts, do not use it.
 | A card with a header and nothing else | `Part.Card` with no children |
 | A notice whose text starts past an icon | `Part.Callout icon` |
 | A dashboard or a detail that should not run the width of a large window | `Part.Pane layout="wide"` |
+| A pane that is a page: a heading over lists or cards, in one centred column on a wider inset than a pane of cards | `<PaneChrome layout="page">`: the column's max width and insets are the app theme's, the pane states no number |
 | An empty, loading or failed state in a `fill` pane | `Part.State`: it stands on `text` there too |
 | A loading, failed or missing state in place of a pane's content (`Loading`, a `Placeholder`, an error block) | `Part.StandIn` around it, where the content would be |
 | A notice with several buttons | `Part.Callout actions`: they wrap, and drop under the text |
@@ -270,7 +271,16 @@ is counted nowhere: do not use one, declare a local part.
   `rail-follow` band adds nothing, a `rail-bleed` reaches the edge.
 - **A row under a padder has no inline padding** (its text stays level with the
   loose text beside it; its fill does not leave the padder).
-- **`reading` and `wide` make the body's scroller and each group of bars an
+- **`page` is the layout of a pane that is a page**, and it takes no
+  number: the column's max width (its box, side inset included), its side
+  inset and its block padding are `partPageMaxW`, `partPagePadX`,
+  `partPagePadTop`, `partPagePadBottom` of the app's theme (defaults 1180px
+  and 24px on every side). One layout, not a density scale and not a width
+  prop: panes of one app that disagreed join the app's value. The region is a
+  paid rail region like `flow`'s, so a DataView in it stands on the column's
+  edge (under a hand-written `px-xl` column it paid the pane edge a second
+  time). A state in place of the body is a `Part.StandIn`, as in `flow`.
+- **`reading`, `wide` and `page` make the body's scroller and each group of bars an
   inline-size container**: the containing block of a `position: fixed`
   descendant that is not portaled, and the nearest container of an unnamed
   `@container` query or `cq*` length inside.
@@ -305,7 +315,8 @@ Geometry assertions are mostly about x: check a screenshot too.
   band under two toolbars), `sticky-text`, `virtual-rows`,
   `virtual-rows-scrolled`, `rail-on-edge`, the four `region-*` exhibits (the
   harness's own child kit in each body), and the revision's: `head`, `bars`,
-  `card-body`, `rhythm`, `wide`, `state-in-fill`, `overlay`.
+  `card-body`, `rhythm`, `wide`, `page` and `page-narrow`, `state-in-fill`,
+  `overlay`.
 - Recipes (`exhibits/internal/recipes.tsx`), to copy: `recipe-detail`,
   `recipe-detail-cards` (a detail pane built from slot contributions: a Head
   over a stack of Cards), `recipe-canvas`, `recipe-floating-card`, `recipe-reading`,
@@ -319,7 +330,7 @@ Geometry assertions are mostly about x: check a screenshot too.
 
 ## Plugin reference
 
-- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+- Description: The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
 - Web:
   - Uses:
     - `primitives/collapsible.CollapsibleChevron`
@@ -364,8 +375,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartTimelineProps`
   - Exports (values): `Part`
 - Cross-plugin:
-  - Uses tokens: 44 vars — full list in [REFERENCE.md](./REFERENCE.md)
-    - `ui/tokens/surface-parts` ×21
+  - Uses tokens: 48 vars — full list in [REFERENCE.md](./REFERENCE.md)
+    - `ui/tokens/surface-parts` ×25
     - `ui/tokens/color-palette` ×12
     - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
@@ -401,7 +412,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/sonata` (1 debt)
     - `apps/website` (1 debt)
     - `auth` (3 debt)
-    - `backup` (2 debt)
+    - `backup` (1 debt)
     - `build` (5 debt)
     - `code-explorer` (1 debt)
     - `companions/menu-bar` (1 debt)

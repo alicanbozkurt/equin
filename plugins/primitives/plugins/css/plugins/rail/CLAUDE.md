@@ -263,7 +263,6 @@ now zero: approximately right in a screenshot, wrong in the DOM. Enforced by
 - Cross-plugin:
   - Uses tokens: `ui/tokens/density --chrome-pad-x`
   - Imported by:
-    - `backup`
     - `primitives/css/column`
     - `primitives/css/control-panel`
     - `primitives/css/ui-kit`

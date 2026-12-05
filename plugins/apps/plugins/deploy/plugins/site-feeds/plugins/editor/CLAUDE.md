@@ -341,9 +341,6 @@ instance's attachments.
     - `sitePublishScope`
     - `SitePublishScopeSchema`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/density --space-2xl`
-    - `ui/tokens/density --space-xl`
   - Imported by: `apps/deploy/site-feeds/syndication`
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)

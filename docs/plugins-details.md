@@ -3936,6 +3936,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `deployIndexRoute`
           - Cross-plugin:
             - Uses tokens:
+              - `ui/tokens/density --space-2xl`
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-lg`
               - `ui/tokens/shadow --shadow-md`
@@ -4296,9 +4297,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `sitePublishScope`
                   - `SitePublishScopeSchema`
               - Cross-plugin:
-                - Uses tokens:
-                  - `ui/tokens/density --space-2xl`
-                  - `ui/tokens/density --space-xl`
                 - Imported by: `apps/deploy/site-feeds/syndication`
               - Exemptions:
                 - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
@@ -17934,7 +17932,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Pane.Register` "backup-run"
       - `DebugApp.Sidebar` "Backup"
       - `HealthReport.Row` "Backup"
-    - Uses: 27 symbols — full list in [`plugins/backup/REFERENCE.md`](../plugins/backup/REFERENCE.md)
+    - Uses: 26 symbols — full list in [`plugins/backup/REFERENCE.md`](../plugins/backup/REFERENCE.md)
       - `primitives/pane` ×5
       - `network/live` ×2
       - `primitives/css/spacing` ×2
@@ -17945,7 +17943,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `config_v2.ConfigV2`
       - `fields/date/format.useDateFormatter`
       - `infra/endpoints.useEndpointMutation`
-      - `primitives/css/rail.useRailGuard`
       - `primitives/css/rigid.rigidClass`
       - `primitives/css/surface-parts.Part`
       - `primitives/css/text.Text`
@@ -18031,7 +18028,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Cross-plugin:
     - Uses tokens:
       - `ui/tokens/color-palette --muted-foreground`
-      - `ui/tokens/density --space-xl`
       - `ui/tokens/shape --spacing`
     - Imported by:
       - `apps/chord/song-index`
@@ -18051,7 +18047,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/assemble-archive.ts`, `server/internal/reconcile-backups.ts` (debt)
-      - `surface-parts/no-spacing-in-feature` — `plugins/runs-arm/web/components/backup-run-sections.tsx`, `web/components/backup-panel.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/runs-arm/web/components/backup-run-sections.tsx` (debt)
   - Shared:
     - Exports (values): `runBackup`
   - Plugins:
@@ -57357,7 +57353,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --chrome-pad-x`
             - Imported by:
-              - `backup`
               - `primitives/css/column`
               - `primitives/css/control-panel`
               - `primitives/css/ui-kit`
@@ -57815,7 +57810,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
           - Web:
             - Uses:
               - `primitives/collapsible.CollapsibleChevron`
@@ -57860,8 +57855,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PartTimelineProps`
             - Exports (values): `Part`
           - Cross-plugin:
-            - Uses tokens: 44 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
-              - `ui/tokens/surface-parts` ×21
+            - Uses tokens: 48 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+              - `ui/tokens/surface-parts` ×25
               - `ui/tokens/color-palette` ×12
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
@@ -57897,7 +57892,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/sonata` (1 debt)
               - `apps/website` (1 debt)
               - `auth` (3 debt)
-              - `backup` (2 debt)
+              - `backup` (1 debt)
               - `build` (5 debt)
               - `code-explorer` (1 debt)
               - `companions/menu-bar` (1 debt)
@@ -75352,7 +75347,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 378 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 377 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×80
               - `primitives` ×75
               - `conversations` ×50
@@ -75373,12 +75368,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2` ×3
               - `active-data` ×2
               - `auth` ×2
-              - `backup` ×2
               - `code-explorer` ×2
               - `framework` ×2
               - `map` ×2
               - `screenshot` ×2
               - `search` ×2
+              - `backup/runs-arm`
               - `hints/ask`
               - `history/dialog`
               - `integrations/youtube`
@@ -76042,12 +76037,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density --space-lg`
               - `ui/tokens/density --space-md`
               - `ui/tokens/density --space-sm`
+              - `ui/tokens/density --space-xl`
               - `ui/tokens/density --space-xs`
               - `ui/tokens/shadow --shadow`
               - `ui/tokens/shadow --shadow-sm`
               - `ui/tokens/shape --radius`
             - Tokens used by: `primitives/css/surface-parts`
-            - Imported by: `ui/tokens/surface-parts/customizer`
+            - Imported by:
+              - `apps/deploy/shell`
+              - `ui/tokens/surface-parts/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the surface parts token group.
               - Web:

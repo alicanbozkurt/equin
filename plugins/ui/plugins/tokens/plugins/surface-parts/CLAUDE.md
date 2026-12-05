@@ -9,7 +9,10 @@ app**: a theme that wants another pane or card sets values in a
 
 **Every default is what real screens drew before the parts reached them**, so a
 theme that leaves the group out changes nothing: the pane values are the 16px
-body wrapper Tasks' panes wrote by hand, the card values are `section-card`'s.
+body wrapper Tasks' panes wrote by hand, the card values are `section-card`'s,
+the page values are the 24px the account, Backup and agent panes padded by
+hand under the widest cap a page pane had (Deploy's 1180px). Deploy's theme
+sets its own page values (no inset above, `2xl` under).
 
 | Token (CSS var) | Default | What it is |
 | --- | --- | --- |
@@ -17,6 +20,9 @@ body wrapper Tasks' panes wrote by hand, the card values are `section-card`'s.
 | `partPanePadTop` / `partPanePadBottom` | `var(--space-lg)` | Above the first and under the last block of a pane body |
 | `partPaneGap` | `var(--space-md)` | Between the blocks of a pane body |
 | `partPaneBarMinH` / `partPaneBarPadY` | `2.25rem` / `var(--space-xs)` | A pane's toolbar and footer bars |
+| `partPageMaxW` (`--part-page-max-w`) | `73.75rem` (1180px) | A page pane's (`layout="page"`) centred column, at most: its box, side inset included |
+| `partPagePadX` | `var(--space-xl)` | A page pane's side inset: the least distance from the pane edge to the column's text |
+| `partPagePadTop` / `partPagePadBottom` | `var(--space-xl)` | Above the first and under the last block of a page pane |
 | `partCardPadX` | `var(--space-lg)` | A card's text edge: head, bars and body stand on it |
 | `partCardHeadPadY` / `partCardHeadMinH` | `var(--space-sm)` / an `sm` control plus twice that | The card's head row |
 | `partCardHeadRule` | `0px` | The hairline under the head of an open card (0: none) |
@@ -65,12 +71,15 @@ child plugin).
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-sm`
+    - `ui/tokens/density --space-xl`
     - `ui/tokens/density --space-xs`
     - `ui/tokens/shadow --shadow`
     - `ui/tokens/shadow --shadow-sm`
     - `ui/tokens/shape --radius`
   - Tokens used by: `primitives/css/surface-parts`
-  - Imported by: `ui/tokens/surface-parts/customizer`
+  - Imported by:
+    - `apps/deploy/shell`
+    - `ui/tokens/surface-parts/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the surface parts token group.
 

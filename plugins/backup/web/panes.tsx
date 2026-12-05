@@ -54,7 +54,7 @@ function BackupBody(): ReactElement {
   const selectedRunId = backupRunPane.useRouteEntry()?.params.runId;
 
   return (
-    <PaneChrome pane={backupPane}>
+    <PaneChrome pane={backupPane} layout="page">
       <BackupPanel selectedRunId={selectedRunId} />
     </PaneChrome>
   );

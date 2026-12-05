@@ -1088,6 +1088,86 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 What is left splits on D9, not on app size. Movable now, as this batch: panes that are a list, a canvas or a 16px section stack (agent-manager's lists, Debug's remaining panes, Pages' side panes). Not movable until D9 is answered: Deploy's six panes, the account and Backup panes, config detail and Compare (`inset="document"`), the plugin detail, the theme customizer; and prototypes, file-explorer and mail were already held for it. If D9 gives the part a page column (24px under a max width) Deploy moves in one push.
 
+## Note 2026-12-05: the `page` layout (task-1796473401-leladq)
+
+Decision D9 = A (dec-1796417759-9dvcfu): the pane part gets one more layout, `page`, for a pane that is a page: one centred column under a max width, on a wider side inset than `flow`'s. The pane states only that; every number is the app theme's. Where this note and the rollout notes above disagree about which panes are on the part, this note is what is on main.
+
+**Status when this note landed:** the layout, its tokens, its exhibits, Deploy's Feeds pane and Debug's Backup pane are pushed. Four panes are migrated in a patch and held, because each changes a screen (below): Deploy's sites index, site page and Activity, and Settings' account pane.
+
+### The census
+
+Read before building. Sizes at the default density (`xl` 24px, `2xl` 32px; "Rollout batch 2" wrote 40px for `pb-2xl`, which is wrong).
+
+| App (theme) | Pane | Column cap | Aligned | Side | Above / under | Own scroller |
+|---|---|---|---|---|---|---|
+| Deploy (deploy-graphite) | sites index, Feeds, Activity | 1180px box | centred | 24 | 0 (the header's own 16) / 32 | no |
+| Deploy | site page | 1180px box | centred | 24 | 0 (the header's own 4) / 32 | yes: the tab host's |
+| Deploy | server page | 1180px box | centred | 12, plus the section stacks' 16 | 0 / 32 | no |
+| Settings (default) | account detail | none | – | 24 | 24 / 24 | no |
+| Debug (default) | Backup | 1024px box | left | 24 | 24 / 24 | no |
+| Debug | Stats | 896px | centred | 24 | 24 / 24 | no |
+| Debug | Events test | 768px | centred | 24 | 24 / 24 | yes |
+| Debug | Memory, the prose half of a split | none | – | 24 | 16 / 16 | yes |
+| Plugin Studio (default) | plugin detail | 768px box | centred | header 24, sections 16 | 24 / 16 | yes |
+| Agents (mist) | agent detail, system agent | none | – | 24 | 24 / 24 | no |
+| Settings | theme customizer | none | – | top block 24, sections 16 | 16 / 16 | no |
+| Mail (mail) | thread, attached message, sorting check, message check | none | – | 24 | 12 or 16 / 12 to 24 | mostly yes; no `PaneChrome` |
+| Files (files) | markdown preview | none | – | 32 (a sub-theme's `documentPadX`) | 12 / 48 | yes |
+
+Not this shape, and not counted: a reading column (Pages' page and block panes, the conversation transcript: `reading`'s case), Mail's thread list (a DataView `measure`), and landing pages whose offsets follow the window or the pane (Home, New app, the browser start page, the Pages and agent-manager welcome panes).
+
+**Does one layout with per-app values describe them? Yes.** The side inset is 24px in every pane but two (the server page, Files' preview), and block padding differs by app, which a theme value says. What disagrees inside one theme is the cap (none, 768, 896, 1024, 1180 among the apps on the default theme) and Backup's left alignment. Per D9 these join the app's value: no variant and no per-pane number was needed. Panes that mix two insets in one body (plugin detail, theme customizer) or that own their scroller need their content restructured first; that is their migration's work, not a second layout.
+
+### The API as written
+
+```tsx
+<PaneChrome pane={feedsPane} layout="page">
+  <FeedsPage />
+</PaneChrome>
+```
+
+`PaneLayout` is `"flow" | "reading" | "wide" | "page" | "fill"`. No prop was added to `PaneChrome` or `Part.Pane`; no hand-written `Part.Pane`; a state in place of the body is a `Part.StandIn`, as in `flow`. The mechanism is `reading`'s (the distance is stated against the scroller's width and computed once on the region; bars keep to the column; the `edge` stays the pane's).
+
+Four tokens in `ui/tokens/surface-parts`:
+
+| Token | Default | Deploy's theme |
+|---|---|---|
+| `partPageMaxW` (the column's box, side inset included) | `73.75rem` (1180px) | default |
+| `partPagePadX` | `var(--space-xl)` (24px) | default |
+| `partPagePadTop` | `var(--space-xl)` | `0px` |
+| `partPagePadBottom` | `var(--space-xl)` | `var(--space-2xl)` |
+
+The defaults are what Settings, Debug, Plugin Studio and the agent manager's panes get (none of those themes sets the group): 24px on every side, as most of their page panes wrote, under the widest cap measured. Deploy's `0px` above says "each page's header pads itself" (`<Inset y="lg">`, the site page's `t="xs"`): content, left as written like every rollout batch. The alternative that removes those insets is `partPagePadTop: var(--space-lg)` with the three headers' top inset deleted, which moves the site page's header down 12px; it is the user's call.
+
+Exhibits: `surface-parts/page` (1400px pane: text 134px in, a bar on the same edge, a Rule on the pane edge) and `surface-parts/page-narrow` (900px: 24px).
+
+### Panes
+
+| Pane | State | What changes on screen |
+|---|---|---|
+| Deploy: Feeds | pushed | nothing |
+| Debug: Backup | pushed (Debug needs no comparison) | the column is centred under 1180px and no longer left under 1024px |
+| Deploy: sites index | held | the DataView (toolbar, cards) stands 16px further out on each side, level with the page title |
+| Deploy: Activity | held | the same: toolbar and rows 16px further out on each side |
+| Deploy: site page | held | Sessions tab: its list 16px further out on each side. Scrolled: the tab strip now pins under the pane header; on main it scrolls away, because the tab host's own scroller never scrolls inside the pane's. The pane's scrollbar replaces a hidden one |
+| Deploy: old deployment address | held with the site page | nothing (it forwards) |
+| Settings: account detail | held | loading state only: the three skeleton rows are 16px wider on each side, level with the header |
+| Deploy: server page | left | would move: header 12px in, cards 4px out (12 + 16 against 24) |
+| Stats, agent detail, system agent | left for the next batch | fit `page` at the defaults; not attempted here |
+| Plugin detail, theme customizer, Events test, Memory, Mail's panes, Files' preview | left | two insets in one body, their own scroller, or no `PaneChrome`: content work first |
+
+Every held change has one cause. A hand-written `px-xl` column pads without publishing a rail, so a `rail-follow` band inside (a DataView, a `Loading` skeleton) pays the pane edge a second time: 24 + 16px. A `page` region is a paid rail region, so the band stands on the column's edge. It is finding 3 of "Rollout batch 1" again.
+
+The site page needed one change outside the pane: `tabbed-view`'s underline host is no longer a scroller (it was a `Column fill` taking the column's classes); it is one block of the pane's body. Only Deploy uses the underline strip.
+
+### Visual result
+
+Main against the build, 1400x1000, dark: 20 states (Feeds; the sites index; Activity; the site page's seven tabs, scrolled, and a missing site; the server page as a control; the old address; the account pane loaded for two accounts, loading, read failed and missing; Backup). By measurement no box moved in Feeds, the account pane's five states, the missing site and the server page; the sites index, Activity and the Sessions tab moved by 16px as above. The account pane's loading skeleton has no text, so the measurement did not see it: the pairs did.
+
+Pairs: ba-1796474477-ez52zx (Feeds), ba-1796474479-mfapqy ba-1796474480-knvicp ba-1796474482-1bzeyt ba-1796474484-e1znes (account: loaded; loading; read failed; missing), ba-1796474485-r109yi (sites index), ba-1796474487-4uqee1 (Activity), ba-1796474489-axv0hs (site page, Sessions), ba-1796474490-sl9jj0 (site page scrolled).
+
+Not compared: loading and failed states of the sites index and Activity (no forced read reached one); Feeds scrolled (shorter than the window); a window wider than the cap on a real pane (the exhibit measures it); phone width; light theme; a classic-scrollbar system.
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.
