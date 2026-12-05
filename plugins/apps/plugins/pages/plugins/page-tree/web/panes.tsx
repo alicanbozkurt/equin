@@ -179,7 +179,7 @@ export const blockDetailPane = Pane.define({
 
 function PagesTreeBody(): ReactElement {
   return (
-    <PaneChrome pane={pagesTreePane}>
+    <PaneChrome pane={pagesTreePane} layout="fill">
       {/* The column the app-shell sidebar gives these items: as tall as the
           pane body, never taller. The tree item's own growing `Scroll` is
           then the column's viewport, as in the sidebar. Hung straight in the

@@ -405,7 +405,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/home` (1 debt)
     - `apps/isle` (1 debt)
     - `apps/mail` (1 debt)
-    - `apps/pages` (1 debt)
+    - `apps/pages` (16 debt)
     - `apps/places` (0 debt)
     - `apps/plugin-studio` (6 debt)
     - `apps/prototypes` (1 debt)
