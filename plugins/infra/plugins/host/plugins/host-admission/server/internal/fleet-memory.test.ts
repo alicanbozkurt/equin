@@ -14,7 +14,9 @@ import {
   claimUnmeasuredEpisode,
   fleetCapacity,
   publishFleetMemory,
+  type FleetDirs,
 } from "./fleet-memory";
+import { publishCpuHolder } from "./holders";
 
 // The feed against a throwaway directory — never the host's real reading,
 // which every cpu grant on the box is sized from.
@@ -28,6 +30,10 @@ function tempDir(): AppPath {
   dirs.push(d);
   return d as AppPath;
 }
+// The reading's directory, with the holder markers beside it.
+function dirsOf(dir: AppPath): FleetDirs {
+  return { reading: dir, holders: join(dir, "holders") as AppPath };
+}
 
 // A reading of THIS host that leaves room for exactly `slots` (≤ B) slots.
 function readingFor(slots: number, sampledAt = Date.now()): FleetMemoryReading {
@@ -40,6 +46,7 @@ function readingFor(slots: number, sampledAt = Date.now()): FleetMemoryReading {
     opsBytes: 0,
     heldUnits: 0,
     holders: [],
+    workReserves: {},
   };
 }
 
@@ -59,7 +66,7 @@ test("a waiter hears the window widen when a new reading is written", async () =
   const dir = tempDir();
   await publishFleetMemory(readingFor(1), dir);
   const seen: FleetAdmission[] = [];
-  const feed = fleetCapacity("interactive", (a) => seen.push(a), dir);
+  const feed = fleetCapacity("interactive", (a) => seen.push(a), dirsOf(dir));
   const { onMove, moved } = nextMove();
   const follow = await feed.follow(onMove, (err) => {
     throw err;
@@ -75,7 +82,7 @@ test("a waiter hears the window widen when a new reading is written", async () =
 test("no reading: the unmeasured floor, and a first reading moves it", async () => {
   const dir = tempDir();
   const seen: FleetAdmission[] = [];
-  const feed = fleetCapacity("background", (a) => seen.push(a), dir);
+  const feed = fleetCapacity("background", (a) => seen.push(a), dirsOf(dir));
   const { onMove, moved } = nextMove();
   const follow = await feed.follow(onMove, (err) => {
     throw err;
@@ -94,7 +101,7 @@ test("a reading whose lease runs out turns the feed unmeasured with no write", a
   // Written 119.8 s ago: its 120 s lease ends in ~200 ms.
   await publishFleetMemory(readingFor(B, Date.now() - 119_800), dir);
   const seen: FleetAdmission[] = [];
-  const feed = fleetCapacity("interactive", (a) => seen.push(a), dir);
+  const feed = fleetCapacity("interactive", (a) => seen.push(a), dirsOf(dir));
   const { onMove, moved } = nextMove();
   const follow = await feed.follow(onMove, (err) => {
     throw err;
@@ -105,10 +112,89 @@ test("a reading whose lease runs out turns the feed unmeasured with no write", a
   await follow.stop();
 });
 
+test.skipIf(B < 4)(
+  "a share admitted after the reading is booked its reservation at once (2026-11-27 02:34)",
+  async () => {
+    const dir = tempDir();
+    const dirs = dirsOf(dir);
+    // Room for 4 slots; a build's measured reservation is 8.1 GB.
+    await publishFleetMemory(
+      { ...readingFor(4), workReserves: { build: 8.1e9 } },
+      dir,
+    );
+    const seen: FleetAdmission[] = [];
+    const feed = fleetCapacity("interactive", (a) => seen.push(a), dirs);
+    const { onMove, moved } = nextMove();
+    const follow = await feed.follow(onMove, (err) => {
+      throw err;
+    });
+    expect(follow.capacity).toBe(4);
+    // A 1-slot build is admitted before the next reading: it holds its slot
+    // and is booked 8.1 GB of the 14.4 GB, which leaves one more quantum —
+    // a window of 2, not 4 (its slot, one more).
+    const held = await publishCpuHolder(
+      { work: "build", units: 1, lane: "background", since: Date.now() },
+      dirs.holders,
+    );
+    expect(await moved).toBe(2);
+    const last = seen.at(-1);
+    expect(last?.kind === "measured" && last.window.admittedBytes).toBe(8.1e9);
+    await held.release();
+    await follow.stop();
+  },
+);
+
+test.skipIf(B < 4)(
+  "a holder the reading already measured is not booked twice",
+  async () => {
+    const dir = tempDir();
+    const dirs = dirsOf(dir);
+    const since = Date.now();
+    const held = await publishCpuHolder(
+      { work: "build", units: 1, lane: "background", since },
+      dirs.holders,
+    );
+    await publishFleetMemory(
+      {
+        ...readingFor(4),
+        heldUnits: 1,
+        holders: [
+          {
+            pid: process.pid,
+            since,
+            work: "build",
+            units: 1,
+            bytes: 0,
+            reserveBytes: 0,
+            reserveBasis: "measured",
+          },
+        ],
+        workReserves: { build: 8.1e9 },
+      },
+      dir,
+    );
+    const seen: FleetAdmission[] = [];
+    const follow = await fleetCapacity(
+      "interactive",
+      (a) => seen.push(a),
+      dirs,
+    ).follow(
+      () => {},
+      (err) => {
+        throw err;
+      },
+    );
+    expect(follow.capacity).toBe(5);
+    expect(seen[0]?.kind === "measured" && seen[0].window.admitted).toBe(0);
+    await held.release();
+    await follow.stop();
+  },
+);
+
 test("a malformed reading fails the follow, loudly", async () => {
   const dir = tempDir();
   await publishFleetMemory(readingFor(1), dir);
-  const feed = fleetCapacity("interactive", () => {}, dir);
+  const feed = fleetCapacity("interactive", () => {}, dirsOf(dir));
   let fail!: (err: unknown) => void;
   const failed = new Promise<unknown>((r) => (fail = r));
   const follow = await feed.follow(() => {}, fail);

@@ -1,5 +1,6 @@
 import {
   HOLDER_PEAK_WINDOW_MS,
+  measuredWorkReserves,
   peaksByWork,
   shareReserve,
   type CpuHolderMarker,
@@ -114,10 +115,18 @@ export function createHolderLedger(deps: HolderLedgerDeps): {
   observe: (
     measured: ReadonlyMap<CpuHolderMarker, HolderTree>,
   ) => Promise<HolderReading[]>;
+  /**
+   * Each work's measured reservation as of the last `observe` — what the
+   * reading carries so an acquire can book a holder admitted after it
+   * (host-admission's `admittedSinceReading`).
+   */
+  workReserves: () => Record<string, number>;
 } {
   let ledger: HolderPeakRecord[] | null = null;
   const live = new Map<string, Seen>();
+  let lastPeaks: ReadonlyMap<CpuHolderMarker["work"], number[]> = new Map();
   return {
+    workReserves: () => measuredWorkReserves(lastPeaks),
     observe: async (measured) => {
       const now = deps.nowMs();
       ledger ??= await deps.readPeaks(now - HOLDER_PEAK_WINDOW_MS);
@@ -158,9 +167,12 @@ export function createHolderLedger(deps: HolderLedgerDeps): {
         ledger.push(record);
       }
       const peaks = peaksByWork(ledger, now);
+      lastPeaks = peaks;
       return [...measured].map(([marker, { bytes }]) => {
         const reserve = shareReserve(marker, peaks.get(marker.work) ?? []);
         return {
+          pid: marker.pid,
+          since: marker.since,
           work: marker.work,
           units: marker.units,
           bytes,

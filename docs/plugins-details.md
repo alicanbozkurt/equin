@@ -43166,6 +43166,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/sleep-clock/stamp.SleepStamp`
             - Exports (types):
               - `AdmissionNow`
+              - `AdmittedHolder`
               - `CpuBudget`
               - `CpuHolderMarker`
               - `FleetAdmission`
@@ -43187,6 +43188,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `UnmeasuredCause`
             - Exports (values):
               - `admissionSlots`
+              - `admittedSinceReading`
               - `cpuBudget`
               - `CpuHolderMarkerSchema`
               - `describeHolders`
@@ -43208,6 +43210,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hostRamCeiling`
               - `laneCapacity`
               - `LOW_PRIORITY_MAX_WAIT_MS`
+              - `measuredWorkReserves`
               - `peaksByWork`
               - `PER_UNIT_BYTES`
               - `rawFleetCeiling`

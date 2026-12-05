@@ -96,8 +96,29 @@ charged = Σ holders treeBytes                          // what every holder use
         + Σ unmeasured holders max(0, reserve − tree)  // no record yet: the whole quantum per unit
         + max(unmarkedUnits × PER_UNIT_BYTES,          // slots no holder marker accounts for
               opsBytes − Σ holders treeBytes)          // ops holding no share (scripts, e2e, waiters)
-window  = clamp(heldUnits + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
+        + Σ admitted since the reading reserve(work)   // live markers the reading has not measured
+window  = clamp(heldUnits + max(0, admittedUnits − unmarkedUnits)
+                + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
 ```
+
+- **A share admitted since the reading is booked its whole reservation at
+  once** (`admittedSinceReading`, core). The reading is up to 30 s old, and an
+  acquire between two readings used to see a just-admitted share only as the
+  slot it took — one quantum (3.6 GB) — while its work was reserved 8.1 GB
+  (a build's p95). On 2026-11-27 02:34 four 1-slot builds passed on 14.4 GB of
+  window while reserving 32 GB, two of them off one reading 12 s apart, and
+  the host thrashed for 232 s (report-1795747120-15cn7z). So every acquire
+  also lists the live holder markers (`listCpuHolders`; a marker is written
+  the moment its share is held) and books each one the reading has not
+  measured (matched by pid + since, which the reading's holders carry) at its
+  stated weight, else its work's measured reservation (the reading's
+  `workReserves`, `measuredWorkReserves`), else a quantum per unit. Its slots
+  join the held ones — bar those the reading already counted as unrecorded
+  (a share taken between the sampler's marker listing and its slot count, or
+  a marker main's sampler cannot parse), which are counted once. A waiting acquire follows the marker directory as well
+  as the reading (one more non-persistent `fs.watch`). From the next reading
+  on it is a measured holder like any other. A reading from a sampler that
+  predates this (`workReserves` null, holders without identity) books none.
 
 - `otherBytes` — RAM held by every process that is not an agent op: what
   processes hold machine-wide (vm_stat `Anonymous pages` + `Pages occupied by
@@ -231,9 +252,19 @@ window  = clamp(heldUnits + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
 
 Limits, stated rather than hidden:
 
-- **Lag.** Readings are 30 s apart. Ops admitted inside one window reserve their
-  slots at once — a quantum per slot until the next reading shows their
-  marker — but their holders' growth is seen at the next reading.
+- **Lag.** Readings are 30 s apart. Ops admitted inside one window are booked
+  their whole reservation as soon as their marker is written, but their
+  holders' growth is seen at the next reading.
+- **The marker lands just after the slot.** Between a share's flock and its
+  marker (milliseconds: the grant's foreground lift, one file write) another
+  acquire sees only the slot taken. Measured over 7 days on main's op log:
+  0.6 % of builds were granted within 200 ms of the previous build, 2.6 %
+  within 2 s (against 20 % within 30 s, the gap this closes).
+- **Once measured, a fresh holder joins the one-peak pool.** At the next
+  reading its room to its reservation is booked only if it is the largest
+  (`peakRoomBytes`), so holders admitted at one reading each at a time can
+  still peak together a few readings later; the re-measure and the duress
+  gate catch that, as for any holders that peak together.
 - **A holder's peak is the largest of its 30 s readings.** A spike between
   two readings is missed, and a holder shorter than one reading is never
   recorded; both bias a work's reservation low, never its charge (which is
@@ -573,6 +604,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `packages/sleep-clock/stamp.SleepStamp`
   - Exports (types):
     - `AdmissionNow`
+    - `AdmittedHolder`
     - `CpuBudget`
     - `CpuHolderMarker`
     - `FleetAdmission`
@@ -594,6 +626,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `UnmeasuredCause`
   - Exports (values):
     - `admissionSlots`
+    - `admittedSinceReading`
     - `cpuBudget`
     - `CpuHolderMarkerSchema`
     - `describeHolders`
@@ -615,6 +648,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `hostRamCeiling`
     - `laneCapacity`
     - `LOW_PRIORITY_MAX_WAIT_MS`
+    - `measuredWorkReserves`
     - `peaksByWork`
     - `PER_UNIT_BYTES`
     - `rawFleetCeiling`

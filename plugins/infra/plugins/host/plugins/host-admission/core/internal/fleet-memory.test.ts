@@ -13,6 +13,7 @@ import {
   type HolderReading,
 } from "./holders";
 import {
+  admittedSinceReading,
   fleetAdmission,
   fleetCharge,
   fleetWindow,
@@ -37,6 +38,7 @@ function reading(r: Partial<FleetMemoryReading>): FleetMemoryReading {
     opsBytes: 0,
     heldUnits: 0,
     holders: [],
+    workReserves: {},
     ...r,
   };
 }
@@ -105,6 +107,115 @@ function holder(h: Partial<HolderReading>): HolderReading {
     ...h,
   };
 }
+
+describe("a holder admitted since the reading", () => {
+  const marker = (
+    m: Partial<{
+      pid: number;
+      since: number;
+      work: "build" | "test" | "script";
+      units: number;
+      weightBytes: number;
+    }>,
+  ) => ({
+    v: 1 as const,
+    pid: 100,
+    since: 1,
+    work: "build" as const,
+    units: 1,
+    lane: "background" as const,
+    ...m,
+  });
+
+  test("is booked its work's measured reservation, else its weight, else a quantum per unit", () => {
+    const r = reading({ workReserves: { build: 8.1 * GB } });
+    expect(
+      admittedSinceReading(r, [
+        marker({}),
+        marker({ pid: 101, work: "script", weightBytes: 6 * GB }),
+        marker({ pid: 102, work: "test", units: 2 }),
+      ]).map((a) => a.reserveBytes),
+    ).toEqual([8.1 * GB, 6 * GB, 2 * PER_UNIT_BYTES]);
+  });
+
+  test("one the reading measured (same pid and since) is not booked again", () => {
+    const r = reading({
+      heldUnits: 1,
+      holders: [
+        {
+          pid: 100,
+          since: 1,
+          work: "build",
+          units: 1,
+          bytes: 2 * GB,
+          reserveBytes: 8.1 * GB,
+          reserveBasis: "measured",
+        },
+      ],
+      workReserves: { build: 8.1 * GB },
+    });
+    expect(admittedSinceReading(r, [marker({})])).toEqual([]);
+    // A later share of the same process is a new holder.
+    expect(admittedSinceReading(r, [marker({ since: 2 })])).toHaveLength(1);
+  });
+
+  test("a reading from a sampler without identities books none (as before)", () => {
+    expect(
+      admittedSinceReading(reading({ workReserves: null }), [marker({})]),
+    ).toEqual([]);
+  });
+
+  test("a slot the reading counted without charging its marker is not counted twice", () => {
+    // The sampler counted 1 held slot but listed no marker for it (taken
+    // between its marker listing and its slot count): that slot is an
+    // unrecorded one. Ops measured 10 GB, so the rest term is the measured
+    // use, not a quantum — nothing would cancel a second count of the slot.
+    const r = reading({
+      otherBytes: 33.72 * GB, // allowed 30 GB
+      opsBytes: 10 * GB,
+      heldUnits: 1,
+      workReserves: { build: 8.1 * GB },
+    });
+    const w = fleetWindow(r, BOX, admittedSinceReading(r, [marker({})]));
+    // 30 − 10 − 8.1 = 11.9 GB → 3 more; the held slot once: 1 + 3.
+    expect(w.slots).toBe(4);
+  });
+
+  test("2026-11-27 02:34: the second build off one reading waits", () => {
+    // One build measured (5 GB, reserved 8.1: 3.1 GB of room booked), and
+    // 7.5 GB left beside it: two more quanta, as the 02:34:08 reading read.
+    const r = reading({
+      otherBytes: 48.12 * GB,
+      opsBytes: 5 * GB,
+      heldUnits: 1,
+      holders: [
+        {
+          pid: 1,
+          since: 1,
+          work: "build",
+          units: 1,
+          bytes: 5 * GB,
+          reserveBytes: 8.1 * GB,
+          reserveBasis: "measured",
+        },
+      ],
+      workReserves: { build: 8.1 * GB },
+    });
+    // Before anyone else: room for 2 more slots.
+    expect(fleetWindow(r, BOX).slots).toBe(3);
+    // The first 1-slot build is admitted (02:34:21). It used to cost the
+    // window its slot alone, leaving a third for the next build (02:34:33).
+    // Booked its 8.1 GB, it overdraws the 7.5 GB left: the window (1) is
+    // below the 2 slots held, so no slot is free for the next build.
+    const w = fleetWindow(
+      r,
+      BOX,
+      admittedSinceReading(r, [marker({ pid: 2, since: 2 })]),
+    );
+    expect(w.admittedBytes).toBe(8.1 * GB);
+    expect(w.slots).toBe(1);
+  });
+});
 
 describe("fleetCharge", () => {
   test("no holder markers: exactly the old max(held × quantum, measured)", () => {
@@ -458,6 +569,7 @@ describe("laneCapacity", () => {
         opsBytes: 0,
         heldUnits: 0,
         holders: [],
+        workReserves: {},
       },
       host,
     );

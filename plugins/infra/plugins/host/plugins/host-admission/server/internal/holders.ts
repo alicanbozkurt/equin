@@ -33,6 +33,10 @@ const TMP_SUFFIX = ".tmp";
 const STALE_TMP_MS = 60_000;
 
 let sequence = 0;
+// The last `since` this process published: a holder's identity in the fleet
+// reading is pid + since, so two shares of one process taken in the same
+// millisecond must not share it (the second would read as already measured).
+let lastSince = 0;
 
 /** A published holder marker; `release()` unlinks it and drops its lock. */
 export interface HeldCpuShare {
@@ -60,7 +64,12 @@ export async function publishCpuHolder(
       );
     await handle.writeFile(
       JSON.stringify(
-        CpuHolderMarkerSchema.parse({ v: 1, pid: process.pid, ...marker }),
+        CpuHolderMarkerSchema.parse({
+          v: 1,
+          pid: process.pid,
+          ...marker,
+          since: (lastSince = Math.max(marker.since, lastSince + 1)),
+        }),
       ),
     );
     await rename(tmp, path);

@@ -30,7 +30,6 @@ import {
   fleetCapacity,
   readFleetAdmission,
 } from "./fleet-memory";
-import { fleetMemoryDir } from "../../data-dirs";
 import { publishCpuHolder } from "./holders";
 
 // The laned host CPU pool + the grant that subdivides it. This is where the fleet
@@ -287,7 +286,7 @@ const gb = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`;
  * when it queued (task-1796149454-inf5k0: an hour of the same line).
  */
 export async function admissionWindowNow(lane: Lane): Promise<string> {
-  return describeAdmission(await readFleetAdmission(fleetMemoryDir.path), lane);
+  return describeAdmission(await readFleetAdmission(), lane);
 }
 
 // The window in words, for whoever waits on it.
@@ -311,6 +310,9 @@ function describeAdmission(admission: FleetAdmission, lane: Lane): string {
     `ops charged ${gb(window.chargedBytes)} (${reading.heldUnits} slots held, ${gb(reading.opsBytes)} measured` +
     (window.peakRoomWork !== null
       ? ` + ${gb(window.peakRoomBytes)} for one ${window.peakRoomWork} to peak`
+      : "") +
+    (window.admitted > 0
+      ? ` + ${gb(window.admittedBytes)} booked for ${window.admitted} admitted since the reading`
       : "") +
     (reading.holders.length > 0
       ? `; holders used/peak: ${describeHolders(reading.holders)}`

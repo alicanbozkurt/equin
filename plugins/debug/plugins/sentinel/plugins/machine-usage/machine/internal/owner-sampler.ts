@@ -148,6 +148,9 @@ async function publishFleetReading({
     holders: await holderLedger.observe(
       measureHolderTrees(procs, charged, memBytesOf, peakBytesOf),
     ),
+    // After `observe`, which refreshes the ledger: what an acquire books a
+    // holder admitted before the next reading (its work's reservation).
+    workReserves: holderLedger.workReserves(),
   });
 }
 

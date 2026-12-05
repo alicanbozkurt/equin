@@ -13,7 +13,11 @@ import {
   type HostFacts,
   type Lane,
 } from "./budget";
-import { HolderReadingSchema, type HolderReading } from "./holders";
+import {
+  HolderReadingSchema,
+  type CpuHolderMarker,
+  type HolderReading,
+} from "./holders";
 
 // The fleet's MEASURED memory window: how many of the `cpu` pool's `B` slots the
 // agent fleet may hold right now, given what the rest of the machine actually
@@ -67,6 +71,20 @@ import { HolderReadingSchema, type HolderReading } from "./holders";
 //   below the fleet's measured use, and a reservation can only be lowered by
 //   a record of holders that used less.
 //
+// **A holder admitted since the reading is booked its whole reservation.** The
+// reading is up to 30 s old, and an acquire between two readings used to see a
+// just-admitted share only as the slot it took — one quantum, 3.6 GB — while
+// its work was reserved 8.1 GB (a build's p95). On 2026-11-27 02:34 four
+// 1-slot builds passed on 14.4 GB of window while reserving 32 GB, two of them
+// off the same reading 12 s apart, and the host thrashed for 232 s
+// (report-1795747120-15cn7z, task-1795747533-wz4iuh). So every acquire also
+// lists the live holder markers (each written the moment its share is held)
+// and charges each one the reading has not measured yet its reservation —
+// its own stated weight, else its work's measured reservation the reading
+// carries (`workReserves`), else a whole quantum per unit — beside the slots
+// it holds (`admittedSinceReading`). From the next reading on it is a measured
+// holder like any other.
+//
 // The window is then the slots already held plus as many more quanta as fit in
 // what is left — never above `B`, never below 1 (one op can always run, so the
 // line always moves: the same floor `cpuBudget` keeps on a small host). At 1,
@@ -109,6 +127,17 @@ export const FleetMemoryReadingSchema = z.object({
    * unrecorded — a whole quantum — exactly as before.
    */
   holders: z.array(HolderReadingSchema).default([]),
+  /**
+   * Each work's measured reservation (`measuredWorkReserves`), for pricing a
+   * holder admitted after this reading (`admittedSinceReading`). Null from a
+   * sampler that predates it — its holders carry no identity either, so no
+   * live marker can be told apart from the ones it charged, and admission
+   * books none of them (the behaviour before).
+   */
+  workReserves: z
+    .record(z.string(), z.number().nonnegative())
+    .nullable()
+    .default(null),
 });
 export type FleetMemoryReading = z.infer<typeof FleetMemoryReadingSchema>;
 
@@ -135,6 +164,44 @@ export const FLEET_MEMORY_LEASE_MS = 120_000;
  */
 export type AdmissionNow = ClockStamp;
 
+/**
+ * A holder admitted after the reading was taken: the reading neither counts
+ * its slots nor charges it, so admission books it at its whole reservation.
+ */
+export interface AdmittedHolder {
+  work: string;
+  units: number;
+  /** Its stated weight, else its work's measured reservation, else a quantum per unit. */
+  reserveBytes: number;
+}
+
+/**
+ * The live holders (`markers`, every holder marker on the host now) that
+ * `reading` has not measured: matched by identity (pid + since). Empty for a
+ * reading whose sampler states no identities (`workReserves` null).
+ *
+ * Errs toward booking: a holder whose slot the sampler counted but whose
+ * marker it did not charge (listed too late, or of a shape main's sampler
+ * cannot read) is booked its reservation here on top of the reading's charge
+ * for its slot; `fleetWindow` counts its slot once.
+ */
+export function admittedSinceReading(
+  reading: FleetMemoryReading,
+  markers: readonly CpuHolderMarker[],
+): AdmittedHolder[] {
+  const reserves = reading.workReserves;
+  if (reserves === null) return [];
+  const measured = new Set(reading.holders.map((h) => `${h.pid}:${h.since}`));
+  return markers
+    .filter((m) => !measured.has(`${m.pid}:${m.since}`))
+    .map((m) => ({
+      work: m.work,
+      units: m.units,
+      reserveBytes:
+        m.weightBytes ?? reserves[m.work] ?? m.units * PER_UNIT_BYTES,
+    }));
+}
+
 /** What the fleet is charged and what it may have, in bytes and in slots. */
 export interface FleetWindow {
   /** RAM left for the fleet: RAM − wired − every non-op process's footprint. */
@@ -145,29 +212,54 @@ export interface FleetWindow {
   peakRoomBytes: number;
   /** The work that room is booked for, null when it is 0. */
   peakRoomWork: HolderReading["work"] | null;
+  /** Of the charge, what holders admitted since the reading are booked (`admittedSinceReading`). */
+  admittedBytes: number;
+  /** How many holders that is. */
+  admitted: number;
   /** Slots the fleet may hold now, held ones included: `1 … B`. */
   slots: number;
 }
 
-/** The fleet window a reading allows on `host` (whose `B` caps it). */
+/**
+ * The fleet window a reading allows on `host` (whose `B` caps it), with
+ * `admitted` — the holders admitted since the reading — booked at their
+ * whole reservation beside the slots they hold.
+ */
 export function fleetWindow(
   reading: FleetMemoryReading,
   host: HostFacts = thisHost(),
+  admitted: readonly AdmittedHolder[] = [],
 ): FleetWindow {
   const allowedBytes =
     reading.ramBytes - reading.wiredBytes - reading.otherBytes;
   const charge = fleetCharge(reading);
-  const chargedBytes = charge.bytes;
+  let admittedBytes = 0;
+  let admittedUnits = 0;
+  for (const a of admitted) {
+    admittedBytes += a.reserveBytes;
+    admittedUnits += a.units;
+  }
+  const chargedBytes = charge.bytes + admittedBytes;
   const more = Math.floor((allowedBytes - chargedBytes) / PER_UNIT_BYTES);
+  // Their slots are held, so they are inside the window like the reading's
+  // `heldUnits`; what they may still grow to is charged in bytes above. Not
+  // all of them are new slots: a share the sampler counted in `heldUnits`
+  // without charging its marker (taken between its marker listing and its
+  // slot count, or a marker main's sampler cannot read) is in both — and
+  // every such slot is one of the reading's unrecorded ones. So only the
+  // admitted units beyond those widen the window.
+  const newUnits = Math.max(0, admittedUnits - charge.unrecordedUnits);
   const slots = Math.min(
     cpuBudget(host).B,
-    Math.max(1, reading.heldUnits + more),
+    Math.max(1, reading.heldUnits + newUnits + more),
   );
   return {
     allowedBytes,
     chargedBytes,
     peakRoomBytes: charge.peakRoomBytes,
     peakRoomWork: charge.peakRoomWork,
+    admittedBytes,
+    admitted: admitted.length,
     slots,
   };
 }
@@ -346,11 +438,15 @@ export type FleetAdmission =
       slots: number;
     };
 
-/** Admission at `now` given the latest reading (`null`: none was ever written). */
+/**
+ * Admission at `now` given the latest reading (`null`: none was ever written)
+ * and the holders admitted since it (`admittedSinceReading`).
+ */
 export function fleetAdmission(
   reading: FleetMemoryReading | null,
   now: AdmissionNow,
   host: HostFacts = thisHost(),
+  admitted: readonly AdmittedHolder[] = [],
 ): FleetAdmission {
   if (reading === null)
     return {
@@ -376,7 +472,7 @@ export function fleetAdmission(
     };
   return {
     kind: "measured",
-    window: fleetWindow(reading, host),
+    window: fleetWindow(reading, host, admitted),
     reading,
     leaseLeftMs: FLEET_MEMORY_LEASE_MS - ageMs,
   };

@@ -13,6 +13,7 @@ import type {
 } from "@plugins/packages/plugins/host-semaphore/server";
 import {
   admissionSlots,
+  admittedSinceReading,
   fleetAdmission,
   FLEET_MEMORY_LEASE_MS,
   FleetMemoryReadingSchema,
@@ -21,13 +22,18 @@ import {
   type FleetMemoryReading,
   type Lane,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
-import { fleetMemoryDir } from "../../data-dirs";
+import { cpuHoldersDir, fleetMemoryDir } from "../../data-dirs";
+import { listCpuHolders } from "./holders";
 
 // The fleet memory reading as a host-wide file: one writer (main's owner
 // sampler, every 30 s), read by every `cpu` grant acquire in every process —
 // and FOLLOWED by every one that waits. A file, like the duress latch: no DB,
 // no socket, readable by a CLI with no backend around it. The math is `core`'s
 // `fleetAdmission`; this is only the channel.
+//
+// Beside it, the live holder markers (`locks/cpu-holders/`): a share admitted
+// since the reading is booked its whole reservation at once
+// (`admittedSinceReading`), not one quantum per slot until the next reading.
 
 const FILENAME = "fleet-memory.json";
 
@@ -57,11 +63,34 @@ async function readFleetReading(
   return FleetMemoryReadingSchema.parse(JSON.parse(raw));
 }
 
-/** What admission acts on now, from the file on disk. */
+/** Where admission reads from: the reading's directory and the holder markers'. */
+export interface FleetDirs {
+  reading: AppPath;
+  holders: AppPath;
+}
+
+const FLEET_DIRS: FleetDirs = {
+  get reading() {
+    return fleetMemoryDir.path;
+  },
+  get holders() {
+    return cpuHoldersDir.path;
+  },
+};
+
+/**
+ * What admission acts on now: the reading on disk, and every live holder it
+ * has not measured yet, booked at its reservation.
+ */
 export async function readFleetAdmission(
-  dir: AppPath,
+  dirs: FleetDirs = FLEET_DIRS,
 ): Promise<FleetAdmission> {
-  return fleetAdmission(await readFleetReading(dir), clockStampNow());
+  const reading = await readFleetReading(dirs.reading);
+  const admitted =
+    reading === null
+      ? []
+      : admittedSinceReading(reading, await listCpuHolders(dirs.holders));
+  return fleetAdmission(reading, clockStampNow(), undefined, admitted);
 }
 
 /**
@@ -76,28 +105,30 @@ export async function readFleetAdmission(
  * each one that moves the capacity), for the words a waiter shows and for the
  * unmeasured report.
  *
- * Push-based: one non-persistent `fs.watch` on the reading's directory per
- * waiting acquire (the reading is renamed into place, which the directory
- * reports), plus one timer for the lease's end — a deadline the reading
- * itself names, not a poll.
+ * Push-based: per waiting acquire, one non-persistent `fs.watch` on the
+ * reading's directory (the reading is renamed into place, which the directory
+ * reports) and one on the holder markers' (a share admitted or released moves
+ * what is booked), plus one timer for the lease's end — a deadline the
+ * reading itself names, not a poll.
  */
 export function fleetCapacity(
   lane: Lane,
   onAdmission: (admission: FleetAdmission) => void,
-  dir: AppPath = fleetMemoryDir.path,
+  dirs: FleetDirs = FLEET_DIRS,
 ): CapacityFeed {
   const capacityOf = (a: FleetAdmission): number =>
     laneCapacity(admissionSlots(a), lane);
   return {
     read: async () => {
-      const admission = await readFleetAdmission(dir);
+      const admission = await readFleetAdmission(dirs);
       onAdmission(admission);
       return capacityOf(admission);
     },
     follow: async (onMove, onFail) => {
       // `fs.watch` throws ENOENT on a missing directory, and the directory
       // appears only with main's first reading — mint it so the watch hears it.
-      await mkdir(dir, { recursive: true });
+      await mkdir(dirs.reading, { recursive: true });
+      await mkdir(dirs.holders, { recursive: true });
       let stopped = false;
       // What was last handed out: the capacity (a move is a change of it) and
       // the admission's kind (measured ↔ unmeasured is news even at one
@@ -114,7 +145,7 @@ export function fleetCapacity(
         onFail(err);
       };
       const evaluate = async (): Promise<void> => {
-        const admission = await readFleetAdmission(dir);
+        const admission = await readFleetAdmission(dirs);
         if (stopped) return;
         clearTimeout(leaseEnd);
         // The lease ends with no write when the sampler has stopped: that
@@ -152,21 +183,24 @@ export function fleetCapacity(
           }),
       });
       // Not persistent: the watch must never keep a process alive on its own.
-      const watcher: FSWatcher = watch(
-        dir,
-        { persistent: false },
-        (_event, filename) => {
+      const watchers: FSWatcher[] = [
+        watch(dirs.reading, { persistent: false }, (_event, filename) => {
           // A null filename is a platform edge: re-read, it costs one read.
           if (filename === null || filename === FILENAME) reread.trigger();
-        },
-      );
-      // Losing the watch would leave the waiter in a window nothing updates —
+        }),
+        // A marker is renamed into place when its share is held and unlinked
+        // when released; a temp file being written is not news yet.
+        watch(dirs.holders, { persistent: false }, (_event, filename) => {
+          if (filename === null || !filename.endsWith(".tmp")) reread.trigger();
+        }),
+      ];
+      // Losing a watch would leave the waiter in a window nothing updates —
       // the very defect this feed exists for. Fail the wait, loudly.
-      watcher.on("error", fail);
+      for (const w of watchers) w.on("error", fail);
       function stop(): void {
         stopped = true;
         clearTimeout(leaseEnd);
-        watcher.close();
+        for (const w of watchers) w.close();
       }
       // Armed before this first read, so no write falls between the two.
       try {
@@ -211,7 +245,7 @@ export function fleetCapacity(
  */
 export async function claimUnmeasuredEpisode(
   admission: Extract<FleetAdmission, { kind: "unmeasured" }>,
-  dir: AppPath = fleetMemoryDir.path,
+  dir: AppPath = FLEET_DIRS.reading,
 ): Promise<boolean> {
   const episode =
     admission.sampledAt === null ? "absent" : `stale-${admission.sampledAt}`;

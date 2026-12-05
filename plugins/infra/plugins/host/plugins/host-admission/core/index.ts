@@ -25,6 +25,7 @@ export {
   HOLDER_PEAK_WINDOW_MS,
   HolderPeakRecordSchema,
   holderReserve,
+  measuredWorkReserves,
   peaksByWork,
   shareReserve,
 } from "./internal/holders";
@@ -39,6 +40,7 @@ export {
   FleetMemoryReadingSchema,
   FLEET_MEMORY_LEASE_MS,
   admissionSlots,
+  admittedSinceReading,
   fleetAdmission,
   fleetWindow,
   laneCapacity,
@@ -46,6 +48,7 @@ export {
 } from "./internal/fleet-memory";
 export type {
   AdmissionNow,
+  AdmittedHolder,
   FleetAdmission,
   FleetMemoryReading,
   FleetWindow,

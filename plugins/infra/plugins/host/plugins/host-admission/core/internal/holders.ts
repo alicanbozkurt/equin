@@ -83,6 +83,14 @@ export type ReserveBasis = "measured" | "unmeasured";
  * the charge needs only the numbers.
  */
 export const HolderReadingSchema = z.object({
+  /**
+   * The holder's identity (its marker's `pid` and `since`), so an acquirer
+   * can tell a live marker the reading already charges from one admitted
+   * since (`admittedSinceReading`). Optional: a sampler that predates it
+   * writes neither.
+   */
+  pid: z.number().int().positive().optional(),
+  since: z.number().optional(),
   work: z.string(),
   units: z.number().int().positive(),
   /** Physical footprint of the holder's process tree at the reading. */
@@ -233,6 +241,23 @@ export function shareReserve(
   if (marker.weightBytes !== undefined)
     return { bytes: marker.weightBytes, basis: "measured", samples: 1 };
   return holderReserve(marker.units, workPeaks);
+}
+
+/**
+ * Each work's MEASURED reservation (`holderReserve` with enough records), as
+ * the fleet reading carries it for holders admitted after it was taken. A
+ * work with too few records is absent: its reservation depends on the units
+ * a share holds (a whole quantum each), which only its marker says.
+ */
+export function measuredWorkReserves(
+  peaks: ReadonlyMap<HolderWork, readonly number[]>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [work, list] of peaks) {
+    const reserve = holderReserve(1, list);
+    if (reserve.basis === "measured") out[work] = reserve.bytes;
+  }
+  return out;
 }
 
 /** Each work's recorded peaks inside the window ending at `nowMs`, in record order. */
