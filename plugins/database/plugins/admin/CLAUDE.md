@@ -127,6 +127,23 @@ Two more things that look wrong but are load-bearing:
   looks fine. The probe hands the set back as JSON, which is why
   `ForkExclusions` is pure data and the flag-building lives in `fork-plan`.
 
+## A fork loads its rows frozen
+
+`forkDatabase` does not `pg_restore -d` in one go. It writes pre-data and data
+as a plain script, rewrites each `COPY … FROM stdin;` to `WITH (FREEZE)`
+(`internal/freeze-copies.ts`), runs that script with `psql
+--single-transaction` (FREEZE needs the table created in the same
+transaction), then restores post-data (indexes, constraints, triggers) with
+`pg_restore -d`.
+
+Why: rows restored unfrozen get their hint bits and all-visible flag set by the
+first pass over them, and with data checksums on that logs a full-page image of
+every page touched after a checkpoint. On main, where a checkpoint completes
+every ~2 min, that wrote the fork's whole heap to WAL a second time: 512 → 336 MB
+of WAL per fork with the frozen load, with the same fork time. Measured with
+`e2e/fork-wal-bench.ts`; see
+`research/2026-12-05-global-fork-wal-frozen-load.md`.
+
 ## Connections and long statements
 
 `getAdminPool()` (`admin`, the `postgres` maintenance database, one connection),

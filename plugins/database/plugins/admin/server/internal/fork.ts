@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDatabaseSql } from "@plugins/database/core";
@@ -8,6 +9,7 @@ import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { libpqSubprocessEnv } from "./pool";
 import { runDatabaseDdl } from "./database-ddl";
 import { databaseExists, dropDatabase } from "./databases";
+import { FreezeCopies } from "./freeze-copies";
 
 // A fork's temp is never served: no namespace names it, so no backend boots on
 // it before the rename publishes it under the target's name.
@@ -203,13 +205,7 @@ export async function forkDatabase(
           if (dump.exitCode !== 0) {
             failure = `pg_dump exited ${dump.exitCode ?? dump.signalCode}: ${dump.stderr}`;
           } else {
-            const restore = await spawnCaptured(
-              [await pgClientBin("pg_restore"), "-d", temp, archive],
-              opts,
-            );
-            if (restore.exitCode !== 0) {
-              failure = `pg_restore exited ${restore.exitCode ?? restore.signalCode}: ${restore.stderr}`;
-            }
+            failure = await restoreFrozen(archive, temp, dir, opts);
           }
         } catch (err) {
           await dropDatabase(UNSERVED_TEMP(temp));
@@ -276,6 +272,102 @@ export async function forkDatabase(
 
     return { kind: "forked", plan };
   });
+}
+
+type RestoreOpts = Parameters<typeof spawnCaptured>[1];
+
+/**
+ * Restore `archive` into the empty database `temp` with every table's rows
+ * loaded frozen. Returns a failure line, or undefined on success.
+ *
+ * Why not one `pg_restore -d`: its rows land unfrozen, without their commit
+ * hint bits, so the fork's first autovacuum (or first reader) sets them — and
+ * with data checksums on, the first hint on a page after a checkpoint is
+ * WAL-logged as a full-page image. That second pass wrote roughly the fork's
+ * whole heap to main's cluster's WAL again, minutes after the restore
+ * (measured: see research/2026-12-05-global-fork-wal-frozen-load.md). COPY
+ * FREEZE writes rows frozen and pages all-visible in the load's own WAL, so the
+ * first vacuum finds nothing to do. Postgres takes it only into a table
+ * created in the same transaction, hence three steps:
+ *
+ * 1. `pg_restore --section=pre-data --section=data -f` writes the tables'
+ *    DDL and rows as a plain script (no indexes or constraints: those are
+ *    post-data, built after the rows as `pg_restore -d` does),
+ * 2. ./freeze-copies rewrites each `COPY … FROM stdin;` to load FREEZE, and
+ *    `psql --single-transaction` runs the script, creating and filling every
+ *    table in one transaction,
+ * 3. `pg_restore --section=post-data -d` builds indexes, constraints and
+ *    triggers.
+ *
+ * Steps 1–2 go through files, never a pipe between two children (see the
+ * dump step for why).
+ */
+async function restoreFrozen(
+  archive: string,
+  temp: string,
+  dir: string,
+  opts: RestoreOpts,
+): Promise<string | undefined> {
+  const script = join(dir, "load.sql");
+  const frozenScript = join(dir, "load-frozen.sql");
+  const toScript = await spawnCaptured(
+    [
+      await pgClientBin("pg_restore"),
+      "--section=pre-data",
+      "--section=data",
+      "-f",
+      script,
+      archive,
+    ],
+    opts,
+  );
+  if (toScript.exitCode !== 0) {
+    return `pg_restore (pre-data and data, to a script) exited ${toScript.exitCode ?? toScript.signalCode}: ${toScript.stderr}`;
+  }
+  const rewriter = new FreezeCopies();
+  const out = await open(frozenScript, "w");
+  try {
+    for await (const chunk of createReadStream(script)) {
+      await out.writev(rewriter.push(chunk as Buffer));
+    }
+    await out.writev(rewriter.end());
+  } finally {
+    await out.close();
+  }
+  await rm(script);
+  const load = await spawnCaptured(
+    [
+      await pgClientBin("psql"),
+      "-X",
+      "-q",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "--single-transaction",
+      "-d",
+      temp,
+      "-f",
+      frozenScript,
+    ],
+    opts,
+  );
+  if (load.exitCode !== 0) {
+    return `psql (frozen load of ${rewriter.copies} tables) exited ${load.exitCode ?? load.signalCode}: ${load.stderr}`;
+  }
+  await rm(frozenScript);
+  const postData = await spawnCaptured(
+    [
+      await pgClientBin("pg_restore"),
+      "--section=post-data",
+      "-d",
+      temp,
+      archive,
+    ],
+    opts,
+  );
+  if (postData.exitCode !== 0) {
+    return `pg_restore (post-data) exited ${postData.exitCode ?? postData.signalCode}: ${postData.stderr}`;
+  }
+  return undefined;
 }
 
 /**
