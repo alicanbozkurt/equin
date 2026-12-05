@@ -158,7 +158,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `Auth.ScopeRequirement` ← `integrations.gmail`
     - `accountsPane.Actions` ← `primitives.pane`
     - `accountPane.Actions` ← `primitives.pane`
-  - Uses: 49 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `infra/endpoints` ×6
     - `network/live/live-state` ×6
@@ -174,6 +174,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/loading.Loading`
     - `primitives/networking.useTransport`
@@ -336,7 +337,6 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-md`
-    - `ui/tokens/density --space-xl`
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`

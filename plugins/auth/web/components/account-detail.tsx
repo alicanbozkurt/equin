@@ -38,6 +38,7 @@ import {
   IntegrationStatusBadge,
 } from "./integration-presentation";
 import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 
 /**
@@ -57,11 +58,13 @@ export function AccountDetail({ accountId }: { accountId: string }) {
   if (provider) return <ProviderAccount provider={provider} />;
   if (integration) return <IntegrationAccount integration={integration} />;
   return (
-    <PaneMessage>
-      <Placeholder>
-        No installed plugin provides the account &ldquo;{accountId}&rdquo;.
-      </Placeholder>
-    </PaneMessage>
+    <Part.StandIn>
+      <PaneMessage>
+        <Placeholder>
+          No installed plugin provides the account &ldquo;{accountId}&rdquo;.
+        </Placeholder>
+      </PaneMessage>
+    </Part.StandIn>
   );
 }
 
@@ -74,7 +77,7 @@ function IntegrationAccount({
   const status = integration.useStatus();
   const Setup = integration.setup;
   return (
-    <Stack gap="xl" className="p-xl">
+    <Stack gap="xl">
       <IntegrationHeader
         icon={integration.icon}
         name={integration.name}
@@ -149,7 +152,7 @@ function ProviderAccount({ provider }: { provider: AuthProviderContribution }) {
   }
 
   return (
-    <Stack gap="xl" className="p-xl">
+    <Stack gap="xl">
       <IntegrationHeader
         icon={provider.icon}
         name={provider.name}

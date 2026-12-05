@@ -47,6 +47,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "The account pane's body still pads itself (p-xl, 24px: another inset than the pane part's, so the pane is not on the part). The accounts list and the privileged-access pane are on the pane part; what is left in them is content inside the pane (a caption's and a heading's px-md, a warning box's p-md). The rest of the plugin is linted.",
+      "Every pane is on the pane part; what is left is content inside a pane (a caption's and a heading's px-md, a warning box's p-md, a bullet list's pl-4). The rest of the plugin is linted.",
   },
 ] satisfies Exemptions;

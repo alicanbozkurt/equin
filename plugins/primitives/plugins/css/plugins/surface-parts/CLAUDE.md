@@ -385,6 +385,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/deploy/deployments`
     - `apps/events/sources`
     - `apps/places/places-map`
+    - `auth`
     - `backup`
     - `debug/mcp-tools`
     - `primitives/pane`

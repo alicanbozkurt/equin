@@ -17451,7 +17451,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.ScopeRequirement` ← `integrations.gmail`
       - `accountsPane.Actions` ← `primitives.pane`
       - `accountPane.Actions` ← `primitives.pane`
-    - Uses: 49 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Uses: 50 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `primitives/pane` ×7
       - `infra/endpoints` ×6
       - `network/live/live-state` ×6
@@ -17467,6 +17467,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/css/placeholder.Placeholder`
       - `primitives/css/rigid.rigidClass`
       - `primitives/css/spacing.Stack`
+      - `primitives/css/surface-parts.Part`
       - `primitives/css/text.Text`
       - `primitives/loading.Loading`
       - `primitives/networking.useTransport`
@@ -17629,7 +17630,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/color-palette --warning`
       - `ui/tokens/density --space-2xs`
       - `ui/tokens/density --space-md`
-      - `ui/tokens/density --space-xl`
       - `ui/tokens/font-family --font-mono`
       - `ui/tokens/shape --radius`
       - `ui/tokens/shape --spacing`
@@ -57943,6 +57943,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy/deployments`
               - `apps/events/sources`
               - `apps/places/places-map`
+              - `auth`
               - `backup`
               - `debug/mcp-tools`
               - `primitives/pane`
