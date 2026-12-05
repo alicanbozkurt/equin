@@ -240,8 +240,8 @@ admin() {
 # limits here must reach a role created before it. pg_read_all_data: SELECT on
 # every table of every database (the user chose all tables, PII included, every
 # query audited). No TEMP on the database (a temp table could fill the disk).
-# (concat_ws casts a boolean to true / false.)
-expected="false|false|false|false|false|${L.connectionLimit}|true|{${ROLE_SETTINGS.join(",")}}|false|0"
+# (concat_ws spells a boolean t / f — read back on equin.ai, 2026-12-05.)
+expected="f|f|f|f|f|${L.connectionLimit}|t|{${ROLE_SETTINGS.join(",")}}|f|0"
 actual="$(admin -c "SELECT concat_ws('|', r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication, r.rolbypassrls, r.rolconnlimit, pg_has_role(r.oid, 'pg_read_all_data', 'member'), coalesce((SELECT s.setconfig::text FROM pg_db_role_setting s WHERE s.setrole = r.oid AND s.setdatabase = 0), '{}'), has_database_privilege('public', '$C', 'TEMP'), (SELECT count(*) FROM pg_db_role_setting s WHERE s.setrole = r.oid AND s.setdatabase <> 0)) FROM pg_roles r WHERE r.rolname = '${INSPECT_DB_ROLE}'")"
 if [ "$actual" != "$expected" ]; then
   admin -v db="$C" <<'SQL_EOF' >/dev/null
@@ -334,6 +334,11 @@ export function inspectAccessConvergeSh(opts: {
 #       role. Design: research/2026-11-25-global-box-investigation-access.md.
 INSPECT_USER=${sq(INSPECT_ACCOUNT)}
 INSPECT_HOME="/home/$INSPECT_USER"
+# From here, commands run as other users (runuser), and a tool such as find
+# fails outright when it cannot return to a working directory that user may
+# not enter — converge's own is /root (equin.ai, 2026-12-05). Every path below
+# is absolute.
+cd /
 if id -u "$INSPECT_USER" >/dev/null 2>&1; then
   echo "[=] $INSPECT_USER exists"
 else
@@ -498,6 +503,8 @@ as_inspect() { # <command> [stdin]
     /bin/bash -c "$1" >/dev/null 2>&1
 }
 inspect_fail=0
+# The slice's IPAddressDeny drops packets: a connect hangs rather than failing,
+# so every network probe is bounded (a timeout is a denial).
 # A positive control first: a self-test whose probe cannot run would pass
 # every denial. It must run, as the account, inside the account's slice.
 if ! as_inspect 'grep -q "/user-$(id -u).slice/" /proc/self/cgroup'; then
@@ -516,12 +523,12 @@ fi
 must_deny "read the env file" "cat $ENV_FILE"
 # Only a real test when something listens there: root connects first.
 if (exec 3<>"/dev/tcp/127.0.0.1/$LISTEN_PORT") 2>/dev/null; then
-  must_deny "reach the gateway on loopback" "exec 3<>/dev/tcp/127.0.0.1/$LISTEN_PORT"
+  must_deny "reach the gateway on loopback" "timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/$LISTEN_PORT'"
 else
   echo "[warn] nothing listens on 127.0.0.1:$LISTEN_PORT: the loopback denial was not tested" >&2
 fi
-must_deny "reach loopback over IPv6" "exec 3<>/dev/tcp/::1/$LISTEN_PORT"
-must_deny "reach the network" "exec 3<>/dev/tcp/1.1.1.1/443"
+must_deny "reach loopback over IPv6" "timeout 5 bash -c 'exec 3<>/dev/tcp/::1/$LISTEN_PORT'"
+must_deny "reach the network" "timeout 5 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443'"
 must_deny "act through systemd" "systemctl reset-failed $UNIT"
 must_deny "use sudo as root" "sudo -n true"
 must_deny "run anything else as $RUN_USER" "sudo -n -u $RUN_USER /bin/true"

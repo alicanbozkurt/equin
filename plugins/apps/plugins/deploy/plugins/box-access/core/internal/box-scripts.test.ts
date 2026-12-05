@@ -52,6 +52,9 @@ describe("inspectAccessConvergeSh", () => {
     );
     expect(sh).toContain("visudo -cqf");
     expect(sh).toContain("NOPASSWD: /usr/local/lib/equin/inspect-sql $C");
+    // runuser'd tools (find) fail when they cannot return to converge's /root.
+    expect(sh.indexOf("\ncd /\n")).toBeGreaterThan(-1);
+    expect(sh.indexOf("\ncd /\n")).toBeLessThan(sh.indexOf("runuser -u"));
   });
   test("refuses anything but one ed25519 line (it lands in authorized_keys)", () => {
     for (const publicKey of [
