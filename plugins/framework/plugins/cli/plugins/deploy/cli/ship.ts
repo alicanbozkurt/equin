@@ -30,6 +30,7 @@ import {
   remote,
   resolveTarget,
   runScript,
+  sshFailed,
   sshTargetFor,
   deployNamespace,
 } from "./internal/target";
@@ -103,6 +104,7 @@ const run: CliAction<[string], { server: string; release?: string }> = async (
   await remote(target, ["mkdir", "-p", dir], {
     timeoutMs: SSH_SHORT_MS,
     what: `creating ${dir}`,
+    step: "create-release-dir",
   });
 
   console.log("  • uploading bundle");
@@ -112,10 +114,10 @@ const run: CliAction<[string], { server: string; release?: string }> = async (
     `${dir}/${bundle.binaryName}`,
   );
   if (!upload.ok) {
-    refuse(
-      `uploading the bundle to ${server.name} failed (${upload.kind}): ` +
-        `${upload.message}\n${upload.stderr}`,
-    );
+    sshFailed(target, upload, {
+      step: "upload-bundle",
+      what: "uploading the bundle",
+    });
   }
 
   console.log("  • activating (flip + restart + health gate)");

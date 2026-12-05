@@ -15,6 +15,7 @@ import {
 } from "./internal/run-state";
 import { deployRunJob } from "./internal/run-deploy";
 import { deployRunRetention } from "./internal/retention";
+import { deployScriptFaultKind } from "./internal/script-fault-report";
 import {
   listDeployments,
   createDeployment,
@@ -58,6 +59,8 @@ export default {
     ...deploymentsServed.declare,
     ...deployRunsServed.declare,
     ...deployRunHistoryServed.declare,
+    // A run whose own script broke on the box files one (run-state's close).
+    deployScriptFaultKind,
   ],
   // `deployRunJob` mounts the queue job AND its supervised-run kind in one
   // token: the supervisor's single boot reconciler loops the kinds registered by

@@ -34,6 +34,8 @@ import {
 } from "./legs";
 import { legStarted, readTranscriptTail } from "./transcript";
 import { verbFailure, verbSucceeded, type VerbEnding } from "./verb-outcome";
+import { reportForClosedLeg } from "./script-fault-report";
+import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { _deployRuns } from "./tables";
 import { deployRunIdKind } from "../../core/id-kinds";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
@@ -647,7 +649,7 @@ async function closeDeployRow(
   if (ok && parsed.leg !== finalLeg(verb)) return;
 
   const failure = ok ? null : verbFailure(ending);
-  await db
+  const closed = await db
     .update(_deployRuns)
     .set({
       status: ok ? "succeeded" : "failed",
@@ -659,9 +661,25 @@ async function closeDeployRow(
       message: failure?.message ?? null,
       remedy: failure?.remedy ?? null,
     })
-    .where(and(eq(_deployRuns.id, row.id), isNull(_deployRuns.finishedAt)));
+    .where(and(eq(_deployRuns.id, row.id), isNull(_deployRuns.finishedAt)))
+    .returning({ id: _deployRuns.id });
 
   await publishLiveRun(row.id, legPhase(parsed.leg));
+
+  // Equin's own step broke on the box: besides the verdict, a report — only
+  // by the writer that stamped it (first-writer-wins), so one run files once.
+  const report = reportForClosedLeg(
+    {
+      runId: row.id,
+      deploymentId: row.deploymentId,
+      compositionId: row.compositionId,
+      serverId: row.serverId,
+      verb,
+      leg: parsed.leg,
+    },
+    failure,
+  );
+  if (closed.length > 0 && report !== null) await recordReport(report);
 }
 
 /**

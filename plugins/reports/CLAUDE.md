@@ -263,12 +263,12 @@ before it) beside the total, worded by `formatReportActivity`
     - `versionSkewExplains`
     - `withoutFitNote`
 - Cross-plugin:
-  - Imported by: 102 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 103 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `reports` ×35
     - `debug` ×23
+    - `apps` ×7
     - `conversations` ×7
     - `infra` ×7
-    - `apps` ×6
     - `database` ×5
     - `build` ×4
     - `framework` ×3

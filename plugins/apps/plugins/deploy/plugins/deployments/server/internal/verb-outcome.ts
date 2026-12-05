@@ -21,6 +21,7 @@
 import { HARD_KILL_EXIT_CODE } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import {
   readRefusal,
+  type DeployFault,
   type DeployRemedy,
 } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
 import type { DeployLeg } from "./legs";
@@ -69,10 +70,17 @@ export function verbSucceeded(ending: VerbEnding): boolean {
   return ending.signalCode === null && ending.exitCode === 0;
 }
 
-/** How a failed leg is recorded: its sentence, and the remedy its refusal named. */
+/**
+ * How a failed leg is recorded: its sentence, the remedy its refusal named,
+ * and — when the failure is equin's own (the CLI declared a fault, or the CLI
+ * itself exited without a word) — the fault the run files a report for. A
+ * refusal and a killed leg carry none: the user acts on the first, and the
+ * second never got to say anything.
+ */
 export interface VerbFailure {
   readonly message: string;
   readonly remedy: DeployRemedy | null;
+  readonly fault: DeployFault | null;
 }
 
 /**
@@ -88,15 +96,17 @@ export interface VerbFailure {
  */
 export function verbFailure(ending: VerbEnding): VerbFailure {
   if (ending.exitCode === HARD_KILL_EXIT_CODE && ending.signalCode === null) {
-    return { message: hardKilledMessage(ending), remedy: null };
+    return { message: hardKilledMessage(ending), remedy: null, fault: null };
   }
   if (ending.signalCode !== null) {
-    return { message: killedMessage(ending), remedy: null };
+    return { message: killedMessage(ending), remedy: null, fault: null };
   }
   const refusal = readRefusal(ending.lines);
   switch (refusal.kind) {
     case "refused":
-      return { message: refusal.message, remedy: refusal.remedy };
+      return { message: refusal.message, remedy: refusal.remedy, fault: null };
+    case "fault":
+      return { message: refusal.message, remedy: null, fault: refusal.fault };
     case "malformed-remedy":
       // A CLI and this reader out of step: keep the sentence, and say loudly
       // that its remedy was lost rather than dropping it unseen.
@@ -105,14 +115,22 @@ export function verbFailure(ending: VerbEnding): VerbFailure {
           `${refusal.message} (its remedy could not be read: ${refusal.error} — ` +
           `${refusal.line})`,
         remedy: null,
+        fault: null,
       };
     case "none": {
+      // The CLI ended non-zero without declaring why: every declared exit
+      // prints a refusal or a fault line, so this is the command itself
+      // crashing (an uncaught throw) — equin's bug, never the user's.
       const last = [...ending.lines]
         .reverse()
         .find((line) => line.trim() !== "");
       return {
         message: last ?? `Exited with code ${ending.exitCode}`,
         remedy: null,
+        fault: {
+          step: `${ending.verb}:unexpected-exit`,
+          output: ending.lines.join("\n"),
+        },
       };
     }
   }

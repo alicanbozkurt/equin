@@ -32,14 +32,16 @@ import {
   createDeployment,
   deriveInstall,
   listDeployments,
-  refusalLines,
+  failureLines,
   type Deployment,
+  type DeployFault,
   type DeployRemedy,
   type InstallLayout,
 } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
 import {
   sshRun,
   sshUpload,
+  type SshFailure,
   type SshTarget,
 } from "@plugins/infra/plugins/ssh/server";
 import { isPlatformTag, type PlatformTag } from "@plugins/release/core";
@@ -100,15 +102,70 @@ export const SETTLE_SILENCE_SEC = 30;
  * command crashed" stay visibly different things.
  *
  * `remedy` is where the fix is when it is somewhere in the app (connect an
- * account): printed as its own line (`refusalLines`), which the Deploy app
+ * account): printed as its own line (`failureLines`), which the Deploy app
  * reads back onto the run and draws as the action itself.
  */
 export function refuse(
   message: string,
   remedy: DeployRemedy | null = null,
 ): never {
-  for (const line of refusalLines(message, remedy)) console.error(line);
+  for (const line of failureLines({ kind: "refusal", message, remedy })) {
+    console.error(line);
+  }
   process.exit(1);
+}
+
+/**
+ * Equin's own script or command broke on the box: it connected, ran, and
+ * exited non-zero. Not the user's to fix — a bug in what this CLI generated
+ * (drun-1796476448-mvc49e: a converge script whose `runuser`'d `find` could
+ * not return to /root). Printed as a refusal sentence plus a fault line
+ * (`failureLines`), which the Deploy app reads back as a run verdict AND files
+ * as a report, deduped per deployment and `fault.step`.
+ */
+export function breakOnBox(message: string, fault: DeployFault): never {
+  for (const line of failureLines({ kind: "fault", message, fault })) {
+    console.error(line);
+  }
+  process.exit(1);
+}
+
+/**
+ * Exit on a failed SSH operation, its kind deciding whose failure it is. The
+ * switch is exhaustive, so a new `SshFailureKind` cannot compile until it says
+ * which: only `command-failed` — connected, authenticated, and OUR command
+ * said no — is equin's; a host that does not resolve, answer or accept the key
+ * is the user's (or the network's) to fix.
+ *
+ * `step` names the operation stably (it is the fault report's dedup key, so
+ * never a path or id that changes per run); `what` is the sentence's subject.
+ */
+export function sshFailed(
+  target: DeployTarget,
+  failure: SshFailure,
+  opts: { step: string; what: string; note?: string },
+): never {
+  const note = opts.note === undefined ? "" : `\n${opts.note}`;
+  const sentence =
+    `${opts.what} failed on ${target.server.name} (${failure.kind}): ` +
+    failure.message;
+  switch (failure.kind) {
+    case "command-failed":
+      // The box's own words go to the transcript as they came, then the
+      // verdict; the fault line carries them again for the report.
+      if (failure.stderr !== "") console.error(failure.stderr.trimEnd());
+      return breakOnBox(`${sentence}${note}`, {
+        step: opts.step,
+        output: failure.stderr,
+      });
+    case "dns":
+    case "unreachable":
+    case "timeout":
+    case "auth":
+    case "host-key-mismatch":
+    case "unknown":
+      return refuse(`${sentence}\n${failure.stderr}${note}`);
+  }
 }
 
 // ── Which namespace this command acts on ──────────────────────────────────────
@@ -361,13 +418,11 @@ export function sshTargetFor(
 export async function remote(
   target: DeployTarget,
   command: string[],
-  opts: { timeoutMs: number; what: string },
+  opts: { timeoutMs: number; what: string; step: string },
 ): Promise<string> {
   const result = await sshRun(sshTargetFor(target, opts.timeoutMs), command);
   if (!result.ok) {
-    refuse(
-      `${opts.what} failed on ${target.server.name} (${result.kind}): ${result.message}\n${result.stderr}`,
-    );
+    sshFailed(target, result, { step: opts.step, what: opts.what });
   }
   return result.stdout;
 }
@@ -413,10 +468,10 @@ export async function runScript(
     remotePath,
   );
   if (!upload.ok) {
-    refuse(
-      `uploading the ${opts.what} script to ${target.server.name} failed ` +
-        `(${upload.kind}): ${upload.message}\n${upload.stderr}`,
-    );
+    sshFailed(target, upload, {
+      step: `upload-${opts.what}-script`,
+      what: `uploading the ${opts.what} script`,
+    });
   }
 
   const result = await sshRun(
@@ -436,8 +491,9 @@ export async function runScript(
     if (result.stderr !== "") console.log(result.stderr.trimEnd());
     return;
   }
-  refuse(
-    `${opts.what} failed on ${target.server.name} (${result.kind}): ${result.message}\n` +
-      `${result.stderr}\n(the script is left at ${remotePath} on the host)`,
-  );
+  sshFailed(target, result, {
+    step: `${opts.what}-script`,
+    what: opts.what,
+    note: `(the script is left at ${remotePath} on the host)`,
+  });
 }

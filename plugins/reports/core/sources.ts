@@ -91,6 +91,11 @@ export const SERVER_REPORT_SOURCES = [
   // own address, a mail check that never arrived, or the domain's MX / Email
   // Routing rule. An observation of another system, not an error anyone caught.
   "server-mail-flow",
+  // A deploy run whose own script or command broke on the box (apps/deploy/
+  // deployments): the CLI connected, ran equin's generated converge / ship /
+  // restart step, and it exited non-zero — a bug in equin's deploy code, not a
+  // refusal the user acts on. Filed when the run's verdict is stamped.
+  "server-deploy-run",
   // A report filed by a process with NO server — a CLI run, a supervised child —
   // through the report outbox (plugins/reports/plugins/outbox), and recorded by
   // main's drain. Server-only so the browser endpoint cannot claim it: nothing

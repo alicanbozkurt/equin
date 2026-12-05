@@ -129,6 +129,28 @@ row actions disable, with the reason in the tooltip, when the server has no
 successful probe — the platform a deploy needs is discovered by that probe, so the
 button would certainly be refused.
 
+### A refusal is the user's; a fault is ours, and files a report
+
+Every exit of the CLI declares which of two kinds it is (`DeployFailure`,
+`core/refusal.ts`):
+
+- **refusal** (`refuse()`): the user acts — a never-verified server, a missing
+  bundle, an unapproved deploy secret, an unreachable host. A run verdict and
+  the site banner, nothing more.
+- **fault** (`breakOnBox()`): equin's own generated step broke on the box —
+  it connected, ran, and exited non-zero. The CLI prints a `deploy-fault:`
+  line (the step, stably named, and the box's output) after the sentence.
+  SSH failures go through `sshFailed`, whose exhaustive switch on
+  `SshFailureKind` decides: only `command-failed` is a fault.
+
+A leg that exits non-zero with neither line is the CLI itself crashing, so
+`verbFailure` reads it as a fault too (`<leg>:unexpected-exit`); a killed leg
+is neither. On a fault, `closeDeployRow` — only the writer that stamped the run
+— also files a `deploy-script-fault` report (`server/internal/script-fault-report.ts`),
+deduped per deployment and step, so a bug in our converge / ship scripts
+reaches the Reports funnel instead of waiting on a banner
+(drun-1796476448-mvc49e: ~6 h of website fixes unshipped, nothing filed).
+
 ### `update` — the one verb that is not a CLI subcommand
 
 `{ verb: "update" }` is the app's one primary action, and it is a **sequence of
@@ -535,7 +557,8 @@ default, a left rail revealing each (`useRevealSection`).
     - `resource.declare` "deploy.run-history:groups"
     - `resource.declare` "deploy.run-history:rows"
     - `resource.declare` "deploy.runs"
-  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `report-kind` "deploy-script-fault"
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/jobs` ×3
     - `release/bundles` ×3
     - `release` ×3
@@ -543,6 +566,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `infra/entities` ×2
     - `infra/jobs/supervised-job` ×2
     - `network/live` ×2
+    - `reports` ×2
     - `apps/deploy/health.serverHealth`
     - `apps/deploy/servers._deployServers`
     - `config_v2.getConfig`
@@ -551,6 +575,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `infra/paths.worktreeArtifacts`
     - `infra/retention.defineRetention`
     - `primitives/log-channels.defineLogSink`
+    - `reports/engine.recordReport`
   - DB schema: `plugins/apps/plugins/deploy/plugins/deployments/server/internal/tables.ts`
   - Exports (types):
     - `DeployGate`
@@ -606,6 +631,8 @@ default, a left rail revealing each (`useRevealSection`).
     - `primitives/pane.defineRoute`
   - Exports (types):
     - `CreateDeploymentBody`
+    - `DeployFailure`
+    - `DeployFault`
     - `Deployment`
     - `DeploymentEdge`
     - `DeploymentId`
@@ -629,6 +656,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `DEPLOY_LOG_CHANNEL`
     - `DEPLOY_RUN_STATUSES`
     - `deployDeploymentsEntityRef`
+    - `DeployFaultSchema`
     - `DEPLOYMENT_EDGE_OPTIONS`
     - `DEPLOYMENT_EDGES`
     - `DeploymentEdgeSchema`
@@ -647,6 +675,7 @@ default, a left rail revealing each (`useRevealSection`).
     - `deployRunsEntityRef`
     - `DeployVerbSchema`
     - `deriveInstall`
+    - `failureLines`
     - `getDeployment`
     - `INSTALL_ROOT`
     - `listDeployments`
@@ -655,7 +684,6 @@ default, a left rail revealing each (`useRevealSection`).
     - `loopbackOnlySentence`
     - `publicUrls`
     - `readRefusal`
-    - `refusalLines`
     - `releaseAppPath`
     - `releaseDir`
     - `REMOTE_SCRIPT_SHEBANG`

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { refusalLines } from "@plugins/apps/plugins/deploy/plugins/deployments/core";
+import { refusalLines } from "../../core/refusal";
 import { verbFailure, verbSucceeded, type VerbEnding } from "./verb-outcome";
 
 const verbFailureMessage = (e: VerbEnding): string => verbFailure(e).message;
@@ -158,6 +158,7 @@ describe("verbFailure's remedy", () => {
     expect(failure).toEqual({
       message: "no Cloudflare account is connected",
       remedy: { kind: "account", accountId: "cloudflare" },
+      fault: null,
     });
   });
 

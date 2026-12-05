@@ -3201,7 +3201,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "deploy.run-history:groups"
               - `resource.declare` "deploy.run-history:rows"
               - `resource.declare` "deploy.runs"
-            - Uses: 25 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+              - `report-kind` "deploy-script-fault"
+            - Uses: 28 symbols — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
               - `infra/jobs` ×3
               - `release/bundles` ×3
               - `release` ×3
@@ -3209,6 +3210,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/entities` ×2
               - `infra/jobs/supervised-job` ×2
               - `network/live` ×2
+              - `reports` ×2
               - `apps/deploy/health.serverHealth`
               - `apps/deploy/servers._deployServers`
               - `config_v2.getConfig`
@@ -3217,6 +3219,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/paths.worktreeArtifacts`
               - `infra/retention.defineRetention`
               - `primitives/log-channels.defineLogSink`
+              - `reports/engine.recordReport`
             - DB schema: `plugins/apps/plugins/deploy/plugins/deployments/server/internal/tables.ts`
             - Exports (types):
               - `DeployGate`
@@ -3272,6 +3275,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane.defineRoute`
             - Exports (types):
               - `CreateDeploymentBody`
+              - `DeployFailure`
+              - `DeployFault`
               - `Deployment`
               - `DeploymentEdge`
               - `DeploymentId`
@@ -3295,6 +3300,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DEPLOY_LOG_CHANNEL`
               - `DEPLOY_RUN_STATUSES`
               - `deployDeploymentsEntityRef`
+              - `DeployFaultSchema`
               - `DEPLOYMENT_EDGE_OPTIONS`
               - `DEPLOYMENT_EDGES`
               - `DeploymentEdgeSchema`
@@ -3313,6 +3319,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `deployRunsEntityRef`
               - `DeployVerbSchema`
               - `deriveInstall`
+              - `failureLines`
               - `getDeployment`
               - `INSTALL_ROOT`
               - `listDeployments`
@@ -3321,7 +3328,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `loopbackOnlySentence`
               - `publicUrls`
               - `readRefusal`
-              - `refusalLines`
               - `releaseAppPath`
               - `releaseDir`
               - `REMOTE_SCRIPT_SHEBANG`
@@ -66948,12 +66954,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewExplains`
       - `withoutFitNote`
   - Cross-plugin:
-    - Imported by: 102 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 103 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×35
       - `debug` ×23
+      - `apps` ×7
       - `conversations` ×7
       - `infra` ×7
-      - `apps` ×6
       - `database` ×5
       - `build` ×4
       - `framework` ×3
@@ -67222,11 +67228,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
       - Cross-plugin:
-        - Imported by: 38 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
+        - Imported by: 39 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
           - `debug` ×14
           - `conversations` ×5
+          - `apps` ×4
           - `infra` ×4
-          - `apps` ×3
           - `database` ×3
           - `reports` ×3
           - `backup`
