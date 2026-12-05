@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { _attemptDeliveries, _attempts, _tasks } from "../tables";
+import { _attemptConvAgg } from "../rollup-table";
 import { attempts } from "../views";
 import type { Attempt } from "../schema";
 import type { DbExecutor } from "../status-batch";
@@ -25,6 +26,36 @@ export async function attemptRetention(
     .from(attempts)
     .where(inArray(attempts.id, [...ids]));
   return new Map(rows.map((r) => [r.id, r.retained]));
+}
+
+/**
+ * When the user closed each attempt they have finished with: the latest
+ * `ended_at` of its conversations, for every attempt none of whose
+ * conversations is still open (`NOT has_open_conv`, the complement of
+ * `attempts_v.retained`). A close stamps `ended_at` (`closedConversationColumns`),
+ * so the latest one is the moment the last conversation was closed. Not
+ * `attempts_v.finished_at`: that is the attempt's FIRST push for one that
+ * landed, which can be days before the user closes it.
+ *
+ * Read from the rollup table alone, in one pass: an attempt absent from the map
+ * is still retained, has no conversation, or (a legacy row) no `ended_at`.
+ */
+export async function attemptClosings(): Promise<Map<string, Date>> {
+  const rows = await db
+    .select({
+      id: _attemptConvAgg.attemptId,
+      closedAt: _attemptConvAgg.maxEndedAt,
+    })
+    .from(_attemptConvAgg)
+    .where(
+      and(
+        eq(_attemptConvAgg.hasOpenConv, false),
+        isNotNull(_attemptConvAgg.maxEndedAt),
+      ),
+    );
+  const closings = new Map<string, Date>();
+  for (const r of rows) if (r.closedAt !== null) closings.set(r.id, r.closedAt);
+  return closings;
 }
 
 /** Where one attempt stands in its lifecycle, for a reaper deciding its leftovers. */

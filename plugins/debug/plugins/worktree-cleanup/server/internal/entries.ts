@@ -1,5 +1,6 @@
 import { wallNow } from "@plugins/packages/plugins/deadline/core";
 import {
+  attemptClosings,
   getAttempt,
   getTask,
   listAttempts,
@@ -16,7 +17,12 @@ import {
   readWorktreeDirs,
   type WorktreeDir,
 } from "./dirs";
-import { getGitHygiene, isTaskDeletable, isSafeToReap } from "./safety";
+import {
+  getGitHygiene,
+  isTaskDeletable,
+  isSafeToReap,
+  reapAgeMs,
+} from "./safety";
 
 const CONCURRENCY = 50;
 
@@ -49,6 +55,7 @@ async function buildEntry(
   attempt: Attempt,
   taskMap: Map<string, Task>,
   dbSet: Set<string>,
+  closings: Map<string, Date>,
 ): Promise<WorktreeEntry> {
   const task = taskMap.get(attempt.taskId);
   const exists = await dirExists(attempt.worktreePath);
@@ -70,7 +77,13 @@ async function buildEntry(
     dbPresent,
     isDirty,
     taskDeletable,
-    ageMs: wallNow("retention") - attempt.createdAt.getTime(),
+    ageMs: reapAgeMs(
+      {
+        createdAt: attempt.createdAt,
+        closedAt: closings.get(attempt.id) ?? null,
+      },
+      wallNow("retention"),
+    ),
     retained: attempt.retained,
   });
 
@@ -152,8 +165,9 @@ export async function produceWorktreeEntries(sink: EntrySink): Promise<void> {
   // One catalog query for all DB names instead of an N+1 `databaseExists`
   // per attempt — with 2000+ attempts the per-row query was the dominant
   // cost.
-  const [attempts, tasks, databases] = await Promise.all([
+  const [attempts, closings, tasks, databases] = await Promise.all([
     listAttempts(),
+    attemptClosings(),
     listTasks(),
     listDatabases(),
   ]);
@@ -162,7 +176,7 @@ export async function produceWorktreeEntries(sink: EntrySink): Promise<void> {
   sink.planned(attempts.length);
 
   await pMap(attempts, CONCURRENCY, async (attempt) => {
-    sink.entry(await buildEntry(attempt, taskMap, dbSet));
+    sink.entry(await buildEntry(attempt, taskMap, dbSet, closings));
   });
 
   // Dir orphans last: everything above is attempt-anchored, so a dir with no
@@ -190,14 +204,18 @@ export async function produceWorktreeEntries(sink: EntrySink): Promise<void> {
 export async function rebuildEntries(
   ids: readonly string[],
 ): Promise<Map<string, WorktreeEntry | null>> {
-  const dbSet = new Set(await listDatabases());
+  const [databases, closings] = await Promise.all([
+    listDatabases(),
+    attemptClosings(),
+  ]);
+  const dbSet = new Set(databases);
   const built = await pMap([...new Set(ids)], CONCURRENCY, async (id) => {
     const attempt = await getAttempt(id);
     if (attempt !== null) {
       const task = await getTask(attempt.taskId);
       const taskMap = new Map<string, Task>();
       if (task !== null) taskMap.set(task.id, task);
-      return [id, await buildEntry(attempt, taskMap, dbSet)] as const;
+      return [id, await buildEntry(attempt, taskMap, dbSet, closings)] as const;
     }
     const path = await orphanDirPath(id);
     return [

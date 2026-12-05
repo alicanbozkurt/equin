@@ -218,6 +218,21 @@ export function isTaskDeletable(status: string | undefined): boolean {
 
 export const SAFE_REAP_AGE_MS = 72 * 60 * 60 * 1000;
 
+// How long a worktree has sat since the user finished with it — the age every
+// floor (the 72 h clean path, the 90 d hard floor) and the UI badge measure.
+// Counted from the CLOSE (`attemptClosings`: the last conversation's close),
+// never from the attempt's creation: from creation, a conversation that ran
+// longer than 72 h was reaped at the first hourly sweep after its close, so it
+// could no longer be restored (conv-1796061872-19lzq2: open 8 days, its
+// checkout gone a minute after the close). An attempt with no recorded close (a
+// legacy row) falls back to its creation.
+export function reapAgeMs(
+  attempt: { createdAt: Date; closedAt: Date | null },
+  now: number,
+): number {
+  return now - (attempt.closedAt ?? attempt.createdAt).getTime();
+}
+
 export interface SafetyInput {
   dirExists: boolean;
   dbPresent: boolean;

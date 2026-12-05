@@ -40,6 +40,7 @@ function attempt(over: Partial<AttemptFacts> = {}): AttemptFacts {
     worktreePath: WT,
     retained: false,
     createdAt: new Date(NOW - SAFE_REAP_AGE_MS),
+    closedAt: null,
     ...over,
   };
 }
@@ -107,6 +108,41 @@ describe("classifyAttempt — the four ways to become a target", () => {
         ctx({ hasDir: false, hasDB: false, hasRegistry: false }),
       ),
     ).toBeNull();
+  });
+});
+
+describe("classifyAttempt — the floors count from the close", () => {
+  // conv-1796061872-19lzq2: open 8 days, closed, and its checkout reaped at the
+  // next hourly sweep — the 72 h had been counted from the attempt's creation.
+  test("a long-running attempt closed just now keeps its checkout", () => {
+    const a = attempt({
+      createdAt: new Date(NOW - 8 * 24 * 60 * 60 * 1000),
+      closedAt: new Date(NOW - 60 * 1000),
+    });
+    expect(classifyAttempt(a, ctx({ hygiene: CLEAN }))).toBeNull();
+  });
+
+  test("it is reaped once 72 h have passed since the close", () => {
+    const a = attempt({
+      createdAt: new Date(NOW - 8 * 24 * 60 * 60 * 1000),
+      closedAt: new Date(NOW - SAFE_REAP_AGE_MS),
+    });
+    expect(classifyAttempt(a, ctx({ hygiene: CLEAN }))).toEqual(target(a));
+  });
+
+  test("the hard floor counts from the close too", () => {
+    const a = attempt({
+      createdAt: new Date(NOW - 2 * AUTO_REAP_AGE_MS),
+      closedAt: new Date(NOW - SAFE_REAP_AGE_MS),
+    });
+    expect(
+      classifyAttempt(a, ctx({ taskStatus: "held", hygiene: DIRTY })),
+    ).toBeNull();
+  });
+
+  test("no recorded close falls back to the creation", () => {
+    const a = attempt({ createdAt: new Date(NOW - SAFE_REAP_AGE_MS) });
+    expect(classifyAttempt(a, ctx({ hygiene: CLEAN }))).toEqual(target(a));
   });
 });
 

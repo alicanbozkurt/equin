@@ -1,6 +1,7 @@
 import { readdir } from "@plugins/packages/plugins/timed-fs/core";
 import { basename } from "node:path";
 import {
+  attemptClosings,
   listAttempts,
   listTasks,
 } from "@plugins/tasks/plugins/tasks-core/server";
@@ -41,6 +42,7 @@ import {
   isSafeToReap,
   isTaskDeletable,
   needsHygiene,
+  reapAgeMs,
   SAFE_REAP_AGE_MS,
   type GitHygiene,
 } from "./safety";
@@ -111,6 +113,9 @@ export interface AttemptFacts {
   worktreePath: string;
   retained: boolean;
   createdAt: Date;
+  // When the user closed it (`attemptClosings`), null when not recorded. The
+  // floors count from here — see `reapAgeMs`.
+  closedAt: Date | null;
 }
 
 export interface ClassifyContext {
@@ -164,7 +169,7 @@ export function classifyAttempt(
   // fully-cleaned or malformed row). Skipping avoids perpetual no-op reaps.
   if (!ctx.hasDir && !ctx.hasDB && !ctx.hasRegistry) return null;
 
-  const age = ctx.now - attempt.createdAt.getTime();
+  const age = reapAgeMs(attempt, ctx.now);
 
   if (!ctx.hasDir) {
     // Orphan: dir gone, but a fork DB and/or a gateway registry entry linger.
@@ -429,15 +434,23 @@ async function pMap<T, R>(
 // reclaim, so ~96% of the scan proved a row was already fully cleaned. One
 // `readdir` answers that for every row at once, so the attempt loop is now
 // synchronous set lookups. `listAttempts()` stays — at ~2.7 ms it is the lookup
-// for policy (`retained`, `createdAt`, `taskId`), not the driver.
+// for policy (`retained`, `createdAt`, `taskId`; `closedAt` from
+// `attemptClosings`, one rollup-table read), not the driver.
 export async function collectReapable(now: number): Promise<ReapScan> {
   const root = await ensureMainWorktreeRoot();
-  const [attempts, tasks, databases, dirIndex] = await Promise.all([
-    listAttempts(),
-    listTasks(),
-    listDatabases(),
-    readWorktreeDirIndex(root),
-  ]);
+  const [attemptRows, closings, tasks, databases, dirIndex] = await Promise.all(
+    [
+      listAttempts(),
+      attemptClosings(),
+      listTasks(),
+      listDatabases(),
+      readWorktreeDirIndex(root),
+    ],
+  );
+  const attempts = attemptRows.map((a) => ({
+    ...a,
+    closedAt: closings.get(a.id) ?? null,
+  }));
 
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const dbSet = new Set(

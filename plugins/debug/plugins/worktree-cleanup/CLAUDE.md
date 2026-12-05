@@ -101,6 +101,16 @@ it rewrites it), and nothing is connected to it, the database joins
 backend held down, drop, spec withdrawn). The checkout is untouched; its next
 `./equin build` names `./equin db fork` to get a fresh fork.
 
+## Every floor counts from the close
+
+The clean path's 72 h, the 90 d hard floor and the panel's safe-to-delete badge
+all measure one age, `reapAgeMs` (`server/internal/safety.ts`): time since the
+user closed the attempt's last conversation (`attemptClosings` in tasks-core,
+the rollup's latest `ended_at`), falling back to the attempt's creation only
+when no close is recorded. Counted from creation, a conversation open longer
+than 72 h lost its checkout at the first hourly sweep after its close, so it
+could not be restored (2026-12-04, conv-1796061872-19lzq2).
+
 ## What "clean" means: nothing only the checkout holds
 
 The clean path (72 h) and the minted-checkout rule reap only a checkout whose
@@ -221,11 +231,11 @@ the panel until it is given something to say.
     - `report-kind` "worktree-reap-failed"
     - `resource.declare` "debug.worktree-cleanup.worktrees"
     - `resource.declare` "debug.worktree-cleanup.worktrees:meta"
-  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra/worktree` ×15
+    - `tasks/tasks-core` ×5
     - `database/admin` ×4
     - `infra/worktree/reclaim` ×4
-    - `tasks/tasks-core` ×4
     - `conversations/workspace` ×3
     - `infra/endpoints` ×3
     - `infra/host/host-read-pool` ×2

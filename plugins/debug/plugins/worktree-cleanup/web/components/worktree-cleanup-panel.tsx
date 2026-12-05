@@ -455,7 +455,7 @@ function DeleteAction({ entry }: { entry: WorktreeEntry }): ReactElement {
                   ? `This worktree's detached HEAD holds commits no branch keeps (${entry.strandedCommit.slice(0, 10)}); deleting it loses them.`
                   : entry.isDirty
                 ? "This worktree has uncommitted changes."
-                : "This worktree is not finished (open conversation, open task, or under 72 h old).",
+                    : "This worktree is not finished (open conversation, open task, or closed under 72 h ago).",
               confirmLabel: "Delete",
               onConfirm: () => {
                 void reap();

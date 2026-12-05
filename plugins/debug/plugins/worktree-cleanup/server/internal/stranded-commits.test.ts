@@ -68,6 +68,7 @@ const old: AttemptFacts = {
   worktreePath: "",
   retained: false,
   createdAt: new Date(Date.now() - SAFE_REAP_AGE_MS),
+  closedAt: null,
 };
 const finished = { hasDir: true, hasDB: false, hasRegistry: false };
 

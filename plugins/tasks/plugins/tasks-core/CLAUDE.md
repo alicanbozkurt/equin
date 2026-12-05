@@ -547,6 +547,7 @@ serves them.
     - `_taskStatusChangedTriggers`
     - `_taskTitleChangedTriggers`
     - `addTaskDependency`
+    - `attemptClosings`
     - `attemptConversationIdsServed`
     - `attemptDeliveriesServed`
     - `attemptEndings`

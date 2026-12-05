@@ -172,6 +172,7 @@ export {
   listAttempts,
   attemptRetention,
   attemptEndings,
+  attemptClosings,
   getAttempt,
   getAttemptRow,
   listAttemptsForTask,

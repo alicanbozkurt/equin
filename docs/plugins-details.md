@@ -33490,11 +33490,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `report-kind` "worktree-reap-failed"
           - `resource.declare` "debug.worktree-cleanup.worktrees"
           - `resource.declare` "debug.worktree-cleanup.worktrees:meta"
-        - Uses: 46 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
+        - Uses: 47 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
           - `infra/worktree` ×15
+          - `tasks/tasks-core` ×5
           - `database/admin` ×4
           - `infra/worktree/reclaim` ×4
-          - `tasks/tasks-core` ×4
           - `conversations/workspace` ×3
           - `infra/endpoints` ×3
           - `infra/host/host-read-pool` ×2
@@ -73340,6 +73340,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `_taskStatusChangedTriggers`
           - `_taskTitleChangedTriggers`
           - `addTaskDependency`
+          - `attemptClosings`
           - `attemptConversationIdsServed`
           - `attemptDeliveriesServed`
           - `attemptEndings`
