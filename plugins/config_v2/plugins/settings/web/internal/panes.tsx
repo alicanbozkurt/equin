@@ -60,7 +60,7 @@ function ConfigNavBody() {
 
 function ConfigDetailBody() {
   return (
-    <PaneChrome pane={configDetailPane} inset="document">
+    <PaneChrome pane={configDetailPane} layout="flow">
       <ConfigDetail />
     </PaneChrome>
   );
