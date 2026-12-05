@@ -695,6 +695,9 @@ wrapping over several lines (Mail's reader), a band floating over its content
 - `PaneEndControls` throws outside a `PaneHeaderBand` (PaneChrome's own rows
   draw their end controls themselves): a hand-rolled band left Mail's × under
   the floating bar.
+- A band drawing `PaneEndControls` draws `PaneLeadControls` too, or the band
+  throws: drawn alone, the × is not drawn and the lead's Back is the pane's
+  way out (Sonata's song peek had none on a phone).
 
 ### Hiding the close / promote buttons
 
@@ -955,7 +958,11 @@ out of the way: **what it opens takes its column**.
   standing as the app's first column in another app's surface, with no
   navigator column in the route, leads its header with the same **Back** a
   full-pane child shows (`useReturnToNavigator`), swapping the navigator back.
-  No app hand-builds its own back button.
+  Drawn alone (a phone's stack, a narrow row) the swap is not offered: the
+  direct way up is the Back (the swap does not know the pane came from the
+  navigator — a chip opens it there too — and there is no column beside the
+  host to restore); the browser's Back and Open in <App> remain. No app
+  hand-builds its own back button.
 - It is also how the app opens **beside** another: ⌥-clicking the app in any
   app switcher (`apps-core/tabs`' `useActivateApp` — the launcher grid, the
   rail, Home) inserts it as a column after the caller, read at click time

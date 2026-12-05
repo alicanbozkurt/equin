@@ -56,7 +56,7 @@ import { PaneLayoutContext } from "../maximize-context";
 import { SurfaceChromeContext } from "../surface-chrome-context";
 import { useReservesFloatingBar } from "../reserves-floating-bar";
 import { TopChromeTaken } from "./top-chrome-taken";
-import { InPaneHeaderContext } from "./pane-header-band";
+import { InPaneHeaderContext, useMarkBandControl } from "./pane-header-band";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 
 const closeIcon = symbol("close");
@@ -378,6 +378,11 @@ export function usePaneLead(
   // ONE Back, for both ways a pane stands where something it came from stood:
   // painted alone, its parent is hidden (up to it); in columns, it took its
   // app's navigator column over in another app's surface (swap it back).
+  // Painted alone, the navigator swap is not offered: there is no column
+  // beside the host to put it back in, and the swap does not know the pane
+  // came from the navigator (a chip opens it there too) — so the direct way
+  // up wins. The browser's Back still returns to the navigator when that is
+  // where the pane was opened from, and Open in <App> reaches the app's own.
   const backAction = ancestorsHidden
     ? chrome.close
       ? doBack
@@ -679,6 +684,7 @@ export function PaneChrome({
  * for a pane that draws its own header band instead of `PaneChrome`'s row.
  */
 export function PaneLeadControls({ pane }: { pane: AnyPane }): ReactNode {
+  useMarkBandControl("lead");
   return usePaneLead(pane).lead;
 }
 
@@ -702,6 +708,7 @@ export function PaneEndControls(props: {
   // `PaneChrome`'s row (a multi-line or floating band the row cannot be), and
   // only a band drawn as a `PaneHeaderBand` reserves the floating bar's room —
   // a hand-rolled one put Mail's reader × under the bar (att-1796319237-pn36so).
+  useMarkBandControl("end");
   if (useContext(InPaneHeaderContext) === null)
     throw new Error(
       `PaneEndControls for pane "${props.pane._internal.id}" is drawn outside a pane header: ` +

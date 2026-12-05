@@ -12447,8 +12447,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "sonata-library"
               - `Pane.Register` "sonata-player"
               - `Pane.Register` "sonata-song-peek"
-            - Uses: 106 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
-              - `primitives/pane` ×14
+            - Uses: 107 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
+              - `primitives/pane` ×15
               - `apps/sonata/document` ×7
               - `network/live` ×7
               - `primitives/css/ui-kit` ×7

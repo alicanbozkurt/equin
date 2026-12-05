@@ -8,6 +8,7 @@ import {
   PaneEndControls,
   PaneHeaderBand,
   PaneHeaderBandLine,
+  PaneLeadControls,
   type PaneStore,
 } from "@plugins/primitives/plugins/pane/web";
 import { defineApp, defineRoute } from "@plugins/primitives/plugins/pane/core";
@@ -21,7 +22,8 @@ import { createTestSurfaceStore, TestSurface } from "../testing";
 // A pane drawing its own header band (Mail's reader, Sonata's song peek) keeps
 // the floating action bar off its end controls the way PaneChrome's row does:
 // the band reserves the bar's room at the surface's top-right corner and
-// nowhere else, and its end controls cannot be drawn outside such a band.
+// nowhere else, and its end controls cannot be drawn outside such a band —
+// nor in one with no lead, whose Back is the way out of a pane drawn alone.
 
 const panePlugin = {
   id: "primitives.pane",
@@ -77,6 +79,7 @@ function mount(
 
 const band = (
   <PaneHeaderBand className="band">
+    <PaneLeadControls pane={pane} />
     <span>subject</span>
     <PaneHeaderBandLine className="line">
       <PaneEndControls pane={pane} />
@@ -121,5 +124,16 @@ describe("PaneHeaderBand", () => {
     expect(() => mount(<PaneEndControls pane={pane} />)).toThrow(
       /outside a pane header/,
     );
+  });
+
+  it("refuses a band drawing the end controls without the lead", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() =>
+      mount(
+        <PaneHeaderBand>
+          <PaneEndControls pane={pane} />
+        </PaneHeaderBand>,
+      ),
+    ).toThrow(/without PaneLeadControls/);
   });
 });

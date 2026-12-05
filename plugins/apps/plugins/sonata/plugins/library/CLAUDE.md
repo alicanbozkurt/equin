@@ -357,8 +357,8 @@ the title — a chord-grid save endpoint physically cannot carry one.
     - `Pane.Register` "sonata-library"
     - `Pane.Register` "sonata-player"
     - `Pane.Register` "sonata-song-peek"
-  - Uses: 106 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/pane` ×14
+  - Uses: 107 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/pane` ×15
     - `apps/sonata/document` ×7
     - `network/live` ×7
     - `primitives/css/ui-kit` ×7

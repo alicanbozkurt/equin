@@ -35,7 +35,7 @@ This comes from reading the code (file:line in the right column). I did not driv
 | **`ActionBar.Glance`** (chips beside the collapsed bar, e.g. Build's **Reload**) | Act now (reload onto the new build) | **Not drawn on a phone.** `phone-bar.tsx` never renders it. | `build/web/index.ts:41` |
 | Gear (`ActionBar.ViewOption`: Layout, Full screen, Developer mode, Touch, Mobile view, keyboard simulation, Open in window, …) | View settings | Reached as the gear's row in More | `global-action-bar/web/components/view-options-button.tsx` |
 | Help menu (`HelpMenu.Entry`: Replay the tour, Show tips again, Read the guide, Ask equin) | Help | Reached as the Help row in More | `hints/help-menu` |
-| **Pane header** (`PaneHeaderSlot`) | Back, Close, **Open in \<App\>** (`PromoteControl`) | Back is named (and there is an edge swipe). **Close and Open in \<App\> are hidden** whenever the full-pane layout draws the pane alone (`ancestorsHidden`). | `pane/web/pane-chrome.tsx:337, 575-600`, `promote-control.tsx:97` |
+| **Pane header** (`PaneHeaderSlot`) | Back, Close, **Open in \<App\>** (`PromoteControl`) | Corrected 2026-12-05: mostly reachable already. Drawn alone (`ancestorsHidden`), × becomes the leading Back (`useBack` runs `useClose` while something stands to the left), named in a stack ("‹ Tasks"); a cross-app **Open in \<App\>** is still drawn. Left out on purpose: the same-app re-root ("Expand pane": alone, nothing to detach from) and the "back to the navigator" swap of a pane that stands where its app's navigator column stood (the swap does not know the pane came from the navigator, so alone it would turn a chip's one-tap Back into a detour; the browser's Back and Open in \<App\> remain). One real loss, fixed: Sonata's song peek drew its header band's end (× and Open in Sonata) but no lead, so alone it had no way back. It now draws `PaneLeadControls`, and a `PaneHeaderBand` holding `PaneEndControls` without `PaneLeadControls` throws. | `pane/web/components/pane-chrome.tsx` (`usePaneLead`, `EndControls`), `promote-control.tsx`, `pane-header-band.tsx` |
 | Pane / app headers folded by `AdaptiveBar` | Each header's own actions, folded into its own ⋯ | Same as desktop, just narrower. Nothing is lost. | `primitives/adaptive-bar` |
 | **Tab bar** (`Apps.TabBar`) | New tab / New window `+`, focus, close, drag to reorder | **No phone path in the code** (no `useIsPhone` in `tab-bar`, `layout` or `surface`). I did not check what a phone actually shows. | `apps-core/tab-bar/web/components/app-tab-bar.tsx` |
 | **App rail** (`AppRail` under `Apps.RailFraming`) | Switch app | No phone path either. The Apps sheet duplicates it. | `apps-core/app-rail/web/components/app-rail.tsx` |
@@ -46,7 +46,6 @@ What is actually lost on a phone:
 
 - **Back to \<app\>** and **All apps / home**, from the launcher.
 - **Glance chips**, such as Reload.
-- **Open in \<App\>** and **Close**, on a pane drawn alone.
 - **Tab-bar actions**. Whether a phone should have tabs at all is still open (see the open questions).
 
 Everything else already reaches the ⋯, because it is an `ActionBar.Item`.
@@ -129,7 +128,7 @@ The rule for a region **owner** is one line: draw your region on desktop however
 | **`AppLauncherSlots.Entry`** (new) | `apps-core/app-launcher` | The popover's top line, replacing the hand-written `HeaderContext` and `FooterContext` | ⋯ → **Apps** sheet head (`PhoneRegionRows` above the grid) + fan | **`back`**: "Back to \<app\>" (`useReturnTarget`, null when there is none), `phone: "fan"`. **`home`**: "All apps", or the home app's name (`useHomeApp`). |
 | **`ActionBar.Glance`** (becomes a region) | `shell/action-bar` | Chips beside the collapsed bar | The fan (Glance's whole point is "act on this even while the bar is closed", and a closed ⋯ is that state) | Build's **Reload** |
 | `ActionBar.ViewOption`, `HelpMenu.Entry` | as today | Gear popover, ? menu | Reached through their More row. **No change.** They are sub-menus of one action-bar item, not regions of the frame. | — |
-| `PaneHeaderSlot` | `primitives/pane` | Pane header (AdaptiveBar) | Same header, so **no frame involvement**. A pane's own actions belong to the pane, not to the ⋯. | Open in \<App\> and Close disappear on a pane drawn alone. That is a separate pane decision (see the open questions), not this mechanism. |
+| `PaneHeaderSlot` | `primitives/pane` | Pane header (AdaptiveBar) | Same header, so **no frame involvement**. A pane's own actions belong to the pane, not to the ⋯. | Fixed in the pane primitive (see the pane-header row above, corrected 2026-12-05). |
 
 Two kinds of thing are **not regions**:
 
@@ -242,5 +241,5 @@ Cost, roughly:
 1. **Back to \<app\> placement on a phone.** Should it be its own bubble nearest the ⋯ (recommended), or a row at the top of the Apps sheet (one tap more, fan unchanged)?
 2. **Home / All apps on a phone.** The phone grid already lists the home app as a tile. Should the Apps sheet also show a "⌂ Home" row above the grid (shown above, which matches desktop's click-the-launcher), or rely on the tile?
 3. **Tabs on a phone.** I found no phone path for the tab bar or the rail. Should a phone be single-tab (recommended: nothing to move), or should tabs become a ⋯ → Tabs sheet?
-4. **Open in \<App\> and Close on a pane drawn alone.** These are lost on a phone today. Should they go into the pane header's own ⋯? That is a pane decision outside this mechanism, and would be filed separately.
+4. **Open in \<App\> and Close on a pane drawn alone.** Answered (2026-12-05): both were reachable already (Close as the leading Back). One other loss, Sonata's song peek with no Back, was fixed in the pane primitive (see the pane-header row above).
 5. **Glance chips** (Reload) in the fan. Should they always be there while offered (recommended), or only as a dot on the ⋯?

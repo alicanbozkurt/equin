@@ -2,19 +2,18 @@ import type { ReactNode } from "react";
 import { rowOrStale, useLive } from "@plugins/network/plugins/live/web";
 import { useDeferredLoadComplete } from "@plugins/framework/plugins/web-sdk/core";
 import {
+  PaneChrome,
   PaneEndControls,
   PaneHeaderBand,
   PaneHeaderCell,
+  PaneLeadControls,
 } from "@plugins/primitives/plugins/pane/web";
 import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { SonataMiniPlayer } from "@plugins/apps/plugins/sonata/plugins/mini-player/web";
 import { Glass } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/glass/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
@@ -46,38 +45,38 @@ export function SongPeek(): ReactNode {
   const deferredComplete = useDeferredLoadComplete();
   if (!deferredComplete)
     return (
-      <Inset pad="lg">
+      <SongPeekState>
         <Loading />
-      </Inset>
+      </SongPeekState>
     );
   return (
     <SongHydrator songId={songId}>
       {(hydration) =>
         matchResource(hydration, {
           loading: () => (
-            <Inset pad="lg">
+            <SongPeekState>
               <Loading />
-            </Inset>
+            </SongPeekState>
           ),
           error: (error) => (
-            <Inset pad="lg">
+            <SongPeekState>
               <ResourceErrorInline
                 error={error}
                 refetch={hydration.refetch}
                 variant="block"
               />
-            </Inset>
+            </SongPeekState>
           ),
           ready: (h) => {
             if (h.kind === "awaiting-owner")
               return (
-                <Inset pad="lg">
+                <SongPeekState>
                   <Loading />
-                </Inset>
+                </SongPeekState>
               );
             if (h.pending.length > 0) {
               return (
-                <Inset pad="lg">
+                <SongPeekState>
                   <Stack direction="col" gap="lg">
                     {h.pending.map(({ sourceId, label, Body }) => (
                       <Stack key={sourceId} direction="col" gap="sm">
@@ -88,7 +87,7 @@ export function SongPeek(): ReactNode {
                       </Stack>
                     ))}
                   </Stack>
-                </Inset>
+                </SongPeekState>
               );
             }
             return (
@@ -106,16 +105,37 @@ export function SongPeek(): ReactNode {
 }
 
 /**
+ * A state of the peek before its player is drawn (loading, failed, a source
+ * preparing the song): the pane's standard chrome around it, so a peek drawn
+ * alone (a phone) has its Back — and in columns its Expand and close — while
+ * it loads. `titleOnly`: the header's tools (speed, volume) need the player.
+ */
+function SongPeekState({ children }: { children: ReactNode }) {
+  return (
+    <PaneChrome pane={songPeekPane} titleOnly inset="document">
+      {children}
+    </PaneChrome>
+  );
+}
+
+/**
  * The peek's header band: the song's title over its composer on the left,
- * straight on the notes; the glass pill of tools and the pane's own Expand and
- * close on the right. Click-through but for those two, so the notes under the
- * rest of it stay draggable.
+ * straight on the notes, after the pane's way back (shown while it is drawn
+ * alone); the glass pill of tools and the pane's own Expand and close on the
+ * right. Click-through but for those, so the notes under the rest of it stay
+ * draggable.
  */
 function SongPeekHeader({ songId }: { songId: string }) {
   const song = rowOrStale(useLive(songLibrary, { id: songId }));
   return (
     <PaneHeaderBand className="pointer-events-none h-full">
       <Line className="h-full gap-sm pr-sm pl-md">
+        {/* The pane's way back: ← while it is drawn alone (a phone's stack,
+            a narrow row), where the × at the end is not drawn. `contents`:
+            no box of its own, only the pointer policy its controls inherit. */}
+        <div className="pointer-events-auto contents">
+          <PaneLeadControls pane={songPeekPane} />
+        </div>
         <Stack
           gap="none"
           className={cn("pointer-events-auto", yieldClass("x"))}
