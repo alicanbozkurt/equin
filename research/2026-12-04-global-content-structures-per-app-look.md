@@ -2,6 +2,8 @@
 
 2026-12-04, task-1796407534-ieuitl. Design only: nothing is built in the app and no app pixel changes. Follows [`2026-11-27-global-surface-parts.md`](2026-11-27-global-surface-parts.md) and [`2026-12-01-global-surface-parts-keep-or-cut.md`](2026-12-01-global-surface-parts-keep-or-cut.md), and answers the question the user's decisions D3 and D6 left open.
 
+**Follow-up, 2026-12-05:** the four behaviours and the three distances this re-score pointed to were designed and scored in [`2026-12-05-global-content-behaviours-three-distances.md`](2026-12-05-global-content-behaviours-three-distances.md).
+
 **Re-scored on 2026-12-04 against fifty real panes: the five structures do not describe them and the stop condition is hit. See "Re-score: 2026-12-04" at the end before acting on the recommendation.**
 
 Prototype: `proto-1796407814-ts7j7s` (variants under "The test"). An independent agent reviewed a first draft against the code; "Review findings" at the end says what it changed.
