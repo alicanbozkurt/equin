@@ -27,6 +27,46 @@ export type OpRateSpan = (typeof OP_RATE_SPANS)[number];
 /** How many of an op's busiest instances an op-rate report names. */
 export const OP_RATE_TOP_VARIANTS = 5;
 
+/** How many of an op's busiest clients an op-rate report names one by one. */
+export const OP_RATE_TOP_CLIENTS = 5;
+
+const calls = z.number().int();
+
+/**
+ * Whose calls an op's window held (the profiler's `Aggregate.byClient`): an
+ * automated session by its source (`agent`: the request carried the agent
+ * mark, e.g. `e2e:surface-shots`), `user` (no agent mark — a person's tab, or
+ * a client stamping none: the CLI, an MCP tool's fetch), `other` (clients
+ * past the top {@link OP_RATE_TOP_CLIENTS}), `unknown` (calls run on behalf
+ * of no request or socket: a job, a watcher, a push cascade).
+ */
+export const OpRateClientCallsSchema = z.discriminatedUnion("client", [
+  z.object({ client: z.literal("agent"), source: z.string(), calls }),
+  z.object({ client: z.literal("user"), calls }),
+  z.object({ client: z.literal("other"), calls }),
+  z.object({ client: z.literal("unknown"), calls }),
+]);
+export type OpRateClientCalls = z.infer<typeof OpRateClientCallsSchema>;
+
+/** One client's row in words: `automated (e2e:surface-shots)`, `user`, … */
+export function clientInWords(c: OpRateClientCalls): string {
+  switch (c.client) {
+    case "agent":
+      return `automated (${c.source})`;
+    case "user":
+      return "user or unmarked client";
+    case "other":
+      return "other clients";
+    case "unknown":
+      return "no request (job, watcher, push)";
+  }
+}
+
+/** A window's clients in one line: `automated (e2e:x) ×98, user or unmarked client ×8`. */
+export function clientsInWords(rows: readonly OpRateClientCalls[]): string {
+  return rows.map((c) => `${clientInWords(c)} ×${c.calls}`).join(", ");
+}
+
 export const OpRatePayloadSchema = z.object({
   kind: z.string(),
   label: z.string(),
@@ -48,6 +88,15 @@ export const OpRatePayloadSchema = z.object({
   topVariants: z
     .array(z.object({ variant: z.string(), calls: z.number().int() }))
     .max(OP_RATE_TOP_VARIANTS)
+    .optional(),
+  /**
+   * Whose the window's calls were, busiest first (see
+   * {@link OpRateClientCallsSchema}); raw for the 5-minute window, like
+   * `topVariants`. Absent on reports filed before it existed.
+   */
+  byClient: z
+    .array(OpRateClientCallsSchema)
+    .max(OP_RATE_TOP_CLIENTS + 2)
     .optional(),
 });
 export type OpRatePayload = z.infer<typeof OpRatePayloadSchema>;

@@ -23,6 +23,8 @@ import {
   getRuntimeProfile,
   getSelfMeter,
   installBackgroundLaneRuntime,
+  installClientRuntime,
+  runAsClient,
   installClock,
   installLoaderReadSetSink,
   installProfilingSuppressionRuntime,
@@ -91,6 +93,13 @@ const backgroundLaneAls = new AsyncLocalStorage<true>();
 installBackgroundLaneRuntime({
   run: (fn) => backgroundLaneAls.run(true, fn),
   active: () => backgroundLaneAls.getStore() === true,
+});
+
+// The client scope, installed exactly as server/internal/install.ts does.
+const clientAls = new AsyncLocalStorage<string>();
+installClientRuntime({
+  run: (client, fn) => clientAls.run(client, fn),
+  current: () => clientAls.getStore(),
 });
 
 // The suppression scope, installed exactly as server/internal/install.ts does —
@@ -495,6 +504,45 @@ describe("run-time cap — own time never exceeds what the thread ran", () => {
 });
 
 describe("variants and samples", () => {
+  test("records count per client: an entry, its children and its leaves", async () => {
+    await runAsClient("agent:e2e:x", () =>
+      recordEntrySpan("sub", "scopes", () =>
+        recordEntrySpan("loader", "scopes", async () => {
+          recordSpan("db", "select scopes", 1);
+        }),
+      ),
+    );
+    await runAsClient("user", () =>
+      recordEntrySpan("http", "GET /scopes", () =>
+        recordEntrySpan("loader", "scopes", async () => undefined),
+      ),
+    );
+    // No client scope (a job, a watcher): counted exactly, in no client's row.
+    await recordEntrySpan("loader", "scopes", async () => undefined);
+    expect(agg("loader", "scopes").count).toBe(3);
+    expect(agg("loader", "scopes").noClientCount).toBe(1);
+    expect(agg("loader", "scopes").byClient).toEqual([
+      { client: "agent:e2e:x", count: 1, overcount: 0 },
+      { client: "user", count: 1, overcount: 0 },
+    ]);
+    expect(agg("sub", "scopes").byClient).toEqual([
+      { client: "agent:e2e:x", count: 1, overcount: 0 },
+    ]);
+    expect(agg("db", "select scopes").byClient).toEqual([
+      { client: "agent:e2e:x", count: 1, overcount: 0 },
+    ]);
+  });
+
+  test("background work started inside a client scope runs for no client", async () => {
+    // A watcher or timer a subscription starts inherits that request's async
+    // context for as long as it lives: only a root http/sub entry reads it.
+    await runAsClient("agent:e2e:x", () =>
+      recordEntrySpan("bg", "watch-pass", async () => undefined),
+    );
+    expect(agg("bg", "watch-pass").byClient).toBeUndefined();
+    expect(agg("bg", "watch-pass").noClientCount).toBe(1);
+  });
+
   test("a label counts its records per variant, busiest first", async () => {
     for (let i = 0; i < 3; i++)
       recordSpan("bg", "watch:dirs", 1, { variant: "/private/tmp" });

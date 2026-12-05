@@ -337,6 +337,19 @@ export interface VariantCount {
   overcount: number;
 }
 
+/**
+ * How many of a label's records ran on behalf of one client — the
+ * `runAsClient` scope the entry chain opened in (a request's or a socket's
+ * sender, as the host keyed it: request-origin's `requestClientKey`). Bounded
+ * and read like {@link VariantCount}. Records under no client scope (a job, a
+ * watcher, a flush) are in `count` and in no client's row.
+ */
+export interface ClientCount {
+  client: string;
+  count: number;
+  overcount: number;
+}
+
 export interface SlowSpan {
   /** This span RUN's identity — see `nextSpanId`. Names the exact instance that tripped. */
   id: number;
@@ -565,6 +578,17 @@ export interface Aggregate {
    * the label carried one. Bounded: see {@link VariantCount}.
    */
   byVariant?: VariantCount[];
+  /**
+   * Records by the client they ran for (`runAsClient`), busiest first —
+   * absent when none ran under a client scope. Bounded: see {@link ClientCount}.
+   */
+  byClient?: ClientCount[];
+  /**
+   * Records that ran for no client (a job, a watcher, a push cascade), counted
+   * exactly — never a remainder of `count` minus the bounded `byClient`, which
+   * loses a client its table evicted.
+   */
+  noClientCount: number;
   /**
    * Set when the label's records are SAMPLES of a throttled probe
    * (`recordSpan(…, { latency: true, sampled: … })`): its `count` says how
@@ -1033,6 +1057,11 @@ export interface EntryContext {
    */
   budgetMs?: number;
   /**
+   * The client this run is for (`runAsClient`), read once as it opens, so
+   * its records and its leaves' are counted per client (`Aggregate.byClient`).
+   */
+  client?: string;
+  /**
    * Set in `recordEntrySpan`'s finally, after the entry recorded itself. A
    * closed context must never be mutated again: a detached child (or a late
    * gate callback) finishing after its parent closed would otherwise write
@@ -1326,6 +1355,52 @@ export function installBackgroundLaneRuntime(rt: BackgroundLaneRuntime): void {
  */
 export function runInBackgroundLane<T>(fn: () => T): T {
   return backgroundLaneRuntime.run(fn);
+}
+
+// --- Client scope ---
+// Who the work in a scope is for: the host opens one per request and per
+// socket message (`runAsClient`), keyed by the sender (request-origin's
+// `requestClientKey`: `user`, `agent:<source>`), and every entry opened inside
+// it counts its records under that key (`Aggregate.byClient`) — so an
+// over-called op can say whose calls they were. A run another caller joins
+// (a coalesced read) is counted for the client that started it. Same
+// injection shape as the lane runtime; no runtime installed = no client.
+
+interface ClientRuntime {
+  run<T>(client: string, fn: () => T): T;
+  current(): string | undefined;
+}
+
+let clientRuntime: ClientRuntime = {
+  run: (_client, fn) => fn(),
+  current: () => undefined,
+};
+
+export function installClientRuntime(rt: ClientRuntime): void {
+  clientRuntime = rt;
+}
+
+/**
+ * The client an opening entry runs for. Only a ROOT entry of a request-driven
+ * kind (`http`, `sub`) reads the scope; every other entry takes its parent's.
+ * A watcher, timer or job started inside a request inherits that request's
+ * async context for as long as it lives, so reading the scope anywhere else
+ * would count a long-lived background pass for whichever tab subscribed
+ * first.
+ */
+function entryClient(
+  kind: SpanKind,
+  cur: EntryContext | undefined,
+): string | undefined {
+  if (cur) return cur.client;
+  return kind === "http" || kind === "sub"
+    ? clientRuntime.current()
+    : undefined;
+}
+
+/** Run `fn` on behalf of `client` (see *Client scope*). */
+export function runAsClient<T>(client: string, fn: () => T): T {
+  return clientRuntime.run(client, fn);
 }
 
 // --- Async-context runtime (root, capture) ---
@@ -1917,6 +1992,10 @@ interface AggregateInternal {
   byParent: Map<string, ParentBreakdown>;
   /** Space-Saving variant counts, lazily created on the first variant. */
   byVariant?: Map<string, { count: number; overcount: number }>;
+  /** Space-Saving client counts, lazily created on the first client. */
+  byClient?: Map<string, { count: number; overcount: number }>;
+  /** Exact count of records that ran for no client (see `Aggregate.noClientCount`). */
+  noClientCount: number;
   sampled?: true;
   /** Summed per-record wait unions by layer, lazily created on first wait. */
   waits?: WaitBreakdown;
@@ -2559,8 +2638,10 @@ function profilingDisabled(): boolean {
 // Space-Saving (Metwally et al.): a full table hands the least-counted
 // variant's slot to the new one, which inherits that count as its possible
 // overcount. O(cap) only when the table is full and the variant is new.
-function countVariant(agg: AggregateInternal, variant: string): void {
-  const table = (agg.byVariant ??= new Map());
+function countVariant(
+  table: Map<string, { count: number; overcount: number }>,
+  variant: string,
+): void {
   const held = table.get(variant);
   if (held) {
     held.count += 1;
@@ -2613,6 +2694,8 @@ function record(
   unattributedMs = 0,
   /** Taken off `selfMs` by the run-time cap — see `Aggregate.unattributedTotalMs`. */
   unattributedSelfMs = 0,
+  /** Who the record ran for — see `Aggregate.byClient`. */
+  client?: string,
 ): boolean {
   if (profilingDisabled()) return false;
   // Drop spans produced inside a runWithoutProfiling scope before any aggregate,
@@ -2657,6 +2740,7 @@ function record(
       latencyTotalMs: latency ? selfMs : 0,
       recentBuckets: [],
       byParent: new Map(),
+      noClientCount: 0,
     };
     byLabel.set(cappedLabel, agg);
   }
@@ -2695,7 +2779,10 @@ function record(
     }
   }
 
-  if (detail?.variant !== undefined) countVariant(agg, detail.variant);
+  if (detail?.variant !== undefined)
+    countVariant((agg.byVariant ??= new Map()), detail.variant);
+  if (client !== undefined) countVariant((agg.byClient ??= new Map()), client);
+  else agg.noClientCount += 1;
 
   // Sum the entry's per-layer wait into the aggregate so a label's wait split
   // is durable across all its records, not just the latest. Each incoming
@@ -3056,6 +3143,10 @@ export function recordSpan(
     claimed.byName,
     cur,
     opts?.latency,
+    0,
+    0,
+    0,
+    cur?.client,
   );
   if (opts?.latency && opts.sampled !== undefined) {
     const agg = aggregates[kind].get(
@@ -3941,6 +4032,7 @@ function openEntry(
     parent: cur,
     startMs: t0,
     ...(opts?.budgetMs !== undefined && { budgetMs: opts.budgetMs }),
+    client: entryClient(kind, cur),
     closed: false,
     layerUnions: new Map(),
     layerBands: new Map(),
@@ -4059,6 +4151,7 @@ function closeEntry(
     Math.min(waitMs, ctx.ioUnion ? ctx.ioUnion.unionMs : 0),
     unattributedMs,
     uncappedSelfMs - selfMs,
+    ctx.client,
   );
   // A root entry filed as its own slow op is a claim on its lane: a later
   // run of the lane queued behind it waited on an op already filed.
@@ -4140,6 +4233,14 @@ export function getRuntimeProfile(): {
           ...(agg.byVariant && {
             byVariant: Array.from(agg.byVariant, ([variant, c]) => ({
               variant,
+              count: c.count,
+              overcount: c.overcount,
+            })).sort((a, b) => b.count - a.count),
+          }),
+          noClientCount: agg.noClientCount,
+          ...(agg.byClient && {
+            byClient: Array.from(agg.byClient, ([client, c]) => ({
+              client,
               count: c.count,
               overcount: c.overcount,
             })).sort((a, b) => b.count - a.count),

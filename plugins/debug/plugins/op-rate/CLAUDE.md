@@ -92,6 +92,27 @@ only the module-level baseline maps and report emission.
   count — the folder (a children watch of `/private/tmp`, where every
   `spawnCaptured` made and removed an `sg-spawn-*` dir, ~500 events a
   minute, until infra/spawn moved to one scratch folder per process) was found by hand in Background activity.
+- **A report says whose the calls were.** The serving backend runs each
+  request and each socket message in a client scope (server-core's
+  `runAsClient`, keyed by request-origin's `requestClientKey`: `user` or
+  `agent:<source>` — the agent mark an automated browser stamps; its live
+  socket, dialed from a SharedWorker that carries no context headers, takes
+  the page's mark as a query parameter, `agentMarkedSocketUrl`), and the
+  recorder counts each label's records per client (`Aggregate.byClient`,
+  Space-Saving like variants; records for no client exactly, as
+  `noClientCount`). Only a root `http` / `sub` entry reads the scope; every
+  other entry takes its parent's, so a watcher or timer a subscription starts
+  (which keeps that request's async context for as long as it lives) runs for
+  no client. An op-rate report carries the window's `byClient`: the five
+  busiest clients (`agent` with its source, `user`), `unknown` — the calls
+  run for no request or socket (a job, a watcher, a push cascade), measured,
+  never folded into `user` — and `other`: the rest, including the calls of a
+  client the bounded table evicted before the tick. `user` means no agent
+  mark: a person's tab, or a client stamping none (the CLI, an MCP tool's
+  own fetch). A run another caller joined (a coalesced read) counts for the
+  client that started it. Added after report-1796474100-1xyykn: every boot
+  loader called ~105× in 5 min by four agents' Playwright runs, found only
+  by a transcript search.
 - **A sampled label is not judged.** A latency leaf recorded with `sampled`
   (a throttled probe: the watch delivery-lag probe, one sample per instance
   every 5 s) marks its aggregate `sampled`; its count says how many probes
@@ -308,14 +329,19 @@ live-state-churn's accumulator + scheduled job.)
     - `fields/bool/config.boolField`
     - `fields/int/config.intField`
   - Exports (types):
+    - `OpRateClientCalls`
     - `OpRatePayload`
     - `OpRateRegime`
     - `OpRateSpan`
     - `OpTimePayload`
   - Exports (values):
+    - `clientInWords`
+    - `clientsInWords`
     - `OP_RATE_REGIMES`
     - `OP_RATE_SPANS`
+    - `OP_RATE_TOP_CLIENTS`
     - `OP_RATE_TOP_VARIANTS`
+    - `OpRateClientCallsSchema`
     - `opRateConfig`
     - `OpRatePayloadSchema`
     - `OpTimePayloadSchema`

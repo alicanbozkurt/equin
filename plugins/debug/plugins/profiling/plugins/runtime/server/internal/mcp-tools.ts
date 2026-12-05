@@ -152,6 +152,8 @@ Default: profiles the current conversation's worktree server. Pass \`worktree\` 
             lastMs: agg.lastMs,
             waits: agg.waits,
             measuresMax: agg.measuresMax,
+            ...(agg.byClient && { byClient: agg.byClient }),
+            ...(agg.noClientCount > 0 && { noClientCount: agg.noClientCount }),
             byParent: agg.byParent.map((pb) => ({
               parentKind: pb.parent.kind,
               parentLabel: pb.parent.label,

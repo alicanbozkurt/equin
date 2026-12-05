@@ -125,24 +125,29 @@ own server half.)
     - `WriteOrigin`
   - Exports (values):
     - `AGENT_ORIGIN`
+    - `AGENT_SOCKET_PARAM`
+    - `agentMarkedSocketUrl`
     - `agentOriginHeaders`
     - `markAgentContext`
     - `ORIGIN_HEADER`
     - `ORIGIN_SOURCE_HEADER`
     - `originOf`
     - `pageOrigin`
+    - `parseRequestClientKey`
+    - `requestClientKey`
     - `systemOrigin`
     - `UNREVERTED_WRITE_HEADER`
 - Cross-plugin:
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 24 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×7
     - `infra` ×4
     - `config_v2` ×3
     - `tasks` ×3
+    - `debug` ×2
     - `apps-core/app-usage`
     - `auth/apple-signing`
-    - `debug/config-orphans`
     - `framework/tooling/e2e-harness`
+    - `primitives/networking`
     - `ui/theme-engine/saved-themes`
 - Sub-plugins:
   - **`agent-write-ledger`** [exempt] — Shared agent-write ledger: defineAgentWriteLedger lets a domain snapshot the files an agent-origin request is about to overwrite (first write wins) and put them back on revert, skipping anything a…

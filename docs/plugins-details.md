@@ -30899,14 +30899,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/bool/config.boolField`
           - `fields/int/config.intField`
         - Exports (types):
+          - `OpRateClientCalls`
           - `OpRatePayload`
           - `OpRateRegime`
           - `OpRateSpan`
           - `OpTimePayload`
         - Exports (values):
+          - `clientInWords`
+          - `clientsInWords`
           - `OP_RATE_REGIMES`
           - `OP_RATE_SPANS`
+          - `OP_RATE_TOP_CLIENTS`
           - `OP_RATE_TOP_VARIANTS`
+          - `OpRateClientCallsSchema`
           - `opRateConfig`
           - `OpRatePayloadSchema`
           - `OpTimePayloadSchema`
@@ -31438,7 +31443,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live.serveValue`
               - `tasks/tasks-core.getConversation`
             - Register: `mcpTool('get_runtime_profile')`
-            - Resources: `runtime-profiler.profile` (invalidate, snapshot, whole: one per distinct label of the kind since the last reset — route patterns, resource keys, job names, never per-call values (those ride `variant`), whole: one per gate layer any wait was charged on since the last reset — the closed set of charging layers, a dozen or so, capped: SLOWEST_CAP, whole: one per distinct parent label (an entry's class, never one run) this label ran under since the last reset, whole: one key per gate layer the entry waited on — the closed set of charging layers, a dozen or so)
+            - Resources: `runtime-profiler.profile` (invalidate, snapshot, whole: one per distinct label of the kind since the last reset — route patterns, resource keys, job names, never per-call values (those ride `variant`), whole: one per gate layer any wait was charged on since the last reset — the closed set of charging layers, a dozen or so, capped: SLOWEST_CAP, whole: one per distinct parent label (an entry's class, never one run) this label ran under since the last reset, capped: VARIANT_COUNT_CAP, whole: one key per gate layer the entry waited on — the closed set of charging layers, a dozen or so)
             - Routes:
               - `GET /api/debug/profiling/runtime`
               - `POST /api/debug/profiling/runtime/reset`
@@ -31451,6 +31456,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/runtime-profiler.SPAN_MEASURES`
               - `infra/runtime-profiler.SpanKind`
               - `infra/runtime-profiler.SpanMeasure`
+              - `infra/runtime-profiler.VARIANT_COUNT_CAP`
               - `packages/list-bound.cappedList`
               - `packages/list-bound.wholeList`
               - `packages/list-bound.wholeRecord`
@@ -45589,24 +45595,29 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `WriteOrigin`
         - Exports (values):
           - `AGENT_ORIGIN`
+          - `AGENT_SOCKET_PARAM`
+          - `agentMarkedSocketUrl`
           - `agentOriginHeaders`
           - `markAgentContext`
           - `ORIGIN_HEADER`
           - `ORIGIN_SOURCE_HEADER`
           - `originOf`
           - `pageOrigin`
+          - `parseRequestClientKey`
+          - `requestClientKey`
           - `systemOrigin`
           - `UNREVERTED_WRITE_HEADER`
       - Cross-plugin:
-        - Imported by: 22 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
+        - Imported by: 24 plugins — full list in [`plugins/infra/plugins/request-origin/REFERENCE.md`](../plugins/infra/plugins/request-origin/REFERENCE.md)
           - `apps` ×7
           - `infra` ×4
           - `config_v2` ×3
           - `tasks` ×3
+          - `debug` ×2
           - `apps-core/app-usage`
           - `auth/apple-signing`
-          - `debug/config-orphans`
           - `framework/tooling/e2e-harness`
+          - `primitives/networking`
           - `ui/theme-engine/saved-themes`
       - Plugins:
         - **`agent-write-ledger`** — Shared agent-write ledger: defineAgentWriteLedger lets a domain snapshot the files an agent-origin request is about to overwrite (first write wins) and put them back on revert, skipping anything a person edited since; GET /api/agent-writes and POST /api/agent-writes/revert aggregate every registered ledger for the e2e harness.
@@ -45723,6 +45734,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `Aggregate`
           - `BootHookScope`
+          - `ClientCount`
           - `ContextRunner`
           - `DescribedWaitEnd`
           - `EntryContext`
@@ -45772,6 +45784,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `installAsyncContextRuntime`
           - `installBackgroundLaneRuntime`
           - `installBootHookScopeRuntime`
+          - `installClientRuntime`
           - `installLoaderReadSetSink`
           - `installProfilingSuppressionRuntime`
           - `installSpanContextRuntime`
@@ -45791,6 +45804,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `registerGateGauge`
           - `resetRuntimeProfile`
           - `resolveGateGauges`
+          - `runAsClient`
           - `runBootHook`
           - `runDetached`
           - `runInBackgroundLane`
@@ -45800,6 +45814,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SLOWEST_CAP`
           - `SPAN_KINDS`
           - `SPAN_MEASURES`
+          - `VARIANT_COUNT_CAP`
           - `waitSplit`
       - Cross-plugin:
         - Imported by: 88 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)

@@ -851,6 +851,7 @@ remaining allocations are one flat band array per completed entry span, and what
   - Exports (types):
     - `Aggregate`
     - `BootHookScope`
+    - `ClientCount`
     - `ContextRunner`
     - `DescribedWaitEnd`
     - `EntryContext`
@@ -900,6 +901,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `installAsyncContextRuntime`
     - `installBackgroundLaneRuntime`
     - `installBootHookScopeRuntime`
+    - `installClientRuntime`
     - `installLoaderReadSetSink`
     - `installProfilingSuppressionRuntime`
     - `installSpanContextRuntime`
@@ -919,6 +921,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `registerGateGauge`
     - `resetRuntimeProfile`
     - `resolveGateGauges`
+    - `runAsClient`
     - `runBootHook`
     - `runDetached`
     - `runInBackgroundLane`
@@ -928,6 +931,7 @@ remaining allocations are one flat band array per completed entry span, and what
     - `SLOWEST_CAP`
     - `SPAN_KINDS`
     - `SPAN_MEASURES`
+    - `VARIANT_COUNT_CAP`
     - `waitSplit`
 - Cross-plugin:
   - Imported by: 88 plugins — full list in [REFERENCE.md](./REFERENCE.md)

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import {
   SLOWEST_CAP,
+  VARIANT_COUNT_CAP,
   SPAN_KINDS,
   SPAN_MEASURES,
   type SpanKind,
@@ -96,6 +97,13 @@ const aggregateSchema = z.object({
   }),
   waits: waitBreakdownSchema.optional(),
   measuresMax: spanMeasuresSchema.optional(),
+  // Records by the client they ran for (a request's or socket's sender:
+  // `user`, `agent:<source>`), busiest first; and those run for no client.
+  byClient: cappedList(
+    z.object({ client: z.string(), count: z.number(), overcount: z.number() }),
+    { max: VARIANT_COUNT_CAP },
+  ).optional(),
+  noClientCount: sinceAdded,
 });
 
 const slowSpanSchema = z.object({

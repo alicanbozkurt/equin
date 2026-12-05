@@ -14,6 +14,11 @@ export interface WsData {
    * `access: { visitor }` (resource-runtime's `RuntimeSocket.data`).
    */
   principal: "owner" | "visitor";
+  /**
+   * Who opened it, as request-origin's `requestClientKey` read the upgrade:
+   * each message's ops are counted for this client (the profiler's `byClient`).
+   */
+  client: string;
 }
 
 export interface WsHandler {

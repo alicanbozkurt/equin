@@ -24,6 +24,8 @@ import {
   installSpanContextRuntime,
   installProfilingSuppressionRuntime,
   installBackgroundLaneRuntime,
+  installClientRuntime,
+  runAsClient,
   installAsyncContextRuntime,
   installBootHookScopeRuntime,
   installLoaderReadSetSink,
@@ -181,6 +183,15 @@ installBackgroundLaneRuntime({
   active: () => backgroundLaneAls.getStore() === true,
 });
 
+// Who the running work is for (`runAsClient`): the host opens a scope per
+// request and per socket message, so each entry counts its records under its
+// client (`Aggregate.byClient`).
+const clientAls = new AsyncLocalStorage<string>();
+installClientRuntime({
+  run: (client, fn) => clientAls.run(client, fn),
+  current: () => clientAls.getStore(),
+});
+
 // Separate ALS for the semaphore's use-scoped slots (packages/semaphore,
 // `lease-scope.ts`): which gate slots the running code may hold, so a leaf use
 // of a resource (`usingSlot`) holds its live read's slot for exactly its own
@@ -288,6 +299,7 @@ setProfilerHooks({
   beginWait,
   gateWaitHooks,
   runInRootContext,
+  runAsClient,
   runBootHook,
   registerGateGauge: (layer: string, read: () => unknown): void =>
     registerGateGauge(layer, read as () => GateReading),

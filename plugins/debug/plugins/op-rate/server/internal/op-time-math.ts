@@ -3,7 +3,12 @@
 // (op-time-math.test.ts). The job owns the module-level baseline maps and the
 // report emission; this file owns only the number-crunching.
 
-import { OP_RATE_TOP_VARIANTS } from "../../core";
+import { parseRequestClientKey } from "@plugins/infra/plugins/request-origin/core";
+import {
+  OP_RATE_TOP_CLIENTS,
+  OP_RATE_TOP_VARIANTS,
+  type OpRateClientCalls,
+} from "../../core";
 
 // Reset-safe window delta of a cumulative counter (call count OR totalMs). The
 // runtime profiler accumulates both cumulatively since boot; we diff successive
@@ -159,16 +164,60 @@ export function topVariantCalls(
 ): VariantCalls[] {
   const out: VariantCalls[] = [];
   for (const v of now) {
-    const before = prev?.get(v.variant);
-    const calls =
-      before !== undefined &&
-      before.overcount === v.overcount &&
-      v.count >= before.count
-        ? v.count - before.count
-        : v.count - v.overcount;
+    const calls = readingCalls(prev?.get(v.variant), v);
     if (calls > 0) out.push({ variant: v.variant, calls });
   }
   return out.sort((a, b) => b.calls - a.calls).slice(0, OP_RATE_TOP_VARIANTS);
+}
+
+// One Space-Saving entry's calls since its previous reading (see
+// `topVariantCalls`): exact when held all window, else what it surely made.
+function readingCalls(
+  before: VariantReading | undefined,
+  now: VariantReading,
+): number {
+  return before !== undefined &&
+    before.overcount === now.overcount &&
+    now.count >= before.count
+    ? now.count - before.count
+    : now.count - now.overcount;
+}
+
+/**
+ * Whose an op's `windowCalls` calls were, from the recorder's per-client
+ * Space-Saving table (`Aggregate.byClient`) diffed like {@link topVariantCalls}
+ * and its exact no-client count (`noClientCalls`, already a window delta):
+ * the busiest {@link OP_RATE_TOP_CLIENTS} clients by name; `unknown` for the
+ * calls that ran for no request or socket — measured, never folded into
+ * `user`; `other` for the remaining clients, plus any calls a client made
+ * before the bounded table evicted it (the window's calls no row holds).
+ * Busiest first, none not called.
+ */
+export function clientCalls(
+  prev: ReadonlyMap<string, VariantReading> | undefined,
+  now: readonly ({ client: string } & VariantReading)[],
+  windowCalls: number,
+  noClientCalls: number,
+): OpRateClientCalls[] {
+  const known: { client: string; calls: number }[] = [];
+  for (const c of now) {
+    const calls = readingCalls(prev?.get(c.client), c);
+    if (calls > 0) known.push({ client: c.client, calls });
+  }
+  known.sort((a, b) => b.calls - a.calls);
+  const named = known.slice(0, OP_RATE_TOP_CLIENTS);
+  const out: OpRateClientCalls[] = named.map(({ client, calls }) => {
+    const origin = parseRequestClientKey(client);
+    return origin.kind === "agent"
+      ? { client: "agent", source: origin.source, calls }
+      : { client: "user", calls };
+  });
+  let namedCalls = 0;
+  for (const k of named) namedCalls += k.calls;
+  const other = Math.max(0, windowCalls - noClientCalls - namedCalls);
+  if (other > 0) out.push({ client: "other", calls: other });
+  if (noClientCalls > 0) out.push({ client: "unknown", calls: noClientCalls });
+  return out.sort((a, b) => b.calls - a.calls);
 }
 
 /** One variant's cumulative reading in the recorder's table. */

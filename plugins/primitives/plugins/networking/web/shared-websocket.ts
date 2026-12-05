@@ -3,6 +3,7 @@ import { webLocks } from "@plugins/primitives/plugins/dom/plugins/web-locks/core
 import { publishWsStatus, type WsStatus } from "./ws-status-bus";
 import { nativeWebSocket } from "@plugins/primitives/plugins/networking/plugins/request-guard/web";
 import { publishNetDiag } from "./net-diag-bus";
+import { agentMarkedSocketUrl } from "@plugins/infra/plugins/request-origin/core";
 import {
   createWorkerRelaunch,
   type WorkerLaunch,
@@ -318,9 +319,13 @@ export class SharedWebSocket {
         ? "wss"
         : "ws";
     const host = typeof location !== "undefined" ? location.host : "";
-    this.absUrl = /^wss?:\/\//i.test(this.url)
-      ? this.url
-      : `${proto}://${host}${this.url}`;
+    // Dialed with the page's agent mark when an automated session drives it:
+    // the worker's socket carries none of the context's agent headers, so
+    // this is how the server counts its subscriptions for that session
+    // (request-origin's `agentMarkedSocketUrl`). `url` stays the identity.
+    this.absUrl = agentMarkedSocketUrl(
+      /^wss?:\/\//i.test(this.url) ? this.url : `${proto}://${host}${this.url}`,
+    );
 
     this.lifecycle?.addEventListener("pagehide", this.onPageHide);
     this.lifecycle?.addEventListener("pageshow", this.onPageShow);

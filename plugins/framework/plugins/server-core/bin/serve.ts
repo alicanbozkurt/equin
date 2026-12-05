@@ -38,6 +38,8 @@ import {
   runShutdownHooks,
 } from "../core/boot-stages";
 import { installProcessCrashListeners } from "../core/process-crash-listeners";
+import { runAsClient } from "../core/profiler-hooks";
+import { requestClientKey } from "@plugins/infra/plugins/request-origin/core";
 import {
   declareComposedHome,
   declareComposedWebPlugins,
@@ -383,20 +385,31 @@ export async function serve({
           const refused = gate.refuseUpgrade(req, url.pathname, handler.access);
           if (refused) return refused;
           server.upgrade(req, {
-            data: { path: url.pathname, principal: admittedAs(req) },
+            data: {
+              path: url.pathname,
+              principal: admittedAs(req),
+              client: requestClientKey(req),
+            },
           });
           return;
         }
       }
 
-      return handleHttp(req);
+      // Every op the request runs is counted for its sender (the
+      // profiler's `byClient`): an over-called op says whose calls they were.
+      const handle = handleHttp;
+      return runAsClient(requestClientKey(req), () => handle(req));
     },
     websocket: {
       open(ws) {
         wsRoutes[ws.data.path]?.open(ws);
       },
       message(ws, msg) {
-        wsRoutes[ws.data.path]?.message(ws, msg);
+        // A socket message's ops (a sub's read) are counted for whoever
+        // opened the socket, as a request's are.
+        runAsClient(ws.data.client, () =>
+          wsRoutes[ws.data.path]?.message(ws, msg),
+        );
       },
       close(ws, code, reason) {
         wsRoutes[ws.data.path]?.close(ws, code, reason);

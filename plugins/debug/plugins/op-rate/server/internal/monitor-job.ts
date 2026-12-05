@@ -15,11 +15,18 @@ import { recordReport } from "@plugins/reports/plugins/engine/server";
 import { fileFinding } from "@plugins/debug/plugins/slow-ops/server";
 import { captureTrace } from "@plugins/debug/plugins/trace/plugins/engine/server";
 import { Log } from "@plugins/primitives/plugins/log-channels/server";
-import { opRateConfig, type OpRateRegime, type OpRateSpan } from "../../core";
+import {
+  clientsInWords,
+  opRateConfig,
+  type OpRateClientCalls,
+  type OpRateRegime,
+  type OpRateSpan,
+} from "../../core";
 import {
   windowDelta,
   computeRollup,
   topVariantCalls,
+  clientCalls,
   type VariantCalls,
   type VariantReading,
   gateTrips,
@@ -69,6 +76,11 @@ const lastCount = new Map<string, number>();
 // Each op's per-instance counts at the previous tick (`Aggregate.byVariant`),
 // same key: an op-rate report names the instances its calls came from.
 const lastVariants = new Map<string, ReadonlyMap<string, VariantReading>>();
+// Each op's per-client counts at the previous tick (`Aggregate.byClient`),
+// same key: an op-rate report says whose its calls were.
+const lastClients = new Map<string, ReadonlyMap<string, VariantReading>>();
+// Each op's cumulative no-client count (`Aggregate.noClientCount`), same key.
+const lastNoClient = new Map<string, number>();
 let lastTick: TickState | undefined;
 
 // The aggregate-time twin of `lastCount`: each op's cumulative OWN time
@@ -187,6 +199,14 @@ export const opRateMonitorJob = defineJob({
         : new Map<string, ReadonlyMap<string, VariantReading>>();
     const nextVariants = new Map<string, ReadonlyMap<string, VariantReading>>();
     const windowVariants = new Map<string, VariantCalls[]>();
+    const prevClients =
+      plan.kind === "window" && !plan.fromZero
+        ? lastClients
+        : new Map<string, ReadonlyMap<string, VariantReading>>();
+    const nextClients = new Map<string, ReadonlyMap<string, VariantReading>>();
+    const nextNoClient = new Map<string, number>();
+    // Computed only for an op that trips (`clientsOf`): the inputs are kept.
+    const windowClients = new Map<string, () => OpRateClientCalls[]>();
     const nextSelfMs = new Map<string, number>();
     const nextWallMs = new Map<string, number>();
     const nextUnattributedMs = new Map<string, number>();
@@ -245,7 +265,29 @@ export const opRateMonitorJob = defineJob({
           const calls = callsPerWindow(countDelta, plan.windowMs);
           if (calls > 0)
             windowCalls.set(key, { kind, label: agg.label, calls });
+          // Same window as `countDelta`: from the previous tick's reading, or
+          // from 0 when the window starts at the epoch (`prevClients` empty).
+          const noClientDelta =
+            agg.noClientCount -
+            (prevClients === lastClients ? (lastNoClient.get(key) ?? 0) : 0);
+          const prevForKey = prevClients.get(key);
+          const nowClients = agg.byClient ?? [];
+          const opCalls = countDelta;
+          windowClients.set(key, () =>
+            clientCalls(prevForKey, nowClients, opCalls, noClientDelta),
+          );
         }
+        nextNoClient.set(key, agg.noClientCount);
+        if (agg.byClient)
+          nextClients.set(
+            key,
+            new Map(
+              agg.byClient.map((c) => [
+                c.client,
+                { count: c.count, overcount: c.overcount },
+              ]),
+            ),
+          );
 
         // --- op-time: cumulative OWN-time (selfTotalMs) delta ---
         const prevSelf = lastSelfMs.get(key);
@@ -327,13 +369,18 @@ export const opRateMonitorJob = defineJob({
             : `${h.kind} ${h.label} — ${h.delta} calls/window, usually ≤${h.baseline.usualCalls} in a ${h.baseline.over} window (threshold ${h.threshold})`
           : `${h.kind} ${h.label} — ${h.delta} calls/window (warm-up threshold ${h.threshold})`;
         const topVariants = windowVariants.get(`${h.kind}:${h.label}`) ?? [];
-        const message =
+        const byClient = windowClients.get(`${h.kind}:${h.label}`)?.() ?? [];
+        const busiest =
           topVariants.length === 0
             ? counted
             : `${counted}; busiest: ${topVariants
                 .slice(0, 3)
                 .map((v) => `${v.variant} ×${v.calls}`)
                 .join(", ")}`;
+        const message =
+          byClient.length === 0
+            ? busiest
+            : `${busiest}; by client: ${clientsInWords(byClient)}`;
         const file = () =>
           recordReport({
             kind: "op-rate",
@@ -346,6 +393,7 @@ export const opRateMonitorJob = defineJob({
               threshold: h.threshold,
               ...(h.baseline && { baseline: h.baseline }),
               ...(topVariants.length > 0 && { topVariants }),
+              ...(byClient.length > 0 && { byClient }),
             },
             message,
           });
@@ -469,6 +517,8 @@ export const opRateMonitorJob = defineJob({
     lastTick = { epoch: sinceMs, atMs: nowMs };
     replaceMap(lastCount, nextCount);
     replaceMap(lastVariants, nextVariants);
+    replaceMap(lastClients, nextClients);
+    replaceMap(lastNoClient, nextNoClient);
     replaceMap(lastSelfMs, nextSelfMs);
     replaceMap(lastWallMs, nextWallMs);
     replaceMap(lastUnattributedMs, nextUnattributedMs);

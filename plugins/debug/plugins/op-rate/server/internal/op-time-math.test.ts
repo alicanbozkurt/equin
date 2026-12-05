@@ -4,6 +4,7 @@ import {
   computeRollup,
   gateTrips,
   topVariantCalls,
+  clientCalls,
   type GateBaseline,
 } from "./op-time-math";
 
@@ -253,6 +254,72 @@ describe("topVariantCalls", () => {
       "/d5",
       "/d4",
       "/d3",
+    ]);
+  });
+});
+
+describe("clientCalls", () => {
+  const r = (count: number, overcount = 0) => ({ count, overcount });
+
+  test("names automated sources and users, and the measured no-client calls as unknown", () => {
+    const prev = new Map([
+      ["agent:e2e:surface-shots", r(10)],
+      ["user", r(5)],
+    ]);
+    expect(
+      clientCalls(
+        prev,
+        [
+          { client: "agent:e2e:surface-shots", ...r(108) },
+          { client: "user", ...r(13) },
+        ],
+        110,
+        4,
+      ),
+    ).toEqual([
+      { client: "agent", source: "e2e:surface-shots", calls: 98 },
+      { client: "user", calls: 8 },
+      { client: "unknown", calls: 4 },
+    ]);
+  });
+
+  test("clients past the top five are summed as other", () => {
+    const now = Array.from({ length: 7 }, (_, i) => ({
+      client: `agent:s${i}`,
+      ...r(10 + i),
+    }));
+    const out = clientCalls(
+      undefined,
+      now,
+      10 + 11 + 12 + 13 + 14 + 15 + 16,
+      0,
+    );
+    expect(out.map((c) => c.client)).toEqual([
+      "other",
+      "agent",
+      "agent",
+      "agent",
+      "agent",
+      "agent",
+    ]);
+    expect(out[0]).toEqual({ client: "other", calls: 21 });
+  });
+
+  test("no client scope at all is all unknown, never user", () => {
+    expect(clientCalls(undefined, [], 40, 40)).toEqual([
+      { client: "unknown", calls: 40 },
+    ]);
+  });
+
+  test("calls of a client the table evicted are other, not unknown", () => {
+    // 100 calls: 60 by a held client, 10 for no client, 30 by clients the
+    // bounded table dropped before the tick.
+    expect(
+      clientCalls(undefined, [{ client: "user", ...r(60) }], 100, 10),
+    ).toEqual([
+      { client: "user", calls: 60 },
+      { client: "other", calls: 30 },
+      { client: "unknown", calls: 10 },
     ]);
   });
 });

@@ -125,6 +125,8 @@ export interface ProfilerHooks {
   registerGateGauge(layer: string, read: () => unknown): void;
   /** Run `fn` outside every entry, lane and suppression scope (the profiler's `runInRootContext`). */
   runInRootContext<T>(fn: () => T): T;
+  /** Run `fn` on behalf of `client` — a request's or a socket message's sender (the profiler's `runAsClient`). */
+  runAsClient<T>(client: string, fn: () => T): T;
   /** Run one boot hook, answering the tracked work it left running when it returned (the profiler's `runBootHook`). */
   runBootHook(
     fn: () => void | Promise<void>,
@@ -231,6 +233,16 @@ export function registerGateGauge(layer: string, read: () => unknown): void {
  */
 export function runInRootContext<T>(fn: () => T): T {
   return hooks ? hooks.runInRootContext(fn) : fn();
+}
+
+/**
+ * Run `fn` on behalf of `client` (request-origin's `requestClientKey` of the
+ * request or socket it serves), so the profiler counts each op's calls per
+ * client — what lets an op-rate report say whose calls they were. Identity
+ * until the profiler is installed.
+ */
+export function runAsClient<T>(client: string, fn: () => T): T {
+  return hooks ? hooks.runAsClient(client, fn) : fn();
 }
 
 /**

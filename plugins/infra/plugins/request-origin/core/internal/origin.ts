@@ -146,3 +146,50 @@ export async function markAgentContext(
     `globalThis[${JSON.stringify(PAGE_ORIGIN_GLOBAL)}] = ${JSON.stringify(source)};`,
   );
 }
+
+/**
+ * Who sent a request, as ONE string a counter can key on: `agent:<source>`
+ * for an automated session, `user` for a request with no agent mark (a
+ * person's tab, but also any client that stamps none — the CLI, an MCP tool's
+ * own fetch). The runtime profiler counts each op's calls per key
+ * (`Aggregate.byClient`), so an op-rate report can say whose calls they were.
+ * {@link parseRequestClientKey} is the one reading back.
+ */
+export function requestClientKey(req: Request): string {
+  const origin = originOf(req);
+  if (origin.kind === "agent") return `agent:${origin.source}`;
+  const socketMark = new URL(req.url).searchParams.get(AGENT_SOCKET_PARAM);
+  return socketMark === null ? "user" : `agent:${socketMark}`;
+}
+
+/**
+ * The query parameter an automated page's live socket carries its agent mark
+ * in. The socket is dialed from a SharedWorker, whose requests carry none of
+ * the browser context's extra headers, so {@link ORIGIN_HEADER} never reaches
+ * its upgrade: without this, every subscription an e2e boot opened counted as
+ * `user`. A claim like the header, and read for ATTRIBUTION only
+ * ({@link requestClientKey}) — never by {@link originOf}, so it decides
+ * nothing about a write.
+ */
+export const AGENT_SOCKET_PARAM = "agent-origin";
+
+/**
+ * A socket URL as this page should dial it: carrying the page's agent mark
+ * ({@link pageOrigin}) when an automated session drives it, unchanged for a
+ * person's tab. `url` is absolute (`ws(s)://…`).
+ */
+export function agentMarkedSocketUrl(url: string): string {
+  const origin = pageOrigin();
+  if (origin.kind === "user") return url;
+  const marked = new URL(url);
+  marked.searchParams.set(AGENT_SOCKET_PARAM, origin.source);
+  return marked.toString();
+}
+
+/** The reading of {@link requestClientKey}; any other string is refused. */
+export function parseRequestClientKey(key: string): PageOrigin {
+  if (key === "user") return { kind: "user" };
+  if (key.startsWith("agent:"))
+    return { kind: "agent", source: key.slice("agent:".length) };
+  throw new Error(`not a request client key: ${JSON.stringify(key)}`);
+}

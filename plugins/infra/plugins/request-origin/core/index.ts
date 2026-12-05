@@ -11,6 +11,10 @@ export {
   agentOriginHeaders,
   pageOrigin,
   markAgentContext,
+  requestClientKey,
+  parseRequestClientKey,
+  AGENT_SOCKET_PARAM,
+  agentMarkedSocketUrl,
 } from "./internal/origin";
 export type {
   WriteOrigin,

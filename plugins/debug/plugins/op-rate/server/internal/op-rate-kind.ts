@@ -1,6 +1,10 @@
 import { ReportKind } from "@plugins/reports/server";
 import type { ReportRow } from "@plugins/reports/server";
-import { OpRatePayloadSchema, type OpRatePayload } from "../../core";
+import {
+  clientInWords,
+  OpRatePayloadSchema,
+  type OpRatePayload,
+} from "../../core";
 
 // Re-alert the bell at most once per 10 minutes while an op stays hot. A
 // call-rate spike is a persistent condition (the op keeps getting hammered tick
@@ -77,6 +81,14 @@ function renderDescription(row: ReportRow, d: OpRatePayload): string {
     );
     for (const v of d.topVariants)
       lines.push(`- \`${v.variant}\` — ${v.calls} calls`);
+  }
+  if (d.byClient !== undefined && d.byClient.length > 0) {
+    lines.push("");
+    lines.push(
+      "**Whose calls, in the window that tripped** (the request or socket each ran for — `automated` carries the agent mark and its source):",
+    );
+    for (const c of d.byClient)
+      lines.push(`- ${clientInWords(c)} — ${c.calls} calls`);
   }
   lines.push("");
   lines.push(
