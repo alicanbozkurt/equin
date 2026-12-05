@@ -14,6 +14,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "A pane's own content still states an inset: the strips above a list (the compositions list's block padding and rail-follow rows, the explorer's stats band, the contributions pane's tab and filter strips), the graph canvas's floating controls, a diff chip and a log section's foot. Every pane is on the pane part but Compare (inset=\"document\": 16px inline, 12px above and under, another inset than the part's); the rest of the app is linted.",
+      "A pane's own content still states an inset: the strips above a list (the compositions list's block padding and rail-follow rows, the explorer's stats band, the contributions pane's tab and filter strips), the graph canvas's floating controls, a diff chip and a log section's foot. Every pane of this app's own plugins is on the pane part; the rest of the app is linted.",
   },
 ] satisfies Exemptions;

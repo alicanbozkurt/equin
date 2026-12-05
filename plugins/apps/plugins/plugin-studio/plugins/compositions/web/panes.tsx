@@ -105,7 +105,7 @@ function CompareBody(): ReactElement {
   }, [manifests]);
 
   return (
-    <PaneChrome pane={comparePane} inset="document">
+    <PaneChrome pane={comparePane} layout="flow">
       <CompareView />
     </PaneChrome>
   );
