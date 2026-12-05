@@ -11099,7 +11099,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `backup/sources/prototypes`
           - `primitives/embed/frame`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/canvas/web/components/canvas-frame-view.tsx`, `plugins/canvas/web/components/frame-box.tsx`, `plugins/canvas/web/components/options-pill.tsx`, `plugins/canvas/web/components/prototype-detail.tsx`, `plugins/canvas/web/components/size-chip.tsx`, `plugins/canvas/web/components/version-list.tsx`, `plugins/present/web/components/present-page.tsx`, `plugins/present/web/components/present-stage.tsx` (debt)
       - Core:
         - Exports (values): `PROTOTYPES_CATEGORY_ID`
       - Plugins:
@@ -57970,7 +57970,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/pages` (15 debt)
               - `apps/places` (0 debt)
               - `apps/plugin-studio` (6 debt)
-              - `apps/prototypes` (1 debt)
+              - `apps/prototypes` (8 debt)
               - `apps/sonata` (1 debt)
               - `apps/website` (1 debt)
               - `auth` (3 debt)

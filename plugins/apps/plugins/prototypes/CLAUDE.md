@@ -115,7 +115,7 @@ whose app surface still stands).
     - `backup/sources/prototypes`
     - `primitives/embed/frame`
 - Exemptions:
-  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/canvas/web/components/canvas-frame-view.tsx`, `plugins/canvas/web/components/frame-box.tsx`, `plugins/canvas/web/components/options-pill.tsx`, `plugins/canvas/web/components/prototype-detail.tsx`, `plugins/canvas/web/components/size-chip.tsx`, `plugins/canvas/web/components/version-list.tsx`, `plugins/present/web/components/present-page.tsx`, `plugins/present/web/components/present-stage.tsx` (debt)
 - Core:
   - Exports (values): `PROTOTYPES_CATEGORY_ID`
 - Sub-plugins:
