@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   PASTED_TEXT_RE,
   isLargePaste,
+  isPlainPasteChord,
   lineCount,
   pastedTextKind,
   wrapPastedText,
@@ -105,5 +106,41 @@ describe("pasted text", () => {
     expect(pastedTextKind("13:42:01 ERROR backend failed")).toBe("log");
     expect(pastedTextKind("Error: boom\n    at f (a.ts:3:4)")).toBe("log");
     expect(pastedTextKind("Dear team,\nthanks.")).toBe("text");
+  });
+});
+
+describe("isPlainPasteChord", () => {
+  const key = (
+    k: Partial<{
+      ctrlKey: boolean;
+      metaKey: boolean;
+      shiftKey: boolean;
+      altKey: boolean;
+      code: string;
+    }>,
+  ) => ({
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    code: "KeyV",
+    ...k,
+  });
+  it("is Ctrl/Cmd+Shift+V, with or without Alt", () => {
+    expect(isPlainPasteChord(key({ metaKey: true, shiftKey: true }))).toBe(
+      true,
+    );
+    expect(isPlainPasteChord(key({ ctrlKey: true, shiftKey: true }))).toBe(
+      true,
+    );
+    expect(
+      isPlainPasteChord(key({ metaKey: true, shiftKey: true, altKey: true })),
+    ).toBe(true);
+  });
+  it("is not an ordinary paste nor another Shift chord", () => {
+    expect(isPlainPasteChord(key({ metaKey: true }))).toBe(false);
+    expect(isPlainPasteChord(key({ shiftKey: true }))).toBe(false);
+    expect(
+      isPlainPasteChord(key({ metaKey: true, shiftKey: true, code: "KeyC" })),
+    ).toBe(false);
   });
 });

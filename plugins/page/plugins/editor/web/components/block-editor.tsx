@@ -67,7 +67,6 @@ import {
   newBlockId,
   parseMarkdownToForest,
   defaultTextHandle,
-  plainTextToForest,
   plainOf,
   runsLength,
   runsOfNode,
@@ -144,7 +143,6 @@ import {
   resolvePastedBlock,
   type BlockPasteHandler,
 } from "../internal/block-paste-handlers";
-import { isPlainPaste, usePlainPasteIntent } from "../internal/plain-paste";
 import {
   BLOCKS_MIME,
   decodeBlocksPayload,
@@ -729,9 +727,6 @@ function SelectionLayer({
     subscribeTextReads,
     textReadsVersion,
   } = useBlockEditor();
-  // Ctrl/Cmd+Shift+V reaches every paste door below (and each block's caret
-  // paste) stamped as plain text (`isPlainPaste`).
-  usePlainPasteIntent();
   const { selectedIds } = useMultiSelect();
   // The editor's own transport: a pasted / dropped file uploads to the host
   // this subtree is served by (a demo scope's browser server, else the page's).
@@ -1215,7 +1210,6 @@ function SelectionLayer({
         blocksJson: e.clipboardData.getData(BLOCKS_MIME),
         text,
         inline: true,
-        plain: isPlainPaste(e.nativeEvent),
       });
       if (decision.kind === "file") {
         e.preventDefault();
@@ -1240,8 +1234,6 @@ function SelectionLayer({
         if (!payload.ok) return;
         blocks = payload.forest;
         granularity = payload.granularity;
-      } else if (decision.kind === "plain") {
-        blocks = plainTextToForest(decision.text, handles);
       } else {
         blocks = parseMarkdownToForest(
           decision.kind === "markdown" ? decision.text : text,
@@ -1423,7 +1415,6 @@ function SelectionLayer({
         blocksJson: e.clipboardData.getData(BLOCKS_MIME),
         text: readTransferText(e.clipboardData),
         inline: false,
-        plain: isPlainPaste(e.nativeEvent),
       });
       // Unreachable with `inline: false` — and it is what narrows the union, so
       // the arms below can read `decision.json` / `decision.text`.
@@ -1461,8 +1452,6 @@ function SelectionLayer({
         const payload = decodeBlocksPayload(decision.json);
         if (!payload.ok) return;
         forest = payload.forest;
-      } else if (decision.kind === "plain") {
-        forest = plainTextToForest(decision.text, handles);
       } else {
         forest = parseMarkdownToForest(decision.text, {
           handles,
@@ -2211,8 +2200,6 @@ function SelectionLayer({
         blocksJson: dt.getData(BLOCKS_MIME),
         text: readTransferText(dt),
         inline: isInsideEditingHost(e.target),
-        // A drop has no plain-text gesture.
-        plain: false,
       });
       const pos = externalDropPosition(rowAt(e.clientY));
       setExternalDragging(null);

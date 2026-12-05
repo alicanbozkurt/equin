@@ -114,3 +114,17 @@ export function pastedTextKind(body: string): PastedTextKind {
     return "log";
   return "text";
 }
+
+/**
+ * Whether a keydown is the paste-as-plain-text chord: Ctrl/Cmd+Shift+V, and
+ * macOS's ⌥⇧⌘V "Paste and Match Style". Read by key position (`code`), so a
+ * non-QWERTY layout's V key counts the same.
+ */
+export function isPlainPasteChord(e: {
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  readonly code: string;
+}): boolean {
+  return (e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyV";
+}

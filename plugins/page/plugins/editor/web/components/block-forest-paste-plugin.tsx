@@ -4,7 +4,6 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { clipboardEventOf } from "@plugins/primitives/plugins/text-editor/plugins/clipboard-event/core";
 import {
   parseMarkdownToForest,
-  plainTextToForest,
   type ForestGranularity,
   type SerializedBlock,
 } from "../../core";
@@ -24,7 +23,6 @@ import {
   decodeBlocksPayload,
   readTransferText,
 } from "../internal/transfer";
-import { isPlainPaste } from "../internal/plain-paste";
 
 /**
  * Invisible Lexical plugin that makes a caret-in-block paste honor the block
@@ -46,11 +44,7 @@ import { isPlainPaste } from "../internal/plain-paste";
  *    (or in place of an empty one), never merged into its text — which is what
  *    keeps a bare-caret Cmd+C, Cmd+V a two-keystroke duplicate;
  *  - newline-free text → `return false` (native inline paste is left
- *    untouched: text with no line in it carries no structure to splice);
- *  - a paste-as-plain-text (Ctrl/Cmd+Shift+V, `isPlainPaste`) → its
- *    `text/plain` as plain paragraphs (`plainTextToForest`), spliced as text,
- *    whatever else the clipboard carries — one line included, so neither
- *    `text/html` marks nor the url/token paste handlers below run.
+ *    untouched: text with no line in it carries no structure to splice).
  *
  * The splice is what makes `The plugin system⏎` pasted into an empty line fill
  * THAT line rather than land in a new block below an empty one — and `a⏎b`
@@ -81,7 +75,6 @@ export function BlockForestPastePlugin({ block }: BlockTextPluginProps) {
           blocksJson: clipboard.getData(BLOCKS_MIME),
           text: readTransferText(clipboard),
           inline: true,
-          plain: event !== null && isPlainPaste(event),
         });
         if (decision.kind === "file" || decision.kind === "inline")
           return false;
@@ -97,8 +90,6 @@ export function BlockForestPastePlugin({ block }: BlockTextPluginProps) {
           if (!payload.ok) return false;
           forest = payload.forest;
           granularity = payload.granularity;
-        } else if (decision.kind === "plain") {
-          forest = plainTextToForest(decision.text, handles);
         } else {
           forest = parseMarkdownToForest(decision.text, {
             handles,

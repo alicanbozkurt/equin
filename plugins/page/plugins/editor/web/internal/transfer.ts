@@ -85,7 +85,7 @@ export function readTransferText(data: DataTransfer): string {
 }
 
 /**
- * The five ways a `DataTransfer` entering the page can resolve, decided purely
+ * The four ways a `DataTransfer` entering the page can resolve, decided purely
  * from its shape. Shared by every door — the block-selection-mode container
  * paste, the per-block caret paste, and the container's pointer DROP — so the
  * surfaces branch identically:
@@ -94,11 +94,6 @@ export function readTransferText(data: DataTransfer): string {
  *  - `markdown` — text to parse into a block forest.
  *  - `inline`   — newline-free text landing at an insertion point; leave the
  *                 native inline paste/drop alone.
- *  - `plain`    — a paste-as-plain-text (`plain`): the `text/plain` flavour,
- *                 read as text — one plain paragraph per line
- *                 (`plainTextToForest`), never markdown, never the forest
- *                 payload, never the native insert (which would read
- *                 `text/html`). Spliced like any text at an insertion point.
  *
  * What a door does with a forest depends on whether it HAS an insertion point,
  * not on the arm: at one (a caret, a drop inside a block's text) the forest is
@@ -109,7 +104,6 @@ export function readTransferText(data: DataTransfer): string {
  */
 export type TransferDecision =
   | { kind: "file" }
-  | { kind: "plain"; text: string }
   | { kind: "forest"; json: string }
   | { kind: "markdown"; text: string }
   | { kind: "inline" };
@@ -143,10 +137,7 @@ export function decideTransfer(opts: {
   blocksJson: string;
   text: string;
   inline: boolean;
-  /** The user asked for plain text (`isPlainPaste`); `false` for a drop. */
-  plain: boolean;
 }): TransferDecision {
-  if (opts.plain) return { kind: "plain", text: opts.text };
   if (opts.isFile) return { kind: "file" };
   if (opts.blocksJson) return { kind: "forest", json: opts.blocksJson };
   if (opts.inline && !opts.text.includes("\n")) return { kind: "inline" };

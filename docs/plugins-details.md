@@ -52220,7 +52220,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `patchBlocks`
           - `patchesFromDiff`
           - `plainOf`
-          - `plainTextToForest`
           - `planBulkMove`
           - `planDocRanks`
           - `planForestInsert`
@@ -65516,6 +65515,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PastedTextKind`
             - Exports (values):
               - `isLargePaste`
+              - `isPlainPasteChord`
               - `LARGE_PASTE_CHARS`
               - `LARGE_PASTE_LINES`
               - `lineCount`

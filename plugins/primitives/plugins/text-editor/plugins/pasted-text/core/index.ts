@@ -3,6 +3,7 @@ export {
   LARGE_PASTE_CHARS,
   LARGE_PASTE_LINES,
   isLargePaste,
+  isPlainPasteChord,
   lineCount,
   pastedTextKind,
   wrapPastedText,
