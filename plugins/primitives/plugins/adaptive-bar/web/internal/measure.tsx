@@ -6,6 +6,10 @@ import {
   type ReactNode,
 } from "react";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
+import {
+  layoutWidthPx,
+  lengthPx,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 
 /**
  * How the bar reads a width: the element's LAYOUT border-box width, in its own
@@ -28,8 +32,8 @@ import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presen
  * library pane filed on equin.ai's phone demo). The same trap
  * `dom/element-size` already closed for its consumers.
  *
- * Read off the computed `width`, which is the used width for any element that
- * generates a box. Every element the bar measures is a flex container or a flex
+ * Read through element-size's `layoutWidthPx`: the computed `width`, the used
+ * width for any element that generates a box. Every element the bar measures is a flex container or a flex
  * item (blockified), so it always has one; an element that generates no box
  * (`hidden`, a `display: none` subtree) resolves to `auto`, read as 0 — the same
  * answer a rect gave it.
@@ -37,24 +41,6 @@ import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presen
 export type MeasureWidth = (el: Element) => number;
 
 const domMeasureWidth: MeasureWidth = (el) => layoutWidthPx(el);
-
-/**
- * `el`'s layout border-box width (transforms excluded), or 0 when it generates
- * no box. See {@link MeasureWidth}.
- */
-export function layoutWidthPx(el: Element): number {
-  const style = getComputedStyle(el);
-  const width = Number.parseFloat(style.width);
-  if (!Number.isFinite(width)) return 0;
-  if (style.boxSizing === "border-box") return width;
-  return (
-    width +
-    lengthPx(style.paddingLeft) +
-    lengthPx(style.paddingRight) +
-    lengthPx(style.borderLeftWidth) +
-    lengthPx(style.borderRightWidth)
-  );
-}
 
 /**
  * Does this element generate a box at all?
@@ -223,11 +209,6 @@ export function readRowMetrics(el: Element): RowMetrics {
       lengthPx(style.borderLeftWidth) +
       lengthPx(style.borderRightWidth),
   };
-}
-
-function lengthPx(raw: string): number {
-  const px = Number.parseFloat(raw);
-  return Number.isFinite(px) ? px : 0;
 }
 
 /**

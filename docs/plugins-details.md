@@ -55827,8 +55827,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/global-action-bar`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
-        - Uses: 22 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
+        - Uses: 24 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
           - `primitives/css/ui-kit` ×6
+          - `primitives/dom/element-size` ×3
           - `primitives/action-presentation/action-form` ×2
           - `primitives/css/fill.fillClasses`
           - `primitives/css/grow-relay.useRequestGrow`
@@ -55837,7 +55838,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
           - `primitives/dom/box-presence.generatesBox`
-          - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/icon-button.IconButton`
           - `primitives/latest-ref.useLatestRef`
@@ -58691,12 +58691,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 171 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 174 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
           - `primitives/css/ui-kit` ×19
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
           - `network/live/live-state` ×7
+          - `primitives/dom/element-size` ×5
           - `primitives/pane` ×5
           - `primitives/css/control-panel` ×4
           - `primitives/css/sticky/stack` ×4
@@ -58714,7 +58715,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/status-dot` ×2
           - `primitives/css/sticky` ×2
           - `primitives/cursor-pagination` ×2
-          - `primitives/dom/element-size` ×2
           - `primitives/dom/input-mode` ×2
           - `primitives/hover-reveal` ×2
           - `primitives/latest-ref` ×2
@@ -60237,7 +60237,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from: `element-fullscreen/no-raw-request-fullscreen` — `web/internal/fullscreen-support.ts` (sanctioned)
             - Exempted by: `primitives/dom/element-fullscreen` (0 debt)
-        - **`element-size`** — Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom.
+        - **`element-size`** — Element-size ResizeObserver idiom as a primitive: useElementSize(select) reactively measures an element's layout size, projected by select onto what the caller reads and committed only when that projection changes (callback ref; the observer's own border-box size, so a transform never freezes a wrong value; its first delivery shares the after-layout root's broadcast, so the commit it makes may change layout at any depth), useResizeObserver(target, onResize, {debounce, deps}) is the substrate (its observed set re-resolved through target whenever an observed element is detached or its parent's child list changes, so a getter naming DOM the caller does not own never keeps watching a replaced box), and useResizeObserverSet(onResize) observes a changing set of elements (windowed rows) through one observer — initial measure after layout and before paint (dom/after-layout: no forced recalc on the commit path), RAF-debounced resize callbacks, every observation started through after-layout's observeInPhase and every commit made through its commitInPhase (an observation is never held back into a 'ResizeObserver loop', and what a commit inside a delivery resizes above it is answered in the same phase), auto cleanup. The single sanctioned home for the hand-rolled ResizeObserver-for-size idiom. layoutWidthPx(el) / inlineInsetPx(el) read a box's layout width and horizontal padding+border, fractional and untransformed — the width a fit decision reads (never offsetWidth, which rounds each box on its own).
           - Web:
             - Uses:
               - `primitives/dom/after-layout.afterLayout`
@@ -60251,6 +60251,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ElementSize`
               - `ResizeTarget`
             - Exports (values):
+              - `inlineInsetPx`
+              - `layoutWidthPx`
+              - `lengthPx`
               - `useElementSize`
               - `useResizeObserver`
               - `useResizeObserverSet`

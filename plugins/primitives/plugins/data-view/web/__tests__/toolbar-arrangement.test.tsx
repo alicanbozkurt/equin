@@ -195,8 +195,9 @@ describe("DataViewToolbar arrangements", () => {
     const pill = screen.getByRole("group", { name: "Quick filters" });
     const views = screen.getByRole("group", { name: "Views" });
     const tools = screen.getByRole("group", { name: "Tools" });
-    // On a row of its own, under the row holding the views and tools pills.
-    const row = views.parentElement;
+    // On a row of its own, under the row holding the views and tools pills
+    // (the views pill sits in its lane, a line of the row).
+    const row = views.parentElement?.parentElement;
     expect(row?.contains(tools)).toBe(true);
     expect(row?.contains(pill)).toBe(false);
     expect(row?.nextElementSibling?.contains(pill)).toBe(true);

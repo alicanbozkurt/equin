@@ -1,12 +1,16 @@
 import { useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
+import {
+  inlineInsetPx,
+  layoutWidthPx,
+  lengthPx,
+  useResizeObserver,
+} from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import {
   cn,
   ControlSizeProvider,
   Separator,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Overlay } from "@plugins/primitives/plugins/css/plugins/overlay/web";
@@ -128,56 +132,92 @@ const FOLDED_STRIP_HOLDER =
 const FOLDED_STRIP_HOLDER_STYLE: CSSProperties = { width: "max-content" };
 
 /**
- * Whether the views strip fits the room its row leaves the views pill: the
- * pill's content box plus the slack after it (the `Fill`, which takes all the
- * row's spare room — the pill yields, so the slack is 0 while the strip
- * overflows). The strip's need is its own max-content width, read from it in
- * flow and in its folded holder alike, so the answer never depends on which
- * of the two is drawn (no flip-flop at the edge). Measured before paint.
+ * The lane's flex: it takes the row's slack (grow 1) from a basis of its
+ * CONTENT (`auto` — the pill's width, strip or chip), and yields below it
+ * (`yieldClass`). Not `growClass()` / `Fill`: their basis is 0, so a long
+ * title beside the lane would keep its whole width and squeeze the views to
+ * nothing before it truncated; from a content basis the two share a shortage
+ * in proportion, as the bare pill did. That basis depends on the form drawn,
+ * but only one way — see {@link useViewsFit}.
+ */
+const LANE_GROW: CSSProperties = { flexGrow: 1 };
+
+/**
+ * Whether the views strip fits the room its row leaves the views pill. That
+ * room is the LANE — the pill and the slack after it, one box taking the
+ * row's spare width (the pill yields inside it) — less the pill's own
+ * padding and border on the way down to its scroller. The strip's need is
+ * its own max-content width, read from it in flow and in its folded holder
+ * alike. Each is ONE box's layout width (`layoutWidthPx`: fractional,
+ * untransformed), so nothing is a sum of separately rounded boxes.
+ *
+ * The answer cannot flip. With room to spare the lane is the same width in
+ * both forms (the row's slack plus whatever is drawn). Short of room, the
+ * row shrinks the lane from its content basis, which is the strip unfolded
+ * and the narrower chip folded: the folded lane is never wider than the
+ * unfolded one, and it is as wide whenever it has room for the strip. So
+ * "overflows unfolded" implies "overflows folded", and "fits folded"
+ * implies "fits unfolded".
+ *
+ * Never a sum of the pill and the slack read separately, and never
+ * `offsetWidth`: each box rounded on its own, the room read 368 px drawn as
+ * a strip (368.2 + 0) and 369 px drawn as a chip (129.7 + 238.5), so a
+ * 369 px strip folded, unfolded, and folded again on every pass until
+ * after-layout's loop guard threw — 90 times for one equin.ai visitor on the
+ * demo's Decisions page (report-1796430664-d5vkzl), 17 on main's Agent
+ * Manager (report-1796387248-81y2tz). Measured before paint.
  */
 function useViewsFit(enabled: boolean): {
   folded: boolean;
   /** Callback refs (element setters) for the strip, the pill's scroller and
-   *  the slack after it. */
+   *  the lane holding the pill and its slack. */
   setProbe: (el: HTMLElement | null) => void;
   setBody: (el: HTMLElement | null) => void;
-  setFill: (el: HTMLElement | null) => void;
+  setLane: (el: HTMLElement | null) => void;
   /** What shares the scroller's line with the strip (an overlay's lead). */
   setLead: (el: HTMLElement | null) => void;
 } {
   const [lead, setLead] = useState<HTMLElement | null>(null);
   const [probe, setProbe] = useState<HTMLElement | null>(null);
   const [body, setBody] = useState<HTMLElement | null>(null);
-  const [fill, setFill] = useState<HTMLElement | null>(null);
+  const [lane, setLane] = useState<HTMLElement | null>(null);
   const [overflows, setOverflows] = useState(false);
   useResizeObserver(
     () =>
-      enabled && probe && body && fill
+      enabled && probe && body && lane
         ? lead
-          ? [probe, body, fill, lead]
-          : [probe, body, fill]
+          ? [probe, body, lane, lead]
+          : [probe, body, lane]
         : null,
     () => {
-      if (!enabled || !probe || !body || !fill) return;
+      if (!enabled || !probe || !body || !lane) return;
+      const room = layoutWidthPx(lane);
       // A box not laid out (a hidden tab) says nothing: keep the answer.
-      if (body.offsetWidth === 0 && fill.offsetWidth === 0) return;
+      if (room === 0) return;
+      // The pill's chrome between the lane and the strip's line: the
+      // scroller's own inset and every box above it, up to the lane.
+      let chrome = 0;
+      for (
+        let el: Element | null = body;
+        el !== null && el !== lane;
+        el = el.parentElement
+      )
+        chrome += inlineInsetPx(el);
       // The lead rides in the same line, a gap before the views.
       const beside =
         lead && lead.parentElement
-          ? lead.offsetWidth +
-            (parseFloat(getComputedStyle(lead.parentElement).columnGap) || 0)
+          ? layoutWidthPx(lead) +
+            lengthPx(getComputedStyle(lead.parentElement).columnGap)
           : 0;
-      setOverflows(
-        probe.offsetWidth + beside > body.offsetWidth + fill.offsetWidth + 0.5,
-      );
+      setOverflows(layoutWidthPx(probe) + beside + chrome > room + 0.5);
     },
-    { beforePaint: true, deps: [enabled, probe, body, fill, lead] },
+    { beforePaint: true, deps: [enabled, probe, body, lane, lead] },
   );
   return {
     folded: enabled && overflows,
     setProbe,
     setBody,
-    setFill,
+    setLane,
     setLead,
   };
 }
@@ -193,7 +233,7 @@ const toolbarControlSize = {
 
 /**
  * The two-pill row every DataView toolbar is drawn as — wide and in the
- * compact fold alike: `[lead] [views pill] [fill] [tools pill]` (quick filters,
+ * compact fold alike: `[lead] [lane: views pill · slack] [tools pill]` (quick filters,
  * when declared, on a row of their own below). Both pills
  * (flat by default, see {@link ToolbarPill}) sit at ONE control size (`sm`,
  * its height the `toolbarControlH` token), so they are the same height and centred on one line at every width; the
@@ -231,7 +271,7 @@ export function PillsRow(
     tools,
     trailing,
   } = props;
-  const { folded, setProbe, setBody, setFill, setLead } = useViewsFit(
+  const { folded, setProbe, setBody, setLane, setLead } = useViewsFit(
     foldedViews != null && views != null,
   );
   const viewsContent =
@@ -265,24 +305,27 @@ export function PillsRow(
           title to sit on (a map shows through), so it rides the views
           pill; in flow it reads on the band, before the pill. */}
       {overlay ? null : lead}
-      {views == null && !(overlay && lead) ? null : (
-        <ToolbarPill
-          overlay={overlay}
-          give
-          label="Views"
-          part="dv.views-pill"
-          bodyRef={setBody}
-        >
-          {overlay && lead != null ? (
-            <Line as="span" ref={setLead} className={rigidClass()}>
-              {lead}
-            </Line>
-          ) : null}
-          {viewsContent}
-        </ToolbarPill>
-      )}
-      {/* The slack between the pills — click-through over an overlay band. */}
-      <Fill ref={setFill} />
+      {/* The lane: the views pill and the slack after it — click-through
+          over an overlay band. One box, so the room the views have is one
+          width (useViewsFit). */}
+      <Line ref={setLane} className={yieldClass("x")} style={LANE_GROW}>
+        {views == null && !(overlay && lead) ? null : (
+          <ToolbarPill
+            overlay={overlay}
+            give
+            label="Views"
+            part="dv.views-pill"
+            bodyRef={setBody}
+          >
+            {overlay && lead != null ? (
+              <Line as="span" ref={setLead} className={rigidClass()}>
+                {lead}
+              </Line>
+            ) : null}
+            {viewsContent}
+          </ToolbarPill>
+        )}
+      </Line>
       {tools == null ? null : (
         <ToolbarPill overlay={overlay} label="Tools" part="dv.tools-pill">
           {tools}

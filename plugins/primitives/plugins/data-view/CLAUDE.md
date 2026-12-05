@@ -2183,7 +2183,10 @@ Desktop is unchanged.
   the room its row leaves it, else the collapsed chip ("Gallery ▾", opening
   the views as a menu — a sheet on a phone) — never a clipped "Galle…"
   (`pills-toolbar.tsx`, `useViewsFit`: the strip's max-content against the
-  pill's content box plus the slack after it, read the same folded or not).
+  lane — ONE box holding the pill and the slack after it, less the pill's
+  chrome — in fractional layout px, read the same folded or not; never a sum
+  of separately rounded `offsetWidth`s, which flipped the strip every frame
+  at its edge, report-1796430664-d5vkzl; pinned by `e2e/views-fold-edge.ts`).
 - **Table** (flat and nested): one column. The title wraps onto two lines;
   every other column it would draw (in the view's column order, the flat
   table's marks and line 2 first) is a meta line under it, an empty value
@@ -2990,12 +2993,13 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 171 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 174 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×25
     - `primitives/css/ui-kit` ×19
     - `primitives/data-view/view-core` ×11
     - `primitives/slot-render` ×8
     - `network/live/live-state` ×7
+    - `primitives/dom/element-size` ×5
     - `primitives/pane` ×5
     - `primitives/css/control-panel` ×4
     - `primitives/css/sticky/stack` ×4
@@ -3013,7 +3017,6 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/status-dot` ×2
     - `primitives/css/sticky` ×2
     - `primitives/cursor-pagination` ×2
-    - `primitives/dom/element-size` ×2
     - `primitives/dom/input-mode` ×2
     - `primitives/hover-reveal` ×2
     - `primitives/latest-ref` ×2
