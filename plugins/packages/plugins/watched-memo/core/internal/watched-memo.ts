@@ -66,9 +66,15 @@ export interface WatchedMemoOptions<T, F, N = never> {
    * with no listener — so a reader arriving within `ms` gets the held value
    * instead of waiting on a first pass. A lease is held only while no
    * reader watches the key. At most `max` leases at once — the oldest
-   * `warm` one dropped first, then the oldest — so what they cost (a watch
-   * and its passes per change) is bounded. Absent: the last watcher leaving
-   * closes the key.
+   * `warm` one dropped first, then the oldest — so what they cost (a watch)
+   * is bounded. Absent: the last watcher leaving closes the key.
+   *
+   * A key only a lease holds runs NO pass on a change: it is marked stale
+   * (the changes kept, folded), and the deferred pass runs when a reader
+   * arrives (`get` waits for it, `watch` starts it) or `warm(key)` renews
+   * the lease. Its pass 1 still runs when the lease opens the watch. So a
+   * checkout nobody looks at costs a pass per turn end, not per change — and
+   * a reader of a key unchanged since reads the held value at once.
    */
   linger?: { ms: number; max: number };
 }
@@ -165,7 +171,7 @@ type EntryState<T, F> =
     };
 
 /** One watched key: its state, its watchers, and the notify to them. */
-interface Entry<T, F> {
+interface Entry<T, F, N> {
   key: string;
   state: EntryState<T, F>;
   /** Live `watch` holds. The last one leaving closes the entry at once. */
@@ -178,6 +184,13 @@ interface Entry<T, F> {
    * on it — a close does not strand them (see `close`).
    */
   firstStarted: boolean;
+  /**
+   * The changes heard while only a lease held the key, their pass not run
+   * yet (`linger`): the held value may be behind them. Null: nothing deferred.
+   */
+  deferred: PassCause<N>[] | null;
+  /** The pass a reader or a renewal started for `deferred`, until it settles. */
+  catchUp: Promise<void> | null;
   emit: () => void;
 }
 
@@ -221,8 +234,10 @@ const jsonEquals = (a: unknown, b: unknown): boolean =>
  * There is no `prime`: a watcher cannot bypass the single-flight or order a
  * write by hand, and a closed key drops its value. Keeping a key warm is
  * keeping it WATCHED (`linger`: a lease is one more watcher, with no
- * listener), so a warm value is always one its change source keeps fresh —
- * never a value held past its source.
+ * listener), so a warm value is always one its change source tracks — never
+ * a value held past its source. A key only a lease holds defers its passes
+ * until a reader or a renewal (see `linger`): its source marks it stale, and
+ * the reader is handed nothing older than that stale mark's pass.
  */
 export function createWatchedMemo<T, F, N = never>(
   opts: WatchedMemoOptions<T, F, N>,
@@ -230,7 +245,7 @@ export function createWatchedMemo<T, F, N = never>(
   const { name } = opts;
   const equals = opts.equals ?? jsonEquals;
   const passLabel = opts.passLabel ?? `watched-memo:${name}:pass`;
-  const entries = new Map<string, Entry<T, F>>();
+  const entries = new Map<string, Entry<T, F, N>>();
   const cache = new Map<string, { signature: string; value: T }>();
   const inflight = createInflight(`watched-memo:${name}`);
 
@@ -243,13 +258,13 @@ export function createWatchedMemo<T, F, N = never>(
   // started 7 passes whose diffs all took the reentrant fast path, so 8
   // `git diff`s ran at once with no slot, 2.0–3.5 s each, and the person's
   // own ~60 ms diff took 2.5 s among them (report-1796059415-fonzx5).
-  const passes = createKeyedCoalescer<Entry<T, F>, PassCause<N>>({
+  const passes = createKeyedCoalescer<Entry<T, F, N>, PassCause<N>>({
     name: `memo-pass:${name}`,
     run: (entry, causes) => pass(entry, causes),
     rootEntry: passLabel,
   });
 
-  function settleFirst(entry: Entry<T, F>, outcome: FirstOutcome<T>): void {
+  function settleFirst(entry: Entry<T, F, N>, outcome: FirstOutcome<T>): void {
     if (entry.state.kind === "opening") entry.state.settle(outcome);
   }
 
@@ -258,7 +273,7 @@ export function createWatchedMemo<T, F, N = never>(
    * what moved and the entry holds a value to judge — else null (full pass).
    */
   function narrowedOnly(
-    entry: Entry<T, F>,
+    entry: Entry<T, F, N>,
     causes: readonly PassCause<N>[],
   ): N[] | null {
     if (opts.stillHolds === undefined) return null;
@@ -272,7 +287,7 @@ export function createWatchedMemo<T, F, N = never>(
   }
 
   async function pass(
-    entry: Entry<T, F>,
+    entry: Entry<T, F, N>,
     causes: readonly PassCause<N>[],
   ): Promise<void> {
     if (entry.closed) {
@@ -337,7 +352,7 @@ export function createWatchedMemo<T, F, N = never>(
     entry.emit();
   }
 
-  function close(entry: Entry<T, F>): void {
+  function close(entry: Entry<T, F, N>): void {
     if (entry.closed) return;
     entry.closed = true;
     if (entries.get(entry.key) === entry) {
@@ -362,13 +377,15 @@ export function createWatchedMemo<T, F, N = never>(
     const first = new Promise<FirstOutcome<T>>((resolve) => {
       settle = resolve;
     });
-    const entry: Entry<T, F> = {
+    const entry: Entry<T, F, N> = {
       key,
       state: { kind: "opening", first, settle },
       holders: 0,
       closed: false,
       live: false,
       firstStarted: false,
+      deferred: null,
+      catchUp: null,
       emit: () => emit(),
     };
     entries.set(key, entry);
@@ -379,11 +396,15 @@ export function createWatchedMemo<T, F, N = never>(
           markWait(`memo-resync:${name}`);
         }
         if (!entry.live || entry.closed) return;
-        passes.trigger(entry, [
+        const cause: PassCause<N> =
           how !== undefined && "moved" in how
             ? { kind: "narrow", moved: how.moved }
-            : { kind: "any" },
-        ]);
+            : { kind: "any" };
+        if (leaseOnly(entry)) {
+          defer(entry, cause);
+          return;
+        }
+        passes.trigger(entry, [cause]);
       });
     } catch (err) {
       close(entry);
@@ -398,6 +419,46 @@ export function createWatchedMemo<T, F, N = never>(
       stop();
     };
   });
+
+  /**
+   * Whether only a lease holds `entry` — no reader watches it. A change then
+   * defers its pass (see `linger`). `leases` is declared below; this runs
+   * only on a change, after construction.
+   */
+  function leaseOnly(entry: Entry<T, F, N>): boolean {
+    return entry.holders === 1 && leases.get(entry.key)?.entry === entry;
+  }
+
+  /** Keep `cause` for the pass a reader or a renewal runs later. */
+  function defer(entry: Entry<T, F, N>, cause: PassCause<N>): void {
+    if (entry.deferred === null) {
+      markWait(`memo-pass-deferred:${name}`);
+      entry.deferred = [cause];
+      return;
+    }
+    // An `any` covers every other cause: keep one, so a long-unread key holds
+    // one cause rather than one per change.
+    if (entry.deferred[0]?.kind === "any") return;
+    entry.deferred =
+      cause.kind === "any" ? [cause] : [...entry.deferred, cause];
+  }
+
+  /**
+   * Run the pass `entry`'s deferred changes are owed, if any, and hand back
+   * the pass to wait for (one already started included) — null when the held
+   * value is behind no change.
+   */
+  function catchUp(entry: Entry<T, F, N>): Promise<void> | null {
+    const causes = entry.deferred;
+    if (causes !== null) {
+      entry.deferred = null;
+      const run: Promise<void> = passes.run(entry, causes).finally(() => {
+        if (entry.catchUp === run) entry.catchUp = null;
+      });
+      entry.catchUp = run;
+    }
+    return entry.catchUp;
+  }
 
   async function probe(key: string): Promise<T> {
     const facts = await opts.facts(key);
@@ -434,7 +495,7 @@ export function createWatchedMemo<T, F, N = never>(
 
   /** One watcher's hold on `key`'s entry, its listener swappable (a lease has none). */
   interface Hold {
-    entry: Entry<T, F>;
+    entry: Entry<T, F, N>;
     ready: Promise<void>;
     /** Stop hearing changes; the hold stays (a hold handed to a lease). */
     mute: () => void;
@@ -490,7 +551,7 @@ export function createWatchedMemo<T, F, N = never>(
   const leases = new Map<
     string,
     {
-      entry: Entry<T, F>;
+      entry: Entry<T, F, N>;
       kind: LeaseKind;
       /** When the lease ends (epoch ms, wall clock) — what `onLeasesChange` hands on. */
       until: number;
@@ -623,6 +684,19 @@ export function createWatchedMemo<T, F, N = never>(
 
   return {
     async get(key) {
+      const stale = entries.get(key);
+      const owed = stale === undefined ? null : catchUp(stale);
+      if (owed !== null) {
+        // The held value is behind changes heard while only a lease held the
+        // key: this reader waits for their pass — the watch's work, charged as
+        // a join. Changes heard after it started are not waited for: a reader
+        // is stale by at most the pass in flight, as on a watched key.
+        const end = beginWait(`memo-catch-up:${name}`, "join");
+        await owed.finally(end);
+      }
+      // Looked up again after the wait: the lease may have ended under it
+      // (expired, evicted), and a closed entry's pass writes nothing — its
+      // held value is the one from before every deferred change.
       const entry = entries.get(key);
       if (entry?.state.kind === "watched") {
         markWait(`memo-watched-hit:${name}`);
@@ -652,6 +726,9 @@ export function createWatchedMemo<T, F, N = never>(
       // (and no longer takes a lease's room). Ended after the reader's hold
       // is taken, so the entry stays open.
       endLease(key);
+      // Changes deferred while only the lease held it run now: the reader
+      // hears the moved value (a `get` waits for it).
+      void catchUp(h.entry);
       try {
         await h.ready;
       } catch (err) {
@@ -684,7 +761,13 @@ export function createWatchedMemo<T, F, N = never>(
       if (linger === undefined) {
         throw new Error(`[watched-memo] ${name}: warm() needs \`linger\``);
       }
-      if (renew(linger, key)) return;
+      if (renew(linger, key)) {
+        // A reader is likely to come: run the pass the changes since are owed
+        // now, not while they wait.
+        const entry = entries.get(key);
+        if (entry !== undefined) void catchUp(entry);
+        return;
+      }
       // A reader holds it now: its leaving leases it.
       const entry = entries.get(key);
       if (entry !== undefined && entry.holders > 0 && !entry.closed) return;

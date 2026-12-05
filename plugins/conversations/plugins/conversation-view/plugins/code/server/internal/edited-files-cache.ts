@@ -58,7 +58,12 @@ const MAIN_REF = "refs/heads/main";
 // (merge-base ‖ status, then the diff: ~0.25 s quiet, 1–1.8 s at load 24–46,
 // report-1795772285-py2gf3). At most 8 checkouts at once beyond those on
 // screen, turn-end leases evicted before the ones a viewer left: each costs a
-// watch (and its fsmonitor daemon kept up) plus one pass per change. On main
+// watch (and its fsmonitor daemon kept up). A leased checkout nobody views runs
+// NO pass on a change — it is marked stale, and the pass runs at the next turn
+// end (`warm` renews it) or when someone opens it (that open waits one pass:
+// ~0.2 s quiet, ~2.5 s at load 50). Passing on every change cost 151 passes in
+// 15 min on main (2026-12-02), 121 in the 4 checkouts agents were working in,
+// none viewed (report-1795783621-ouc09u, user decision D36 = B). On main
 // 2026-11-30 the person opened 34 conversations in a day while 16 agents
 // worked, so 8 covers the recent ones without watching every working
 // checkout.

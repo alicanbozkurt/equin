@@ -75,11 +75,16 @@ the `edited-files.warm` job on every `conversationTurnCompleted` (the agent
 just stopped; the person may come to look) — leases one nobody watches, its
 first pass run then. At most 8 leased checkouts beyond those on screen, the
 oldest turn-end lease evicted first (never before one a viewer just left):
-each costs a watch, its fsmonitor daemon kept up, and a pass per change. An
-agent ending turn after turn (a supervisor, an autonomous build loop) keeps
-its checkout leased while it works — the 8 bound is what limits that.
-Warming every working checkout instead, with no bound, would cost a pass per
-edit burst for 16+ lists nobody opens.
+each costs a watch, its fsmonitor daemon kept up.
+
+**A leased checkout nobody views runs no pass on a change** (user decision
+D36 = B): it is marked stale, and its pass runs at the agent's next turn end
+(the warm renews the lease) or when someone opens it — that open waits one
+pass (~0.2 s quiet, ~2.5 s at load 50); one unchanged since reads at once.
+Passing on every change, the 8 leases cost 151 passes in 15 min on main
+(2026-12-02 03:18–03:33 UTC), 121 of them in the 4 checkouts agents were
+working in, none viewed (report-1795783621-ouc09u). A viewed checkout still
+passes on every change.
 
 **The leases survive a restart.** They lived in the backend's memory, and
 main's backend restarts every 5–15 min on a busy day (~90 boots on

@@ -538,7 +538,7 @@ describe("createWatchedMemo — probe path (unwatched)", () => {
 describe("createWatchedMemo — linger", () => {
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-  test("the last watcher leaving leases the key: a reader coming back reads the held value, the one that left hears nothing", async () => {
+  test("the last watcher leaving leases the key: a reader coming back reads the held value with no pass, the one that left hears nothing", async () => {
     const { w, memo } = world({ ms: 60_000, max: 4 });
     let heard = 0;
     const stop = await memo.watch("k", () => {
@@ -547,16 +547,103 @@ describe("createWatchedMemo — linger", () => {
     await memo.get("k");
     stop();
     expect(w.stops).toBe(0);
+    const before = w.facts;
+    const back = await memo.watch("k", () => {});
+    expect(await memo.get("k")).toEqual({ content: "c0", dirty: "d0" });
+    expect(w.facts).toBe(before);
+    expect(w.opens).toBe(1);
+    expect(heard).toBe(0);
+    back();
+  });
+
+  test("a change on a key only a lease holds runs no pass; the next reader waits for one pass over every change", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.warm("k");
+    await settle();
+    expect(w.facts).toBe(1);
+    w.content = "c1";
+    w.trigger!();
+    w.content = "c2";
+    w.trigger!();
+    w.trigger!({ resync: true });
+    await settle();
+    expect(w.facts).toBe(1);
+    expect(await memo.get("k")).toEqual({ content: "c2", dirty: "d0" });
+    expect(w.facts).toBe(2);
+    // Caught up: the next read is the held value.
+    expect(await memo.get("k")).toEqual({ content: "c2", dirty: "d0" });
+    expect(w.facts).toBe(2);
+  });
+
+  test("a lease ending while a get waits for the deferred pass: the get never returns the value from before the changes", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 1 });
+    await memo.warm("k");
+    await settle();
+    w.content = "c1";
+    w.trigger!();
+    w.gateNext = true;
+    const read = memo.get("k");
+    await settle();
+    // The catch-up pass is held in its compute; another warm evicts k's lease.
+    w.gateNext = false;
+    await memo.warm("j");
+    w.gates[0]!.resolve();
+    expect(await read).toEqual({ content: "c1", dirty: "d0" });
+  });
+
+  test("a reader watching a stale leased key hears the deferred pass's value", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.warm("k");
+    await settle();
+    w.content = "c1";
+    w.trigger!();
+    let heard = 0;
+    const stop = await memo.watch("k", () => {
+      heard += 1;
+    });
+    await settle();
+    expect(heard).toBe(1);
+    expect(await memo.get("k")).toEqual({ content: "c1", dirty: "d0" });
+    expect(w.facts).toBe(2);
+    // Watched now: a change runs its pass at once.
+    w.content = "c2";
+    w.trigger!();
+    await settle();
+    expect(w.facts).toBe(3);
+    stop();
+  });
+
+  test("warm renewing a stale lease runs its deferred pass now: the reader then reads nothing", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.warm("k");
+    await settle();
     w.content = "c1";
     w.trigger!();
     await settle();
-    expect(heard).toBe(0);
-    const before = w.facts;
-    const back = await memo.watch("k", () => {});
+    expect(w.facts).toBe(1);
+    await memo.warm("k");
+    await settle();
+    expect(w.facts).toBe(2);
     expect(await memo.get("k")).toEqual({ content: "c1", dirty: "d0" });
-    expect(w.facts).toBe(before);
-    expect(w.opens).toBe(1);
-    back();
+    expect(w.facts).toBe(2);
+    // Renewing an unchanged lease runs nothing.
+    await memo.warm("k");
+    await settle();
+    expect(w.facts).toBe(2);
+  });
+
+  test("deferred changes that only narrowed triggers named catch up through stillHolds", async () => {
+    const { w, memo } = world({ ms: 60_000, max: 4 });
+    await memo.warm("k");
+    await settle();
+    w.trigger!({ moved: "dirty" });
+    w.trigger!({ moved: "dirty" });
+    await settle();
+    expect(w.stillHolds).toBe(0);
+    await memo.get("k");
+    expect(w.stillHolds).toBe(1);
+    expect(w.moved).toEqual(["dirty", "dirty"]);
+    expect(w.facts).toBe(1);
   });
 
   test("a lease ends after its ms, closing the key", async () => {

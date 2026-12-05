@@ -65,8 +65,20 @@ into one trailing pass), `refcount-hub` (one change source per key) and
   the lease (its own hold keeps the key) and its leaving leases it anew. At
   most `max` leases, the oldest `warm` one ended first, then the oldest
   (`memo-lease-evicted:<name>`) — so warms never push out a key a reader just
-  left. A lease is a watcher, so a
-  warm value is always one the source keeps fresh. There is no `prime`.
+  left. There is no `prime`.
+- **A key only a lease holds runs no pass on a change.** It is marked stale
+  (`memo-pass-deferred:<name>`, once per stale spell), its causes kept and
+  folded (one `any` covers the rest; narrowed ones keep `stillHolds`), and the
+  owed pass runs when a reader arrives — `get` waits for it
+  (`memo-catch-up:<name>`, a join), `watch` starts it and hears its value —
+  or `warm(key)` renews the lease (a reader is likely: run it now, not while
+  they wait). A key unchanged since its last pass is read with no pass. So a
+  lease costs its watch, plus a pass per renewal or read — never a pass per
+  change for a value nobody reads. Why: edited-files' leased checkouts ran a
+  full git pass per write burst while nobody looked — 151 passes in 15 min
+  on main (2026-12-02), 121 in the 4 checkouts agents were working in, none
+  viewed (report-1795783621-ouc09u; user decision D36 = B). The accepted
+  cost: opening a checkout changed since its last pass waits one pass.
 - **Leases can outlive the process** — `onLeasesChange(listener)` hears the
   leases held (`LeaseRecord { key, kind, until }`, `until` a wall instant)
   once per lease operation, and `restoreLeases(records)` in the next process
@@ -82,7 +94,8 @@ into one trailing pass), `refcount-hub` (one change source per key) and
 
 Freshness: every change after the source is live is heard after it, pass 1
 starts after that, and the value is set before the notify — so readers see the
-newest value, stale by at most one pass in flight. That holds because the value
+newest value, stale by at most one pass in flight (a lease-only key's deferred
+pass is run before a reader reads it, the same bound). That holds because the value
 is **pushed**. Do not mint an ETag from a fresh probe beside it: a revalidate
 must return the entry's own signature.
 
