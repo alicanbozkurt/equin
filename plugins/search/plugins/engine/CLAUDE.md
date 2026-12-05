@@ -6,7 +6,9 @@
 
 - Description: Domain-agnostic indexed full-text search substrate: search_documents table (tsvector GIN), generic index API, the live search.results typed-query value, and the GET /api/search endpoint.
 - Server:
-  - Contributes: `resource.declare` "search.results"
+  - Contributes:
+    - `resource.declare` "search.results"
+    - `fork-data-keep` "search_documents"
   - Uses:
     - `database.db`
     - `database/sql-column.parsedJson`

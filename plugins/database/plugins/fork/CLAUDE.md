@@ -49,9 +49,11 @@ dropped out from under it.
 - Server:
   - Contributes:
     - `report-kind` "db-fork-failed"
+    - `report-kind` "fork-undeclared-copy"
     - `report-kind` "fork-undeclared-schema"
   - Uses:
     - `database/admin.describeLeftOutForLink`
+    - `database/admin.describeUndeclaredCopy`
     - `database/admin.describeUndeclaredSchema`
     - `database/admin.forkDatabase`
     - `database/admin.forkExclusions`

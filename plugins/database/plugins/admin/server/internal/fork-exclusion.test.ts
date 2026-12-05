@@ -36,6 +36,7 @@ describe("forkExclusionsFrom", () => {
     expect(forkExclusionsFrom(plugins)).toEqual({
       tables: ["traces_fixture", "live_state_snapshot"],
       schemas: [{ schema: "graphile_worker", keep: ["migrations"] }],
+      kept: [],
     });
   });
 

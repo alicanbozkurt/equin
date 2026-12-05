@@ -1,4 +1,6 @@
 import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-core/core";
+import { ExcludeFromFork } from "@plugins/database/plugins/admin/server";
+import { _watchInbox } from "../server/internal/tables";
 import { Trigger } from "@plugins/infra/plugins/events/server";
 import {
   conversationCreated,
@@ -31,6 +33,11 @@ export default {
   description:
     "Watch, desktop-only half — where agents run: watchSource() (a WatchSource paired with the trigger feeding watch.ingest, which routes each event to the nearest live watch above its task, never the actor's own); watch.quiet (one `quiet` event when a watched subtree stops having busy agents or launchable armed tasks, re-checked on task and conversation status changes); watch.deliver (a watch's events merged into ONE `event` turn with the tree digest for an idle agent watcher, or one batch for a WatchHandler); the watch.tree take-over (an agent starting on a mandate root granting watch.tree, or already running on a task whose mandate changes to one, becomes the one watching the whole tree); the manager refresh on a task created or re-filed; and the watch.children / watch.tree capabilities' describe.",
   contributions: [
+    ExcludeFromFork({
+      table: _watchInbox,
+      reason:
+        "Watch events already routed on main: a fork must not deliver main's events to main's agents, and nothing else reads them.",
+    }),
     watchChildrenCapability,
     watchTreeCapability,
     Trigger({

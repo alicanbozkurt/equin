@@ -9,6 +9,7 @@ const MESSAGE_MAX = 4_000;
 
 export const DB_FORK_FAILED_KIND = "db-fork-failed";
 export const FORK_UNDECLARED_SCHEMA_KIND = "fork-undeclared-schema";
+export const FORK_UNDECLARED_COPY_KIND = "fork-undeclared-copy";
 
 const ForkFailedPayloadSchema = z.object({
   source: z.string(),
@@ -118,6 +119,60 @@ export const forkUndeclaredSchemaKind = ReportKind({
           "be copied and say so there.",
         "",
         `**Schema:** \`${d.schema}\``,
+        `**Latest fork:** \`${d.target}\``,
+        `**Occurrences:** ${row.count}`,
+        `**First seen:** ${row.firstSeenAt.toISOString()}`,
+        `**Last seen:** ${row.lastSeenAt.toISOString()}`,
+      ].join("\n"),
+    };
+  },
+});
+
+const UndeclaredCopyPayloadSchema = z.object({
+  table: z.string(),
+  // `describeUndeclaredCopy`'s one line: the table, its size, the budget.
+  description: z.string(),
+  target: z.string(),
+});
+type UndeclaredCopyPayload = z.infer<typeof UndeclaredCopyPayloadSchema>;
+
+/**
+ * The `fork-undeclared-copy` report kind: **a table over the fork's size
+ * budget was copied into a worktree fork, and no plugin declared whether it
+ * should be.** Not a failure — the fork went through, rows included — but every
+ * copied byte is written again as WAL on the shared cluster for every new
+ * worktree, so its owner decides: `ExcludeFromFork` or `KeepInFork`. Deduped
+ * per table.
+ */
+export const forkUndeclaredCopyKind = ReportKind({
+  kind: FORK_UNDECLARED_COPY_KIND,
+  schema: UndeclaredCopyPayloadSchema,
+  fingerprint: (d: UndeclaredCopyPayload) =>
+    `${FORK_UNDECLARED_COPY_KIND}:${d.table}`,
+  meta: {
+    tag: "[db]",
+    notif: "Big table copied into every fork, undeclared",
+    variant: "warning",
+    category: "error",
+    // Re-trips on every fork until declared: re-arm about daily.
+    notifCooldownMs: 24 * 60 * 60 * 1000,
+  },
+  renderTask: (row: ReportRow) => {
+    const d = UndeclaredCopyPayloadSchema.parse(row.data);
+    return {
+      title: `[db] Table \`${d.table}\` is copied into every worktree fork, undeclared`,
+      description: [
+        `${d.description}.`,
+        "",
+        "Every row a fork copies is written again on the shared Postgres " +
+          "cluster for every new worktree (WAL for the restore, then again " +
+          "when autovacuum first touches each page). Find the plugin that " +
+          "owns the table and declare it: `ExcludeFromFork` when a fresh " +
+          "worktree has no use for main's rows (observability, derived state " +
+          "rebuilt on boot), or `KeepInFork` with the reason an agent needs " +
+          "them (`database/admin`).",
+        "",
+        `**Table:** \`${d.table}\``,
         `**Latest fork:** \`${d.target}\``,
         `**Occurrences:** ${row.count}`,
         `**First seen:** ${row.firstSeenAt.toISOString()}`,

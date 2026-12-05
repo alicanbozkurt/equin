@@ -74,6 +74,7 @@ bun test plugins/page/plugins/editor-collab/server/internal
     - `resource.declare` "page-block-docs"
     - `resource.declare` "page-block-docs:rows"
     - `page.editor.block.onCopy`
+    - `fork-data-keep` "page_block_docs"
   - Uses:
     - `database.db`
     - `fields/bytes/storage.bytesToBase64`

@@ -3,6 +3,7 @@ import { databaseForkJob } from "./internal/fork-job";
 import { forkTempSweepJob } from "./internal/fork-temp-sweep";
 import {
   dbForkFailedKind,
+  forkUndeclaredCopyKind,
   forkUndeclaredSchemaKind,
 } from "./internal/report-kinds";
 
@@ -11,6 +12,10 @@ export { databaseForkJob } from "./internal/fork-job";
 export default {
   description:
     "Durable, self-healing worktree DB fork: a graphile job that forks the base DB per worktree (idempotent, atomic), plus a scheduled sweep of orphaned temp forks.",
-  contributions: [dbForkFailedKind, forkUndeclaredSchemaKind],
+  contributions: [
+    dbForkFailedKind,
+    forkUndeclaredSchemaKind,
+    forkUndeclaredCopyKind,
+  ],
   register: [databaseForkJob, forkTempSweepJob],
 } satisfies ServerPluginDefinition;

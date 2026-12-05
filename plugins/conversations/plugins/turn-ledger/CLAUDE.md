@@ -263,6 +263,7 @@ withdrawn).
     - `resource.declare` "turn-ledger.turns"
     - `resource.declare` "turn-ledger.turns:groups"
     - `resource.declare` "turn-ledger.turns:rows"
+    - `fork-data-keep` "conversation_turns"
     - `report-kind` "turn-unverified"
   - Uses:
     - `database.db`

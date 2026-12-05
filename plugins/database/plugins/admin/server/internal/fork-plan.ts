@@ -1,4 +1,4 @@
-import type { ForkExclusions } from "./fork-exclusion";
+import { FORK_TABLE_BUDGET_BYTES, type ForkExclusions } from "./fork-exclusion";
 import {
   APP_SCHEMA,
   planTableExclusions,
@@ -68,6 +68,13 @@ export interface UndeclaredSchema {
   readonly bytes: number;
 }
 
+/** A table the fork copies, over the size budget, that nobody declared. */
+export interface UndeclaredCopy {
+  readonly table: string;
+  /** Its size in the source (`pg_total_relation_size`). */
+  readonly bytes: number;
+}
+
 /** What `forkDatabase` runs with. */
 export interface ForkPlan {
   /**
@@ -120,6 +127,18 @@ export interface ForkPlan {
    * (`admin:exclusions-closed`).
    */
   readonly leftOutForLinks: readonly KeptLinkToLeftOut[];
+  /**
+   * Tables of the copied schema whose rows this fork copies, each bigger than
+   * `FORK_TABLE_BUDGET_BYTES` in the source, that neither `ExcludeFromFork`
+   * nor `KeepInFork` names — largest first.
+   *
+   * Reported, NOT fatal, and still copied: a table the forking checkout does
+   * not know may be one an agent needs, and a fork that fails, or quietly
+   * drops rows, is worse than one that costs too much. What this removes is the
+   * SILENCE: the copy grew from ~34 MB to 482 MB through tables that each
+   * grew past any size anyone had looked at, with nothing saying so.
+   */
+  readonly undeclaredCopies: readonly UndeclaredCopy[];
 }
 
 /**
@@ -177,6 +196,15 @@ function formatBytes(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1e3))} kB`;
+}
+
+/** One line per oversized undeclared copy, for a log or a notification. */
+export function describeUndeclaredCopy(c: UndeclaredCopy): string {
+  return (
+    `table "${c.table}" (${formatBytes(c.bytes)} in the source) is copied into every ` +
+    `worktree fork, and no plugin declared it ExcludeFromFork or KeepInFork ` +
+    `(budget for an undeclared copy: ${formatBytes(FORK_TABLE_BUDGET_BYTES)})`
+  );
 }
 
 /** One line per finding, for a log or a notification. */
@@ -332,7 +360,37 @@ export function planForkExclusions(
   excludeTableData.push(...tables.excludeTableData);
   unmatched.push(...tables.unmatched);
 
-  return { excludeTableData, unmatched, undeclaredSchemas, leftOutForLinks };
+  // What the copied schema still copies, by size, per table a declaration can
+  // name: a partition leaf's bytes count toward its top-level root (the
+  // parent itself holds none), the one name `ExcludeFromFork` / `KeepInFork`
+  // take and that covers every leaf, present and future.
+  const appSchema = catalog.schemas.find((s) => s.name === APP_SCHEMA);
+  const rootOf = new Map<string, string>();
+  for (const [root, leaves] of Object.entries(appSchema?.partitions ?? {}))
+    for (const leaf of leaves) rootOf.set(leaf, root);
+  const leftOut = new Set(tables.excludedTables);
+  const kept = new Set(exclusions.kept);
+  const copiedBytes = new Map<string, number>();
+  for (const t of appSchema?.tables ?? []) {
+    const root = rootOf.get(t) ?? t;
+    if (leftOut.has(t) || kept.has(root)) continue;
+    copiedBytes.set(
+      root,
+      (copiedBytes.get(root) ?? 0) + (appSchema?.tableBytes[t] ?? 0),
+    );
+  }
+  const undeclaredCopies: UndeclaredCopy[] = [...copiedBytes]
+    .map(([table, bytes]) => ({ table, bytes }))
+    .filter((c) => c.bytes > FORK_TABLE_BUDGET_BYTES)
+    .sort((a, b) => b.bytes - a.bytes);
+
+  return {
+    excludeTableData,
+    unmatched,
+    undeclaredSchemas,
+    leftOutForLinks,
+    undeclaredCopies,
+  };
 }
 
 /** One line per table the fork left out because it links to a left-out one. */

@@ -244,6 +244,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `RelocaleTimings`
     - `SchemaCatalog`
     - `TableStat`
+    - `UndeclaredCopy`
     - `UndeclaredSchema`
   - Exports (values):
     - `APP_SCHEMA`
@@ -256,6 +257,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `databaseExists`
     - `describeKeptLinks`
     - `describeLeftOutForLink`
+    - `describeUndeclaredCopy`
     - `describeUndeclaredSchema`
     - `dropDatabase`
     - `dropDatabaseIfIdle`
@@ -264,6 +266,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `ExcludeFromBackup`
     - `ExcludeFromFork`
     - `ExcludeSchemaDataFromFork`
+    - `FORK_TABLE_BUDGET_BYTES`
     - `forkDatabase`
     - `forkExclusions`
     - `forkExclusionsFrom`
@@ -273,6 +276,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `inspectBackup`
     - `inspectDatabase`
     - `isForkTempName`
+    - `KeepInFork`
     - `keptLinksToLeftOut`
     - `listDatabases`
     - `moveDatabaseToDeclaredLocale`
@@ -283,18 +287,22 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `relocaleBackupName`
     - `revertLocaleMove`
 - Cross-plugin:
-  - Imported by: 44 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `debug` ×10
-    - `apps` ×7
+  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug` ×12
+    - `apps` ×8
     - `infra` ×7
+    - `database` ×6
     - `framework` ×6
-    - `database` ×5
+    - `conversations` ×4
+    - `page` ×3
     - `build` ×2
     - `network` ×2
+    - `tasks` ×2
     - `auth/privileged-access`
     - `backup/sources/databases`
-    - `conversations/workspace/worktree`
+    - `history/engine`
     - `reports/engine`
+    - `search/engine`
     - `shell/notifications`
 - Exemptions:
   - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/relocale.ts`, `server/internal/temp-name.ts` (debt)

@@ -80,6 +80,7 @@ function catalogOf(
         foreignKeys: [...foreignKeys, ...extra].filter(
           (fk) => fk.table !== fk.references,
         ),
+        tableBytes: {},
         bytes: 0,
         fromExtension: false,
       },

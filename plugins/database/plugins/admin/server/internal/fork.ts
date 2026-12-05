@@ -20,6 +20,7 @@ import { withForkTempLease } from "./fork-lease";
 import { forkTempName } from "./temp-name";
 import {
   describeLeftOutForLink,
+  describeUndeclaredCopy,
   describeUndeclaredSchema,
   resolveForkPlan,
 } from "./fork-plan";
@@ -115,6 +116,9 @@ export async function forkDatabase(
   for (const link of plan.leftOutForLinks) {
     console.warn(`[db-fork] ${describeLeftOutForLink(link)}`);
   }
+  for (const copy of plan.undeclaredCopies) {
+    console.warn(`[db-fork] ${describeUndeclaredCopy(copy)}`);
+  }
   const temp = forkTempName(target);
   // Everything from CREATE to RENAME runs under the temp's lease
   // (./fork-lease): it is what tells `database.fork-temp-sweep` this temp is
@@ -148,8 +152,10 @@ export async function forkDatabase(
     // names no consumer table. Every flag is `--exclude-table-data`: a table's DDL
     // is always kept and its rows are always dropped, so nothing outside a schema
     // can dangle and no service is handed a database missing a schema it expects.
-    // Between them they take the fork from 2057 MB of mostly observability and
-    // mail data down to the ~34 MB a worktree actually reads.
+    // A table they do not name is copied; one copied over the size budget
+    // without a `KeepInFork` saying why is reported (`plan.undeclaredCopies`),
+    // because the copy only stays small while somebody decides about every
+    // table that grows.
     //
     // Gate ONLY the heavy dump|restore pipeline host-wide (the step whose
     // server-side restore work spawn-priority cannot demote); the cheap admin-pool

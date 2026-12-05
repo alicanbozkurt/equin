@@ -30,6 +30,7 @@ const QUESTION = new URL("./fks.question.ts", import.meta.url).href;
 const KINDS = {
   fork: "fork-data-exclusion",
   backup: "backup-data-exclusion",
+  keep: "fork-data-keep",
 } as const;
 
 /**
@@ -56,7 +57,7 @@ const KINDS = {
 export const exclusionsClosed: Check = {
   id: ID,
   description:
-    "no kept table has a foreign key to a table whose rows ExcludeFromFork / ExcludeFromBackup leave out (pg_restore would fail re-adding it)",
+    "no kept table has a foreign key to a table whose rows ExcludeFromFork / ExcludeFromBackup leave out (pg_restore would fail re-adding it), and no table is declared both ExcludeFromFork and KeepInFork",
   async run(ctx): Promise<CheckResult> {
     const repo = await ctx.repo();
     const probe = await askSchemaFiles<FkAnswer>(repo, {
@@ -102,6 +103,7 @@ export const exclusionsClosed: Check = {
           tables: [...tables].sort(),
           partitions: {},
           foreignKeys: [...foreignKeys.values()],
+          tableBytes: {},
           bytes: 0,
           fromExtension: false,
         },
@@ -109,6 +111,7 @@ export const exclusionsClosed: Check = {
     };
 
     const declared = { fork: new Set<string>(), backup: new Set<string>() };
+    const keptInFork = new Set<string>();
     const tree = await buildEnrichedTree(codegenPassOver(repo));
     for (const node of tree.byDir.values()) {
       const facet = getFacet(node, contributionsFacetDef);
@@ -117,6 +120,7 @@ export const exclusionsClosed: Check = {
         if (c.kind === "slot" || !c.doc.label) continue;
         if (c.slotId === KINDS.fork) declared.fork.add(c.doc.label);
         else if (c.slotId === KINDS.backup) declared.backup.add(c.doc.label);
+        else if (c.slotId === KINDS.keep) keptInFork.add(c.doc.label);
       }
     }
     if (declared.fork.size === 0 || declared.backup.size === 0)
@@ -130,6 +134,13 @@ export const exclusionsClosed: Check = {
       const links = keptLinksToLeftOut(catalog, [...declared[what]].sort());
       if (links.length > 0) problems.push(describeKeptLinks(what, links));
     }
+    // A table declared both ways has no answer: the fork leaves its rows out
+    // while its KeepInFork says every fork needs them.
+    const both = [...keptInFork].filter((t) => declared.fork.has(t)).sort();
+    if (both.length > 0)
+      problems.push(
+        `Declared both ExcludeFromFork and KeepInFork, so the fork's answer contradicts one of them: ${both.join(", ")}. Keep the one that is true and delete the other.`,
+      );
     if (problems.length === 0) return { ok: true };
     return {
       ok: false,

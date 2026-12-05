@@ -1,4 +1,5 @@
 import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-core/core";
+import { KeepInFork } from "@plugins/database/plugins/admin/server";
 import { ExcludeFromChangeFeed } from "@plugins/network/plugins/live/plugins/change-feed/server";
 import {
   _claudeTranscriptScans,
@@ -29,6 +30,11 @@ export default {
     usageBackfillWarmup,
   ],
   contributions: [
+    KeepInFork({
+      table: _conversationUsageFiles,
+      reason:
+        "The scan state every token delta in claude_usage_hours is computed from: without it the fork's sync re-reads every inherited transcript from offset 0 and counts its tokens again.",
+    }),
     // What the conversation had cost by an instant: the cost stat scrolled back.
     ...conversationCostByHourServed.declare,
     ExcludeFromChangeFeed({

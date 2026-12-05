@@ -5,6 +5,7 @@ import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { fileReportFromProcess } from "@plugins/reports/plugins/outbox/plugins/file/core";
 import {
   describeLeftOutForLink,
+  describeUndeclaredCopy,
   describeUndeclaredSchema,
   forkDatabase,
   ForkPlanError,
@@ -13,6 +14,7 @@ import {
 import type { ForkOutcome } from "@plugins/database/plugins/admin/server";
 import {
   DB_FORK_FAILED_KIND,
+  FORK_UNDECLARED_COPY_KIND,
   FORK_UNDECLARED_SCHEMA_KIND,
 } from "./report-kinds";
 
@@ -117,6 +119,23 @@ export const databaseForkJob = defineSupervisedJob({
           data: {
             schema: s.schema,
             description: describeUndeclaredSchema(s),
+            target,
+          },
+        },
+        log,
+      );
+    }
+    // A big table copied with nobody having said why: the same decision gap
+    // at table level, deduped per table the same way.
+    for (const copy of outcome.plan.undeclaredCopies) {
+      log(`undeclared copy: ${describeUndeclaredCopy(copy)}`, "stderr");
+      await fileReport(
+        {
+          kind: FORK_UNDECLARED_COPY_KIND,
+          message: `Big table copied into every fork, undeclared: ${describeUndeclaredCopy(copy)}`,
+          data: {
+            table: copy.table,
+            description: describeUndeclaredCopy(copy),
             target,
           },
         },

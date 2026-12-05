@@ -62,6 +62,14 @@ export interface CatalogSchema {
    * top-level constraint does not.
    */
   readonly foreignKeys: readonly CatalogForeignKey[];
+  /**
+   * Each relation of {@link tables} → its on-disk size in the source
+   * (`pg_total_relation_size`: heap, TOAST and indexes, dead rows included —
+   * an upper bound on what a copy of its live rows weighs). The fork plan
+   * reads it to name a big table nobody decided to copy
+   * (`ForkPlan.undeclaredCopies`).
+   */
+  readonly tableBytes: Readonly<Record<string, number>>;
   /** Total on-disk size, only ever used to make a warning concrete. */
   readonly bytes: number;
   /** Owned by an installed extension (`pg_extension.extnamespace`). */
@@ -240,6 +248,9 @@ const CatalogRowSchema = z.object({
   tables: z.array(z.string()),
   partitions: z.record(z.string(), z.array(z.string())).nullable(),
   bytes: z.string(),
+  // jsonb numbers: a relation's size fits a double exactly far beyond any
+  // database this app holds.
+  table_bytes: z.record(z.string(), z.number()).nullable(),
   from_extension: z.boolean(),
 });
 
@@ -296,13 +307,15 @@ export async function readSchemaCatalog(
       SELECT n.nspname::text                         AS name,
              coalesce(r.tables, ARRAY[]::text[])     AS tables,
              coalesce(r.bytes, 0)::text              AS bytes,
+             r.table_bytes                           AS table_bytes,
              p.partitions                            AS partitions,
              EXISTS (SELECT 1 FROM pg_extension e
                       WHERE e.extnamespace = n.oid)  AS from_extension
         FROM pg_namespace n
         LEFT JOIN LATERAL (
                SELECT array_agg(rel.relname ORDER BY rel.relname) AS tables,
-                      sum(rel.bytes)                              AS bytes
+                      sum(rel.bytes)                              AS bytes,
+                      jsonb_object_agg(rel.relname, rel.bytes)    AS table_bytes
                  FROM rel WHERE rel.relnamespace = n.oid
              ) r ON true
         LEFT JOIN LATERAL (
@@ -358,6 +371,7 @@ export async function readSchemaCatalog(
             constraint: fk.constraint_name,
             references: fk.target_table,
           })),
+        tableBytes: r.table_bytes ?? {},
         bytes: Number(r.bytes),
         fromExtension: r.from_extension,
       })),

@@ -1,4 +1,14 @@
 import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-core/core";
+import {
+  ExcludeFromFork,
+  KeepInFork,
+} from "@plugins/database/plugins/admin/server";
+import {
+  _testCaseTimings,
+  _testFileDaily,
+  _testFileResults,
+  _testFileStatus,
+} from "../server/internal/tables";
 import { runTestsNow } from "../core";
 import {
   checkoutDigestsJob,
@@ -29,7 +39,29 @@ export default {
     digestsOnMainAdvance,
     ingestCatchUpWarmup,
   ],
-  contributions: [...digestGenerationServed.declare],
+  contributions: [
+    ExcludeFromFork({
+      table: _testCaseTimings,
+      reason:
+        "Each file's slowest cases from this checkout's own latest run: main's rows describe main's runs, and the fork's own runs replace them.",
+    }),
+    KeepInFork({
+      table: _testFileResults,
+      reason:
+        "The ingest skips runs the database already holds: without main's results a fork's first boot re-ingests every record of the host-global test-runs directory (~6.5k files, ~300 MB), and results older than its 14-day pruning could not come back.",
+    }),
+    KeepInFork({
+      table: _testFileStatus,
+      reason:
+        "Derived from the kept results and recomputed only for files whose digest moved, so an empty copy would leave unchanged files blank on the fork's Tests page.",
+    }),
+    KeepInFork({
+      table: _testFileDaily,
+      reason:
+        "Written by the same ingest as the kept runs: emptied beside them it would stay empty for good.",
+    }),
+    ...digestGenerationServed.declare,
+  ],
   onReady: startIngest,
   onShutdown: stopIngest,
 } satisfies MachinePluginDefinition;

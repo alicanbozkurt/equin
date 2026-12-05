@@ -464,13 +464,14 @@ serves them.
     - `useTaskConversations`
     - `writeConversationClose`
 - Server:
-  - Contributes: 61 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: 63 contributions — full list in [REFERENCE.md](./REFERENCE.md)
     - `resource.declare` ×41
     - `derived-table` ×7
     - `derived-view` ×4
     - `ids.kind` ×3
     - `attachments.link` ×2
     - `db-trigger` ×2
+    - `fork-data-keep` ×2
     - `host-service:tasks-core.push-ledger` "tasks-core.push-ledger"
     - `live.columns.expose` "tasks ← tasks_ext_mandate"
   - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)

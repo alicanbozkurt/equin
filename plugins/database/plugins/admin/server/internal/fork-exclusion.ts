@@ -60,6 +60,47 @@ export const ExcludeFromFork = defineServerContribution("fork-data-exclusion", {
   data: true,
 });
 
+// The other answer to the same question: a table whose rows EVERY fork copies,
+// on purpose. Copying is still what an undeclared table gets — a table born
+// small costs a fork nothing, and leaving out rows an agent needs is the worse
+// failure — but a table is not born the size it grows to. The fork plan names
+// every table it copies that is bigger than FORK_TABLE_BUDGET_BYTES in the
+// source and declared by neither token (`ForkPlan.undeclaredCopies`), and the
+// fork job files a report per table. So a big table is copied into every
+// worktree only once somebody has said why — here, in `reason` — rather than
+// because nobody looked: the fork's copy reached 482 MB (2026-12-05) against
+// the ~34 MB its exclusions were written for, through tables that each grew
+// with nobody deciding.
+//
+// Declaring both tokens on one table is refused at build time
+// (`admin:exclusions-closed`).
+//
+// The budget is a guard, and says so. Compensates for: copy-by-default — a
+// table nobody declared is copied, so the decision is only forced once the
+// table has grown. A build-time rule making every table declare a policy at
+// birth would force it earlier; it cannot replace this one, because a table
+// declared (or born) small grows afterwards in main's data, which no build
+// sees — `entity_versions` and `test_file_results` grew that way.
+export const KeepInFork = defineServerContribution("fork-data-keep", {
+  project: (c: { table: PgTable | string; reason: string }) => ({
+    table: tableLabel(c.table),
+    reason: c.reason,
+  }),
+  docLabel: (c: { table: string }) => c.table,
+  data: true,
+});
+
+/**
+ * Above this size in the source (`pg_total_relation_size`), a table the fork
+ * copies must be declared `KeepInFork`, or the fork reports it. Every byte
+ * copied is written again as WAL on the shared cluster for every new worktree:
+ * a 510 MB copy wrote 466 MB of WAL in its restore (2026-12-05), and
+ * autovacuum's first pass over the fresh heap pages writes more after it. So
+ * a 10 MB table costs ~10 MB of WAL or more per attempt, about 1 GB a day at
+ * main's ~100 attempts a day.
+ */
+export const FORK_TABLE_BUDGET_BYTES = 10 * 1024 * 1024;
+
 // Schemas a plugin's runtime creates for ITSELF rather than declaring as drizzle
 // tables — a job queue's bookkeeping, a sync engine's replication state.
 // Inheriting their CONTENTS is not merely wasteful, it is wrong: the rows
@@ -130,6 +171,11 @@ export interface ForkExclusions {
   readonly tables: readonly string[];
   /** Foreign schemas whose rows are dropped, minus each one's `keep` list. */
   readonly schemas: readonly ForkSchemaExclusion[];
+  /**
+   * Table names in `public` whose rows every fork copies on purpose
+   * (`KeepInFork`): exempt from the size budget, never left out by it.
+   */
+  readonly kept: readonly string[];
 }
 
 // The declared exclusion set, read two ways:
@@ -150,6 +196,7 @@ export function forkExclusions(): ForkExclusions {
   return toForkExclusions(
     ExcludeFromFork.getContributions(),
     ExcludeSchemaDataFromFork.getContributions(),
+    KeepInFork.getContributions(),
     "forkExclusions()",
   );
 }
@@ -160,6 +207,7 @@ export function forkExclusionsFrom(
   return toForkExclusions(
     ExcludeFromFork.from(plugins),
     ExcludeSchemaDataFromFork.from(plugins),
+    KeepInFork.from(plugins),
     `forkExclusionsFrom(${plugins.length} plugins)`,
   );
 }
@@ -167,6 +215,7 @@ export function forkExclusionsFrom(
 function toForkExclusions(
   tables: readonly { table: string }[],
   schemas: readonly { schema: string; keep: readonly string[] }[],
+  kept: readonly { table: string }[],
   reader: string,
 ): ForkExclusions {
   if (tables.length === 0 && schemas.length === 0) {
@@ -177,5 +226,6 @@ function toForkExclusions(
   return {
     tables: tables.map((c) => c.table),
     schemas: schemas.map((c) => ({ schema: c.schema, keep: c.keep })),
+    kept: kept.map((c) => c.table),
   };
 }

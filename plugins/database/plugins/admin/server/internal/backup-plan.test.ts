@@ -24,6 +24,7 @@ function schema(
     tables,
     partitions,
     foreignKeys,
+    tableBytes: {},
     bytes: 1_000_000,
     fromExtension: false,
   };

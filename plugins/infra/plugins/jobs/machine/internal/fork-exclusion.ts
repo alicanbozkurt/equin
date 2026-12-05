@@ -2,7 +2,12 @@ import {
   ExcludeFromFork,
   ExcludeSchemaDataFromFork,
 } from "@plugins/database/plugins/admin/server";
-import { _jobSteps, _jobWaits } from "../../server/internal/tables";
+import {
+  _jobRunStats,
+  _jobRuns,
+  _jobSteps,
+  _jobWaits,
+} from "../../server/internal/tables";
 
 // Graphile's own bookkeeping — queued jobs, worker locks, and the crontab's
 // last-execution watermarks. Inheriting it is actively wrong for a fresh
@@ -70,6 +75,16 @@ const queueSchema = ExcludeSchemaDataFromFork({
 // They are only those of waits pending at the fork: on the source, a wait's
 // trigger is deleted when the wait ends (`server/internal/wait-trigger.ts`).
 const runLogs = [
+  ExcludeFromFork({
+    table: _jobRuns,
+    reason:
+      "The run history of the source's queue: a fork inherits no run, and its own queue records its own.",
+  }),
+  ExcludeFromFork({
+    table: _jobRunStats,
+    reason:
+      "Per-job tallies of the left-out job_runs: kept, they would disagree with the fork's empty run history.",
+  }),
   ExcludeFromFork({
     table: _jobSteps,
     reason:

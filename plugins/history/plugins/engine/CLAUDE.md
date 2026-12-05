@@ -57,6 +57,7 @@ through the change feed — the restore mutation invalidates nothing. The plain
     - `resource.declare` "history.versions"
     - `resource.declare` "history.versions:groups"
     - `resource.declare` "history.versions:rows"
+    - `fork-data-exclusion` "entity_versions"
   - Uses:
     - `database.db`
     - `ids.IdKinds`

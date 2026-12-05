@@ -136,7 +136,9 @@ at a time; exclusivity with `author`, and `global` requiring `instructions`, is
     - `page/editor.Editor`
     - `primitives/css/control-panel.ControlPanel`
 - Server:
-  - Contributes: `page.block-data` "instructions"
+  - Contributes:
+    - `page.block-data` "instructions"
+    - `fork-data-exclusion` "page_instructions_deliveries"
   - Uses:
     - `database.db`
     - `database.DbExecutor`

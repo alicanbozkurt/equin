@@ -169,24 +169,13 @@ files a task about the `test-file` subject under the Tests category.
     - `primitives/relative-time.RelativeTime`
     - `shell/notifications.useToast`
 - Server:
-  - Contributes:
-    - `resource.declare` "tests.case-failures"
-    - `resource.declare` "tests.case-failures:rows"
-    - `resource.declare` "tests.case-timings"
-    - `resource.declare` "tests.case-timings:groups"
-    - `resource.declare` "tests.case-timings:rows"
-    - `resource.declare` "tests.digest-generation"
-    - `resource.declare` "tests.file-days"
-    - `resource.declare` "tests.file-days:groups"
-    - `resource.declare` "tests.file-days:rows"
-    - `resource.declare` "tests.file-runs"
-    - `resource.declare` "tests.file-runs:groups"
-    - `resource.declare` "tests.file-runs:rows"
-    - `resource.declare` "tests.file-status"
-    - `resource.declare` "tests.file-status:rows"
+  - Contributes: 21 contributions — full list in [REFERENCE.md](./REFERENCE.md)
+    - `resource.declare` ×14
+    - `fork-data-keep` ×3
+    - `ConfigV2.Register` "test-runner"
+    - `fork-data-exclusion` "test_case_timings"
     - `metrics.source` "tests"
     - `taskCategory` "tests"
-    - `ConfigV2.Register` "test-runner"
   - Uses:
     - `config_v2.ConfigV2`
     - `database.db`

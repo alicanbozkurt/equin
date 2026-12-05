@@ -37,6 +37,7 @@ export type { ForkOutcome } from "./internal/fork";
 // or a bell should surface.
 export {
   describeLeftOutForLink,
+  describeUndeclaredCopy,
   describeUndeclaredSchema,
   ForkPlanError,
 } from "./internal/fork-plan";
@@ -53,7 +54,11 @@ export type {
   KeptLinkToLeftOut,
   SchemaCatalog,
 } from "./internal/catalog-plan";
-export type { ForkPlan, UndeclaredSchema } from "./internal/fork-plan";
+export type {
+  ForkPlan,
+  UndeclaredCopy,
+  UndeclaredSchema,
+} from "./internal/fork-plan";
 // A plugin declares "don't fork my data" for its own table / schema (see
 // ./internal/fork-exclusion for the trade this makes); `forkExclusions` (the
 // data lists, as the build wrote them) is the declared set every
@@ -61,6 +66,8 @@ export type { ForkPlan, UndeclaredSchema } from "./internal/fork-plan";
 export {
   ExcludeFromFork,
   ExcludeSchemaDataFromFork,
+  KeepInFork,
+  FORK_TABLE_BUDGET_BYTES,
   forkExclusions,
   forkExclusionsFrom,
 } from "./internal/fork-exclusion";

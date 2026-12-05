@@ -1,4 +1,6 @@
 import type { MachinePluginDefinition } from "@plugins/framework/plugins/server-core/core";
+import { KeepInFork } from "@plugins/database/plugins/admin/server";
+import { _conversations, _tasks } from "../server/internal/tables";
 import { PushLedger } from "@plugins/tasks/plugins/tasks-core/server";
 import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
 import { ensurePushLedgerFresh } from "./internal/push-ledger/freshness";
@@ -9,6 +11,15 @@ export default {
     "The desktop's push ledger: re-derives `pushes` from main's git history — on read and at boot (PushLedger, memoized on main's tip and the attributable conversation set) and the instant refs/heads/main moves (an in-process ref reaction).",
   register: [pushLedgerReaction],
   contributions: [
+    KeepInFork({
+      table: _tasks,
+      reason: "The task tree every agent works in and reads.",
+    }),
+    KeepInFork({
+      table: _conversations,
+      reason:
+        "The conversations the task tree and an agent's own history point at.",
+    }),
     PushLedger.provide({
       // Its own `bg` span, so a caller's span captures none of the
       // reconcile's reads or writes (a value following ledger rows reads the

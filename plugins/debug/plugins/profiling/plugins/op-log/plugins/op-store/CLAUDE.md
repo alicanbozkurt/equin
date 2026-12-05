@@ -100,6 +100,7 @@ from the reconciler terminal main appends to the log.
 - Description: Op-store web presence: eagerly registers the boot-critical op-store.in-flight.all live collection so boot-snapshot can hydrate it before first paint. Op-log read model: every serving backend ingests the host-global op-log.jsonl (and its rotations) into its own op_log_ops table behind a durable (inode, offset) cursor committed with the rows, reconciles in-flight ops whose process is gone (main appends a reconciler terminal to the log; a worktree closes locally only after an ingest gap), with a 30-day retention sweep. The machine half serves the rows as the opsInFlight and opsHistory live collections.
 - Server:
   - Contributes:
+    - `fork-data-keep` "op_log_ops"
     - `resource.declare` "op-store.history"
     - `resource.declare` "op-store.history:groups"
     - `resource.declare` "op-store.history:rows"

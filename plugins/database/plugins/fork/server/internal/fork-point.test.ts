@@ -49,6 +49,7 @@ describe("fork point", () => {
     const outcome = await forkDatabase(source, target, {
       tables: [],
       schemas: [],
+      kept: [],
     });
     expect(outcome.kind).toBe("forked");
 

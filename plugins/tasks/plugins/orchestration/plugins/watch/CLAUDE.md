@@ -140,6 +140,7 @@ it over the real tables with a fake agent.
     - `ids.kind` "wevt"
     - `conversations.stop-waiver` "watch"
     - `live.columns.expose` "tasks ← tasks_ext_manager"
+    - `fork-data-exclusion` "watch_inbox"
     - `mandateCapability` "watch.children"
     - `mandateCapability` "watch.tree"
     - `trigger` "watch.on-conversation-created"

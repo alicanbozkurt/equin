@@ -213,6 +213,7 @@ in force then. Design:
     - `resource.declare` "conversations.usage.account-spend"
     - `resource.declare` "conversations.usage.cost-by-hour"
     - `resource.declare` "conversations.usage:rows"
+    - `fork-data-keep` "conversation_usage_files"
     - `change-feed-exclusion` "claude_transcript_scans"
     - `change-feed-exclusion` "conversation_usage_files"
   - Uses:

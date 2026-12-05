@@ -30,6 +30,7 @@
 import { describe, test, expect } from "bun:test";
 import {
   describeLeftOutForLink,
+  describeUndeclaredCopy,
   describeUndeclaredSchema,
   planForkExclusions,
   type SchemaCatalog,
@@ -44,6 +45,7 @@ function schema(
     fromExtension?: boolean;
     partitions?: Record<string, string[]>;
     foreignKeys?: CatalogForeignKey[];
+    tableBytes?: Record<string, number>;
   } = {},
 ) {
   return {
@@ -51,6 +53,7 @@ function schema(
     tables,
     partitions: extra.partitions ?? {},
     foreignKeys: extra.foreignKeys ?? [],
+    tableBytes: extra.tableBytes ?? {},
     bytes: extra.bytes ?? 1_000_000,
     fromExtension: extra.fromExtension ?? false,
   };
@@ -82,6 +85,7 @@ const CATALOG: SchemaCatalog = {
  * nothing.
  */
 const DECLARED = {
+  kept: [],
   tables: ["traces", "mail_messages"],
   schemas: [
     { schema: "graphile_worker", keep: ["migrations"] },
@@ -126,6 +130,7 @@ describe("planForkExclusions — what it emits", () => {
     // Unquoted, `ext_0.changeLog` folds to `ext_0.changelog` and matches
     // nothing at all — the silent miss this design exists to remove.
     const plan = planForkExclusions(CATALOG, {
+      kept: [],
       tables: [],
       schemas: [{ schema: "ext_0/log", keep: ["replicationState"] }],
     });
@@ -144,6 +149,7 @@ describe("planForkExclusions — what it emits", () => {
       ],
     };
     const plan = planForkExclusions(partitioned, {
+      kept: [],
       tables: ["traces"],
       schemas: [],
     });
@@ -228,7 +234,11 @@ describe("planForkExclusions — a kept table linking to a left-out one", () => 
       ],
     };
   }
-  const MAIL = { tables: ["mail_messages", "mail_threads"], schemas: [] };
+  const MAIL = {
+    kept: [],
+    tables: ["mail_messages", "mail_threads"],
+    schemas: [],
+  };
 
   test("leaves the linking table out too, and reports it (drift, not a bad declaration)", () => {
     // The 2026-11-30 incident: main added mail_drafts' twin with a FK into the
@@ -280,7 +290,7 @@ describe("planForkExclusions — a kept table linking to a left-out one", () => 
       traces: ["traces_2026_09"],
     });
     expect(
-      planForkExclusions(catalog, { tables: ["traces"], schemas: [] })
+      planForkExclusions(catalog, { kept: [], tables: ["traces"], schemas: [] })
         .leftOutForLinks,
     ).toEqual([fk("tasks", "traces_2026_09")]);
   });
@@ -336,6 +346,7 @@ describe("planForkExclusions — what it merely reports", () => {
     // Legitimate: a branch that adds a table together with its ExcludeFromFork
     // forks from a main whose database has not run that migration yet.
     const ahead = {
+      kept: [],
       tables: [...DECLARED.tables, "table_this_branch_adds"],
       schemas: [...DECLARED.schemas, { schema: "not_yet_started*", keep: [] }],
     };
@@ -352,6 +363,7 @@ describe("planForkExclusions — what it merely reports", () => {
     // Raising the keep rule here would be unactionable — the schema's absence
     // is the whole story, and the line above already says it.
     const plan = planForkExclusions(CATALOG, {
+      kept: [],
       tables: [],
       schemas: [
         { schema: "graphile_worker", keep: ["migrations"] },
@@ -362,5 +374,87 @@ describe("planForkExclusions — what it merely reports", () => {
     expect(plan.unmatched).toEqual([
       'schema pattern "gone" matches no schema in the source database',
     ]);
+  });
+});
+
+describe("planForkExclusions — a big table copied with nobody deciding", () => {
+  const MB = 1024 * 1024;
+  const sized: SchemaCatalog = {
+    schemas: [
+      schema(
+        "public",
+        [
+          "tasks",
+          "traces",
+          "test_file_results",
+          "small",
+          "events",
+          "events_2026_12",
+        ],
+        {
+          tableBytes: {
+            tasks: 39 * MB,
+            traces: 196 * MB,
+            test_file_results: 230 * MB,
+            small: 9 * MB,
+            events: 0,
+            events_2026_12: 50 * MB,
+          },
+          partitions: { events: ["events_2026_12"] },
+        },
+      ),
+    ],
+  };
+
+  test("an undeclared copy over the budget is reported, largest first, and still copied", () => {
+    const plan = planForkExclusions(sized, {
+      kept: [],
+      tables: ["traces"],
+      schemas: [],
+    });
+    expect(plan.undeclaredCopies).toEqual([
+      { table: "test_file_results", bytes: 230 * MB },
+      // A leaf is reported under its root, the name a declaration takes.
+      { table: "events", bytes: 50 * MB },
+      { table: "tasks", bytes: 39 * MB },
+    ]);
+    // Reported, not left out: the rows still come across.
+    expect(plan.excludeTableData).toEqual(['"public"."traces"']);
+    expect(describeUndeclaredCopy(plan.undeclaredCopies[0]!)).toContain(
+      "241.2 MB",
+    );
+  });
+
+  test("KeepInFork and ExcludeFromFork both settle it; a kept parent covers its leaves", () => {
+    const plan = planForkExclusions(sized, {
+      kept: ["tasks", "events"],
+      tables: ["traces", "test_file_results"],
+      schemas: [],
+    });
+    expect(plan.undeclaredCopies).toEqual([]);
+  });
+
+  test("a table left out for its link is not a copy", () => {
+    const linked: SchemaCatalog = {
+      schemas: [
+        schema("public", ["runs", "run_results"], {
+          tableBytes: { runs: 1 * MB, run_results: 80 * MB },
+          foreignKeys: [
+            {
+              table: "run_results",
+              constraint: "rr_runs_fk",
+              references: "runs",
+            },
+          ],
+        }),
+      ],
+    };
+    const plan = planForkExclusions(linked, {
+      kept: [],
+      tables: ["runs"],
+      schemas: [],
+    });
+    expect(plan.leftOutForLinks.map((l) => l.table)).toEqual(["run_results"]);
+    expect(plan.undeclaredCopies).toEqual([]);
   });
 });

@@ -104,6 +104,7 @@ caller may ask for less (site-reports' 50 rows a page).
   - Contributes:
     - `db-trigger-claim` "table-mirror"
     - `change-feed-exclusion` "table_mirror_log"
+    - `fork-data-exclusion` "table_mirror_log"
   - Uses:
     - `database.DatabaseDriver`
     - `database.db`

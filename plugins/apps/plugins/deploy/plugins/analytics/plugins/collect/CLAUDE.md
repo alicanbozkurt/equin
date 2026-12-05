@@ -457,6 +457,7 @@ dropped and re-copied.
     - `change-feed-exclusion` "analytics_visit_members"
     - `change-feed-exclusion` "analytics_visitor_links"
     - `change-feed-exclusion` "analytics_visits"
+    - `fork-data-keep` "analytics_daily"
   - Uses:
     - `apps/deploy/analytics/host-only.capBodySize`
     - `apps/deploy/analytics/host-only.isBotUserAgent`

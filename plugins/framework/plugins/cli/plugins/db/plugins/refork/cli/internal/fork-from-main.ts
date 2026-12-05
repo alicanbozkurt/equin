@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   databaseExists,
   describeLeftOutForLink,
+  describeUndeclaredCopy,
   describeUndeclaredSchema,
   dropDatabase,
   forkDatabase,
@@ -49,6 +50,7 @@ const PROBE = join(import.meta.dir, "declared-exclusions-probe.ts");
 const ForkExclusionsSchema = z.object({
   tables: z.array(z.string()),
   schemas: z.array(z.object({ schema: z.string(), keep: z.array(z.string()) })),
+  kept: z.array(z.string()),
 });
 
 async function declaredForkExclusions(root: AppPath): Promise<ForkExclusions> {
@@ -146,6 +148,9 @@ export async function forkFromMain(opts: {
     }
     for (const link of outcome.plan.leftOutForLinks) {
       console.warn(`  note: ${describeLeftOutForLink(link)}`);
+    }
+    for (const copy of outcome.plan.undeclaredCopies) {
+      console.warn(`  warning: ${describeUndeclaredCopy(copy)}`);
     }
   }
   return { outcome, held };

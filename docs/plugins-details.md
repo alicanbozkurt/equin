@@ -2048,6 +2048,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `change-feed-exclusion` "analytics_visit_members"
                   - `change-feed-exclusion` "analytics_visitor_links"
                   - `change-feed-exclusion` "analytics_visits"
+                  - `fork-data-keep` "analytics_daily"
                 - Uses:
                   - `apps/deploy/analytics/host-only.capBodySize`
                   - `apps/deploy/analytics/host-only.isBotUserAgent`
@@ -21668,7 +21669,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `conversations.useConversations`
     - **`context-usage`** — Each conversation's last context reading — what fills its agent's context window, as the harness measured it — in the conversations_ext_context_usage table: recordContextUsage, which a conversation runtime calls with each reading its agent reports, and the lookup-only conversations.context-usage collection the context ring reads. No read ever asks the agent.
       - Server:
-        - Contributes: `resource.declare` "conversations.context-usage:rows"
+        - Contributes:
+          - `resource.declare` "conversations.context-usage:rows"
+          - `fork-data-exclusion` "conversations_ext_context_usage"
         - Uses:
           - `infra/entity-extensions.defineExtension`
           - `network/live.serveCollection`
@@ -27704,6 +27707,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "turn-ledger.turns"
           - `resource.declare` "turn-ledger.turns:groups"
           - `resource.declare` "turn-ledger.turns:rows"
+          - `fork-data-keep` "conversation_turns"
           - `report-kind` "turn-unverified"
         - Uses:
           - `database.db`
@@ -27816,6 +27820,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "conversations.usage.account-spend"
           - `resource.declare` "conversations.usage.cost-by-hour"
           - `resource.declare` "conversations.usage:rows"
+          - `fork-data-keep` "conversation_usage_files"
           - `change-feed-exclusion` "claude_transcript_scans"
           - `change-feed-exclusion` "conversation_usage_files"
         - Uses:
@@ -28234,6 +28239,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `RelocaleTimings`
           - `SchemaCatalog`
           - `TableStat`
+          - `UndeclaredCopy`
           - `UndeclaredSchema`
         - Exports (values):
           - `APP_SCHEMA`
@@ -28246,6 +28252,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `databaseExists`
           - `describeKeptLinks`
           - `describeLeftOutForLink`
+          - `describeUndeclaredCopy`
           - `describeUndeclaredSchema`
           - `dropDatabase`
           - `dropDatabaseIfIdle`
@@ -28254,6 +28261,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ExcludeFromBackup`
           - `ExcludeFromFork`
           - `ExcludeSchemaDataFromFork`
+          - `FORK_TABLE_BUDGET_BYTES`
           - `forkDatabase`
           - `forkExclusions`
           - `forkExclusionsFrom`
@@ -28263,6 +28271,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `inspectBackup`
           - `inspectDatabase`
           - `isForkTempName`
+          - `KeepInFork`
           - `keptLinksToLeftOut`
           - `listDatabases`
           - `moveDatabaseToDeclaredLocale`
@@ -28273,18 +28282,22 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `relocaleBackupName`
           - `revertLocaleMove`
       - Cross-plugin:
-        - Imported by: 44 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
-          - `debug` ×10
-          - `apps` ×7
+        - Imported by: 58 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+          - `debug` ×12
+          - `apps` ×8
           - `infra` ×7
+          - `database` ×6
           - `framework` ×6
-          - `database` ×5
+          - `conversations` ×4
+          - `page` ×3
           - `build` ×2
           - `network` ×2
+          - `tasks` ×2
           - `auth/privileged-access`
           - `backup/sources/databases`
-          - `conversations/workspace/worktree`
+          - `history/engine`
           - `reports/engine`
+          - `search/engine`
           - `shell/notifications`
       - Exemptions:
         - Exempts itself from: `boundaries/no-platform-api` — `server/internal/backup.ts`, `server/internal/fork.ts`, `server/internal/pool.ts`, `server/internal/relocale.ts`, `server/internal/temp-name.ts` (debt)
@@ -28843,9 +28856,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Contributes:
           - `report-kind` "db-fork-failed"
+          - `report-kind` "fork-undeclared-copy"
           - `report-kind` "fork-undeclared-schema"
         - Uses:
           - `database/admin.describeLeftOutForLink`
+          - `database/admin.describeUndeclaredCopy`
           - `database/admin.describeUndeclaredSchema`
           - `database/admin.forkDatabase`
           - `database/admin.forkExclusions`
@@ -29559,6 +29574,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `db-trigger-claim` "table-mirror"
               - `change-feed-exclusion` "table_mirror_log"
+              - `fork-data-exclusion` "table_mirror_log"
             - Uses:
               - `database.DatabaseDriver`
               - `database.db`
@@ -31281,6 +31297,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - **`op-store`** — Op-store web presence: eagerly registers the boot-critical op-store.in-flight.all live collection so boot-snapshot can hydrate it before first paint. Op-log read model: every serving backend ingests the host-global op-log.jsonl (and its rotations) into its own op_log_ops table behind a durable (inode, offset) cursor committed with the rows, reconciles in-flight ops whose process is gone (main appends a reconciler terminal to the log; a worktree closes locally only after an ingest gap), with a 30-day retention sweep. The machine half serves the rows as the opsInFlight and opsHistory live collections.
               - Server:
                 - Contributes:
+                  - `fork-data-keep` "op_log_ops"
                   - `resource.declare` "op-store.history"
                   - `resource.declare` "op-store.history:groups"
                   - `resource.declare` "op-store.history:rows"
@@ -32768,24 +32785,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/relative-time.RelativeTime`
           - `shell/notifications.useToast`
       - Server:
-        - Contributes:
-          - `resource.declare` "tests.case-failures"
-          - `resource.declare` "tests.case-failures:rows"
-          - `resource.declare` "tests.case-timings"
-          - `resource.declare` "tests.case-timings:groups"
-          - `resource.declare` "tests.case-timings:rows"
-          - `resource.declare` "tests.digest-generation"
-          - `resource.declare` "tests.file-days"
-          - `resource.declare` "tests.file-days:groups"
-          - `resource.declare` "tests.file-days:rows"
-          - `resource.declare` "tests.file-runs"
-          - `resource.declare` "tests.file-runs:groups"
-          - `resource.declare` "tests.file-runs:rows"
-          - `resource.declare` "tests.file-status"
-          - `resource.declare` "tests.file-status:rows"
+        - Contributes: 21 contributions — full list in [`plugins/debug/plugins/tests/REFERENCE.md`](../plugins/debug/plugins/tests/REFERENCE.md)
+          - `resource.declare` ×14
+          - `fork-data-keep` ×3
+          - `ConfigV2.Register` "test-runner"
+          - `fork-data-exclusion` "test_case_timings"
           - `metrics.source` "tests"
           - `taskCategory` "tests"
-          - `ConfigV2.Register` "test-runner"
         - Uses:
           - `config_v2.ConfigV2`
           - `database.db`
@@ -39987,6 +39993,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "history.versions"
           - `resource.declare` "history.versions:groups"
           - `resource.declare` "history.versions:rows"
+          - `fork-data-exclusion` "entity_versions"
         - Uses:
           - `database.db`
           - `ids.IdKinds`
@@ -43819,6 +43826,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `host-service:jobs.queue` "jobs.queue"
           - `schema-stamp-part` "jobs.graphile-worker"
           - `fork-schema-data-exclusion` "graphile_worker"
+          - `fork-data-exclusion` "job_run_stats"
+          - `fork-data-exclusion` "job_runs"
           - `fork-data-exclusion` "job_steps"
           - `fork-data-exclusion` "job_waits"
         - Uses:
@@ -51150,7 +51159,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `page/editor.Editor`
               - `primitives/css/control-panel.ControlPanel`
           - Server:
-            - Contributes: `page.block-data` "instructions"
+            - Contributes:
+              - `page.block-data` "instructions"
+              - `fork-data-exclusion` "page_instructions_deliveries"
             - Uses:
               - `database.db`
               - `database.DbExecutor`
@@ -52048,6 +52059,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `derived-table` "page_tree_rank"
           - `page.block-data` "page"
           - `page.block-annotation`
+          - `fork-data-keep` "page_blocks"
         - Uses:
           - `database.currentTxId`
           - `database.db`
@@ -52439,6 +52451,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resource.declare` "page-block-docs"
           - `resource.declare` "page-block-docs:rows"
           - `page.editor.block.onCopy`
+          - `fork-data-keep` "page_block_docs"
         - Uses:
           - `database.db`
           - `fields/bytes/storage.bytesToBase64`
@@ -68446,7 +68459,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Plugins:
     - **`engine`** — Domain-agnostic indexed full-text search substrate: search_documents table (tsvector GIN), generic index API, the live search.results typed-query value, and the GET /api/search endpoint.
       - Server:
-        - Contributes: `resource.declare` "search.results"
+        - Contributes:
+          - `resource.declare` "search.results"
+          - `fork-data-keep` "search_documents"
         - Uses:
           - `database.db`
           - `database/sql-column.parsedJson`
@@ -71289,6 +71304,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ids.kind` "wevt"
               - `conversations.stop-waiver` "watch"
               - `live.columns.expose` "tasks ← tasks_ext_manager"
+              - `fork-data-exclusion` "watch_inbox"
               - `mandateCapability` "watch.children"
               - `mandateCapability` "watch.tree"
               - `trigger` "watch.on-conversation-created"
@@ -73444,13 +73460,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useTaskConversations`
           - `writeConversationClose`
       - Server:
-        - Contributes: 61 contributions — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+        - Contributes: 63 contributions — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
           - `resource.declare` ×41
           - `derived-table` ×7
           - `derived-view` ×4
           - `ids.kind` ×3
           - `attachments.link` ×2
           - `db-trigger` ×2
+          - `fork-data-keep` ×2
           - `host-service:tasks-core.push-ledger` "tasks-core.push-ledger"
           - `live.columns.expose` "tasks ← tasks_ext_mandate"
         - Uses: 23 symbols — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)

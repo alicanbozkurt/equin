@@ -960,6 +960,8 @@ connection and every statement on it gives up after 60 s with no reply, and the
     - `host-service:jobs.queue` "jobs.queue"
     - `schema-stamp-part` "jobs.graphile-worker"
     - `fork-schema-data-exclusion` "graphile_worker"
+    - `fork-data-exclusion` "job_run_stats"
+    - `fork-data-exclusion` "job_runs"
     - `fork-data-exclusion` "job_steps"
     - `fork-data-exclusion` "job_waits"
   - Uses:
