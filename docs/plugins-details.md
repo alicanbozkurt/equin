@@ -6497,7 +6497,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `urlSourceConfigFields`
     - **`file-explorer`** — File explorer app.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/browser/web/components/file-browser-header.tsx`, `plugins/browser/web/components/file-browser.tsx`, `plugins/browser/web/components/file-tree.tsx`, `plugins/places/web/components/places-sidebar.tsx`, `plugins/places/web/components/storage-meter.tsx` (debt)
       - Plugins:
         - **`attachment-preview`** — An attachment previewed as a side pane through the Files preview (every file-viewer tab, Open with default app, size and age): the attachment/:id pane, homed in Files and opened beside any surface, and the file chip's opener, so clicking an attached file in a prompt opens it there.
           - Web:
@@ -57963,7 +57963,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/deploy` (22 debt)
               - `apps/desktop` (1 debt)
               - `apps/events` (2 debt)
-              - `apps/file-explorer` (1 debt)
+              - `apps/file-explorer` (5 debt)
               - `apps/home` (1 debt)
               - `apps/isle` (1 debt)
               - `apps/mail` (1 debt)

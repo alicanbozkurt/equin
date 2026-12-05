@@ -618,7 +618,7 @@ function ReadyFilePreviewPane({
   const expand = preview.ready?.renderers.expand ?? undefined;
   return (
     <FilePreviewProvider value={preview}>
-      <PaneChrome pane={pane} expand={expand}>
+      <PaneChrome pane={pane} expand={expand} layout="fill">
         <FilePreviewBody />
       </PaneChrome>
     </FilePreviewProvider>
@@ -642,7 +642,7 @@ export function PendingFilePreviewPane({
   const preview = usePendingFilePreview(name);
   return (
     <FilePreviewProvider value={preview}>
-      <PaneChrome pane={pane}>
+      <PaneChrome pane={pane} layout="fill">
         <PaneMessage>{children}</PaneMessage>
       </PaneChrome>
     </FilePreviewProvider>

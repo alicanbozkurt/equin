@@ -419,7 +419,7 @@ function FilesHome(): ReactNode {
       );
     case "none":
       return (
-        <PaneChrome pane={filesHomePane}>
+        <PaneChrome pane={filesHomePane} layout="fill">
           <PaneMessage>
             <Placeholder>There are no files to browse here</Placeholder>
           </PaneMessage>
@@ -475,7 +475,7 @@ function FilesFolder(): ReactNode {
   if (fs === null) {
     return (
       <PendingFileBrowserProvider>
-        <PaneChrome pane={filesFolderPane}>
+        <PaneChrome pane={filesFolderPane} layout="fill">
           <PaneMessage>
             <Placeholder>No file system is called “{fsParam}”</Placeholder>
           </PaneMessage>
@@ -542,7 +542,7 @@ function FilesFolderBrowser({
   // column opens, closes or changes file: only the navigator's value moves.
   return (
     <FileBrowserProvider navigator={navigator} preview="pane">
-      <PaneChrome pane={filesFolderPane}>
+      <PaneChrome pane={filesFolderPane} layout="fill">
         <FileBrowserBody />
       </PaneChrome>
     </FileBrowserProvider>

@@ -104,7 +104,7 @@ function FolderPeek(): ReactNode {
   if (system === null) {
     return (
       <PendingFileBrowserProvider>
-        <PaneChrome pane={folderPeekPane}>
+        <PaneChrome pane={folderPeekPane} layout="fill">
           <PaneMessage>
             <Placeholder tone="error">
               {`"${fs}" is not a file system this app knows.`}
@@ -130,7 +130,7 @@ function FolderPeekBrowser({ fs }: { fs: BrowsableFileSystem }): ReactNode {
   const navigator = useBesidePreviewNavigator(fs, dir, go);
   return (
     <FileBrowserProvider navigator={navigator} preview="pane">
-      <PaneChrome pane={folderPeekPane}>
+      <PaneChrome pane={folderPeekPane} layout="fill">
         <FileBrowserBody />
       </PaneChrome>
     </FileBrowserProvider>

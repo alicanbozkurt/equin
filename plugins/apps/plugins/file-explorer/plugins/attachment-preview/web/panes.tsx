@@ -131,7 +131,7 @@ function ReadyAttachmentPreview({
   });
   return (
     <FilePreviewProvider value={preview}>
-      <PaneChrome pane={attachmentPreviewPane}>
+      <PaneChrome pane={attachmentPreviewPane} layout="fill">
         <FilePreviewBody />
       </PaneChrome>
     </FilePreviewProvider>

@@ -401,7 +401,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/deploy` (22 debt)
     - `apps/desktop` (1 debt)
     - `apps/events` (2 debt)
-    - `apps/file-explorer` (1 debt)
+    - `apps/file-explorer` (5 debt)
     - `apps/home` (1 debt)
     - `apps/isle` (1 debt)
     - `apps/mail` (1 debt)
