@@ -32,6 +32,13 @@ export interface PortState {
   /** The marked task running now: begun, its `mark-end` not yet received. */
   open: { id: number; mark: TaskMark } | null;
   /**
+   * An outside driver's script running in the tab (an agent's
+   * `browser_javascript`): begun, not yet settled. Its code is invisible to
+   * LoAF and the sampler, so a stall that opens inside it with no app task
+   * open is named for it (`frozenIn`).
+   */
+  driver: { id: string; mark: TaskMark } | null;
+  /**
    * The user interaction (click, key press) dispatched and not yet painted:
    * posted at dispatch, closed by `interaction-end` after its next paint.
    */
@@ -140,6 +147,10 @@ export type StallEvent =
   | { type: "mark"; portId: string; id: number; mark: TaskMark }
   /** Only the matching id closes the open mark: a late end never closes a later one. */
   | { type: "mark-end"; portId: string; id: number }
+  /** An outside driver's script began (not a sign of life, like a mark). */
+  | { type: "driver"; portId: string; id: string; mark: TaskMark }
+  /** It settled. Only the matching id closes it. */
+  | { type: "driver-end"; portId: string; id: string }
   /** A user interaction was dispatched (before any of its handlers ran). */
   | {
       type: "interaction";
@@ -223,6 +234,7 @@ export function step(m: StallMachine, ev: StallEvent): StallEffect[] {
         crumbs: [],
         marks: [],
         open: null,
+        driver: null,
         interaction: null,
         suppressedLogged: false,
         covered: false,
@@ -260,6 +272,19 @@ export function step(m: StallMachine, ev: StallEvent): StallEffect[] {
     case "mark-end": {
       const p = m.ports.get(ev.portId);
       if (p?.open?.id === ev.id) p.open = null;
+      break;
+    }
+    case "driver": {
+      const p = m.ports.get(ev.portId);
+      if (p) {
+        p.driver = { id: ev.id, mark: ev.mark };
+        keepLatest(p.marks, ev.mark);
+      }
+      break;
+    }
+    case "driver-end": {
+      const p = m.ports.get(ev.portId);
+      if (p?.driver?.id === ev.id) p.driver = null;
       break;
     }
     case "interaction": {
@@ -535,7 +560,8 @@ function openStalls(m: StallMachine, now: number, out: StallEffect[]): void {
     marks: primary.marks.filter(
       (k) => k.at >= primary.lastPong - STALL.CRUMB_WINDOW_MS,
     ),
-    frozenIn: primary.open?.mark ?? null,
+    // The app task the thread is inside, else the driver's script running it.
+    frozenIn: primary.open?.mark ?? primary.driver?.mark ?? null,
     interaction: causingInteraction(primary),
     startedAt: primary.lastPong,
     sleptMs: 0,

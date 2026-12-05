@@ -34,6 +34,14 @@ export type TabToWorker =
   /** Task `id` (and the microtasks it queued itself) ran to the end. */
   | { kind: "mark-end"; id: number }
   /**
+   * An outside driver's script began in the page (task-marks
+   * `wrapDriverScript`: an agent's `browser_javascript`). It spans many
+   * tasks; a stall opening while it runs and no app task is open froze in it.
+   */
+  | { kind: "driver"; id: string; mark: TaskMark }
+  /** Driver script `id` settled. */
+  | { kind: "driver-end"; id: string }
+  /**
    * A user interaction was dispatched — sent from the capture listener,
    * BEFORE any handler runs: if it freezes the thread, no
    * `interaction-end` follows and the stall names what was clicked.

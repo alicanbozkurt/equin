@@ -86,10 +86,11 @@ its data resolves, and the conversation publishes its scroll element from a
 callback ref. In both, `ids` is final and `resolve` never changes identity, so a
 props-keyed retry never fires — and the observer needs one real element to derive
 its root from. Both consumers shipped with a dead position indicator (dashes
-painted, none ever current) until a self-disarming `MutationObserver` filled the
+painted, none ever current) until a self-disarming mutation watch filled the
 gap. Don't reduce this back to a props-keyed retry.
 
-It costs one `resolve` per mutation batch, only during that gap, and disconnects
+It costs one `resolve` per frame with mutations (`watchMutations`, after
+layout), only during that gap, and disconnects
 on the first success. Prefer a stable `resolve` (a `useCallback`, or a
 module-level function); an inline lambda is correct, just re-enrolls per render.
 
@@ -104,6 +105,7 @@ does that today, and the fix is a signal from the caller, not a per-render sweep
 - Description: Where the reader is in a scrolling document: useActiveInView(ids, resolve, {position}) watches the resolved elements through ONE in-view watcher and answers with either the section being read (the first id in the top third of the scroller) or how far the reader has got (the last id anywhere on screen). Holds the last answer while nothing is on screen, and enrolls elements incrementally as they mount.
 - Web:
   - Uses:
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/in-view.createInViewWatcher`
     - `primitives/dom/in-view.InViewWatcher`

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 
 import { STYLESHEET_PENDING_CLASS } from "../../core";
 
@@ -13,35 +14,34 @@ export function pageStylesApplied(): boolean {
 }
 
 const listeners = new Set<() => void>();
-let observer: MutationObserver | null = null;
+let stopWatch: (() => void) | null = null;
 
 /**
- * Called once when the stylesheet applies. One observer on `<html>`'s class
- * for every subscriber, released with the last one (and once the class is
- * gone: it never comes back).
+ * Called once when the stylesheet applies, in the after-layout phase of the
+ * frame that first lays the page out (so a listener reading layout reads it
+ * free). One watch on `<html>`'s class for every subscriber, released with the
+ * last one (and once the class is gone: it never comes back).
  */
 function subscribe(listener: () => void): () => void {
   if (pageStylesApplied()) return () => {};
   listeners.add(listener);
-  if (observer === null) {
-    observer = new MutationObserver(() => {
+  stopWatch ??= watchMutations(
+    document.documentElement,
+    { attributes: true, attributeFilter: ["class"] },
+    () => {
       if (!pageStylesApplied()) return;
-      observer?.disconnect();
-      observer = null;
+      stopWatch?.();
+      stopWatch = null;
       const due = [...listeners];
       listeners.clear();
       for (const l of due) l();
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-  }
+    },
+  );
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
-      observer?.disconnect();
-      observer = null;
+      stopWatch?.();
+      stopWatch = null;
     }
   };
 }

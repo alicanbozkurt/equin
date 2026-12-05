@@ -487,6 +487,52 @@ describe("task marks", () => {
     );
   });
 
+  test("a stall inside an agent's injected script, with no app task open, froze in that script (report-1796472395-3arahh's shape)", () => {
+    const m = machine();
+    attach(m, "a", tab("A"));
+    attach(m, "b", tab("B"));
+    step(m, { type: "pong", portId: "a", now: T0 });
+    const script: TaskMark = {
+      at: T0 + 50,
+      source: "driver-script",
+      what: "browser_javascript",
+      detail: "code an outside driver evaluated in the page",
+    };
+    step(m, { type: "driver", portId: "a", id: "d1", mark: script });
+    // An app task that ran and ended inside the script is not the freeze.
+    mark(m, "a", T0 + 80, "update tasks.v2:rows");
+    markEnd(m, "a");
+    run(m, T0 + 1000, T0 + 8000, ["b"]);
+    const fx = step(m, { type: "gone", portId: "a", now: T0 + 8100 });
+    const d = of(fx, "deliver")[0]?.payload;
+    expect(d?.frozenIn).toEqual(script);
+    expect(mainThreadStallSummary(d!)).toContain(
+      "in driver-script browser_javascript",
+    );
+  });
+
+  test("a driver script that settled before the stall is not blamed", () => {
+    const m = machine();
+    attach(m, "a", tab("A"));
+    attach(m, "b", tab("B"));
+    step(m, { type: "pong", portId: "a", now: T0 });
+    step(m, {
+      type: "driver",
+      portId: "a",
+      id: "d1",
+      mark: {
+        at: T0 + 50,
+        source: "driver-script",
+        what: "browser_javascript",
+        detail: "",
+      },
+    });
+    step(m, { type: "driver-end", portId: "a", id: "d1" });
+    run(m, T0 + 1000, T0 + 8000, ["b"]);
+    const fx = step(m, { type: "gone", portId: "a", now: T0 + 8100 });
+    expect(of(fx, "deliver")[0]?.payload.frozenIn).toBeNull();
+  });
+
   test("a marked task that ended just before an unmarked freeze is not blamed (the first e2e run's shape)", () => {
     const m = machine();
     attach(m, "a", tab("A"));

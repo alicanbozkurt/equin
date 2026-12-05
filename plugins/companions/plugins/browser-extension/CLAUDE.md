@@ -392,6 +392,7 @@ Install once: `chrome://extensions` → Developer mode → Load unpacked →
     - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
     - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+    - `mutation-observer-safety/no-raw-mutation-observer` — `browser-extension/mobile-view.ts` (sanctioned)
 - Cli:
   - Exports (types): `ShellWrite`
   - Exports (values): `writeExtensionShell`

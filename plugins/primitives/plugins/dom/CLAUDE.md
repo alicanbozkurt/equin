@@ -32,6 +32,7 @@ it:
 | `dom-selection` | `dom-selection-safety` / `no-raw-selection-range` — bare `getRangeAt` |
 | `element-size` | `resize-observer-safety` / `no-raw-resize-observer` — `new ResizeObserver` |
 | `in-view` | `intersection-observer-safety` / `no-raw-intersection-observer` — `new IntersectionObserver` |
+| `after-layout` (`watchMutations`) | `mutation-observer-safety` / `no-raw-mutation-observer` — `new MutationObserver` |
 | `auto-scroll` | `scroll-safety` / `no-adhoc-scroll-write` — `scrollTop =`, `scrollTo()`, `scrollBy()` |
 | `scroll-reveal` | `scroll-safety` / `no-adhoc-scroll-into-view` — `el.scrollIntoView()` |
 | `web-locks` | `web-locks` / `no-raw-navigator-locks` — `navigator.locks`, `"locks" in navigator` (page and worker: `core/`) |

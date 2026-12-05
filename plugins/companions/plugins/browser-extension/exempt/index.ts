@@ -54,4 +54,11 @@ export default [
     reason:
       "Not migrated to surface parts yet: 1 stylesheet declares padding or margin. The entry goes when this app is built from parts.",
   },
+  {
+    rule: "mutation-observer-safety/no-raw-mutation-observer",
+    paths: ["browser-extension/mobile-view.ts"],
+    kind: "sanctioned",
+    reason:
+      "Runs serialized inside another site's page (chrome.scripting.executeScript), where no app module exists, so it cannot reach watchMutations; and the extension shell may import only core barrels. Its one observer watches one attribute of <html> and reads that attribute — no layout read.",
+  },
 ] satisfies Exemptions;

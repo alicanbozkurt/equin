@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { fillClasses } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { BarRegistryContext } from "./registry";
@@ -189,13 +190,14 @@ export function AdaptiveBarYield({
     // the same reason an occupant watches its own container (`bar-item.tsx`).
     // A title arriving after its data loads must start reserving room, and one
     // that goes away must stop.
-    const observer = new MutationObserver(() => {
+    // Judged once per frame, after layout (watchMutations): the floor it
+    // compares is a layout read.
+    const stop = watchMutations(cell, { childList: true }, () => {
       registry.yieldContentChanged();
     });
-    observer.observe(cell, { childList: true });
     const release = registry.claimYield(cell);
     return () => {
-      observer.disconnect();
+      stop();
       release();
     };
   }, [registry]);

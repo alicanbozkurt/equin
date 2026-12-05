@@ -449,7 +449,7 @@ Don't move the declaration back to the opener (`size`, `PanelStackEntry.size`,
 ### The measured backstop: `panel-overflow`
 
 `overflow-guard.ts` runs on every panel inside a `cp-surface` (`ResizeObserver` +
-subtree `MutationObserver`, once per frame). When content doesn't fit and the
+subtree `watchMutations`, once per frame). When content doesn't fit and the
 surface isn't viewport-capped, it fails loudly.
 
 - It measures both overflow past the PANEL edge and out of a grid CELL (tracks
@@ -491,7 +491,7 @@ surface isn't viewport-capped, it fails loudly.
 
 - Description: The control-panel vocabulary: ControlPanel plus its closed set of members (Section, Subhead, Row, Setting, Block, Group, RuleList, RuleRow, Field, Footer, Empty, Stack, LabelMark) and its four surfaces: ControlPanelPopover (a menu of choices), ControlPanelPane (a settings pane), ControlPanelCard (a titled settings card under a gear — sections drawn as headings over prose) and ControlPanelForm (a record's fields as a form: label over description beside a control column aligned at every depth, nesting as tinted boxes). The container draws the hairlines, the row is a grid so every label starts at one x, selection has one language per meaning, and width is a role rather than a measurement.
 - Web:
-  - Uses: 27 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 28 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×12
     - `primitives/dom/element-size` ×2
     - `primitives/row-actions` ×2
@@ -501,6 +501,7 @@ surface isn't viewport-capped, it fails loudly.
     - `primitives/css/spacing.Stack`
     - `primitives/css/switch.SwitchIndicator`
     - `primitives/css/text.Text`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/icon-button.IconButton`
     - `primitives/latest-ref.useEventCallback`

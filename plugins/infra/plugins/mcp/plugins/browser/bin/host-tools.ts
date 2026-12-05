@@ -1,3 +1,4 @@
+import { wrapDriverScript } from "@plugins/primitives/plugins/perfs/plugins/task-marks/core";
 import { z } from "zod";
 import type { Locator, Page } from "playwright";
 import {
@@ -17,6 +18,7 @@ import {
   inCall,
   inPage,
   openTab,
+  PAGE_EVAL_MS,
   type Session,
   type Tab,
 } from "./host-session";
@@ -273,8 +275,11 @@ const impls: Impls = {
   async browser_javascript({ code, tab: id }, ctx) {
     const tab = await tabOf(ctx, id);
     // A string is evaluated as an expression in the page; awaited by Playwright.
+    // Wrapped so the page knows an agent's script is running: its frames are
+    // invisible to the page's stall sampler and LoAF (evaluated code has no
+    // URL), so a freeze it causes is named for it, not for the app.
     const result: unknown = await inPage(tab, "the script", (p) =>
-      p.evaluate(`(async () => { ${code} })()`),
+      p.evaluate(wrapDriverScript(code, "browser_javascript", PAGE_EVAL_MS)),
     );
     return text(result === undefined ? "undefined" : result);
   },

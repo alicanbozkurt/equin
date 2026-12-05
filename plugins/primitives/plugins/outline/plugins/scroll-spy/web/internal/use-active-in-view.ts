@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import {
@@ -269,19 +270,19 @@ export function useActiveInView(
      * failure; this is the fix.
      *
      * Push-based and self-disarming (no polling): it costs one `resolve` per id
-     * per mutation batch, only while some id is unmounted, and disconnects once
-     * all are enrolled. Once a watcher exists the mutations watched are its
+     * per frame with mutations (watchMutations), only while some id is
+     * unmounted, and disconnects once all are enrolled. Once a watcher exists the mutations watched are its
      * scroller's, not the whole document's.
      */
     if (idsRef.current.length === 0) return;
-    const pending = new MutationObserver(() => {
-      if (enroll()) pending.disconnect();
-    });
-    pending.observe(watcherRootRef.current ?? document.body, {
-      childList: true,
-      subtree: true,
-    });
-    return () => pending.disconnect();
+    const stop = watchMutations(
+      watcherRootRef.current ?? document.body,
+      { childList: true, subtree: true },
+      () => {
+        if (enroll()) stop();
+      },
+    );
+    return stop;
   }, [idsKey, idsRef, resolveLatest, resolve, position, styled]);
 
   return active;

@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { useResizeObserver } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { defineReportSink } from "@plugins/primitives/plugins/report-sink/core";
 
@@ -50,9 +51,10 @@ export const railSpaceProps = { [RAIL_SPACE_ATTRIBUTE]: "" } as const;
  * a cell" itself: that is an unanchored `:has()`, which
  * `css:no-unanchored-has` refuses (any insertion would restyle the rail).
  *
- * Runs on mount and on every change below the rail, before paint (a
- * MutationObserver callback is a microtask, run ahead of the frame). What is
- * not sorted yet is laid out, never hidden: a subtree measuring itself in its
+ * Runs on mount (in the layout effect), then once per frame with changes
+ * below the rail, before paint (watchMutations: the pass is the phase's write,
+ * so it walks the subtree once a frame, never per delivery —
+ * report-1796472395-3arahh). What is not sorted yet is laid out, never hidden: a subtree measuring itself in its
  * own layout effects, before this pass, reads a real layout. The pass walks
  * the holders and their children only (an off box or a cell ends a branch).
  */
@@ -98,15 +100,17 @@ export function useRailForms(rail: HTMLElement | null): void {
       mark(RAIL_OFF_ATTRIBUTE, off);
     };
     sort();
-    const mutations = new MutationObserver(sort);
     // Its own two attributes are not watched: a pass never re-runs itself.
-    mutations.observe(rail, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [RAIL_CELL_ATTRIBUTE, RAIL_SPACE_ATTRIBUTE],
-    });
-    return () => mutations.disconnect();
+    return watchMutations(
+      rail,
+      {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [RAIL_CELL_ATTRIBUTE, RAIL_SPACE_ATTRIBUTE],
+      },
+      () => sort,
+    );
   }, [rail]);
 }
 
@@ -264,26 +268,21 @@ export function useRailAxisGuard(
   useResizeObserver(() => rail, check, { deps: [rail, atRest] });
   React.useEffect(() => {
     if (rail === null || !atRest) return;
-    let frame = 0;
-    const mutations = new MutationObserver(() => {
-      if (frame === 0)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          check();
-        });
-    });
     // Content and what shows it: an element added or removed, a class or
-    // `hidden` flip (a section folding), new text.
-    mutations.observe(rail, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["class", "hidden", "data-state"],
-    });
-    return () => {
-      mutations.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
+    // `hidden` flip (a section folding), new text. Checked once per frame,
+    // after layout, where the guard's geometry reads are free.
+    return watchMutations(
+      rail,
+      {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["class", "hidden", "data-state"],
+      },
+      () => {
+        check();
+      },
+    );
   }, [rail, atRest, check]);
 }

@@ -1,3 +1,4 @@
+import { DRIVER_MARK_SOURCE } from "@plugins/primitives/plugins/perfs/plugins/task-marks/core";
 import type { ReportRow } from "@plugins/reports/server";
 import {
   dominantLayer,
@@ -148,7 +149,11 @@ function renderDescription(row: ReportRow, d: MainThreadStallPayload): string {
   lines.push(...memorySection(d.memory, "stall"));
   lines.push("");
   lines.push("**The task it froze in**");
-  if (d.frozenIn) {
+  if (d.frozenIn?.source === DRIVER_MARK_SOURCE) {
+    lines.push(
+      `It froze inside **code an outside driver evaluated in the page** (\`${d.frozenIn.what}\`: an agent's script through the agent browser), with no app task open. That code has no script URL, so LoAF shows it as an \`(anonymous)\` callback with no source and the sampler drops its frames (they count as "no JS"): the time not in the sampled app stacks is most likely the script's own work — a benchmark's mutations and forced layout reads. Read the agent's script before blaming the app: the app code in the sampled stacks ran at the script's pace, not a user's.`,
+    );
+  } else if (d.frozenIn) {
     lines.push(
       `The tab said, as it began it, that it was running **\`${d.frozenIn.source}\` \`${d.frozenIn.what}\`** (${d.frozenIn.detail}) — a task it began and never ended: it was still inside it, silent, when the stall opened${d.framesDuring === 0 ? "; no frame completed inside the stall, so it never yielded" : ""}. Start there: what that task runs (its handler, the microtasks it queues — LoAF counts them in the entry point's script time).`,
     );

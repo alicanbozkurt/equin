@@ -152,6 +152,7 @@ different need, extend the primitive rather than allowlisting a copy.
     - `primitives/dom/after-layout.commitInPhase`
     - `primitives/dom/after-layout.observeInPhase`
     - `primitives/dom/after-layout.runAsAfterLayout`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/latest-ref.useEventCallback`
     - `primitives/latest-ref.useLatestRef`
   - Exports (types):

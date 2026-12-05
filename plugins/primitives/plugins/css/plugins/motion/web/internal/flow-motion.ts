@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { useResizeObserverSet } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { playOverlayEnter } from "./enter";
 import { prefersReducedMotion } from "./reduced-motion";
@@ -20,7 +21,8 @@ interface Flow {
   /** The container and every `display: contents` box between it and its
    *  items: a child added or removed under one of these changes the flow. */
   boxes: Set<Node>;
-  mutations: MutationObserver | null;
+  /** Stops the child-list watch (watchMutations). */
+  stopMutations: (() => void) | null;
   /** Starts a size watch on one element (the container or an item); its
    *  report re-records every position. Set while attached. */
   observe: ((el: Element) => () => void) | null;
@@ -135,12 +137,13 @@ function unwatchSizes(f: Flow): void {
 
 /** The set of items changed (one shown, hidden, added, moved): each new item
  *  enters, each that kept its place in the DOM but not on screen glides from
- *  its last position to its new one. */
-function onFlowChange(f: Flow): void {
+ *  its last position to its new one. Run in the after-layout phase: it reads
+ *  every position, and returns the animations as the phase's write. */
+function onFlowChange(f: Flow): (() => void) | undefined {
   const el = f.el;
-  if (el === null) return;
+  if (el === null) return undefined;
   const items = flowItems(el, f.boxes);
-  if (sameItems(items, f.items)) return;
+  if (sameItems(items, f.items)) return undefined;
   f.items = items;
   const origin = el.getBoundingClientRect();
   // A container that changed width since the last record reflowed in this
@@ -157,6 +160,22 @@ function onFlowChange(f: Flow): void {
     f.pos.set(item, now);
     return { item, now, before };
   });
+  return () => {
+    if (f.el !== el) return;
+    animateMoves(f, el, moves, reflowed);
+  };
+}
+
+function animateMoves(
+  f: Flow,
+  el: HTMLElement,
+  moves: readonly {
+    item: HTMLElement;
+    now: Point;
+    before: Point | undefined;
+  }[],
+  reflowed: boolean,
+): void {
   if (!prefersReducedMotion()) {
     for (const { item, now, before } of moves) {
       if (!canAnimate(item)) continue;
@@ -187,11 +206,12 @@ function onFlowChange(f: Flow): void {
  *   stack works as is. Only a child added, removed or moved under the
  *   container or one of those wrappers counts — a change deeper inside an
  *   item never re-measures the flow.
- * - A `MutationObserver` sees the change after the commit, before the frame's
- *   layout: positions are read there and every animation starts from the old
- *   one, so the first frame drawn is already continuous. The before-positions
- *   are the ones recorded at the last change or size report — a resize (an
- *   item opening, the window) re-records them without moving anything.
+ * - A mutation watch (watchMutations) sees the change once per frame, after
+ *   layout and before paint: positions are read there (free) and every
+ *   animation starts from the old one, so the first frame drawn is already
+ *   continuous. The before-positions are the ones recorded at the last change
+ *   or size report — a resize (an item opening, the window) re-records them
+ *   without moving anything.
  * - Glides animate `translate` additively, so one that starts mid-glide
  *   carries on from where the item is drawn; the enter is the overlay token
  *   group's, the one `Presence` plays. A leaving item just goes — use
@@ -207,7 +227,7 @@ export function useFlowMotion(
     items: [],
     pos: new WeakMap(),
     boxes: new Set(),
-    mutations: null,
+    stopMutations: null,
     observe: null,
     watched: new Map(),
     watching: false,
@@ -225,27 +245,32 @@ export function useFlowMotion(
     const f = flow.current;
     const el = enabled ? target.current : null;
     if (f.el === el) return;
-    f.mutations?.disconnect();
+    f.stopMutations?.();
     unwatchSizes(f);
     f.el = el;
     f.items = [];
     f.pos = new WeakMap();
-    f.mutations = null;
+    f.stopMutations = null;
     f.observe = observe;
     if (el === null) return;
     f.items = flowItems(el, f.boxes);
     record(f, el);
-    const mutations = new MutationObserver((records) => {
-      if (records.some((r) => f.boxes.has(r.target))) onFlowChange(f);
-    });
-    mutations.observe(el, { childList: true, subtree: true });
-    f.mutations = mutations;
+    // Once per frame, after layout: the item walk reads computed style and
+    // every position, free there; per delivery it forced a recalc each time.
+    f.stopMutations = watchMutations(
+      el,
+      { childList: true, subtree: true },
+      (changes) =>
+        changes === "overflow" || changes.some((r) => f.boxes.has(r.target))
+          ? onFlowChange(f)
+          : undefined,
+    );
     watchSizes(f, el);
   });
   useLayoutEffect(() => {
     const f = flow.current;
     return () => {
-      f.mutations?.disconnect();
+      f.stopMutations?.();
       unwatchSizes(f);
       f.el = null;
     };

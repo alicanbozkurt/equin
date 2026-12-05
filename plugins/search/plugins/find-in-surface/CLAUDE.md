@@ -50,8 +50,8 @@ on every element of the document). Colours are the theme's `--find-match`,
 (`ui/tokens/color-palette`). Several bars may paint at once (two panes);
 `internal/paint.ts` registers the union.
 
-Ranges are re-read on every DOM change in the region (a `MutationObserver`,
-one read per frame): the current match stays the same one, or the next after
+Ranges are re-read on every DOM change in the region (`watchMutations`,
+one read per frame, after layout): the current match stays the same one, or the next after
 it when it went away. Only what the reader did — open, type, step — scrolls.
 
 ## Who gets Ctrl+F
@@ -74,7 +74,7 @@ state (`search.find-bar`): a reload gives them back.
 
 - Description: Ctrl+F inside one surface: <FindScope> around a <FindRoot> (the searched region, as drawn — no box of its own) and a <FindBar label> (pinned top-right in a non-scrolling overlay). Every match painted with the CSS Custom Highlight API (the DOM is never touched), the current one distinct and scrolled into view, a mark per match on the scroller's edge; match case / whole word; a line break in the query matches a line break on screen (Shift+Enter types one). Enter or ↓ on the last line: next; ↑ on the first line: previous; ⌘G / ⇧⌘G; Esc closes. The key goes to the region holding focus, else the one last pressed in, else the only visible one — none, and the browser's own find opens.
 - Web:
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×4
     - `primitives/kept-state` ×3
     - `primitives/dom/scroll-reveal` ×2
@@ -85,6 +85,7 @@ state (`search.find-bar`): a reload gives them back.
     - `primitives/css/spacing.Stack`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/auto-scroll.findScrollParent`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/page-styles.usePageStylesApplied`

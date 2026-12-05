@@ -168,6 +168,8 @@ does not own.
     - `apps/website/pages/story/skills-graph`
     - `apps/website/pages/vision`
     - `map/google`
+- Exemptions:
+  - Exempts itself from: `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/render-loop-detector.ts` (sanctioned)
 - Core:
   - Exports (types):
     - `RenderLoopInitiator`

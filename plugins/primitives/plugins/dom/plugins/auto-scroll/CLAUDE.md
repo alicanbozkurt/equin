@@ -380,6 +380,7 @@ even before enough rows arrive to overflow it. Hence an opt-in, not one behavior
   - Uses:
     - `primitives/css/ui-kit.Button`
     - `primitives/css/ui-kit.cn`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/element-size.useResizeObserver`
     - `primitives/dom/in-view.useInView`

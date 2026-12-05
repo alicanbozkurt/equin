@@ -869,6 +869,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `no-raw-websocket` — `machine/internal/relay.ts`, `machine/internal/resident.ts` (sanctioned)
               - `boundaries/no-platform-api` — `shared/code-id.ts` (sanctioned)
               - `scroll-safety/no-scrolling-focus` — `bin/page-script.ts` (sanctioned)
+              - `mutation-observer-safety/no-raw-mutation-observer` — `bin/page-script.ts` (sanctioned)
           - Machine:
             - Register:
               - `defineDaemon('browser-engine.host')`
@@ -17029,7 +17030,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --background`
       - Exemptions:
-        - Exempts itself from: `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+        - Exempts itself from:
+          - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
+          - `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/morph.ts` (sanctioned)
     - **`phone-actions`** — The phone action button: on a phone (below 768px), a floating button the thumb can reach — dragged anywhere, snapping to the nearer side edge, its place remembered and kept on screen as the window resizes. A tap fans its sub-actions (PhoneActions.Action: Apps, Wish, More — the action bar — and the focused app's own, an action scoped to its app) out as labelled bubbles toward the open side, its ⋯ turning into ×; each opens its sheet from the bottom, the button hidden while one is open. PhoneActions.Badge marks sit at its corner (the health report's dot), an action's hint anchors (the launcher's, the action bar's) point at it, and it reserves the screen's bottom it covers so the toasts stack above it. The focused app may make it hold-to-open (a two-second press, its ring filling) or hide it (Apps.App phoneButton). PhoneTabBar: an app's optional bottom tab bar on a phone, the ⋯ docking into its last cell. While the page scrolls it tucks into a thin edge tab, back about a second after scrolling stops (or on a tap). Desktop chrome is unchanged.
       - Web:
         - Slots:
@@ -19492,6 +19495,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `web-storage/no-raw-web-storage` — `browser-extension/popup-trace.ts`, `browser-extension/self-update.ts` (sanctioned)
           - `no-raw-websocket` — `e2e/cold-open.ts` (sanctioned)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+          - `mutation-observer-safety/no-raw-mutation-observer` — `browser-extension/mobile-view.ts` (sanctioned)
       - Cli:
         - Exports (types): `ShellWrite`
         - Exports (values): `writeExtensionShell`
@@ -39032,6 +39036,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `infra/launcher` (0 debt)
                   - `plugin-meta/facets/routes` (0 debt)
                   - `plugin-meta/token-usage` (0 debt)
+            - **`mutation-observer-safety`** — mutation-observer-safety lint rule: no-raw-mutation-observer
+              - Exemptions:
+                - Exempted by:
+                  - `apps-core/pane-morph` (0 debt)
+                  - `apps/browser/engine` (0 debt)
+                  - `companions/browser-extension` (0 debt)
+                  - `primitives/css/motion` (0 debt)
+                  - `primitives/dom/after-layout` (0 debt)
+                  - `reports/render-loop` (0 debt)
             - **`namespace-identity`** — One lint rule against answering 'which namespace?' with something that is not one: no-laundered-checkout-namespace bans casting a checkout directory name to a Namespace.
             - **`polling-safety`** — polling-safety lint rule: no-refetch-interval
             - **`promise-safety`** — promise-safety lint rules: no-floating-promises, no-bare-catch
@@ -47588,7 +47601,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (values): `PaneLayoutHost`
     - **`miller`** — Miller-columns layout renderer. Maps the matched pane chain to a horizontal sequence of resizable, collapsible columns.
       - Web:
-        - Uses: 36 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
+        - Uses: 37 symbols — full list in [`plugins/layouts/plugins/miller/REFERENCE.md`](../plugins/layouts/plugins/miller/REFERENCE.md)
           - `primitives/pane` ×12
           - `primitives/dom/auto-scroll` ×3
           - `primitives/dom/web-storage` ×3
@@ -47600,6 +47613,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/theme-boundary.Theme`
           - `primitives/css/ui-kit.cn`
+          - `primitives/dom/after-layout.watchMutations`
           - `primitives/dom/element-size.useResizeObserver`
           - `primitives/dom/input-mode.useIsPhone`
           - `primitives/dom/scroll-reveal.REVEAL_BOUNDARY_ATTR`
@@ -55823,7 +55837,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell/global-action-bar`
     - **`adaptive-bar`** — Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
       - Web:
-        - Uses: 24 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/primitives/plugins/adaptive-bar/REFERENCE.md`](../plugins/primitives/plugins/adaptive-bar/REFERENCE.md)
           - `primitives/css/ui-kit` ×6
           - `primitives/dom/element-size` ×3
           - `primitives/action-presentation/action-form` ×2
@@ -55833,6 +55847,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
+          - `primitives/dom/after-layout.watchMutations`
           - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/scroll-reveal.focusElement`
           - `primitives/icon-button.IconButton`
@@ -56727,7 +56742,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `line/no-raw-single-line-provider` — `web/internal/column.tsx` (sanctioned)
         - **`control-panel`** — The control-panel vocabulary: ControlPanel plus its closed set of members (Section, Subhead, Row, Setting, Block, Group, RuleList, RuleRow, Field, Footer, Empty, Stack, LabelMark) and its four surfaces: ControlPanelPopover (a menu of choices), ControlPanelPane (a settings pane), ControlPanelCard (a titled settings card under a gear — sections drawn as headings over prose) and ControlPanelForm (a record's fields as a form: label over description beside a control column aligned at every depth, nesting as tinted boxes). The container draws the hairlines, the row is a grid so every label starts at one x, selection has one language per meaning, and width is a role rather than a measurement.
           - Web:
-            - Uses: 27 symbols — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
+            - Uses: 28 symbols — full list in [`plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/control-panel/REFERENCE.md)
               - `primitives/css/ui-kit` ×12
               - `primitives/dom/element-size` ×2
               - `primitives/row-actions` ×2
@@ -56737,6 +56752,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spacing.Stack`
               - `primitives/css/switch.SwitchIndicator`
               - `primitives/css/text.Text`
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/icon-button.IconButton`
               - `primitives/latest-ref.useEventCallback`
@@ -57178,6 +57194,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`motion`** — How floating surfaces move: <Presence> keeps a leaving surface drawn until its exit has run (and cross-fades a keyed swap), useSizeMotion tweens a surface's size when its content changes, useFlowMotion fades a newly shown in-flow item in and glides the siblings it displaces, useEnterMotion fades in an element its owner places itself (a canvas frame) when it arrives, prefersReducedMotion, <Arrival> eases a row that arrives while the reader watches into a flow of rows (slot opens, row fades in), useTransitionHold / openTransitionHolds (a view transition's new picture waits, bounded, until a surface mounted in its update has painted — a map's tiles), <Reveal> eases content that appears in a drawn surface open with a fade and an accent wash — plus the no-unanimated-surface-exit lint rule.
           - Web:
             - Uses:
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/dom/element-size.useResizeObserver`
               - `primitives/dom/element-size.useResizeObserverSet`
             - Exports (types):
@@ -57209,6 +57226,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/jsonl-viewer`
               - `hints/ask`
               - `reorder`
+          - Exemptions:
+            - Exempts itself from: `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/size-motion.ts` (sanctioned)
         - **`overlay`** — In-flow positioning layout primitive: <Overlay behind above clickThrough> paints full-bleed layers under/over its content within its own box, plus the click-through-toggle idiom.
           - Web:
             - Uses:
@@ -58151,9 +58170,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`ui-kit`** — Global UI kit: the cn() class-merge util, the 14 shadcn/ui primitives (on a phone — `useIsPhone()`: a real phone, or a tab in Mobile view — popovers, menus, listboxes and dialogs draw as bottom sheets by themselves: full width, a scrim, a grabber a finger drags down to dismiss, clear of the home bar and lifted by the keyboard; `phone="anchored"` keeps one beside its anchor), BottomSheet (the same sheet used directly for an app panel, modal or not), DetentSheet (a sheet standing on the bottom edge of its box at peek / half / full — dragged between them, the view behind it live, its resting height reported for the padding of a map), the theme/app.css global stylesheet, and the ControlSize affordance-sizing context, and the page's input modality (pointer / keyboard) the focus-ring utilities read.
           - Web:
             - Contributes: `Core.Root` → `InputModalityTracker`
-            - Uses: 31 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Uses: 32 symbols — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `primitives/overlay/popup-open` ×5
               - `primitives/dom/gestures` ×3
+              - `primitives/dom/after-layout` ×2
               - `primitives/dom/element-size` ×2
               - `primitives/latest-ref` ×2
               - `primitives/link-gesture` ×2
@@ -58163,7 +58183,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/action-presentation/action-form.ActionFormShield`
               - `primitives/css/motion.useSizeMotion`
               - `primitives/css/rail.useRailGuard`
-              - `primitives/dom/after-layout.afterLayout`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/input-mode.useIsPhone`
               - `primitives/dom/viewport-insets.useReserveBottom`
@@ -58682,7 +58701,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 174 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Uses: 175 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `network/live` ×25
           - `primitives/css/ui-kit` ×19
           - `primitives/data-view/view-core` ×11
@@ -58733,6 +58752,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/surface.Surface`
           - `primitives/css/viewport-overlay.ViewportOverlay`
           - `primitives/css/yield.yieldClass`
+          - `primitives/dom/after-layout.watchMutations`
           - `primitives/dom/auto-scroll.KeepAnchorAcross`
           - `primitives/dom/in-view.createInViewWatcher`
           - `primitives/dom/scroll-reveal.focusElement`
@@ -60006,25 +60026,39 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/before-after`
     - **`dom`** — How do I read and drive the real DOM, and where is the one place allowed to do it? — the guarded selection read (dom-selection), element measurement (element-size), on-screen detection (in-view), scroll ownership (auto-scroll), the wasted-scroll bounce (overscroll-hint), reveal-on-activation (scroll-reveal), and copying what an element stands for (copy-source-text).
       - Plugins:
-        - **`after-layout`** — Read layout where the browser already computed it: afterLayout(read) runs `read` once the current frame is styled and laid out, before it paints (a ResizeObserver delivery), batched with every other read of that frame — reads first, then the writes they return, then one React commit (flushSync) — so a layout or style read never forces a synchronous recalc on React's commit path, and a write never sits between two reads. runAsAfterLayout(fn, delivered) lets a ResizeObserver callback join the phase; commitInPhase(update) is its one way to commit before paint — whatever that commit resizes at or above the delivery (which the browser could only deliver a frame late, with a 'ResizeObserver loop' error) is answered in the same phase through the observer's onHeldBack, and its observation restarted at the next frame; observeInPhase(observer, el, onHeldBack?) starts and keeps an observation where the browser can deliver it — at once, or (a target the running delivery can no longer reach) at the next frame — and arms the root trigger with one started outside a phase, so its first callback shares the root's broadcast. A library's own observer (floating-ui's autoUpdate) is kept the same way: the page's ResizeObserver is replaced so its observe() joins the set. element-size and layout-host read through it.
+        - **`after-layout`** — Read layout where the browser already computed it: afterLayout(read) runs `read` once the current frame is styled and laid out, before it paints (a ResizeObserver delivery), batched with every other read of that frame — reads first, then the writes they return, then one React commit (flushSync) — so a layout or style read never forces a synchronous recalc on React's commit path, and a write never sits between two reads. runAsAfterLayout(fn, delivered) lets a ResizeObserver callback join the phase; commitInPhase(update) is its one way to commit before paint — whatever that commit resizes at or above the delivery (which the browser could only deliver a frame late, with a 'ResizeObserver loop' error) is answered in the same phase through the observer's onHeldBack, and its observation restarted at the next frame; observeInPhase(observer, el, onHeldBack?) starts and keeps an observation where the browser can deliver it — at once, or (a target the running delivery can no longer reach) at the next frame — and arms the root trigger with one started outside a phase, so its first callback shares the root's broadcast. A library's own observer (floating-ui's autoUpdate) is kept the same way: the page's ResizeObserver is replaced so its observe() joins the set. element-size and layout-host read through it. watchMutations(target, init, onChange) is the one MutationObserver of app code: a delivery only holds its records, and onChange runs once per frame in the after-layout phase with every change since ("overflow" past 2,000 held records), so no subtree watch walks or reads style per delivery (lint no-raw-mutation-observer).
           - Cross-plugin:
             - Imported by:
+              - `layouts/miller`
+              - `primitives/adaptive-bar`
+              - `primitives/css/control-panel`
               - `primitives/css/layout-harness`
+              - `primitives/css/motion`
               - `primitives/css/ui-kit`
+              - `primitives/data-view`
+              - `primitives/dom/auto-scroll`
               - `primitives/dom/element-size`
               - `primitives/dom/layout-host`
+              - `primitives/dom/page-styles`
+              - `primitives/outline/scroll-spy`
+              - `reorder/editor`
               - `reorder/node-types/divider`
+              - `search/find-in-surface`
           - Exemptions:
-            - Exempts itself from: `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
+            - Exempts itself from:
+              - `resize-observer-safety/no-raw-resize-observer` — `web/internal/after-layout.ts` (sanctioned)
+              - `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/watch-mutations.ts` (sanctioned)
           - Web:
             - Exports (types):
               - `AfterLayoutRead`
               - `AfterLayoutSubject`
+              - `MutationChanges`
             - Exports (values):
               - `afterLayout`
               - `commitInPhase`
               - `observeInPhase`
               - `runAsAfterLayout`
+              - `watchMutations`
         - **`audio-context`** — An AudioContext with one owner of its resume and close: openAudioContext(options?) builds the context and answers an OwnedAudioContext — ctx (an AudioGraphContext: the context typed without resume / suspend / close, for building the graph), requestResume() → running | closed (closed by this owner while the resume was pending — the teardown of a page left before any gesture, never a crash) and close() (once; a second call is a no-op). Any other rejection, an InvalidStateError on a context the owner did not close included, throws an AudioContextError carrying the caller's stack. Its lint rule (no-raw-audio-context) sends every other new AudioContext and raw .resume() promise here.
           - Cross-plugin:
             - Imported by:
@@ -60051,6 +60085,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `primitives/css/ui-kit.Button`
               - `primitives/css/ui-kit.cn`
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/dom/box-presence.generatesBox`
               - `primitives/dom/element-size.useResizeObserver`
               - `primitives/dom/in-view.useInView`
@@ -60236,6 +60271,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/dom/after-layout.commitInPhase`
               - `primitives/dom/after-layout.observeInPhase`
               - `primitives/dom/after-layout.runAsAfterLayout`
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/latest-ref.useEventCallback`
               - `primitives/latest-ref.useLatestRef`
             - Exports (types):
@@ -60535,6 +60571,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --primary-text`
               - `ui/tokens/shadow --shadow-md`
         - **`page-styles`** — Whether the page's stylesheet applies yet. A composed page hides its content (display: none) behind STYLESHEET_PENDING_CLASS on <html> until its global stylesheet loads — a cold load, or a tab reloaded in the background for an update — and a computed style or layout read before then is not the page's (findScrollParent would answer the document). pageStylesApplied() reads it now, whenPageStylesApplied(fn) runs fn once it holds, usePageStylesApplied() re-renders once when it starts to: an effect that reads styles or layout at mount puts it in its deps and waits.
+          - Web:
+            - Uses: `primitives/dom/after-layout.watchMutations`
+            - Exports (values):
+              - `pageStylesApplied`
+              - `usePageStylesApplied`
+              - `whenPageStylesApplied`
           - Cross-plugin:
             - Imported by:
               - `apps/website/pages/foundations`
@@ -60547,11 +60589,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/outline/scroll-spy`
               - `primitives/virtual-rows`
               - `search/find-in-surface`
-          - Web:
-            - Exports (values):
-              - `pageStylesApplied`
-              - `usePageStylesApplied`
-              - `whenPageStylesApplied`
           - Core:
             - Exports (values): `STYLESHEET_PENDING_CLASS`
         - **`reload-readiness`** — Whether the tab may reload now, for the reload policy: holdReload(label) / useReloadHold(active, { label }) — a running process a reload would stop (playback, an upload in flight, a write not yet acked, a drag), taken inside the primitive that runs it; useReloadReadiness() → { holds, engaged, hidden } (engaged: a popup open, focus in an editable, a pressed pointer, or input in the last 10 s); quietReload() — flushKept, wait until no hold is left, flushKept again, reload. A page-wide gesture watcher (Core.Root) feeds engagement and visibility, and holds every drag (a pressed pointer that moved, a native drag) and every playing <video>/<audio> itself, so no library or feature can start one without its hold.
@@ -62863,6 +62900,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`scroll-spy`** — Where the reader is in a scrolling document: useActiveInView(ids, resolve, {position}) watches the resolved elements through ONE in-view watcher and answers with either the section being read (the first id in the top third of the scroller) or how far the reader has got (the last id anywhere on screen). Holds the last answer while nothing is on screen, and enrolls elements incrementally as they mount.
           - Web:
             - Uses:
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/dom/auto-scroll.findScrollParent`
               - `primitives/dom/in-view.createInViewWatcher`
               - `primitives/dom/in-view.InViewWatcher`
@@ -64044,20 +64082,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by: `framework/web-core`
           - Web:
             - Exports (values): `yieldToMain`
-        - **`task-marks`** — Say what the main thread is starting, for whoever watches it from another thread: runMarked(source, describe, fn) wraps a task's entry point (begin before, end one microtask after); onTaskMark installs the one listener (main-thread-stall posts both to its out-of-thread watchdog, so a tab that freezes inside the task has already said which: the mark left open).
+        - **`task-marks`** — Say what the main thread is starting, for whoever watches it from another thread: runMarked(source, describe, fn) wraps a task's entry point (begin before, end one microtask after); onTaskMark installs the one listener (main-thread-stall posts both to its out-of-thread watchdog, so a tab that freezes inside the task has already said which: the mark left open). Code an outside driver injects (an agent's browser_javascript) says so too: wrapDriverScript(body, what) dispatches a DRIVER_SCRIPT_EVENT begin/end on document around it (driverScriptOf reads one), so the stall watch names it as the frozen task and the render-loop detector counts it as activity.
           - Cross-plugin:
             - Imported by:
               - `framework/browser-server`
               - `network/live/live-state`
               - `primitives/networking`
               - `reports/main-thread-stall`
+              - `reports/render-loop`
           - Core:
             - Exports (types):
+              - `DriverScriptEvent`
               - `TaskMarkListener`
               - `TaskMarkText`
             - Exports (values):
+              - `DRIVER_MARK_SOURCE`
+              - `DRIVER_SCRIPT_EVENT`
+              - `driverScriptOf`
               - `onTaskMark`
               - `runMarked`
+              - `wrapDriverScript`
     - **`prompt-editor`** — Conversation-scoped prompt editor. Wraps the generic text-editor primitive and adds a FloatingAction slot for conversation-specific toolbar contributions (e.g. prompt templates).
       - Web:
         - Slots: `PromptEditorSlots.FloatingAction`
@@ -66416,6 +66460,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.ControlSizeProvider`
           - `primitives/css/ui-kit.Input`
+          - `primitives/dom/after-layout.watchMutations`
           - `primitives/overlay/popover.InlinePopover`
           - `primitives/sortable-list.DeferredSortableList`
           - `reorder/area.ReorderAreaContext`
@@ -66496,6 +66541,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit.ControlSize`
               - `primitives/css/ui-kit.useControlSize`
               - `primitives/dom/after-layout.afterLayout`
+              - `primitives/dom/after-layout.watchMutations`
               - `primitives/sortable-list/deferred-item.DeferredSortableItem`
               - `reorder/node-types.RemoveNodeButton`
               - `reorder/node-types.ReorderNodes`
@@ -67598,6 +67644,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/website/pages/story/skills-graph`
           - `apps/website/pages/vision`
           - `map/google`
+      - Exemptions:
+        - Exempts itself from: `mutation-observer-safety/no-raw-mutation-observer` — `web/internal/render-loop-detector.ts` (sanctioned)
       - Core:
         - Exports (types):
           - `RenderLoopInitiator`
@@ -68296,7 +68344,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `search/quick-find`
     - **`find-in-surface`** — Ctrl+F inside one surface: <FindScope> around a <FindRoot> (the searched region, as drawn — no box of its own) and a <FindBar label> (pinned top-right in a non-scrolling overlay). Every match painted with the CSS Custom Highlight API (the DOM is never touched), the current one distinct and scrolled into view, a mark per match on the scroller's edge; match case / whole word; a line break in the query matches a line break on screen (Shift+Enter types one). Enter or ↓ on the last line: next; ↑ on the first line: previous; ⌘G / ⇧⌘G; Esc closes. The key goes to the region holding focus, else the one last pressed in, else the only visible one — none, and the browser's own find opens.
       - Web:
-        - Uses: 24 symbols — full list in [`plugins/search/plugins/find-in-surface/REFERENCE.md`](../plugins/search/plugins/find-in-surface/REFERENCE.md)
+        - Uses: 25 symbols — full list in [`plugins/search/plugins/find-in-surface/REFERENCE.md`](../plugins/search/plugins/find-in-surface/REFERENCE.md)
           - `primitives/css/ui-kit` ×4
           - `primitives/kept-state` ×3
           - `primitives/dom/scroll-reveal` ×2
@@ -68307,6 +68355,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/css/spacing.Stack`
           - `primitives/css/surface.Surface`
           - `primitives/css/text.Text`
+          - `primitives/dom/after-layout.watchMutations`
           - `primitives/dom/auto-scroll.findScrollParent`
           - `primitives/dom/box-presence.generatesBox`
           - `primitives/dom/page-styles.usePageStylesApplied`

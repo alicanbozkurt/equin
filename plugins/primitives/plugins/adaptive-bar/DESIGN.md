@@ -62,7 +62,7 @@ surface hosting it.
 Edges:
 
 - **Empty cell reserves nothing** so a title-less header lands its actions
-  exactly where it always did. A late title needs its own `MutationObserver`
+  exactly where it always did. A late title needs its own mutation watch (`watchMutations`)
   because the row's width does not move when a title loads.
 - **Budget clamps at 0** because a negative budget is not a narrower row, and
   `available <= 0` latches — a merely cramped row must never be sent there. At
@@ -247,7 +247,7 @@ Why the blank-rung ledger instead of rendering to probe:
 
 - Rejected: instantiating every member a second time to draw nothing and be
   counted.
-- Why a `MutationObserver`: the shared `ResizeObserver` sees a widget stop
+- Why a mutation watch (`watchMutations`): the shared `ResizeObserver` sees a widget stop
   rendering but not start again, since a `display: none` element reports no
   resize when content appears inside it.
 

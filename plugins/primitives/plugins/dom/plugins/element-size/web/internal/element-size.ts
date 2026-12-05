@@ -10,6 +10,7 @@ import {
   commitInPhase,
   observeInPhase,
   runAsAfterLayout,
+  watchMutations,
   type AfterLayoutRead,
 } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import {
@@ -122,7 +123,7 @@ export function useResizeObserver(
       runAsAfterLayout(
         () => {
           // A target detached (its subtree replaced above its own parent —
-          // what `structure` cannot see) is delivered as a resize to 0: its
+          // what the parent watch cannot see) is delivered as a resize to 0: its
           // replacement, if the target resolves to one, is observed instead.
           if (entries.some((e) => !e.target.isConnected)) retarget();
           schedule();
@@ -135,20 +136,11 @@ export function useResizeObserver(
     // changing: a box replaced, one inserted beside an observed one. Every
     // child-list change at an observed target's level re-resolves the set —
     // in the after-layout phase, never on the commit path that mutated it.
-    let retargetPending = false;
-    let cancelRetarget = (): void => {};
-    const structure = new MutationObserver(() => {
-      if (retargetPending) return;
-      retargetPending = true;
-      cancelRetarget = afterLayout(
-        () => {
-          retargetPending = false;
-          return retarget() ? handler() : undefined;
-        },
-        () => [...observed.keys()],
-      );
-    });
-    const watchedParents = new Set<Node>();
+    // One watch per parent (watchMutations: a frame's changes re-resolve once
+    // per parent, after layout; a later one that frame finds nothing moved).
+    const onStructure = (): ReturnType<AfterLayoutRead> =>
+      retarget() ? handler() : undefined;
+    const watchedParents = new Map<Node, () => void>();
     /** Re-resolve the target set; true when it changed. */
     const retarget = (): boolean => {
       // Every element the target names stays observed, attached or not (a
@@ -172,16 +164,17 @@ export function useResizeObserver(
       const parents = new Set<Node>();
       for (const el of observed.keys())
         if (el.parentNode !== null) parents.add(el.parentNode);
-      if (
-        parents.size !== watchedParents.size ||
-        [...parents].some((p) => !watchedParents.has(p))
-      ) {
-        structure.disconnect();
-        watchedParents.clear();
-        for (const parent of parents) {
-          watchedParents.add(parent);
-          structure.observe(parent, { childList: true });
-        }
+      for (const [parent, stop] of watchedParents) {
+        if (parents.has(parent)) continue;
+        stop();
+        watchedParents.delete(parent);
+      }
+      for (const parent of parents) {
+        if (watchedParents.has(parent)) continue;
+        watchedParents.set(
+          parent,
+          watchMutations(parent, { childList: true }, onStructure),
+        );
       }
       return changed;
     };
@@ -198,8 +191,7 @@ export function useResizeObserver(
 
     return () => {
       cancelInitial();
-      cancelRetarget();
-      structure.disconnect();
+      for (const stop of watchedParents.values()) stop();
       for (const release of observed.values()) release();
       observer.disconnect();
       if (rafId !== null) cancelAnimationFrame(rafId);

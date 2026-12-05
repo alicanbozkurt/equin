@@ -27,6 +27,7 @@ import {
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import { transient } from "@plugins/primitives/plugins/kept-state/core";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 
 const addIcon = symbol("add");
 const closeIcon = symbol("close");
@@ -42,16 +43,16 @@ const storefrontIcon = symbol("storefront");
 // after mount and surface the missing opt-in loudly. Warn once per contribution.
 const warnedMissingFill = new Set<string>();
 
-// Tracks whether the ref'd element has zero child nodes via a MutationObserver,
-// read through useSyncExternalStore so it never sets state in an effect.
+// Tracks whether the ref'd element has zero child nodes via watchMutations
+// (once per frame, after layout), read through useSyncExternalStore so it never sets state in an effect.
 function useIsEmpty(ref: RefObject<HTMLElement | null>): boolean {
   const subscribe = useCallback(
     (onChange: () => void) => {
       const el = ref.current;
       if (!el) return () => {};
-      const observer = new MutationObserver(onChange);
-      observer.observe(el, { childList: true });
-      return () => observer.disconnect();
+      return watchMutations(el, { childList: true }, () => {
+        onChange();
+      });
     },
     [ref],
   );

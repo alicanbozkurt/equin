@@ -7,6 +7,7 @@ import {
 import { listenForNavigation } from "./announce-navigation";
 import { useScrollRevival } from "./scroll-revival";
 import { generatesBox } from "@plugins/primitives/plugins/dom/plugins/box-presence/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import {
   beginReloadRestore,
   claimKeptKey,
@@ -170,7 +171,15 @@ export function useScrollAcrossReload(
     // off the SETTLED layout a reload reproduces. So the browser's scroll
     // anchoring stands down meanwhile — it would carry the reader along with
     // the half-built layout — and the offset is held until the reader acts.
-    const arrivals = new MutationObserver(() => apply());
+    // Re-applied once per frame, after layout (watchMutations): `scrollHeight`
+    // is free there, where per delivery it forced a layout of the half-built
+    // content each time.
+    const stopArrivals =
+      target === null
+        ? () => {}
+        : watchMutations(el, { childList: true, subtree: true }, () => {
+            apply();
+          });
     const anchoring = el.style.overflowAnchor;
     // Tells a follower on this scroller it starts parked at the saved offset.
     const endRestore = target === null ? null : beginReloadRestore(el);
@@ -181,7 +190,7 @@ export function useScrollAcrossReload(
     ) => {
       if (target === null) return;
       target = null;
-      arrivals.disconnect();
+      stopArrivals();
       // A follower following owns the scroller's anchoring (it stands it
       // down while it pins the bottom): giving the old value back would undo
       // it.
@@ -205,7 +214,6 @@ export function useScrollAcrossReload(
 
     if (target !== null) {
       setAnchoring(el, "none");
-      arrivals.observe(el, { childList: true, subtree: true });
       // A shared key waits out the commit: a second instance mounting in it
       // stands this one down before anything is written (a microtask still
       // runs before paint).

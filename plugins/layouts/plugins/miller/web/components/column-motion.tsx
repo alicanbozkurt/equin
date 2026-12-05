@@ -1,5 +1,6 @@
 import { Component, type ReactNode, type RefObject } from "react";
 import { prefersReducedMotion } from "@plugins/primitives/plugins/css/plugins/motion/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import {
   cloneWithScroll,
   restoreScrollOffset,
@@ -195,20 +196,28 @@ function playEntrance(
   timing: KeyframeAnimationOptions,
 ): void {
   const clock = box.animate([], timing);
+  const joined = new WeakSet<Element>();
   const join = (el: Element): void => {
+    if (joined.has(el)) return;
+    joined.add(el);
     const anim = el.animate(keyframes, timing);
     anim.currentTime = clock.currentTime;
   };
   for (const child of box.children) join(child);
-  const arrivals = new MutationObserver((records) => {
-    for (const record of records) {
+  // Joined once per frame, after layout and before paint (watchMutations), so
+  // an arrival is never painted outside the entrance.
+  const stop = watchMutations(box, { childList: true }, (changes) => {
+    if (changes === "overflow") {
+      // The records were dropped: every child not joined yet joins.
+      for (const child of box.children) join(child);
+      return;
+    }
+    for (const record of changes) {
       for (const node of record.addedNodes) {
-        if (node instanceof Element) join(node);
+        if (node instanceof Element && node.parentNode === box) join(node);
       }
     }
   });
-  arrivals.observe(box, { childList: true });
-  const stop = (): void => arrivals.disconnect();
   clock.onfinish = stop;
   clock.oncancel = stop;
 }

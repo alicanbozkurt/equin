@@ -22,4 +22,11 @@ export default [
     reason:
       "Injected into the engine's remote pages, not the app: it can import no app module, so it cannot reach focusElement. Its one focus (a <select> the press opened) passes preventScroll itself.",
   },
+  {
+    rule: "mutation-observer-safety/no-raw-mutation-observer",
+    paths: ["bin/page-script.ts"],
+    kind: "sanctioned",
+    reason:
+      "Injected into the engine's remote pages, not the app: it can import no app module, so it cannot reach watchMutations. Its one observer watches the page's <head> for a title or favicon change and only serializes two strings — no layout read, no subtree walk.",
+  },
 ] satisfies Exemptions;

@@ -2997,7 +2997,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 174 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 175 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live` ×25
     - `primitives/css/ui-kit` ×19
     - `primitives/data-view/view-core` ×11
@@ -3048,6 +3048,7 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `primitives/css/surface.Surface`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/auto-scroll.KeepAnchorAcross`
     - `primitives/dom/in-view.createInViewWatcher`
     - `primitives/dom/scroll-reveal.focusElement`

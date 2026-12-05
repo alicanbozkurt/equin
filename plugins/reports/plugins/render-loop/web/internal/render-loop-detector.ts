@@ -64,6 +64,10 @@
  */
 
 import { clientLog } from "@plugins/primitives/plugins/log-channels/web";
+import {
+  DRIVER_SCRIPT_EVENT,
+  driverScriptOf,
+} from "@plugins/primitives/plugins/perfs/plugins/task-marks/core";
 import { report } from "@plugins/reports/web";
 import {
   RENDER_PROFILER_GLOBAL,
@@ -277,13 +281,26 @@ export function installRenderLoopDetector(): () => void {
     lastInteractionAt = performance.now();
   }
 
+  // An outside driver's script running in the page (an agent's
+  // `browser_javascript`, task-marks `wrapDriverScript`) acts on it like a
+  // user: what it writes is its doing, not a loop (a benchmark's span
+  // add/remove read as an 82/s rebuild, report-1796473064-gkilck).
+  const drivers = new Set<string>();
+  function onDriverScript(ev: Event): void {
+    const d = driverScriptOf(ev);
+    if (d === null) return;
+    if (d.phase === "begin") drivers.add(d.id);
+    else drivers.delete(d.id);
+    markInteraction();
+  }
+
   // A running playback timeline is activity like input (`activity` core `holdPlayback`):
   // idleness is measured from the last moment one was held. Data arriving
   // for this page's readers (`activity` core `markDataArrived`: a live read's
   // changed value, another tab's storage write) counts the same: what
   // re-renders is the page showing what arrived.
   function msIdle(now: number): number {
-    if (playbackHeld()) lastInteractionAt = now;
+    if (playbackHeld() || drivers.size > 0) lastInteractionAt = now;
     return now - Math.max(lastInteractionAt, lastDataArrivedAt());
   }
 
@@ -423,12 +440,15 @@ export function installRenderLoopDetector(): () => void {
    * in BOTH the added and removed rings within WINDOW_MS, recurring ≥2 times.
    * The marker-aware `shapeOf` keeps a list swapping one <li> for a *different*
    * <li> from matching.
+   *
+   * This half records one childList record's added / removed shapes into the
+   * rings; {@link classifyChildList} judges them.
    */
-  function classifyChildList(
+  function recordChildList(
     state: SignatureState,
     record: MutationRecord,
     now: number,
-  ): "childlist-rebuild" | null {
+  ): void {
     if (record.addedNodes.length > 0) {
       const shape = shapeOf(record.addedNodes);
       if (shape !== "") state.addedShapes.push({ shape, t: now });
@@ -437,6 +457,18 @@ export function installRenderLoopDetector(): () => void {
       const shape = shapeOf(record.removedNodes);
       if (shape !== "") state.removedShapes.push({ shape, t: now });
     }
+  }
+
+  /**
+   * Whether a signature's childList is a rebuild, judged once per delivery
+   * over the rings {@link recordChildList} filled (a judgement per record
+   * scanned both rings each time: a burst of n records cost n² — 6,000
+   * records in one pane took ~100 ms).
+   */
+  function classifyChildList(
+    state: SignatureState,
+    now: number,
+  ): "childlist-rebuild" | null {
     pruneShapes(state.addedShapes, now);
     pruneShapes(state.removedShapes, now);
 
@@ -794,8 +826,19 @@ export function installRenderLoopDetector(): () => void {
     });
   }
 
+  /**
+   * One delivery: each record is booked against its signature and aggregate
+   * root (O(1) after a node's first record), then every signature and root the
+   * delivery touched is judged ONCE. Judging per record re-scanned the
+   * windows each time, so the detector's cost grew with the square of a
+   * burst — monitoring must never cost more than what it watches.
+   */
   function onMutations(records: MutationRecord[]): void {
     const now = performance.now();
+    const touched = new Set<SignatureState>();
+    const rebuilt = new Set<SignatureState>();
+    const wastedNow = new Set<SignatureState>();
+    const touchedRoots = new Set<AggregateState>();
     for (const record of records) {
       const cls = classify(record.target);
       if (!cls.tracked) continue;
@@ -818,29 +861,25 @@ export function installRenderLoopDetector(): () => void {
       state.anchor = anchor;
       state.events.push(now);
       state.lastEventAt = now;
+      touched.add(state);
 
       if (record.type === "attributes") {
         const cls = classifyAttr(state, record);
         if (cls) {
           state.mutationClass = cls;
           state.wasted = true;
-        } else {
-          // A real attribute change resets the wasted flag — this isn't wasted.
+          wastedNow.add(state);
+        } else if (!wastedNow.has(state)) {
+          // A real attribute change resets the wasted flag — this isn't
+          // wasted. Within one delivery a wasted write stands: judged per
+          // record, it was evaluated while it stood.
           state.mutationClass = "noop-attr";
           state.wasted = false;
         }
       } else if (record.type === "childList") {
-        const cls = classifyChildList(state, record, now);
-        if (cls) {
-          state.mutationClass = "childlist-rebuild";
-          state.wasted = true;
-        } else {
-          state.mutationClass = "childlist-rebuild";
-          state.wasted = false;
-        }
+        recordChildList(state, record, now);
+        rebuilt.add(state);
       }
-
-      evaluate(state, now);
 
       // Aggregate tier: roll this mutation up to its stable container root (keyed
       // by the LEAF signature, so breadth = distinct nodes). Untracked when there
@@ -853,9 +892,16 @@ export function installRenderLoopDetector(): () => void {
           now,
           record.type === "childList" ? "childlist" : "attr",
         );
-        evaluateAggregate(agg, now);
+        touchedRoots.add(agg);
       }
     }
+
+    for (const state of rebuilt) {
+      state.mutationClass = "childlist-rebuild";
+      state.wasted = classifyChildList(state, now) !== null;
+    }
+    for (const state of touched) evaluate(state, now);
+    for (const agg of touchedRoots) evaluateAggregate(agg, now);
 
     gc(now);
   }
@@ -900,12 +946,14 @@ export function installRenderLoopDetector(): () => void {
   for (const ev of INTERACTION_EVENTS) {
     window.addEventListener(ev, markInteraction, { capture: true, passive: true });
   }
+  document.addEventListener(DRIVER_SCRIPT_EVENT, onDriverScript);
 
   return () => {
     observer.disconnect();
     for (const ev of INTERACTION_EVENTS) {
       window.removeEventListener(ev, markInteraction, { capture: true });
     }
+    document.removeEventListener(DRIVER_SCRIPT_EVENT, onDriverScript);
     states.clear();
     aggregates.clear();
     firedGuards.clear();

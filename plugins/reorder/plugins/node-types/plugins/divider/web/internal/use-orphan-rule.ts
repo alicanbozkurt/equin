@@ -1,6 +1,9 @@
 import { useLayoutEffect, useState } from "react";
 import { isAdaptiveBarItem } from "@plugins/primitives/plugins/adaptive-bar/web";
-import { afterLayout } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
+import {
+  afterLayout,
+  watchMutations,
+} from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 
 /**
  * Whether a divider at rest has nothing to separate: no item drawn anywhere
@@ -13,7 +16,7 @@ import { afterLayout } from "@plugins/primitives/plugins/dom/plugins/after-layou
  * an empty group between keeps exactly one (the last: the earlier ones have
  * nothing after them), and a rule at either end of what shows goes.
  *
- * Re-judged on every change of the area's children (a MutationObserver on the
+ * Re-judged on every change of the area's children (watchMutations on the
  * divider's parent: an item mounting or unmounting its content, an adaptive
  * bar hiding an occupant that came to nothing), never polled.
  *
@@ -22,8 +25,8 @@ import { afterLayout } from "@plugins/primitives/plugins/dom/plugins/after-layou
  * moves into its panel in its OWN layout effect, which runs after this one, so
  * the area is where the divider sits once the bar has placed it. `placement`
  * names that placement (the form the bar gave it), so a move re-judges against
- * the new neighbours. A mutation only queues the next judge: the observer
- * watches the area's whole subtree, where a live row or a ticking label mutates
+ * the new neighbours. A mutation only queues the next judge (watchMutations):
+ * the watch covers the area's whole subtree, where a live row or a ticking label mutates
  * many times a frame, and a judge run in the callback read `getComputedStyle`
  * on a dirty document, forcing a style recalc per delivery per divider. That
  * froze an agent-manager tab for 7.7–60 s (report-1796472203-9ljo1f). After
@@ -43,44 +46,35 @@ export function useOrphanRule(
     // docking the divider's box into its panel) is a change of the old area's
     // children, and re-targets the watch on the new one.
     let watched: Element | null = null;
+    let stop = () => {};
     const judge = () => {
       const unit = siblingUnit(el);
       const parent = unit.parentElement;
       if (parent !== watched) {
-        observer.disconnect();
+        stop();
+        stop = () => {};
         watched = parent;
         if (parent) {
-          observer.observe(parent, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["hidden"],
-          });
+          stop = watchMutations(
+            parent,
+            {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["hidden"],
+            },
+            () => {
+              judge();
+            },
+          );
         }
       }
       if (parent) setOrphan(isOrphan(unit));
     };
-    // Whether a judge waits for the next after-layout phase: every mutation
-    // until it runs joins it. A flag, not the cancel `afterLayout` returns: a
-    // read run at once (jsdom) returns after it already ran.
-    let queued = false;
-    let cancel = () => {};
-    const queue = () => {
-      if (queued) return;
-      queued = true;
-      cancel = afterLayout(
-        () => {
-          queued = false;
-          judge();
-        },
-        () => el,
-      );
-    };
-    const observer = new MutationObserver(queue);
-    queue();
+    const cancel = afterLayout(judge, () => el);
     return () => {
       cancel();
-      observer.disconnect();
+      stop();
     };
   }, [el, placement]);
   return [el !== null && orphan, setEl];

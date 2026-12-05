@@ -4669,6 +4669,10 @@
       "name": "@equin/plugin-framework-tooling-lint-marker-scan-safety",
       "version": "0.0.1",
     },
+    "plugins/framework/plugins/tooling/plugins/lint/plugins/mutation-observer-safety": {
+      "name": "@equin/plugin-framework-tooling-lint-mutation-observer-safety",
+      "version": "0.0.1",
+    },
     "plugins/framework/plugins/tooling/plugins/lint/plugins/namespace-identity": {
       "name": "@equin/plugin-framework-tooling-lint-namespace-identity",
       "version": "0.0.1",
@@ -11100,6 +11104,8 @@
     "@equin/plugin-framework-tooling-lint-intersection-observer-safety": ["@equin/plugin-framework-tooling-lint-intersection-observer-safety@workspace:plugins/framework/plugins/tooling/plugins/lint/plugins/intersection-observer-safety"],
 
     "@equin/plugin-framework-tooling-lint-marker-scan-safety": ["@equin/plugin-framework-tooling-lint-marker-scan-safety@workspace:plugins/framework/plugins/tooling/plugins/lint/plugins/marker-scan-safety"],
+
+    "@equin/plugin-framework-tooling-lint-mutation-observer-safety": ["@equin/plugin-framework-tooling-lint-mutation-observer-safety@workspace:plugins/framework/plugins/tooling/plugins/lint/plugins/mutation-observer-safety"],
 
     "@equin/plugin-framework-tooling-lint-namespace-identity": ["@equin/plugin-framework-tooling-lint-namespace-identity@workspace:plugins/framework/plugins/tooling/plugins/lint/plugins/namespace-identity"],
 

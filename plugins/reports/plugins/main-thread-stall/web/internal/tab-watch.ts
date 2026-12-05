@@ -6,6 +6,9 @@ import {
 import { clientLog } from "@plugins/primitives/plugins/log-channels/web";
 import { webLocks } from "@plugins/primitives/plugins/dom/plugins/web-locks/core";
 import {
+  DRIVER_MARK_SOURCE,
+  DRIVER_SCRIPT_EVENT,
+  driverScriptOf,
   onTaskMark,
   runMarked,
 } from "@plugins/primitives/plugins/perfs/plugins/task-marks/core";
@@ -63,6 +66,9 @@ export interface StallWatch {
 export function installStallWatch(readTab: () => StallTab): StallWatch {
   let frozen = false;
   let session: Session | null = null;
+  // The driver scripts whose begin the current port was sent (see
+  // onDriverScript): a new port never saw them, so its ends are not sent.
+  const driversSent = new Set<string>();
   let disposed = false;
   // A watchdog that failed to load while the page lost its reach (a sleep
   // mid-boot) is the visitor's network, not ours: started again once the page
@@ -207,6 +213,7 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
     const s = session;
     if (!s) return;
     session = null;
+    driversSent.clear();
     if (s.attached)
       s.worker.port.postMessage({ kind: "detach" } satisfies TabToWorker);
     s.worker.port.onmessage = null;
@@ -252,6 +259,34 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
         },
       })
     : null;
+
+  // An outside driver's script (an agent's `browser_javascript`) says when it
+  // begins and settles (task-marks `wrapDriverScript`): posted like a mark —
+  // only while attached and visible, an end only for a begin that was sent.
+  const onDriverScript = (ev: Event): void => {
+    const d = driverScriptOf(ev);
+    const s = session;
+    if (d === null || !s?.attached) return;
+    if (d.phase === "begin") {
+      if (document.visibilityState !== "visible") return;
+      driversSent.add(d.id);
+      s.worker.port.postMessage({
+        kind: "driver",
+        id: d.id,
+        mark: {
+          at: Date.now(),
+          source: DRIVER_MARK_SOURCE,
+          what: d.what,
+          detail: "code an outside driver evaluated in the page",
+        },
+      } satisfies TabToWorker);
+    } else if (driversSent.delete(d.id)) {
+      s.worker.port.postMessage({
+        kind: "driver-end",
+        id: d.id,
+      } satisfies TabToWorker);
+    }
+  };
 
   const postState = (): void => post({ kind: "state", tab: readTab(), frozen });
   const onFreeze = (): void => {
@@ -345,6 +380,7 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
     window.addEventListener("blur", postState);
     document.addEventListener("freeze", onFreeze);
     document.addEventListener("resume", onResume);
+    document.addEventListener(DRIVER_SCRIPT_EVENT, onDriverScript);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
   }
@@ -364,6 +400,7 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
       window.removeEventListener("blur", postState);
       document.removeEventListener("freeze", onFreeze);
       document.removeEventListener("resume", onResume);
+      document.removeEventListener(DRIVER_SCRIPT_EVENT, onDriverScript);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
     },

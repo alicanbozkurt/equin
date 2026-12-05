@@ -4,6 +4,7 @@ import {
   useResizeObserver,
 } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
 import { useEventCallback } from "@plugins/primitives/plugins/latest-ref/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { useEffect, useRef, type RefObject } from "react";
 
 import { CP_NEEDS_ATTR } from "./width-need";
@@ -59,8 +60,8 @@ const EPSILON = 0.5;
  * reached) is not a fault: no declaration could have made it fit.
  *
  * Push-based: `useResizeObserver` on the panel (its height follows its content)
- * plus a `MutationObserver` on its subtree (a pushed page, a level switch),
- * each coalesced to one measurement per frame. At most one fault per mount.
+ * plus `watchMutations` on its subtree (a pushed page, a level switch),
+ * each coalesced to one measurement per frame (the latter after layout). At most one fault per mount.
  */
 export function usePanelOverflowGuard(
   ref: RefObject<HTMLElement | null>,
@@ -97,25 +98,18 @@ export function usePanelOverflowGuard(
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    let frame = 0;
-    const mutation = new MutationObserver(() => {
-      if (frame === 0) {
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          check();
-        });
-      }
-    });
-    mutation.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-cp-showing", CP_NEEDS_ATTR],
-    });
-    return () => {
-      mutation.disconnect();
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
+    return watchMutations(
+      root,
+      {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-cp-showing", CP_NEEDS_ATTR],
+      },
+      () => {
+        check();
+      },
+    );
   }, [ref, check]);
 }
 

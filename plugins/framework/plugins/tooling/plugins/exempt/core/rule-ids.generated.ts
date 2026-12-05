@@ -134,6 +134,7 @@ export type ExemptableRuleId =
   | "motion/no-dead-timing"
   | "motion/no-transition-all"
   | "motion/no-unanimated-surface-exit"
+  | "mutation-observer-safety/no-raw-mutation-observer"
   | "namespace-identity/no-laundered-checkout-namespace"
   | "namespace:legacy-host"
   | "namespace:no-hand-built-url"

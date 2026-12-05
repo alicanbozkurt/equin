@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createInViewWatcher } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { HELD_ROW_KEYS_ATTR, type DataViewVisibleRows } from "../../core";
 
 /**
@@ -200,31 +201,44 @@ export function useVisibleRowKeys(
       node.querySelectorAll(ROW_SELECTOR).forEach(enroll);
     };
     enrollUnder(container);
-    const mutations = new MutationObserver((records) => {
-      let rekeyed = false;
-      for (const r of records) {
-        if (r.type === "attributes") {
-          // A row re-keyed in place: no crossing reports it.
-          enrollUnder(r.target);
-          rekeyed = true;
-        } else {
-          r.addedNodes.forEach(enrollUnder);
+    // Enrolled once per frame (watchMutations), not per delivery: a live
+    // list's rows mutate many times a frame.
+    const stopMutations = watchMutations(
+      container,
+      {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-row-key", HELD_ROW_KEYS_ATTR],
+      },
+      (changes) => {
+        if (changes === "overflow") {
+          // The records were dropped: every row under the container is
+          // enrolled again (an enrolled one is skipped), and any may have
+          // been re-keyed.
+          enrollUnder(container);
+          settle();
+          return;
         }
-      }
-      if (rekeyed) settle();
-    });
-    mutations.observe(container, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-row-key", HELD_ROW_KEYS_ATTR],
-    });
+        let rekeyed = false;
+        for (const r of changes) {
+          if (r.type === "attributes") {
+            // A row re-keyed in place: no crossing reports it.
+            enrollUnder(r.target);
+            rekeyed = true;
+          } else {
+            r.addedNodes.forEach(enrollUnder);
+          }
+        }
+        if (rekeyed) settle();
+      },
+    );
     settleRef.current = settle;
     settle();
     return () => {
       settleRef.current = null;
       if (timer !== null) clearTimeout(timer);
-      mutations.disconnect();
+      stopMutations();
       watcher.disconnect();
     };
   }, [container, enabled]);

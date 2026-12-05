@@ -67,8 +67,8 @@ keeps its drawer.
   two cells side by side, cannot move it. A holder keeps its
   own `display`, so one hidden on purpose (a full-form piece beside its
   `hidden rail:contents` rail look, a folded section kept mounted) stays
-  hidden. The sidebar sorts its boxes on the DOM (ui-kit `useRailForms`, a MutationObserver run before
-  paint: `data-rail-holds` / `data-rail-off`), because CSS could only ask
+  hidden. The sidebar sorts its boxes on the DOM (ui-kit `useRailForms`, at mount and then once per frame through
+  `watchMutations`, before paint: `data-rail-holds` / `data-rail-off`), because CSS could only ask
   "holds a cell" with an unanchored `:has()`, which `css:no-unanchored-has`
   refuses for its restyle cost. A box laid out but never drawn spreads
   `railSpaceProps`: its height kept, nothing in it painted, an observer on it

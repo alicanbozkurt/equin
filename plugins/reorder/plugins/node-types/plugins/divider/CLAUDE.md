@@ -19,7 +19,7 @@ At rest a divider with nothing to separate hides itself (`useOrphanRule`,
 between it and the next divider. A contribution that renders `null` (a gated
 section, an action with nothing to offer) still leaves its empty
 `display: contents` wrappers, so this reads what the siblings actually draw,
-re-judged by a MutationObserver on the divider's parent. A rule therefore never
+re-judged by `watchMutations` on the divider's parent (once per frame, after layout). A rule therefore never
 closes off an empty end of the area, and a group whose items all render nothing
 leaves one rule, not two. In edit mode it always shows (a draggable
 placeholder).
@@ -55,6 +55,7 @@ insert popover, and contributes one `ReorderNodes.NodeType(...)` to the
     - `primitives/css/ui-kit.ControlSize`
     - `primitives/css/ui-kit.useControlSize`
     - `primitives/dom/after-layout.afterLayout`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/sortable-list/deferred-item.DeferredSortableItem`
     - `reorder/node-types.RemoveNodeButton`
     - `reorder/node-types.ReorderNodes`

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import {
   ActionFormProvider,
   type ItemFormChannel,
@@ -250,15 +251,19 @@ function PortaledBarItem({
     // portals into later. Watching only
     // the child list left such an occupant hidden for good. Text counts too
     // (`characterData`): a text node going from "" to a label is content.
-    const observer = new MutationObserver(() => registry.contentChanged(id));
-    observer.observe(container, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
+    //
+    // Judged once per frame, after layout (watchMutations): `rendersNothing`
+    // reads computed style, which a per-delivery callback pays with style dirty.
+    const stop = watchMutations(
+      container,
+      { childList: true, subtree: true, characterData: true },
+      () => {
+        registry.contentChanged(id);
+      },
+    );
     const release = registry.register(id, container);
     return () => {
-      observer.disconnect();
+      stop();
       release();
       // Undock, never destroy. The container is this component's own node; the
       // widget inside it is being unmounted by React on the same commit.

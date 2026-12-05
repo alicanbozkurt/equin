@@ -101,7 +101,7 @@ foreign cell, so one showing or resizing re-asks the fit.
 Edges (pinned in `web/__tests__/row-inset.test.tsx`):
 
 - **An empty cell reserves nothing** (judged by `rendersNothing`, same as an
-  occupant; a late title signals through its own `MutationObserver`).
+  occupant; a late title signals through its own `watchMutations`).
 - **A row narrower than the floor** clamps the budget at 0, never negative —
   `available <= 0` is the latching "not a width" branch a cramped row must
   never take. At 0 every evictable occupant relocates.
@@ -312,7 +312,7 @@ is `hidden` too, and never goes to the panel.
 - Hence **rigidity is declared per container** (`rigidClass()` on each minted
   container and on the `⋯` trigger), never `[&>*]:shrink-0` on the root.
 - **`hidden` (layout fact) and the blank-rung ledger (decision fact) are
-  distinct**; they may disagree for exactly one pass. A subtree `MutationObserver` per
+  distinct**; they may disagree for exactly one pass. A subtree `watchMutations` per
   container detects content reappearing (a `display: none` element fires no
   resize).
 
@@ -546,7 +546,7 @@ half in the panel reads as two broken navigations.
 
 - Description: Overflow as relocation, not transformation: a bar that asks each widget for a smaller form of itself and moves the rest — as themselves, ONE live instance each, never rendered twice — into an always-mounted panel. Each occupant owns one stable portal container the bar re-parents imperatively, so a relocated slider is still the same slider mid-drag; measurement reads the real nodes, and every policy (which forms exist, how eagerly to yield) comes from the widget through action-presentation rather than from the host.
 - Web:
-  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×6
     - `primitives/dom/element-size` ×3
     - `primitives/action-presentation/action-form` ×2
@@ -556,6 +556,7 @@ half in the panel reads as two broken navigations.
     - `primitives/css/spacing.Stack`
     - `primitives/css/viewport-overlay.ViewportOverlay`
     - `primitives/css/yield.yieldClass`
+    - `primitives/dom/after-layout.watchMutations`
     - `primitives/dom/box-presence.generatesBox`
     - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/icon-button.IconButton`

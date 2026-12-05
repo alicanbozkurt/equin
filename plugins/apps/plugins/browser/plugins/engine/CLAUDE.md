@@ -207,6 +207,7 @@ straight onto the page canvas; agents attaching to the user's tabs.
     - `no-raw-websocket` — `machine/internal/relay.ts`, `machine/internal/resident.ts` (sanctioned)
     - `boundaries/no-platform-api` — `shared/code-id.ts` (sanctioned)
     - `scroll-safety/no-scrolling-focus` — `bin/page-script.ts` (sanctioned)
+    - `mutation-observer-safety/no-raw-mutation-observer` — `bin/page-script.ts` (sanctioned)
 - Machine:
   - Register:
     - `defineDaemon('browser-engine.host')`

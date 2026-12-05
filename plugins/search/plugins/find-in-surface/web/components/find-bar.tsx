@@ -28,6 +28,7 @@ import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { IconButton } from "@plugins/primitives/plugins/icon-button/web";
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
+import { watchMutations } from "@plugins/primitives/plugins/dom/plugins/after-layout/web";
 import { usePageStylesApplied } from "@plugins/primitives/plugins/dom/plugins/page-styles/web";
 import { useLatestRef } from "@plugins/primitives/plugins/latest-ref/web";
 import {
@@ -237,20 +238,14 @@ export function FindBar({ label }: FindBarProps) {
       });
     revealNext.current = true;
     read();
-    let frame = 0;
-    const observer = new MutationObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(read);
-    });
-    observer.observe(root, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
+    // Re-matched once per frame, after layout (watchMutations).
+    return watchMutations(
+      root,
+      { subtree: true, childList: true, characterData: true },
+      () => {
+        read();
+      },
+    );
   }, [root, state.open, state.query, options, setFound, styled]);
 
   // Paint, bring the current match into view when the reader moved to it, and

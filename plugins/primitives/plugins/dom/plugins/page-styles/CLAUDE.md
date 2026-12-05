@@ -24,6 +24,12 @@ forgot to wait fails loudly instead of binding to the document.
 ## Plugin reference
 
 - Description: Whether the page's stylesheet applies yet. A composed page hides its content (display: none) behind STYLESHEET_PENDING_CLASS on <html> until its global stylesheet loads — a cold load, or a tab reloaded in the background for an update — and a computed style or layout read before then is not the page's (findScrollParent would answer the document). pageStylesApplied() reads it now, whenPageStylesApplied(fn) runs fn once it holds, usePageStylesApplied() re-renders once when it starts to: an effect that reads styles or layout at mount puts it in its deps and waits.
+- Web:
+  - Uses: `primitives/dom/after-layout.watchMutations`
+  - Exports (values):
+    - `pageStylesApplied`
+    - `usePageStylesApplied`
+    - `whenPageStylesApplied`
 - Cross-plugin:
   - Imported by:
     - `apps/website/pages/foundations`
@@ -36,11 +42,6 @@ forgot to wait fails loudly instead of binding to the document.
     - `primitives/outline/scroll-spy`
     - `primitives/virtual-rows`
     - `search/find-in-surface`
-- Web:
-  - Exports (values):
-    - `pageStylesApplied`
-    - `usePageStylesApplied`
-    - `whenPageStylesApplied`
 - Core:
   - Exports (values): `STYLESHEET_PENDING_CLASS`
 

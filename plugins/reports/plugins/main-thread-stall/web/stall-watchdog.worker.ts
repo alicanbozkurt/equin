@@ -254,6 +254,12 @@ function boot(): void {
           case "mark-end":
             feed({ type: "mark-end", portId, id: m.id });
             return;
+          case "driver":
+            feed({ type: "driver", portId, id: m.id, mark: m.mark });
+            return;
+          case "driver-end":
+            feed({ type: "driver-end", portId, id: m.id });
+            return;
           case "interaction":
             feed({
               type: "interaction",
