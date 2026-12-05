@@ -16,7 +16,11 @@ import type { EventSource } from "@plugins/apps/plugins/events/plugins/events-co
  * Slot id is `event-source-detail.section` verbatim — renaming it silently
  * resets every user's persisted section order.
  */
-export const EventSourceDetail = defineDetailSections<{ sourceId: string }>();
+export const EventSourceDetail = defineDetailSections<{ sourceId: string }>({
+  // The pane's body is on the pane part (`layout="flow"`), which owns the
+  // inset around the stack of sections.
+  inset: "none",
+});
 
 /**
  * Per-row actions on the sources list. A slot rather than a hardcoded button so

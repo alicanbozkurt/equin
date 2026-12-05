@@ -6,6 +6,7 @@ import {
   type ResolveResult,
   PaneMessage,
 } from "@plugins/primitives/plugins/pane/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import { eventsApp } from "@plugins/apps/plugins/events/plugins/shell/core";
 import { SourcesList } from "./components/sources-list";
@@ -74,7 +75,7 @@ function useResolveSource({ sourceId }: { sourceId: string }): ResolveResult {
 
 function EventSourcesPaneView(): ReactNode {
   return (
-    <PaneChrome pane={eventSourcesPane}>
+    <PaneChrome pane={eventSourcesPane} layout="fill">
       <SourcesList />
     </PaneChrome>
   );
@@ -86,20 +87,24 @@ function EventSourceDetailPaneView(): ReactNode {
 
   if (lookup.status === "error") {
     return (
-      <PaneChrome pane={eventSourceDetailPane}>
-        <PaneMessage>
-          <Placeholder tone="error">{lookup.error.message}</Placeholder>
-        </PaneMessage>
+      <PaneChrome pane={eventSourceDetailPane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder tone="error">{lookup.error.message}</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
 
   if (lookup.status === "missing") {
     return (
-      <PaneChrome pane={eventSourceDetailPane}>
-        <PaneMessage>
-          <Placeholder>This source no longer exists.</Placeholder>
-        </PaneMessage>
+      <PaneChrome pane={eventSourceDetailPane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            <Placeholder>This source no longer exists.</Placeholder>
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
@@ -109,7 +114,7 @@ function EventSourceDetailPaneView(): ReactNode {
   // while the lookup is still pending — each owns its own loading state, so the
   // pane does not stall behind one gate.
   return (
-    <PaneChrome pane={eventSourceDetailPane}>
+    <PaneChrome pane={eventSourceDetailPane} layout="flow">
       <EventSourceDetail.Host sourceId={sourceId} />
     </PaneChrome>
   );

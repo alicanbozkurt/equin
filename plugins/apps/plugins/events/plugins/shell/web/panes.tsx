@@ -22,7 +22,7 @@ export const eventsRootPane = Pane.define({
 
 function EventsRootPane(): ReactElement {
   return (
-    <PaneChrome pane={eventsRootPane}>
+    <PaneChrome pane={eventsRootPane} layout="fill">
       <EventsRoot />
     </PaneChrome>
   );

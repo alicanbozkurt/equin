@@ -949,8 +949,6 @@ An independent agent reviewed the diff against the merge base. Applied: the four
 
 Decision D6 = A: the pane part goes to the apps, small ones first, surfaces only. This batch is Backup, Build, Events, Review and Settings' config panes. Each pane's body is `<PaneChrome layout>`; content inside is as it was written. Where this note and the sections above disagree about which apps are on the part, this note is what is on main.
 
-**Status when this note landed:** each app is its own push. Events is the last one: its one visible change (below) waits for the user's go, so until then its panes are as on main.
-
 **In short.** Twelve panes moved, two were left, no prop was added and no local part was declared. A pane whose body was a list or a full-bleed surface became `layout="fill"` with a one-word change. A pane whose body was a stack of section cards became `layout="flow"`, and its sections' own 16px wrapper went (`defineDetailSections({ inset: "none" })`). One screen state changed: the Events run pane's loading skeleton, which main insets twice.
 
 ### Panes

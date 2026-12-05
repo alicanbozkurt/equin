@@ -5728,7 +5728,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/floating-foreground.tsx`, `web/components/floating-tabs-bridge.tsx`, `web/components/window-snapshot.tsx`, `web/floating-placement.tsx` (debt)
     - **`events`** — Events — track events from pluggable sources in one database.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/sources/plugins/source-detail/plugins/runs/plugins/caveats/web/components/caveats-section.tsx`, `plugins/sources/plugins/source-detail/plugins/runs/plugins/model-call/web/components/model-call-section.tsx` (debt)
       - Plugins:
         - **`event-date`** — The event date format: a schema that states a recurrence once, its pure expander, its human label, its anchor-independent identity key, and the prompt fragment that documents it to the model — one folder so spec, parser and expander cannot drift.
           - Cross-plugin:
@@ -6156,7 +6156,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `EventSourceActions` "open" → `SourceOpenAction`
               - `EventSourceActions` "enabled" → `SourceToggleAction`
               - `EventSourceActions` "delete" → `SourceDeleteAction`
-            - Uses: 46 symbols — full list in [`plugins/apps/plugins/events/plugins/sources/REFERENCE.md`](../plugins/apps/plugins/events/plugins/sources/REFERENCE.md)
+            - Uses: 47 symbols — full list in [`plugins/apps/plugins/events/plugins/sources/REFERENCE.md`](../plugins/apps/plugins/events/plugins/sources/REFERENCE.md)
               - `apps/events/events-core` ×7
               - `primitives/pane` ×6
               - `primitives/css/ui-kit` ×5
@@ -6172,6 +6172,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/switch.Switch`
               - `primitives/css/text.Text`
               - `primitives/css/toggle-chip.SegmentedControl`
@@ -6347,17 +6348,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                       - `Pane.Register` "event-source-run"
                       - `FieldPresentation.Register` "entity:event_source_runs"
                       - `DataViewSlots.CollectionItemAction` "events.source-runs:investigate" → `CollectionInvestigate`
-                    - Uses: 33 symbols — full list in [`plugins/apps/plugins/events/plugins/sources/plugins/source-detail/plugins/runs/REFERENCE.md`](../plugins/apps/plugins/events/plugins/sources/plugins/source-detail/plugins/runs/REFERENCE.md)
+                    - Uses: 32 symbols — full list in [`plugins/apps/plugins/events/plugins/sources/plugins/source-detail/plugins/runs/REFERENCE.md`](../plugins/apps/plugins/events/plugins/sources/plugins/source-detail/plugins/runs/REFERENCE.md)
                       - `apps/events/sources` ×6
                       - `primitives/data-view` ×6
                       - `primitives/pane` ×6
                       - `network/live` ×3
-                      - `primitives/css/spacing` ×2
                       - `apps/events/events-core.useEventSourceRun`
                       - `primitives/css/badge.Badge`
                       - `primitives/css/fill.Fill`
                       - `primitives/css/line.Line`
                       - `primitives/css/placeholder.Placeholder`
+                      - `primitives/css/spacing.Stack`
                       - `primitives/css/text.Text`
                       - `primitives/detail-sections.defineDetailSections`
                       - `primitives/launch/investigate.Investigate`
@@ -57866,6 +57867,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
             - Imported by:
+              - `apps/events/sources`
               - `apps/places/places-map`
               - `backup`
               - `primitives/pane`
@@ -57883,7 +57885,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/chord` (1 debt)
               - `apps/deploy` (23 debt)
               - `apps/desktop` (1 debt)
-              - `apps/events` (1 debt)
+              - `apps/events` (2 debt)
               - `apps/file-explorer` (1 debt)
               - `apps/home` (1 debt)
               - `apps/isle` (1 debt)

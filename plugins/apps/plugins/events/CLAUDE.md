@@ -29,7 +29,7 @@ Design: [`research/2026-08-03-apps-events-event-tracking-app.md`](../../../../re
 
 - Description: Events — track events from pluggable sources in one database.
 - Exemptions:
-  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/sources/plugins/source-detail/plugins/runs/plugins/caveats/web/components/caveats-section.tsx`, `plugins/sources/plugins/source-detail/plugins/runs/plugins/model-call/web/components/model-call-section.tsx` (debt)
 - Sub-plugins:
   - **`event-date`** — The event date format: a schema that states a recurrence once, its pure expander, its human label, its anchor-independent identity key, and the prompt fragment that documents it to the model — one…
   - **`event-list`** — The events DataView: the live `events.list` collection (live key-range pages kept fresh by the routed change feed) rendered as list / table / gallery, its fields derived from the events entity (the…

@@ -10,10 +10,7 @@ import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { RelativeTime } from "@plugins/primitives/plugins/relative-time/web";
@@ -98,11 +95,9 @@ function EventSourceRunPaneView(): ReactNode {
   // Sections render while the read is still in flight — each owns its own
   // loading state, so the pane does not stall behind one gate.
   return (
-    <PaneChrome pane={eventSourceRunPane}>
-      <Stack gap="none">
-        <Inset x="lg" t="lg">
-          <RunSummaryArm row={row} />
-        </Inset>
+    <PaneChrome pane={eventSourceRunPane} layout="flow">
+      <Stack gap="lg">
+        <RunSummaryArm row={row} />
         <EventSourceRunDetail.Host runId={runId} />
       </Stack>
     </PaneChrome>

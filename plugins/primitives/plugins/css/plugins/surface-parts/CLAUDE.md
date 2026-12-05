@@ -371,6 +371,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
   - Imported by:
+    - `apps/events/sources`
     - `apps/places/places-map`
     - `backup`
     - `primitives/pane`
@@ -388,7 +389,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps/chord` (1 debt)
     - `apps/deploy` (23 debt)
     - `apps/desktop` (1 debt)
-    - `apps/events` (1 debt)
+    - `apps/events` (2 debt)
     - `apps/file-explorer` (1 debt)
     - `apps/home` (1 debt)
     - `apps/isle` (1 debt)

@@ -24,4 +24,8 @@ export const RunActions = defineItemActions<EventSourceRunRow>();
  * `useEventSourceRun` (one live row subscription, shared), so each owns its own
  * loading state and can mount before the pane has resolved anything.
  */
-export const EventSourceRunDetail = defineDetailSections<{ runId: string }>();
+export const EventSourceRunDetail = defineDetailSections<{ runId: string }>({
+  // The pane's body is on the pane part (`layout="flow"`), which owns the
+  // inset around the summary and the stack of sections.
+  inset: "none",
+});
