@@ -1,3 +1,4 @@
+import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 import { both, defineTheme } from "@plugins/ui/plugins/theme-engine/core";
 import { colorPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/color-palette/core";
 import { sidebarPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/sidebar-palette/core";
@@ -198,6 +199,19 @@ const icons = iconsGroup.fragment(
 );
 
 /**
+ * A page pane (`layout="page"`: the landing pane): a 672px column on the `2xl`
+ * step, as the pane wrote by hand.
+ */
+const surfaceParts = surfacePartsGroup.fragment(
+  both({
+    partPageMaxW: "42rem",
+    partPagePadX: "var(--space-2xl)",
+    partPagePadTop: "var(--space-2xl)",
+    partPagePadBottom: "var(--space-2xl)",
+  }),
+);
+
+/**
  * The Pages app's own theme. Selected for the app in
  * `config/ui/theme-engine/@app/pages/theme.jsonc`; a group it does not mention
  * paints that group's schema defaults, never the desktop's choice.
@@ -213,6 +227,7 @@ export const pagesInkTheme = defineTheme({
     typeScale,
     shape,
     shadow,
+    surfaceParts,
     fontFamily,
     icons,
   ],

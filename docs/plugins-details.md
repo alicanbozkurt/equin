@@ -9163,7 +9163,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-semibold`
     - **`pages`** — Notion-like pages app.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/content-search/web/components/pages-search.tsx`, `plugins/history/web/components/edited-history-action.tsx`, `plugins/history/web/components/page-version-preview.tsx`, `plugins/page-author/web/components/page-kind-control.tsx`, `plugins/page-tags/web/components/header-tags.tsx`, `plugins/page-tree/web/components/backlinks-section.tsx`, `plugins/page-tree/web/components/change-cover-popover.tsx`, `plugins/page-tree/web/components/page-cover.tsx`, `plugins/page-tree/web/components/page-header.tsx`, `plugins/page-tree/web/components/pages-sidebar.tsx`, `plugins/page-tree/web/components/trashed-page.tsx`, `plugins/page-tree/web/panes.tsx`, `plugins/shell/web/components/pages-sidebar-row.tsx`, `plugins/welcome/plugins/quick-create/web/components/quick-create-section.tsx`, `plugins/welcome/plugins/recent-pages/web/components/recent-pages-section.tsx`, `plugins/welcome/web/panes.tsx` (debt)
+        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/content-search/web/components/pages-search.tsx`, `plugins/history/web/components/edited-history-action.tsx`, `plugins/history/web/components/page-version-preview.tsx`, `plugins/page-author/web/components/page-kind-control.tsx`, `plugins/page-tags/web/components/header-tags.tsx`, `plugins/page-tree/web/components/backlinks-section.tsx`, `plugins/page-tree/web/components/change-cover-popover.tsx`, `plugins/page-tree/web/components/page-cover.tsx`, `plugins/page-tree/web/components/page-header.tsx`, `plugins/page-tree/web/components/pages-sidebar.tsx`, `plugins/page-tree/web/components/trashed-page.tsx`, `plugins/page-tree/web/panes.tsx`, `plugins/shell/web/components/pages-sidebar-row.tsx`, `plugins/welcome/plugins/quick-create/web/components/quick-create-section.tsx`, `plugins/welcome/plugins/recent-pages/web/components/recent-pages-section.tsx` (debt)
       - Plugins:
         - **`agent-origin`** — Agent-origin provenance for pages: presents the exposed `origin` field (Private / Scratch) of the Pages sidebar DataView, so pages written by an automated session land in their own Scratch section of the sidebar. Agent-origin provenance for pages (page_blocks_ext_origin): a create-hook contributor stamps every page written by an automated session (the origin header set to agent) with the script that minted it, the marker's presence is exposed as the `origin` field (agent | user) of every list whose rows are blocks — the Pages sidebar's Private / Scratch sections — and a 24h retention sweep trashes the marked pages.
           - Web:
@@ -9632,10 +9632,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.symbol`
             - Exports (values): `pagesApp`
           - Cross-plugin:
-            - Uses tokens: 24 vars — full list in [`plugins/apps/plugins/pages/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/shell/REFERENCE.md)
+            - Uses tokens: 25 vars — full list in [`plugins/apps/plugins/pages/plugins/shell/REFERENCE.md`](../plugins/apps/plugins/pages/plugins/shell/REFERENCE.md)
               - `ui/tokens/type-scale` ×8
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/density` ×5
+              - `ui/tokens/density` ×6
               - `ui/tokens/shadow` ×2
               - `ui/tokens/shape` ×2
               - `ui/tokens/sidebar-metrics --sidebar-icon-size`
@@ -9729,7 +9729,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `pages-root.actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "pages-root"
             - Uses:
-              - `primitives/css/spacing.Inset`
               - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/pane.defineRoute`
@@ -57963,7 +57962,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/home` (1 debt)
               - `apps/isle` (1 debt)
               - `apps/mail` (1 debt)
-              - `apps/pages` (16 debt)
+              - `apps/pages` (15 debt)
               - `apps/places` (0 debt)
               - `apps/plugin-studio` (6 debt)
               - `apps/prototypes` (1 debt)
@@ -76169,6 +76168,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Tokens used by: `primitives/css/surface-parts`
             - Imported by:
               - `apps/deploy/shell`
+              - `apps/pages/shell`
               - `ui/tokens/surface-parts/customizer`
           - Plugins:
             - **`customizer`** — Customizer section for the surface parts token group.

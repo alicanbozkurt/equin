@@ -79,6 +79,7 @@ child plugin).
   - Tokens used by: `primitives/css/surface-parts`
   - Imported by:
     - `apps/deploy/shell`
+    - `apps/pages/shell`
     - `ui/tokens/surface-parts/customizer`
 - Sub-plugins:
   - **`customizer`** — Customizer section for the surface parts token group.

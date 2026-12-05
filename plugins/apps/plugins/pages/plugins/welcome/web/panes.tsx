@@ -6,10 +6,7 @@ import {
 } from "@plugins/primitives/plugins/pane/web";
 import { pagesApp } from "@plugins/apps/plugins/pages/plugins/shell/core";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
-import {
-  Stack,
-  Inset,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { PagesWelcome } from "./slots";
 
 export const pagesRootPane = Pane.define({
@@ -26,22 +23,20 @@ export const pagesRootPane = Pane.define({
 });
 
 function PagesRoot(): ReactElement {
-  // PaneChrome owns the vertical scroll; the body centers its content with a
-  // max-width column.
+  // A page pane: the centred column and its insets are the Pages theme's page
+  // values.
   return (
-    <PaneChrome pane={pagesRootPane}>
-      <Inset x="2xl" y="2xl" className="mx-auto w-full max-w-2xl">
+    <PaneChrome pane={pagesRootPane} layout="page">
+      <Stack gap="2xl">
+        <Text as="p" variant="body" tone="muted">
+          Create a page or jump back into a recent one.
+        </Text>
         <Stack gap="2xl">
-          <Text as="p" variant="body" tone="muted">
-            Create a page or jump back into a recent one.
-          </Text>
-          <Stack gap="2xl">
-            <PagesWelcome.Section.Render>
-              {(s) => <s.component />}
-            </PagesWelcome.Section.Render>
-          </Stack>
+          <PagesWelcome.Section.Render>
+            {(s) => <s.component />}
+          </PagesWelcome.Section.Render>
         </Stack>
-      </Inset>
+      </Stack>
     </PaneChrome>
   );
 }

@@ -15,7 +15,6 @@
     - `pages-root.actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "pages-root"
   - Uses:
-    - `primitives/css/spacing.Inset`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`
     - `primitives/pane.defineRoute`
