@@ -13,7 +13,7 @@
     - `ThemeCustomizer.Section` ×24
     - `themeCustomizerPane.Actions` ← `primitives.pane`
   - Contributes: `Pane.Register` "theme-customizer"
-  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 44 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×11
     - `ui/theme-engine` ×6
     - `primitives/pane` ×3
@@ -29,6 +29,7 @@
     - `primitives/css/inline.Inline`
     - `primitives/css/line.Line`
     - `primitives/css/row.Row`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/detail-sections.defineDetailSections`
     - `primitives/loading.Loading`
@@ -50,10 +51,10 @@
   - Uses: `primitives/pane.defineRoute`
   - Exports (values): `themeCustomizerRoute`
 - Cross-plugin:
-  - Uses tokens: 24 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 22 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/type-scale` ×9
     - `ui/tokens/color-palette` ×6
-    - `ui/tokens/density` ×6
+    - `ui/tokens/density` ×4
     - `ui/tokens/shape` ×2
     - `ui/tokens/font-family --font-mono`
   - Imported by: 26 plugins — full list in [REFERENCE.md](./REFERENCE.md)

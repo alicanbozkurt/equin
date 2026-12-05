@@ -33,6 +33,7 @@ import {
   type TokenMode,
 } from "../internal/token-mode-context";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 
 // The section filter: where the user was looking, kept per pane.
 const sectionFilter = defineKept({
@@ -175,19 +176,21 @@ export function ThemeCustomizerBody() {
   });
   if (forked === undefined) {
     return (
-      <PaneChrome pane={themeCustomizerPane}>
-        <PaneMessage>
-          {membership.status === "error" ? (
-            <ResourceErrorInline
-              variant="block"
-              subject="the theme scope"
-              error={membership.error}
-              refetch={membership.refetch}
-            />
-          ) : (
-            <Loading />
-          )}
-        </PaneMessage>
+      <PaneChrome pane={themeCustomizerPane} layout="flow">
+        <Part.StandIn>
+          <PaneMessage>
+            {membership.status === "error" ? (
+              <ResourceErrorInline
+                variant="block"
+                subject="the theme scope"
+                error={membership.error}
+                refetch={membership.refetch}
+              />
+            ) : (
+              <Loading />
+            )}
+          </PaneMessage>
+        </Part.StandIn>
       </PaneChrome>
     );
   }
@@ -195,10 +198,10 @@ export function ThemeCustomizerBody() {
   const effectiveScopeId = forked && scopeId ? scopeId : undefined;
 
   return (
-    <PaneChrome pane={themeCustomizerPane}>
+    <PaneChrome pane={themeCustomizerPane} layout="flow">
       <ThemeScopeProvider scopeId={effectiveScopeId}>
         <Stack gap="lg">
-          <Stack gap="lg" className="px-xl pt-lg">
+          <Stack gap="lg">
             {appId && scopeId && (
               <CustomizeForAppToggle
                 appId={appId}

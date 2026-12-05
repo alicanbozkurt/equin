@@ -57940,7 +57940,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
               - `tasks` ×4
               - `apps` ×3
@@ -57948,6 +57948,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `auth`
               - `backup`
               - `infra/background/catalog`
+              - `ui/theme-engine/theme-customizer`
           - Exemptions:
             - Exempted by:
               - `active-data` (1 debt)
@@ -75065,7 +75066,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ThemeCustomizer.Section` ×24
               - `themeCustomizerPane.Actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "theme-customizer"
-            - Uses: 43 symbols — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
+            - Uses: 44 symbols — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
               - `primitives/css/ui-kit` ×11
               - `ui/theme-engine` ×6
               - `primitives/pane` ×3
@@ -75081,6 +75082,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/inline.Inline`
               - `primitives/css/line.Line`
               - `primitives/css/row.Row`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/detail-sections.defineDetailSections`
               - `primitives/loading.Loading`
@@ -75102,10 +75104,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses: `primitives/pane.defineRoute`
             - Exports (values): `themeCustomizerRoute`
           - Cross-plugin:
-            - Uses tokens: 24 vars — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
+            - Uses tokens: 22 vars — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)
               - `ui/tokens/type-scale` ×9
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/density` ×6
+              - `ui/tokens/density` ×4
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
             - Imported by: 26 plugins — full list in [`plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md`](../plugins/ui/plugins/theme-engine/plugins/theme-customizer/REFERENCE.md)

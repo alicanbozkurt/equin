@@ -6,4 +6,6 @@ export const ThemeCustomizer = defineDetailSections<{ search: string }>({
   // on this editor loading. Nothing imports those children, so they ship as
   // companions: wherever the customizer does.
   companions: true,
+  // The pane is on the pane part (`layout="flow"`), which pays the edge.
+  inset: "none",
 });

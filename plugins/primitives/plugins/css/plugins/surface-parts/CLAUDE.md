@@ -381,7 +381,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
     - `tasks` ×4
     - `apps` ×3
@@ -389,6 +389,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `auth`
     - `backup`
     - `infra/background/catalog`
+    - `ui/theme-engine/theme-customizer`
 - Exemptions:
   - Exempted by:
     - `active-data` (1 debt)

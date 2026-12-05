@@ -1320,6 +1320,28 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 What is left by a rollout of surfaces: the `fill` candidates read above; prototypes, file-explorer and mail, held since batch 1; the page-like panes (task-1796473401-leladq); Pages' page and block panes (the part's overlay layer). The three held panes land on the user's answer.
 
+## Note 2026-12-05: three 12px panes join 16px (task-1796473408-vaxlex)
+
+Decisions D9 = A and D10 = A. A pane whose body pads 12px (`inset="document"`: 16px inline, 12px above and under) or two insets, where its app's other panes pad the part's 16px, moves onto `<PaneChrome layout="flow">` and takes 16px. This is a visible change, so every pair was shown to the user before its push. Where this note and "Rollout batch 1" / "Rollout batch 2" disagree about these panes, this note is what is on main.
+
+| Pane | Before | Now | What moved | Verdict |
+|---|---|---|---|---|
+| Settings: config detail | `inset="document"` | `flow` | body 4px down (12px to 16px above it and under its last line); nothing sideways | neutral |
+| Plugin Studio: Compare | `inset="document"` | `flow` | 4px down at the top, 4px more under the last line; nothing sideways | neutral |
+| Theme customizer | default body; header `px-xl pt-lg` (24px) over a 16px section stack | `flow`, the header's padding gone, sections `inset: "none"`, its loading / failed state in a `Part.StandIn` | controls 8px out on each side (24px to 16px, now on the cards' edge and, as a side pane, on the pane title's); section cards 16px up (the gap above them 32px to 16px); loading state and scrolled end: nothing | better |
+
+**Left: Deploy's server pane** (a registered server's page and the add-server form). It was migrated and shown (16px on `flow`: the header and cards on one edge, the title's; judged better by measurement and by eye), and held by D10: the page is a centred column that shares the site page's measure, so it moves once, onto the `page` layout ("Note 2026-12-05: the `page` layout"), not onto `flow` with a hand-written max width.
+
+Counts: 3 panes moved, 1 left; props added to `Part.Pane` / `PaneChrome` 0 / 0; local parts 0; `Part.StandIn` written 1 (the customizer's state); spacing statements removed 1 (the customizer header's `px-xl pt-lg`) plus 1 section-stack inset moved to the pane. Debt entries: two reasons corrected (config, Plugin Studio: every pane of their own plugins is on the part); no file left a list (each still pads content).
+
+Seen and not changed: config detail's "Config not found" is plain content in the `flow` region, not a stand-in (it moves the same 4px; wrapped, it would be centred, another change). In config detail the loaded form starts 12px right of the scope tabs and of the loading text, on both sides (content).
+
+Main against the build, 1400x1000, dark, by element measurement and by an independent agent by eye without the numbers ("nothing looks worse"): ba-1796474472-z34a19 ba-1796474474-njmxkr ba-1796474475-77uol2 ba-1796474477-cysg1b ba-1796474479-mti5vk (config detail: loaded twice, loading, read failed, not found), ba-1796474480-oyy2cw ba-1796474482-j9sf6q (Compare: loaded, scrolled to the end), ba-1796474495-xh0rv9 ba-1796474496-agq9r9 ba-1796474498-7bczz9 ba-1796474499-bflndc (customizer: in Settings, as a side pane, scrolled to the end, loading). The held server pane: ba-1796474483-sn3y8l ba-1796474485-58firm ba-1796474487-fv8rkr ba-1796474488-2d5sfc ba-1796474490-y71y22 ba-1796474491-xecmk5 ba-1796474493-3wohim. Not compared: the customizer's failed read (a forced error keeps the last answer and draws the loaded pane), phone width, light theme, a classic-scrollbar system.
+
+An independent agent reviewed the diff against the merge base: no blocking finding (each stand-in is the body's one child; each stack set to `inset: "none"` has one host, its pane).
+
+Still on `inset="document"`, not in this task's list, when this note landed: Tasks' decisions tray, the conversation summary and the workflow node pane (see "Rollout batch 4" for what it holds).
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.
