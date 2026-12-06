@@ -9,7 +9,10 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { renderOpSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  readingKeySql,
+  renderOpSql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import { db, type DbExecutor } from "@plugins/database/server";
 import type { EmitTx } from "@plugins/infra/plugins/events/server";
 import {
@@ -73,7 +76,11 @@ export async function listSupervisorRoles(
   const rows = await exec
     .select()
     .from(_supervisorRoles)
-    .orderBy(asc(_supervisorRoles.name));
+    // As the live set orders them: names as people read them.
+    .orderBy(
+      asc(readingKeySql(sql`${_supervisorRoles.name}`)),
+      asc(_supervisorRoles.id),
+    );
   return rows.map(parseRole);
 }
 

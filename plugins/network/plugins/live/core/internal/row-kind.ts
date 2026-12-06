@@ -2,6 +2,7 @@ import type { FieldsRecord, InferFieldValue } from "@plugins/fields/core";
 import type { LiveRowsCollection } from "./live-collection";
 import { fieldDomain } from "./field-domain";
 import {
+  readingOrderOf,
   resolveFieldsSpec,
   type FieldsRow,
   type LiveField,
@@ -145,6 +146,7 @@ export function clientFields<
       domain: fieldDomain(field),
       sortable: true,
       order: field.meta.valueOrder ?? null,
+      textOrder: readingOrderOf(name, field, fieldDomain(field)),
       clock: null,
     });
   }

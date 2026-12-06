@@ -103,6 +103,7 @@ import type {
   CompileHost,
   EntitySource,
   QueryDb,
+  ReadingKeySql,
   RoutedSource,
   SelectMap,
   WindowOrderKey,
@@ -235,6 +236,12 @@ export interface AllCollectionSpec<
      */
     pinned: boolean;
   };
+  /**
+   * The order fields that order as people read them (a field declaring
+   * `textOrder: "reading"`): ordered by `keySql` of their column, the
+   * reading-order key (`JoinPlan.renderReading`), never by the text itself.
+   */
+  reading?: { fields: readonly string[]; keySql: ReadingKeySql };
   /** How an order field is read off an encoded row (the order signature). Default `row[field]`. */
   readField?: (row: Record<string, unknown>, field: string) => unknown;
   /** Fixed-window trailing debounce (ms) of the `all` resource's flushes (C18). */
@@ -491,7 +498,10 @@ export function compileAllCollectionWith<
       );
     }
     orderReads.push(r);
-    return { fieldId: field, col: r, dir, nullable: plan.canBeNull(r) };
+    const col = spec.reading?.fields.includes(field)
+      ? plan.renderReading(r, spec.reading.keySql)
+      : r;
+    return { fieldId: field, col, dir, nullable: plan.canBeNull(r) };
   });
   // The key breaks ties — each of its columns the order does not name yet.
   keyFields.forEach((fieldId, i) => {

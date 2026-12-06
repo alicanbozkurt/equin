@@ -657,27 +657,20 @@ offline, the byte budget, prefetch (speculative priority, neighbours first).
     - `resource.declare` ×7
     - `ConfigV2.Register` ×2
     - `mail.enricher` "Attachments"
-  - Uses:
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `config_v2` ×3
+    - `database` ×3
+    - `infra/endpoints` ×2
+    - `infra/jobs` ×2
+    - `infra/retention` ×2
+    - `network/live` ×2
     - `apps/mail/provider.MailProviders`
-    - `config_v2.ConfigV2`
-    - `config_v2.getConfig`
-    - `config_v2.watchConfig`
-    - `database.db`
-    - `database.Db`
-    - `database.writeAtomically`
     - `database/sql-column.parsedJson`
     - `database/sql-projection.parsed`
     - `ids.externalIdColumn`
     - `infra/background/timer.defineTimer`
-    - `infra/endpoints.HttpError`
-    - `infra/endpoints.implement`
-    - `infra/jobs.defineJob`
-    - `infra/jobs.NonRetryableError`
-    - `infra/retention.defineRetention`
-    - `infra/retention.markCascadeBounded`
-    - `network/live.serveCollection`
-    - `network/live.serveValue`
     - `network/live/change-feed.ExcludeFromChangeFeed`
+    - `network/live/filter.readingKeySql`
   - DB schema: `plugins/apps/plugins/mail/plugins/cache/server/internal/tables.ts`
   - Exports (types):
     - `MailAttachmentRead`

@@ -647,6 +647,10 @@ export function liveArm<
           domain: filterable[name]?.domain ?? null,
           sortable: (sortable as readonly string[]).includes(name),
           order: field.meta.valueOrder ?? null,
+          // An arm's field sorts by code point: the union compile renders a
+          // reading-order key for its base fields only, so a picked field
+          // declaring one (a task's title) keeps the database's order here.
+          textOrder: null,
           // An arm's own fields are its table's columns; only a union's base
           // fields may be declared against the clock.
           clock: null,

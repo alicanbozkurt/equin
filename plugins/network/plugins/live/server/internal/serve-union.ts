@@ -9,7 +9,10 @@ import {
   type Filterable,
   type FilterScalar,
 } from "@plugins/network/plugins/live/plugins/filter/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  filterSql,
+  readingKeySql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import {
   defineDeferredResource,
   Resource as ResourceContribution,
@@ -696,10 +699,20 @@ export function compileUnion<
     ),
     ...handles.flatMap((h) => Object.entries(h.wireOrder)),
   ]);
+  // The union's base fields sorting as people read them (`LiveField.
+  // textOrder`): ordered by their reading-order key (`UnionOrderKey.reading`).
+  const readingFields = new Set(
+    Object.values((collection as { fields?: LiveFields }).fields ?? {})
+      .filter((f) => f.textOrder === "reading")
+      .map((f) => f.id),
+  );
   const orderOf = (params: LiveWindowParams): UnionOrderKey[] => {
     const q = decode(params);
     return q.orderBy.map(([name, dir]): UnionOrderKey => {
       if (typeOf.has(name) || name === discriminator || name === idField) {
+        if (readingFields.has(name)) {
+          return { name, dir, reading: readingKeySql };
+        }
         const ordinal = ordinals.get(name);
         return ordinal === undefined ? { name, dir } : { name, dir, ordinal };
       }

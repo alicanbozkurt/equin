@@ -949,6 +949,22 @@ conversationHistory.fields.status;
   (`FieldDef.valueOrder`). A NULL or unlisted value orders last. Tests:
   `server/internal/serve-collection-ordinal.test.ts`,
   `serve-union-ordinal.test.ts`. (Tasks' `status`: `TASK_STATUS_ORDER`.)
+- **A text field may sort as people read it — `textField({ textOrder:
+  "reading" })`** (`FieldMeta.textOrder` → `LiveField.textOrder`): sorted by
+  its reading-order key (filter's `readingKey` / `readingKeySql`: `apple` <
+  `École` < `Zebra`), never by code point. The window orders, cuts and keys by
+  the key (`WindowOrderKey.reading` → `JoinPlan.renderReading`; a `$key` part
+  is the key, so every in-memory comparison stays by code point); an `all`
+  set orders by it (`AllCollectionSpec.reading`), a union's base field too
+  (`UnionOrderKey.reading`); an external window mints its `$key` part with
+  `readingKey` (the source answers in that order; `keyText` for it is
+  refused); data-view's in-memory sort reads the same key
+  (`FieldDef.textOrder`). Only on text (a throw); an arm's or an exposure's
+  field keeps code point (`textOrder: null`). For text a person reads by — a
+  title, a name — never an id, a path or a code. Cost: the key is computed
+  per row (~6.5 ms over 10.7k task titles, against ~1–2 ms by code point).
+  Tests: `server/internal/serve-collection-reading.test.ts` (order, keys,
+  cuts, in-memory comparison against SQL), filter's parity suite.
 - **Options label every value by canonical spelling** (`optionKey`): a string
   is itself, boolean/number its `String`, `"null"` is no-value (→ `isEmpty`
   filter, "None" section label).
@@ -1709,7 +1725,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
   argument 0 alone and the query's `where` is `LiveWhere<F>` itself, so
   `or(…)` infers its clauses against it.
 - String order is code-point in memory and the database's builtin `C.UTF-8`
-  collation in SQL (pinned by the parity suite; group tiebreaks rely on it).
+  collation in SQL (a field declaring `textOrder: "reading"` is ordered by
+  its reading-order KEY, compared by code point all the same) (pinned by the parity suite; group tiebreaks rely on it).
   Every database is created with it (`database/core`'s `DATABASE_LOCALE`) and a
   backend refuses to boot on one that orders otherwise (see `database/CLAUDE.md`,
   "Every database sorts by code point"). Case folding is the filter's own,
@@ -1815,10 +1832,10 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `useLive`
     - `useLiveReader`
 - Server:
-  - Uses: 45 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 46 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `network/live/query-resource` ×41
     - `database/sql-column` ×3
-    - `network/live/filter.filterSql`
+    - `network/live/filter` ×2
   - Exports (types):
     - `AllCollectionSpecs`
     - `AllWhereColumns`
@@ -1870,8 +1887,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `serveValue`
     - `sliceRange`
 - Core:
-  - Uses: 47 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live/filter` ×12
+  - Uses: 48 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live/filter` ×13
     - `network/live/query-resource` ×8
     - `network/live/live-state` ×7
     - `fields` ×6

@@ -7726,27 +7726,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` ×7
               - `ConfigV2.Register` ×2
               - `mail.enricher` "Attachments"
-            - Uses:
+            - Uses: 21 symbols — full list in [`plugins/apps/plugins/mail/plugins/cache/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/cache/REFERENCE.md)
+              - `config_v2` ×3
+              - `database` ×3
+              - `infra/endpoints` ×2
+              - `infra/jobs` ×2
+              - `infra/retention` ×2
+              - `network/live` ×2
               - `apps/mail/provider.MailProviders`
-              - `config_v2.ConfigV2`
-              - `config_v2.getConfig`
-              - `config_v2.watchConfig`
-              - `database.db`
-              - `database.Db`
-              - `database.writeAtomically`
               - `database/sql-column.parsedJson`
               - `database/sql-projection.parsed`
               - `ids.externalIdColumn`
               - `infra/background/timer.defineTimer`
-              - `infra/endpoints.HttpError`
-              - `infra/endpoints.implement`
-              - `infra/jobs.defineJob`
-              - `infra/jobs.NonRetryableError`
-              - `infra/retention.defineRetention`
-              - `infra/retention.markCascadeBounded`
-              - `network/live.serveCollection`
-              - `network/live.serveValue`
               - `network/live/change-feed.ExcludeFromChangeFeed`
+              - `network/live/filter.readingKeySql`
             - DB schema: `plugins/apps/plugins/mail/plugins/cache/server/internal/tables.ts`
             - Exports (types):
               - `MailAttachmentRead`
@@ -48652,10 +48645,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useLive`
           - `useLiveReader`
       - Server:
-        - Uses: 45 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Uses: 46 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `network/live/query-resource` ×41
           - `database/sql-column` ×3
-          - `network/live/filter.filterSql`
+          - `network/live/filter` ×2
         - Exports (types):
           - `AllCollectionSpecs`
           - `AllWhereColumns`
@@ -48707,8 +48700,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `serveValue`
           - `sliceRange`
       - Core:
-        - Uses: 47 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `network/live/filter` ×12
+        - Uses: 48 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `network/live/filter` ×13
           - `network/live/query-resource` ×8
           - `network/live/live-state` ×7
           - `fields` ×6
@@ -49189,17 +49182,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `ChangeFeedLayerOptions`, `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by: 23 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+            - Imported by: 24 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
               - `apps` ×10
               - `fields` ×7
               - `tasks` ×2
               - `infra/jobs`
               - `network/live`
+              - `page/links`
               - `primitives/data-view`
               - `shell/notifications`
           - Server:
             - Exports (values):
               - `filterSql`
+              - `readingKeySql`
               - `renderOpSql`
           - Core:
             - Exports (types):
@@ -49220,6 +49215,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `OpsFor`
               - `OpSql`
               - `OrEachHole`
+              - `TextOrder`
               - `Tpl`
               - `TplHole`
             - Exports (values):
@@ -49249,6 +49245,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `opAllowsDomain`
               - `opTemplate`
               - `or`
+              - `READING_DROPPED_MARKS`
+              - `READING_FOLD_COLLATION`
+              - `readingKey`
               - `testClause`
           - Test helpers:
             - Core: `@plugins/network/plugins/live/plugins/filter/core/testing`
@@ -49587,6 +49586,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PointQueryResourceSpec`
               - `QueryDb`
               - `ReadColumn`
+              - `ReadingKeySql`
               - `RoutedSource`
               - `SelectMap`
               - `UnionArmSpec`
@@ -71994,7 +71994,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `trigger` "supervisor-roles.icon"
           - `trigger` "supervisor-roles.listing-notice"
           - `trigger` "watch.ingest"
-        - Uses: 35 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/REFERENCE.md)
+        - Uses: 36 symbols — full list in [`plugins/tasks/plugins/supervisor-roles/REFERENCE.md`](../plugins/tasks/plugins/supervisor-roles/REFERENCE.md)
           - `tasks/tasks-core` ×9
           - `tasks/orchestration/mandate` ×4
           - `config_v2` ×2
@@ -72002,13 +72002,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database` ×2
           - `infra/endpoints` ×2
           - `infra/entities` ×2
+          - `network/live/filter` ×2
           - `network/live` ×2
           - `tasks/orchestration/mandate/definitions` ×2
           - `conversations/system-prompt.SystemPrompt`
           - `ids.IdKinds`
           - `infra/entity-extensions.defineExtension`
           - `infra/events.defineTriggerEvent`
-          - `network/live/filter.renderOpSql`
           - `tasks/mandate-presets.supervisorPolicy`
           - `tasks/task-track.setTaskTrack`
           - `ui/icons/saved-sources.defineSavedIconSource`

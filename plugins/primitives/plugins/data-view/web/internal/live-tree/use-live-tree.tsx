@@ -328,7 +328,12 @@ export function useLiveTree<TRow>(args: {
   const compare = useMemo(() => {
     const bySort =
       state.sort.length > 0
-        ? makeSortComparator(state.sort, fields as FieldDef<TRow>[])
+        ? makeSortComparator(
+            state.sort,
+            fields as FieldDef<TRow>[],
+            // A pin lands among the siblings a window sent, in its order.
+            "code-point",
+          )
         : null;
     const rankCol = tree?.rank;
     const byRank = (a: TRow, b: TRow) =>

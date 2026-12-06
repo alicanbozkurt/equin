@@ -56,7 +56,7 @@ export const taskFields = {
   clusterId: textField(),
   // Labels and the title flag are what every task list shows (the fields
   // spelling: `liveCollection({ from: tasksEntityRef, pick })`).
-  title: textField({ label: "Title", primary: true }),
+  title: textField({ label: "Title", primary: true, textOrder: "reading" }),
   // Whether `title` is a machine-generated label rather than human-authored.
   titleAuto: boolField(),
   description: nullable(textField()),

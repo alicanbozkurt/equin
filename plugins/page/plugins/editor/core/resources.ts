@@ -65,7 +65,7 @@ export const pagesTree = liveCollection("pages.tree.v2", {
   from: pagesEntityRef,
   pick: ["pageId"],
   fields: {
-    title: textField({ label: "Title" }),
+    title: textField({ label: "Title", textOrder: "reading" }),
     editedAt: dateField({ label: "Edited" }),
   },
   carry: {

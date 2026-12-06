@@ -45,7 +45,7 @@ export const SUPERVISOR_ROLES_MAX = 50;
  */
 export const supervisorRoleFields = {
   id: idKindField(supervisorRoleIdKind),
-  name: textField({ label: "Name" }),
+  name: textField({ label: "Name", textOrder: "reading" }),
   icon: nullable(
     parsedTextField(SavedSymbolNameSchema, {
       // Never reached: the column is nullable with no DB default.

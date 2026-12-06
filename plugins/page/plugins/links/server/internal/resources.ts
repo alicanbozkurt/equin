@@ -5,6 +5,10 @@ import {
   type FollowBuilder,
 } from "@plugins/network/plugins/live/server";
 import { followsAtBind, type Follow } from "@plugins/network/plugins/live/core";
+import {
+  compareScalars,
+  readingKey,
+} from "@plugins/network/plugins/live/plugins/filter/core";
 import { blockContentsServed } from "@plugins/page/plugins/editor/server";
 import {
   PAGE_BLOCK_TYPE,
@@ -180,17 +184,13 @@ export const pageBacklinksServed = serveValue(pageBacklinks, {
               ),
       });
     }
-    return rows.sort((a, b) =>
-      a.title !== b.title
-        ? a.title < b.title
-          ? -1
-          : 1
-        : a.id < b.id
-          ? -1
-          : a.id > b.id
-            ? 1
-            : 0,
+    // By title as people read it, then id.
+    const keyed = rows.map((row) => ({ row, key: readingKey(row.title) }));
+    keyed.sort(
+      (a, b) =>
+        compareScalars(a.key, b.key) || compareScalars(a.row.id, b.row.id),
     );
+    return keyed.map((k) => k.row);
   },
 });
 

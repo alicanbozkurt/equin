@@ -30,7 +30,9 @@ import {
 import {
   LIVE_COLUMNS_KEY,
   type LiveAllCollection,
+  type LiveFields,
 } from "@plugins/network/plugins/live/core";
+import { readingKeySql } from "@plugins/network/plugins/live/plugins/filter/server";
 import { foldColumns } from "./encode-row";
 import { exposedBinding, exposureFolds } from "./exposure-folds";
 import type { ExposingExtension } from "./serve-columns";
@@ -474,10 +476,20 @@ export function compileAllSpecs<Row, B extends string = never>(
       },
     };
   };
+  // The order fields sorting as people read them (`LiveField.textOrder`):
+  // the set orders by their reading-order key, never by code point.
+  const readingFields = Object.values(
+    (collection as { fields?: LiveFields }).fields ?? {},
+  )
+    .filter((f) => f.textOrder === "reading")
+    .map((f) => f.id);
   return compileAllCollection(
     { all: collection.all, rows: collection.rows },
     {
       from: opts.from,
+      ...(readingFields.length > 0
+        ? { reading: { fields: readingFields, keySql: readingKeySql } }
+        : {}),
       ...(joins.length > 0 ? { joins } : {}),
       select,
       get wire() {

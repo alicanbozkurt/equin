@@ -48,7 +48,7 @@ import {
   type RawRoute,
   type RoutedBase,
 } from "./routes";
-import type { QueryDb, QueryStep, SelectMap } from "./spec";
+import type { QueryDb, QueryStep, ReadingKeySql, SelectMap } from "./spec";
 
 // The server half of the join vocabulary (`core/internal/joins.ts`): renders a
 // compile's declared joins, checks them (A4 of
@@ -126,6 +126,12 @@ const readExpressions = new WeakMap<SQL, ReadExpression>();
  * column's ordinal over one list hands back the same object.
  */
 const ordinalRenderings = new WeakMap<object, Map<string, SQL>>();
+
+/**
+ * Each column's reading-order renderings (`JoinPlan.renderReading`), by the
+ * key function — module-level for the same reason as `ordinalRenderings`.
+ */
+const readingRenderings = new WeakMap<object, WeakMap<ReadingKeySql, SQL>>();
 
 /**
  * Each family's members by alias, as any plan rendered them — module-level for
@@ -278,6 +284,17 @@ export interface JoinPlan {
    * repeat call returns the same object, as a memo keyed on renderings needs.
    */
   renderOrdinal(col: ReadColumn, values: readonly string[]): SQL;
+  /**
+   * A READING-ORDER read of the text `col`: `keySql(col)`, the key whose code
+   * point order is the order people read text in (network/live/filter's
+   * `readingKey`) — what a window orders a field declaring `textOrder:
+   * "reading"` by (`WindowOrderKey.reading`), so its ORDER BY, cuts and row
+   * keys all read the key and every comparison stays by code point.
+   * Registered as a `text` expression named `<col>#reading`, nullable (as
+   * `col` may be); its provenance is `col`'s. One rendering per (`col`,
+   * `keySql`).
+   */
+  renderReading(col: ReadColumn, keySql: ReadingKeySql): SQL;
   renderAggregate(
     sql: SQL,
     opts: {
@@ -1501,6 +1518,24 @@ function compilePlan(
         sqlType: "integer",
       });
       byValues.set(cacheKey, rendered);
+      return rendered;
+    },
+    renderReading(col, keySql) {
+      let byKey = readingRenderings.get(col);
+      if (byKey === undefined) {
+        byKey = new WeakMap();
+        readingRenderings.set(col, byKey);
+      }
+      const cached = byKey.get(keySql);
+      if (cached !== undefined) return cached;
+      const rendered = keySql(sql`${col}`).mapWith(String);
+      readExpressions.set(rendered, {
+        kind: "expr",
+        name: `${nameOf(col)}#reading`,
+        nullable: true,
+        sqlType: "text",
+      });
+      byKey.set(keySql, rendered);
       return rendered;
     },
     renderAggregate,

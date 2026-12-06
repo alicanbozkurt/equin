@@ -70,6 +70,13 @@ export interface LiveField {
    */
   readonly order: readonly string[] | null;
   /**
+   * How the text field sorts (`FieldMeta.textOrder`): `"reading"` — as
+   * people read it, by network/live/filter's `readingKey` — on the server
+   * (the window's order key is the key) and in memory alike; `null` = by
+   * code point, the database's order.
+   */
+  readonly textOrder: "reading" | null;
+  /**
    * Declared against the clock (`clockField`): its value is not on the row —
    * the reader computes it from the row's inputs (`clockFieldValue`), and a
    * query naming it in `where` / `orderBy` pins `now`. `null` for an ordinary
@@ -549,6 +556,7 @@ export function resolveFieldsSpec(
               domain: filterable[name]?.domain ?? null,
               sortable: sortable.includes(name),
               order: field.meta.valueOrder ?? null,
+              textOrder: readingOrderOf(name, field, filterable[name]?.domain),
               clock: clocks.get(name) ?? null,
               ...(field.meta.allDayFlag !== undefined
                 ? { allDayFlag: field.meta.allDayFlag }
@@ -558,6 +566,24 @@ export function resolveFieldsSpec(
         ),
       ),
   };
+}
+
+/**
+ * A listed field's text order: `"reading"` only on a text field — a number or
+ * a date has no reading order, and declaring one is a mistake to name.
+ */
+export function readingOrderOf(
+  name: string,
+  field: { meta: { textOrder?: "reading" } },
+  domain: FilterDomainId | null | undefined,
+): "reading" | null {
+  if (field.meta.textOrder === undefined) return null;
+  if (domain !== "text") {
+    throw new Error(
+      `field "${name}" declares textOrder "reading" but is not a text field (domain ${domain ?? "none"}) — only text has a reading order.`,
+    );
+  }
+  return "reading";
 }
 
 /** Whether `from` is an extension shape (its wire row is `schema`), not an entity ref. */

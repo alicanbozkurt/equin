@@ -252,6 +252,7 @@ function derivedField(
     ...(options !== undefined ? { options } : {}),
     ...(valueDomain !== undefined ? { valueDomain } : {}),
     ...(field.order !== null ? { valueOrder: field.order } : {}),
+    ...(field.textOrder !== null ? { textOrder: field.textOrder } : {}),
     ...(field.allDayFlag !== undefined ? { allDayFlag: field.allDayFlag } : {}),
     ...(field.domain === "stringArray"
       ? { values: (row) => (read(row) as string[] | undefined) ?? [] }
@@ -440,6 +441,7 @@ export function deriveFields(
             domain: columns.wireFilterable[wire]?.domain ?? null,
             sortable: columns.wireSortable.includes(wire),
             order: exposed.order,
+            textOrder: null,
             clock: null,
           },
           (row) => columns.read(row as Parameters<typeof columns.read>[0])[key],
@@ -493,6 +495,7 @@ export function deriveFields(
             domain: columns.wireFilterable[wire]?.domain ?? null,
             sortable: columns.wireSortable.includes(wire),
             order: exposed.order,
+            textOrder: null,
             clock: null,
           },
           // Another arm's row carries no slice of this exposure.

@@ -709,6 +709,12 @@ windowQueryResource(c.rows, {
     row keys.
   - A row key is the canonical JSON of each key's `col::text`
     (`__row_key_<i>`, never in `windowIdsOf`; `null` over `maxKeyBytes`).
+  - A key with `reading` (a reading-order text field) orders, cuts and keys by
+    `JoinPlan.renderReading(col, reading)` — the caller's key renderer
+    (network/live/filter's `readingKeySql`, handed in so the digested
+    compilers do not load the filter) — while the signature reads `col`;
+    the union (`UnionOrderKey.reading`) and the `all` compiler
+    (`AllCollectionSpec.reading`) do the same.
   - Cuts are `primitives/keyset`'s `seekPredicate` / `atOrBeforePredicate`,
     operands cast to the column type. Cuts read only order columns, so routes
     and roles are unchanged.
@@ -883,6 +889,7 @@ the runtime shapes no inherited row). `query-resource:live-read-closure`
     - `PointQueryResourceSpec`
     - `QueryDb`
     - `ReadColumn`
+    - `ReadingKeySql`
     - `RoutedSource`
     - `SelectMap`
     - `UnionArmSpec`

@@ -27,6 +27,7 @@ import {
   matchesFilter,
   type Filter,
 } from "@plugins/network/plugins/live/plugins/filter/core";
+import { readingKeySql } from "@plugins/network/plugins/live/plugins/filter/server";
 import type {
   LiveCutKey,
   LiveSourceRead,
@@ -1029,7 +1030,11 @@ export function createMailCache(deps: MailCacheDeps) {
       .select()
       .from(_mailMailboxes)
       .where(eq(_mailMailboxes.accountId, accountId))
-      .orderBy(asc(_mailMailboxes.name));
+      // `mail.mailboxes`' order: its name field sorts as people read it.
+      .orderBy(
+        asc(readingKeySql(sql`${_mailMailboxes.name}`)),
+        asc(_mailMailboxes.mailboxId),
+      );
     return rows.map(mailboxOfRow);
   }
 
@@ -1085,7 +1090,9 @@ export function createMailCache(deps: MailCacheDeps) {
   async function mailboxesOf(a: Account): Promise<Mailbox[]> {
     const cached = await cachedMailboxes(a.id);
     if (cached.length > 0) return cached;
-    return orRefuse("the mailboxes", () => relistMailboxes(a, fg));
+    await orRefuse("the mailboxes", () => relistMailboxes(a, fg));
+    // Read back from the cache: its query is the one order (reading order).
+    return cachedMailboxes(a.id);
   }
 
   // ── queries ─────────────────────────────────────────────────────────────

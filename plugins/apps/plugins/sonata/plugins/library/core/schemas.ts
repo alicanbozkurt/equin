@@ -32,8 +32,8 @@ import { songIdKind } from "./id-kind";
  */
 export const songFields = {
   id: idKindField(songIdKind),
-  title: textField({ label: "Title", primary: true }),
-  composer: nullable(personField({ label: "Composer" })),
+  title: textField({ label: "Title", primary: true, textOrder: "reading" }),
+  composer: nullable(personField({ label: "Composer", textOrder: "reading" })),
   durationSec: floatField(),
   endBeat: floatField(),
   createdAt: dateField(),

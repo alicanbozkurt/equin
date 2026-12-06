@@ -1,7 +1,7 @@
 import type { FieldMeta } from "./types";
 
 // The presentation meta a field factory keeps from its options. A key the
-// caller did not pass stays absent (`primary`, `filterable`, `optionMeta`, `valueOrder`), so a
+// caller did not pass stays absent (`primary`, `filterable`, `optionMeta`, `valueOrder`, `textOrder`), so a
 // field declared without them carries exactly the meta it always did.
 export function pickMeta(opts?: FieldMeta): FieldMeta {
   return {
@@ -13,6 +13,7 @@ export function pickMeta(opts?: FieldMeta): FieldMeta {
     ...(opts?.optionMeta !== undefined
       ? { optionMeta: Object.freeze({ ...opts.optionMeta }) }
       : {}),
+    ...(opts?.textOrder !== undefined ? { textOrder: opts.textOrder } : {}),
     ...(opts?.valueOrder !== undefined
       ? { valueOrder: Object.freeze([...opts.valueOrder]) }
       : {}),

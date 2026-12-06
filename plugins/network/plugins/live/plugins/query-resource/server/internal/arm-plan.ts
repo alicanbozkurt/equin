@@ -608,9 +608,29 @@ export function planArm<Row, P extends ResourceParams>(
   // its own NOT NULL says — so it orders as nullable.
   // An ordinal key orders by its value's declared position: the position IS
   // the key (ORDER BY, cut operand cast, row-key text), its column only what
-  // the signature watches.
+  // the signature watches. A reading key likewise orders by the text's
+  // reading-order key (`JoinPlan.renderReading`).
   const orderKeys = (declared: readonly WindowOrderKey[]): SortKey[] => {
     const keys: SortKey[] = declared.map((k) => {
+      guard(
+        k.ordinal === undefined || k.reading === undefined,
+        key,
+        `the order key "${nameOf(k.col)}" declares both an ordinal and a reading order — a field orders one way.`,
+      );
+      if (k.reading !== undefined) {
+        guard(
+          memberAliasOf(k.col) === undefined,
+          key,
+          `the order key "${nameOf(k.col)}" is a family member — a member's values are data, so it declares no text order.`,
+        );
+        const col = joins.renderReading(k.col, k.reading);
+        return {
+          fieldId: nameOf(col),
+          col,
+          dir: k.dir ?? "asc",
+          nullable: (k.nullable ?? false) || joins.canBeNull(k.col),
+        };
+      }
       if (k.ordinal === undefined) {
         return {
           fieldId: nameOf(k.col),
@@ -701,6 +721,7 @@ export function planArm<Row, P extends ResourceParams>(
         k.dir ?? "asc",
         k.nullable ?? false,
         k.ordinal ?? null,
+        k.reading !== undefined,
       ]),
     );
     let plan = orderMemo.get(canonical);

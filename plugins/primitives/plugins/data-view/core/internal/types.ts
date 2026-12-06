@@ -848,6 +848,13 @@ interface FieldDefBase<TRow> {
    */
   valueOrder?: readonly string[];
   /**
+   * The text field sorts as people read it (`LiveField.textOrder`, from
+   * `textField({ textOrder: "reading" })`): a sort compares each value's
+   * reading-order key (network/live/filter's `readingKey`) by code point —
+   * what the server orders a live window by. Absent = sorted by `value`.
+   */
+  textOrder?: "reading";
+  /**
    * A date field's all-day companion (`LiveField.allDayFlag`, from
    * `dateField({ allDayFlag })`): the id of the boolean field flagging the rows
    * whose value is a calendar date held at UTC midnight. The date filter's

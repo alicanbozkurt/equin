@@ -11,6 +11,14 @@ import type {
   RoutedRecomputeOn,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 
+/**
+ * Renders a text expression's reading-order key: network/live/filter's
+ * `readingKeySql`, handed in by the caller so the compilers (whose code the
+ * `liveReadCode` digest covers) do not load the filter language. A window
+ * row's key is no inherited row: the digest need not cover it.
+ */
+export type ReadingKeySql = (target: SQL) => SQL;
+
 // A structural view of an `infra/entities` Entity — exactly the subset the
 // compiler reads (`name`, `table`, `wireColumns`, `schema`). A concrete
 // `Entity<F, D, S>` satisfies this by construction, so the compiler detects and
@@ -145,6 +153,14 @@ export interface WindowOrderKey {
    * NULL does. Absent = ordered by `col` itself.
    */
   ordinal?: readonly string[];
+  /**
+   * The text column orders as people read it (a field declaring `textOrder:
+   * "reading"`): the window orders by `reading(col)`, the column's
+   * reading-order key (`JoinPlan.renderReading` — network/live/filter's
+   * `readingKeySql`), so its ORDER BY, cuts and row keys read the key while
+   * the order signature still reads `col`. Never beside `ordinal`.
+   */
+  reading?: ReadingKeySql;
 }
 
 /**

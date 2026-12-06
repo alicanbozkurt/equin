@@ -30,6 +30,10 @@ import {
   type FilterOpId,
 } from "../../core/internal/ops";
 import { filterSql, renderOpSql } from "./render";
+import { readingKeySql } from "./reading-key";
+import { readingKey } from "../../core/internal/reading-order";
+import { compareScalars } from "../../core/internal/scalars";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { readPgLowerMap } from "./pg-lower";
 import {
   FOLD_COLLATION,
@@ -352,6 +356,85 @@ describe(`case fold: foldCase is lower(… COLLATE "${FOLD_COLLATION}")`, () => 
       });
       expect(foldCase(word)).toBe(r.l);
     }
+  });
+});
+
+// Reading order's key (`readingKey` in memory, `readingKeySql` in SQL) is
+// compared over the whole Unicode range, then over strings whose marks
+// decompose, stack, or come out of canonical order — the cases where a
+// string's key is not the concatenation of its code points' keys.
+describe("reading order: readingKey is readingKeySql", () => {
+  const dialect = new PgDialect();
+  const keySqlOf = (target: string) => {
+    const q = dialect.sqlToQuery(readingKeySql(sql.raw(target)));
+    expect(q.params).toEqual([]);
+    return q.sql;
+  };
+
+  test("code point by code point, over every code point", async () => {
+    const rows = await driverRows<{ cp: number; k: string }>(
+      `SELECT cp, ${keySqlOf("chr(cp)")} AS k
+         FROM generate_series(1, 1114111) AS cp
+        WHERE cp NOT BETWEEN 55296 AND 57343`,
+    );
+    expect(rows.length).toBe(1114111 - 2048);
+    const differ = rows
+      .filter((r) => readingKey(String.fromCodePoint(r.cp)) !== r.k)
+      .slice(0, 10)
+      .map(
+        (r) =>
+          `U+${r.cp.toString(16).toUpperCase()}: postgres ${JSON.stringify(r.k)}, memory ${JSON.stringify(readingKey(String.fromCodePoint(r.cp)))}`,
+      );
+    expect(differ).toEqual([]);
+  });
+
+  test("whole strings, and their order", async () => {
+    const words = [
+      "apple",
+      "Apple",
+      "Zebra",
+      "zoo",
+      "École",
+      "ecole",
+      "Ébène",
+      "naïve",
+      "NAÏVE",
+      "Øre",
+      "ﬁx",
+      "İstanbul",
+      "ΟΔΟΣ",
+      "Ångström",
+      "e\u0301",
+      "e\u0327\u0301",
+      "e\u0301\u0327",
+      "a\u05b0\u0591",
+      "a\u0591\u05b0",
+      "a\u0591\u0301\u05b0",
+      "\u1e09",
+      "\u{1F600} smile",
+      "",
+      " ",
+      "Task — 2",
+      "task – 10",
+    ];
+    const rows = await driverRows<{ i: number; k: string }>(
+      `SELECT i::int AS i, ${keySqlOf("w")} AS k
+         FROM unnest(ARRAY[${words.map(lit).join(", ")}]::text[]) WITH ORDINALITY AS t(w, i)
+        ORDER BY ${keySqlOf("w")}, i`,
+    );
+    expect(rows.map((r) => r.k)).toEqual(
+      rows.map((r) => readingKey(words[r.i - 1]!)),
+    );
+    const memoryOrder = words
+      .map((w, i) => ({ k: readingKey(w), i: i + 1 }))
+      .sort((a, b) => compareScalars(a.k, b.k) || a.i - b.i)
+      .map((r) => r.i);
+    expect(rows.map((r) => r.i)).toEqual(memoryOrder);
+    // What it is for: case and accents do not split a letter's words.
+    const by = (w: string) => rows.findIndex((r) => words[r.i - 1] === w);
+    expect(by("apple")).toBeLessThan(by("École"));
+    expect(by("École")).toBeLessThan(by("Zebra"));
+    expect(by("Zebra")).toBeLessThan(by("zoo"));
   });
 });
 

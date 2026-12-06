@@ -260,3 +260,46 @@ describe("unsortableRules", () => {
     ).toEqual([]);
   });
 });
+
+describe("reading order and server order", () => {
+  const titles = ["Zebra", "apple", "École", "zoo", "Banana"];
+  const rows = titles.map((name, i) => ({ id: String(i), name }));
+  const names = (cmp: ((a: Row, b: Row) => number) | null) =>
+    [...rows].sort(cmp!).map((r) => r.name);
+  const asc: SortRule[] = [{ fieldId: "name", direction: "asc" }];
+
+  it("a reading-order field sorts by its reading key, as the server does", () => {
+    const reading: FieldDef<Row>[] = [
+      {
+        id: "name",
+        label: "Name",
+        value: (r) => r.name ?? null,
+        textOrder: "reading",
+      },
+    ];
+    expect(names(makeSortComparator(asc, reading))).toEqual([
+      "apple",
+      "Banana",
+      "École",
+      "Zebra",
+      "zoo",
+    ]);
+    // A NULL is last in both directions (NULLS LAST).
+    const withNull = [...rows, { id: "n" }];
+    const desc = makeSortComparator(
+      [{ fieldId: "name", direction: "desc" }],
+      reading,
+    )!;
+    expect([...withNull].sort(desc).at(-1)!.id).toBe("n");
+  });
+
+  it("code-point comparison mirrors a window's order for a plain text field", () => {
+    expect(names(makeSortComparator(asc, fields, "code-point"))).toEqual([
+      "Banana",
+      "Zebra",
+      "apple",
+      "zoo",
+      "École",
+    ]);
+  });
+});

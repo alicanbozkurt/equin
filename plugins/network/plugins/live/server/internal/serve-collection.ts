@@ -7,7 +7,10 @@ import {
   type Filterable,
   type FilterScalar,
 } from "@plugins/network/plugins/live/plugins/filter/core";
-import { filterSql } from "@plugins/network/plugins/live/plugins/filter/server";
+import {
+  filterSql,
+  readingKeySql,
+} from "@plugins/network/plugins/live/plugins/filter/server";
 import type {
   ResourceParams,
   ResourceRuntime,
@@ -1124,6 +1127,14 @@ export function compileCollection<
     ),
     ...handles.flatMap((h) => Object.entries(h.wireOrder)),
   ]);
+  // Each own field sorting as people read it (`LiveField.textOrder`): a
+  // window sorting by one orders by its reading-order key
+  // (`WindowOrderKey.reading`), never by code point.
+  const readingFields = new Set(
+    Object.values((collection as { fields?: LiveFields }).fields ?? {})
+      .filter((f) => f.textOrder === "reading")
+      .map((f) => f.id),
+  );
   const orderBy = (params: LiveWindowParams): WindowOrderKey[] => {
     const q = decode(params);
     return q.orderBy.map(([name, dir]) => {
@@ -1132,6 +1143,14 @@ export function compileCollection<
         scopedRead(name, q.scope) ??
         fail(`"${name}" is not a sortable column`);
       const ordinal = ordinals.get(name);
+      if (readingFields.has(name)) {
+        return {
+          col,
+          dir,
+          nullable: joins.canBeNull(col),
+          reading: readingKeySql,
+        };
+      }
       return ordinal === undefined
         ? { col, dir, nullable: joins.canBeNull(col) }
         : { col, dir, ordinal };

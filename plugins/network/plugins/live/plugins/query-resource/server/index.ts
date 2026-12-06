@@ -69,6 +69,7 @@ export type {
   EntitySource,
   PointQueryResourceSpec,
   QueryDb,
+  ReadingKeySql,
   RoutedSource,
   SelectMap,
   WindowOrderKey,

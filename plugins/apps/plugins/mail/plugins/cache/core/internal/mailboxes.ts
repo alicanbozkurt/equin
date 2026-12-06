@@ -20,7 +20,7 @@ import { MAILBOX_ROLES } from "@plugins/apps/plugins/mail/plugins/provider/core"
  */
 export const mailMailboxes = liveCollection("mail.mailboxes", {
   fields: {
-    name: textField({ label: "Name", primary: true }),
+    name: textField({ label: "Name", primary: true, textOrder: "reading" }),
     role: nullable(enumTextField(MAILBOX_ROLES, { label: "Role" })),
     kind: enumTextField(["system", "user"], { label: "Kind" }),
     parentId: nullable(textField({ label: "Parent" })),

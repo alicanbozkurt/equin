@@ -182,7 +182,7 @@ What a person reads: a **role** is a **Background supervisor** (always on, its o
     - `trigger` "supervisor-roles.icon"
     - `trigger` "supervisor-roles.listing-notice"
     - `trigger` "watch.ingest"
-  - Uses: 35 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 36 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `tasks/tasks-core` ×9
     - `tasks/orchestration/mandate` ×4
     - `config_v2` ×2
@@ -190,13 +190,13 @@ What a person reads: a **role** is a **Background supervisor** (always on, its o
     - `database` ×2
     - `infra/endpoints` ×2
     - `infra/entities` ×2
+    - `network/live/filter` ×2
     - `network/live` ×2
     - `tasks/orchestration/mandate/definitions` ×2
     - `conversations/system-prompt.SystemPrompt`
     - `ids.IdKinds`
     - `infra/entity-extensions.defineExtension`
     - `infra/events.defineTriggerEvent`
-    - `network/live/filter.renderOpSql`
     - `tasks/mandate-presets.supervisorPolicy`
     - `tasks/task-track.setTaskTrack`
     - `ui/icons/saved-sources.defineSavedIconSource`

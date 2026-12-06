@@ -48,6 +48,15 @@ export interface FieldMeta {
    */
   valueOrder?: readonly string[];
   /**
+   * How a text field sorts: absent = by code point (the database's order:
+   * `Zebra` before `apple`, `École` after `zoo`); `"reading"` = as people
+   * read it — case and accents set aside, by network/live/filter's
+   * `readingKey`, in a live window's SQL and in a list's in-memory sort
+   * alike. For text a person reads by (a title, a name); never for an id,
+   * a path or a code. Set by `textField({ textOrder: "reading" })`.
+   */
+  textOrder?: "reading";
+  /**
    * A date field whose rows are on two axes: the field named here (a boolean
    * beside it) flags the rows whose value is a CALENDAR DATE, held at UTC
    * midnight of that date (an all-day event), not an instant. A date filter

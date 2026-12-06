@@ -199,6 +199,7 @@ describe("liveCollection — the fields spelling", () => {
       domain: "text",
       sortable: true,
       order: null,
+      textOrder: null,
       clock: null,
     });
     expect(window.fields.status.options).toEqual({

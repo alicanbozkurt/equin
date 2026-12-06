@@ -6,9 +6,10 @@ import type {
   ResourceParams,
 } from "@plugins/network/plugins/live/plugins/resource-runtime/core";
 import type { PointParams } from "@plugins/network/plugins/live/plugins/live-state/core";
-import type {
-  Filterable,
-  FilterScalar,
+import {
+  readingKey,
+  type Filterable,
+  type FilterScalar,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import {
   freshnessOf,
@@ -53,6 +54,7 @@ import type {
   LiveWindowParams,
 } from "./query";
 import type { LivePagedParams, LiveQueryParams } from "./query-value";
+import type { LiveField } from "./live-fields";
 import {
   windowAppPreload,
   type LiveExternalPreloadWindows,
@@ -1360,6 +1362,23 @@ export function compileExternalCollection(
     const descriptor = collection.window!;
     const codec = descriptor.window;
     const keyText = opts.keyText ?? {};
+    // Fields sorting as people read them (`LiveField.textOrder`): their `$key`
+    // part is the reading-order key, so the source answers in that order
+    // (by `readingKey`) and every check compares it by code point.
+    const readingFields = new Set(
+      Object.values(
+        (collection as { fields?: Record<string, LiveField> }).fields ?? {},
+      )
+        .filter((f) => f.textOrder === "reading")
+        .map((f) => f.id),
+    );
+    for (const field of readingFields) {
+      if (keyText[field] !== undefined) {
+        fail(
+          `keyText.${field}: "${field}" sorts in reading order, so its key is its reading-order key — drop keyText.`,
+        );
+      }
+    }
     /** One window answer, checked against the declaration and its rows minted their `$key`. */
     const windowRows = (
       what: string,
@@ -1406,7 +1425,9 @@ export function compileExternalCollection(
         return text;
       }
       if (value === null || value === undefined) return null;
-      if (typeof value === "string") return value;
+      if (typeof value === "string") {
+        return readingFields.has(field) ? readingKey(value) : value;
+      }
       return fail(
         `order field "${field}" of row "${row[collection.id] as string}" is ${typeof value} — ` +
           `pass \`keyText.${field}\`: its exact text, whose code-point order is its order.`,

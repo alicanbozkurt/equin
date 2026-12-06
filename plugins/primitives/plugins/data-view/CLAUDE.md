@@ -759,6 +759,15 @@ the in-memory sort (`sort-rows.ts`), the section order of the identity and
 order, and the Sort direction's label, which names the order's ends
 ("New → Dropped", `useResolveDirectionLabels`, which takes the field).
 
+### A reading order is read by the sort
+
+A text field declaring `textOrder: "reading"` (`FieldDef.textOrder`, from
+`LiveField.textOrder`) sorts in memory by its reading-order key compared by
+code point (`sort-rows.ts`) — what the server orders a live window by. Other
+text sorts with `localeCompare` in memory; a live tree placing a pinned row
+among a window's siblings passes `"code-point"` to `makeSortComparator`, so
+the row lands where the server would put it.
+
 ### The picker
 
 `GroupByControl`: the field radio band, then — when the field's type offers >1

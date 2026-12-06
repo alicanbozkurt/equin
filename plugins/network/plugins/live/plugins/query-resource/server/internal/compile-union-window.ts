@@ -58,7 +58,12 @@ import {
   unionRouteId,
   type RoutedBase,
 } from "./routes";
-import type { QueryDb, RoutedSource, WindowOrderKey } from "./spec";
+import type {
+  QueryDb,
+  ReadingKeySql,
+  RoutedSource,
+  WindowOrderKey,
+} from "./spec";
 
 // The UNION window compiler (P6 of
 // research/2026-10-01-global-scoped-change-routing-p5-p8-v2.md, step 12a): one
@@ -161,6 +166,12 @@ export type UnionOrderKey =
        * `WindowOrderKey.ordinal`). An unlisted value orders last, as NULL.
        */
       ordinal?: readonly string[];
+      /**
+       * The text column orders as people read it: by its reading-order key
+       * (see `WindowOrderKey.reading`) — outer and per arm, its cuts and
+       * row-key parts too. Never beside `ordinal`.
+       */
+      reading?: ReadingKeySql;
     }
   | {
       name: string;
@@ -306,6 +317,8 @@ interface TupleKey {
   dir: "asc" | "desc";
   /** Ordered by position in these values (`UnionOrderKey.ordinal`). */
   ordinal?: readonly string[];
+  /** Ordered by this reading-order key (`UnionOrderKey.reading`). */
+  reading?: ReadingKeySql;
 }
 
 /**
@@ -314,6 +327,7 @@ interface TupleKey {
  * order (NULL for a NULL or unlisted value).
  */
 function keyRead(k: TupleKey, read: SQL | ReadColumn): SQL | ReadColumn {
+  if (k.reading !== undefined) return k.reading(sql`${read}`);
   if (k.ordinal === undefined) return read;
   return sql`array_position(ARRAY[${sql.join(
     k.ordinal.map((v) => sql`${v}`),
@@ -322,6 +336,7 @@ function keyRead(k: TupleKey, read: SQL | ReadColumn): SQL | ReadColumn {
 }
 /** A key's SQL type, as its cut operand casts back to it (a position is an integer). */
 function keySqlType(k: TupleKey): string {
+  if (k.reading !== undefined) return "text";
   return k.ordinal === undefined ? k.col.sqlType : "integer";
 }
 /** Whether a key may read NULL (a position is NULL for an unlisted value). */
@@ -640,6 +655,14 @@ export function compileUnionCollection<
       if (k.member === undefined) {
         if (k.ordinal !== undefined && k.ordinal.length === 0) {
           fail(`the ordinal of "${k.name}" lists no value.`);
+        }
+        if (k.ordinal !== undefined && k.reading !== undefined) {
+          fail(
+            `the order key "${k.name}" declares both an ordinal and a reading order — a field orders one way.`,
+          );
+        }
+        if (k.reading !== undefined) {
+          return { col: colOf(k.name), dir: k.dir, reading: k.reading };
         }
         return k.ordinal === undefined
           ? { col: colOf(k.name), dir: k.dir }

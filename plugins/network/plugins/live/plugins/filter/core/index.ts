@@ -46,5 +46,11 @@ export {
 export { matchesFilter, testClause } from "./internal/matches";
 export { compareScalars } from "./internal/scalars";
 export { FOLD_COLLATION, foldCase } from "./internal/case-fold";
+export {
+  READING_DROPPED_MARKS,
+  READING_FOLD_COLLATION,
+  readingKey,
+} from "./internal/reading-order";
+export type { TextOrder } from "./internal/reading-order";
 export type { FilterScalar } from "./internal/scalars";
 export type { OrEachHole, Tpl, TplHole } from "./internal/tpl";
