@@ -3,10 +3,20 @@ import { sshRun } from "@plugins/infra/plugins/ssh/server";
 import { platformTagFromUname } from "@plugins/release/core";
 import { checkServerSsh } from "../../shared/endpoints";
 import { serverHealth } from "./tables";
+import { SecretsRefusedError } from "@plugins/infra/plugins/secrets/core";
 import { resolveServerSshTarget } from "./ssh-target";
 
 export const handleCheckSsh = implement(checkServerSsh, async ({ params }) => {
-  const resolved = await resolveServerSshTarget(params.id, "learn-if-unpinned");
+  const resolved = await (async () => {
+    try {
+      return await resolveServerSshTarget(params.id, "learn-if-unpinned");
+    } catch (err) {
+      // Not main: the deploy key is main's only — the refusal says why.
+      if (err instanceof SecretsRefusedError)
+        throw new HttpError(403, err.message);
+      throw err;
+    }
+  })();
   if (resolved.kind === "not-found") throw new HttpError(404, "Not found");
   if (resolved.kind === "no-key") {
     throw new HttpError(

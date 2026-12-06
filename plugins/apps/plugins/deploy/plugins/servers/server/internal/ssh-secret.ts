@@ -8,6 +8,10 @@ import { defineSecretNamespace } from "@plugins/infra/plugins/secrets/core";
  */
 export const SSH_SECRET_NAMESPACE = defineSecretNamespace("deploy-ssh", {
   scope: "instance",
+  worktrees: {
+    kind: "main-only",
+    why: "each server's deploy SSH key (root on the box; agents read it through `./equin box`, which uses the inspect key)",
+  },
 });
 
 /**
@@ -19,6 +23,10 @@ export const SSH_SECRET_NAMESPACE = defineSecretNamespace("deploy-ssh", {
  * absent key is a legitimate state (a server registered but not yet keyed), so
  * it is a discriminated `{ configured: false }` — never an absorbable
  * empty-string/null the caller could hand to an ssh client.
+ *
+ * Only main is handed main's keys (`main-only`): from any other checkout a key
+ * main stored throws `SecretsRefusedError`, central's message naming why. A
+ * key the checkout stored itself (its own overlay) it reads back.
  */
 export async function getServerSshPrivateKey(
   id: string,

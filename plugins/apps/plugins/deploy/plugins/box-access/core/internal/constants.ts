@@ -70,4 +70,8 @@ export const INSPECT_LIMITS = Object.freeze({
  */
 export const INSPECT_KEY_NAMESPACE = defineSecretNamespace("deploy-inspect", {
   scope: "machine",
+  worktrees: {
+    kind: "readable",
+    why: "each server's inspect key — the agents' read-only, audited account on the box (`./equin box`)",
+  },
 });

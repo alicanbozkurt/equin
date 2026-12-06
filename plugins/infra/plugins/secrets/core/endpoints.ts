@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
-import { SECRET_SCOPES, SecretMetadataSchema } from "./internal/types";
+import {
+  SECRET_SCOPES,
+  SECRET_WORKTREE_ACCESS_KINDS,
+  SecretMetadataSchema,
+} from "./internal/types";
 
 // Every body names the namespace AND its declared scope (`SecretNamespace`),
 // so central decides where a value lives from the declaration, never from a
@@ -11,9 +15,19 @@ import { SECRET_SCOPES, SecretMetadataSchema } from "./internal/types";
 // resolves an absent scope from its own record of the pre-scope instance
 // namespaces (`central/internal/legacy-scope.ts`). Every current caller sends
 // it — it is read off the `SecretNamespace` the ref names.
+//
+// `worktrees` (the namespace's declared worktree access) is optional on the
+// wire for the same reason: a backend built before it existed sends none, and
+// central then hands a non-main caller nothing of main's (`main-only`).
 const SecretNamespaceBodySchema = z.object({
   namespace: z.string(),
   scope: z.enum(SECRET_SCOPES).optional(),
+  worktrees: z
+    .object({
+      kind: z.enum(SECRET_WORKTREE_ACCESS_KINDS),
+      why: z.string().max(500),
+    })
+    .optional(),
 });
 
 const SecretRefBodySchema = SecretNamespaceBodySchema.extend({

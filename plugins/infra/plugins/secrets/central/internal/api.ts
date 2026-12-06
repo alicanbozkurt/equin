@@ -31,7 +31,14 @@ function centralAccess(namespace: SecretNamespace): Access {
       `[secrets] central has no namespace of its own, so it cannot read or write the instance-scoped "${namespace.id}" — a backend does, over /api/secrets/*.`,
     );
   }
-  return { scope: "machine", caller: null };
+  // Central's own callers (auth, the config reader) are main: they serve every
+  // checkout and decide themselves what each is handed (auth's checkoutAccess).
+  return {
+    scope: "machine",
+    caller: null,
+    main: true,
+    worktrees: namespace.worktrees,
+  };
 }
 
 export async function getSecret(ref: SecretRef): Promise<string | undefined> {

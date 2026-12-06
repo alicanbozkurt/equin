@@ -39,7 +39,15 @@ export interface TokenStoreBlob {
   };
 }
 
-const NAMESPACE = defineSecretNamespace("auth-tokens", { scope: "machine" });
+const NAMESPACE = defineSecretNamespace("auth-tokens", {
+  scope: "machine",
+  // Read only here, in central: a checkout is handed what its provider's
+  // checkoutAccess allows, through /api/auth/token — never the blob.
+  worktrees: {
+    kind: "main-only",
+    why: "every connected account's stored tokens (checkouts get central's narrowed tokens through /api/auth/token)",
+  },
+});
 const BLOB_KEY = "blob-v1";
 const EMPTY_BLOB: TokenStoreBlob = { version: 1, providers: {} };
 

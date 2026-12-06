@@ -12,9 +12,12 @@ import {
   secretsMeta,
   secretsSet,
   SecretsMainOfflineError,
+  SecretsRefusedError,
   SECRETS_CALLER_HEADER,
+  type SecretNamespace,
   type SecretRef,
   type SecretScope,
+  type SecretWorktreeAccess,
 } from "@plugins/infra/plugins/secrets/core";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 // Central's routes are served by the gateway on every host name: this
@@ -48,8 +51,32 @@ async function toCentral<T>(send: () => Promise<T>): Promise<T> {
     if (err instanceof EndpointError && isCentralOffline(err)) {
       throw new SecretsMainOfflineError();
     }
+    // Central's 403 is a refusal it explained (a value only main is handed, a
+    // write only main makes): typed, its message central's own.
+    // Matched on central's wording (every store refusal starts "Secrets:"), so
+    // another 403 on the way (the gateway's) stays the error it is.
+    if (err instanceof EndpointError && err.status === 403) {
+      const text = refusalText(err);
+      if (text.startsWith(SECRETS_REFUSAL_PREFIX))
+        throw new SecretsRefusedError(text);
+    }
     throw err;
   }
+}
+
+const SECRETS_REFUSAL_PREFIX = "Secrets: ";
+
+/** Central's whole refusal (the endpoint error's message keeps only its first 200 characters). */
+function refusalText(err: EndpointError): string {
+  const body: unknown = err.body;
+  if (typeof body === "string" && body.trim() !== "") return body.trim();
+  if (body !== null && typeof body === "object") {
+    for (const field of ["error", "message"] as const) {
+      const words = (body as Record<string, unknown>)[field];
+      if (typeof words === "string" && words.trim() !== "") return words.trim();
+    }
+  }
+  return err.message;
 }
 
 function isCentralOffline(err: EndpointError): boolean {
@@ -70,17 +97,24 @@ function isCentralOffline(err: EndpointError): boolean {
   );
 }
 
-/** The wire form of a ref: the namespace's id and its declared scope, plus the key. */
-function refBody(ref: SecretRef): {
+/** The wire form of a namespace: its id, its declared scope and worktree access. */
+function namespaceBody(namespace: SecretNamespace): {
   namespace: string;
   scope: SecretScope;
-  key: string;
+  worktrees: SecretWorktreeAccess;
 } {
   return {
-    namespace: ref.namespace.id,
-    scope: ref.namespace.scope,
-    key: ref.key,
+    namespace: namespace.id,
+    scope: namespace.scope,
+    worktrees: namespace.worktrees,
   };
+}
+
+/** The wire form of a ref: its namespace's, plus the key. */
+function refBody(ref: SecretRef): ReturnType<typeof namespaceBody> & {
+  key: string;
+} {
+  return { ...namespaceBody(ref.namespace), key: ref.key };
 }
 
 /**
@@ -147,7 +181,7 @@ function centralStoreAs(caller: () => Namespace | null): SecretStoreImpl {
           {
             origin,
             headers,
-            body: { namespace: namespace.id, scope: namespace.scope },
+            body: namespaceBody(namespace),
           },
         ),
       );

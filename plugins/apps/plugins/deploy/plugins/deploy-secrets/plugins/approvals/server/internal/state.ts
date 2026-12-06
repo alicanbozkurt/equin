@@ -28,6 +28,10 @@ export const DEPLOY_SECRETS_NAMESPACE = defineSecretNamespace(
   "deploy-secrets",
   {
     scope: "instance",
+    worktrees: {
+      kind: "main-only",
+      why: "the secrets main deploys to its sites (the Resend key that sends email, …)",
+    },
   },
 );
 

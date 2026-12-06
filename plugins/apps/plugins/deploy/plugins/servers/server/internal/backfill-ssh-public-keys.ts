@@ -2,6 +2,7 @@ import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 import { isNull } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { _deployServers } from "./tables";
+import { SecretsRefusedError } from "@plugins/infra/plugins/secrets/core";
 import { getServerSshPrivateKey } from "./ssh-secret";
 import { derivePublicKey } from "./ssh-keygen";
 import { InvalidSshKeyError } from "./ssh-key-error";
@@ -29,7 +30,15 @@ export async function backfillSshPublicKeys(): Promise<void> {
     .where(isNull(_deployServers.sshPublicKey));
 
   for (const row of rows) {
-    const secret = await getServerSshPrivateKey(row.id);
+    let secret: Awaited<ReturnType<typeof getServerSshPrivateKey>>;
+    try {
+      secret = await getServerSshPrivateKey(row.id);
+    } catch (err) {
+      // A worktree is not handed main's deploy keys (`deploy-ssh` is
+      // main-only): the row is main's to backfill, on main's next boot.
+      if (err instanceof SecretsRefusedError) continue;
+      throw err;
+    }
     if (!secret.configured) continue;
     try {
       const publicKey = await derivePublicKey(

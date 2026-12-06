@@ -8,7 +8,16 @@ import { hasLocal, setLocal, type Access } from "./store";
 // id, machine-scoped), written here once by the legacy migration.
 const AUTH_TOKENS_NAMESPACE = "auth-tokens";
 const AUTH_TOKENS_KEY = "blob-v1";
-const MIGRATION_ACCESS: Access = { scope: "machine", caller: null };
+// Central's own write, so main's (the token blob is main-only).
+const MIGRATION_ACCESS: Access = {
+  scope: "machine",
+  caller: null,
+  main: true,
+  worktrees: {
+    kind: "main-only",
+    why: "every connected account's stored tokens",
+  },
+};
 
 /**
  * One-shot migration: read the legacy `~/.equin/state/auth/tokens.json.enc`

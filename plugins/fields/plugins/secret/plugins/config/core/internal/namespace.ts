@@ -7,4 +7,11 @@ import { defineSecretNamespace } from "@plugins/infra/plugins/secrets/core";
  */
 export const CONFIG_FIELD_SECRETS = defineSecretNamespace("config-fields", {
   scope: "machine",
+  // The config fields declared secret: OAuth client secrets (Google, Notion)
+  // and the Apple signing certificate and App Store Connect key — what mints
+  // the user's tokens and signs as them. Central reads the OAuth ones itself.
+  worktrees: {
+    kind: "main-only",
+    why: "the secret config fields — OAuth client secrets and the Apple signing and App Store Connect keys",
+  },
 });

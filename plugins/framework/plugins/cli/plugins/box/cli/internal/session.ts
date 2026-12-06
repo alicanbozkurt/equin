@@ -22,6 +22,8 @@ import { EndpointError } from "@plugins/infra/plugins/endpoints/core";
 import { provideHostServicesUnbooted } from "@plugins/framework/plugins/server-core/core";
 import { SecretStore } from "@plugins/infra/plugins/secrets/server";
 import { centralSecretStoreFor } from "@plugins/infra/plugins/secrets/machine";
+import { checkoutNamespace } from "@plugins/infra/plugins/paths/core";
+import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { sshRun } from "@plugins/infra/plugins/ssh/server";
 import {
   listDeployments,
@@ -130,8 +132,14 @@ export async function runOnBox(opts: {
     );
   }
 
+  // As the checkout it was invoked from, never as main: the inspect key is
+  // `readable` (every checkout's agents use it), so no claim to be main is
+  // needed — and a worktree's CLI claiming main would be handed main's
+  // main-only secrets too.
   provideHostServicesUnbooted([
-    SecretStore.provide(centralSecretStoreFor(MAIN_WORKTREE_NAME)),
+    SecretStore.provide(
+      centralSecretStoreFor(await checkoutNamespace(REPO_ROOT)),
+    ),
   ]);
   const key = await readInspectKey(server.id);
   if (key.kind === "missing") {

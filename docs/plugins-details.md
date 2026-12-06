@@ -45422,9 +45422,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `worktreeDataDir`
           - `worktreesDir`
       - Cross-plugin:
-        - Imported by: 160 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
+        - Imported by: 161 plugins — full list in [`plugins/infra/plugins/paths/REFERENCE.md`](../plugins/infra/plugins/paths/REFERENCE.md)
           - `infra` ×40
-          - `framework` ×28
+          - `framework` ×29
           - `apps` ×23
           - `debug` ×15
           - `build` ×8
@@ -45907,8 +45907,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `REPO_ROOT_MODULE`
               - `scriptPath`
           - Cross-plugin:
-            - Imported by: 67 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
-              - `framework` ×15
+            - Imported by: 68 plugins — full list in [`plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md`](../plugins/infra/plugins/paths/plugins/repo-root/REFERENCE.md)
+              - `framework` ×16
               - `infra` ×14
               - `apps` ×7
               - `build` ×6
@@ -46302,10 +46302,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SecretNamespace`
           - `SecretRef`
           - `SecretScope`
+          - `SecretWorktreeAccess`
           - `SecretWrite`
         - Exports (values):
           - `defineSecretNamespace`
           - `SECRET_HISTORY_LIMIT`
+          - `SECRET_WORKTREE_ACCESS_KINDS`
           - `SECRETS_CALLER_HEADER`
           - `secretsDelete`
           - `SecretsError`
@@ -46315,12 +46317,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `secretsList`
           - `SecretsMainOfflineError`
           - `secretsMeta`
+          - `SecretsRefusedError`
           - `secretsSet`
           - `SecretWriteSchema`
       - Cross-plugin:
         - Imported by:
           - `apps/deploy/box-access`
           - `apps/deploy/deploy-secrets/approvals`
+          - `apps/deploy/health`
           - `apps/deploy/servers`
           - `apps/deploy/site-feeds/syndication`
           - `auth`

@@ -12,7 +12,7 @@ Encrypted-at-rest key-value primitive. Consumers: `auth` (OAuth tokens / API key
 
 ## Namespaces and scopes
 
-Secrets are addressed by `{ namespace, key }`, where `namespace` is a declared `SecretNamespace` — `defineSecretNamespace(id, { scope })` (`core/`), spelled once by the plugin owning it. A ref naming an undeclared namespace does not compile; one id declared with two scopes throws.
+Secrets are addressed by `{ namespace, key }`, where `namespace` is a declared `SecretNamespace` — `defineSecretNamespace(id, { scope, worktrees })` (`core/`), spelled once by the plugin owning it. A ref naming an undeclared namespace does not compile; one id declared with two scopes (or two worktree accesses) throws. `worktrees` is required: see [Worktree access](#worktree-access).
 
 - **`scope: "machine"`** — the user's credential, one value for every namespace on the computer (sign in once, every worktree works): `auth-tokens` (auth's `TokenStoreBlob`, keyed `blob-v1`), `claude-accounts` (per account id), `config-fields` (per config full-key, `fields/secret/config`'s `CONFIG_FIELD_SECRETS`).
 - **`scope: "instance"`** — the value belongs to the instance writing it, like its DB rows (a worktree gets a fork of main's DB, not main's DB): `deploy-secrets`, `deploy-ssh`, `deploy-secret-grants`. Central keeps a **base layer** (main's) and one **overlay per caller namespace**:
@@ -27,6 +27,30 @@ Central's in-process API (`central/`: auth, `fields/secret/config`'s central hal
 A backend built before scopes existed sends no `scope`; central resolves it from a closed record of the three pre-scope instance namespaces (`central/internal/legacy-scope.ts`) — never as `machine`.
 
 Overlays of removed worktrees are not reclaimed yet (entries are tiny and bounded by namespaces).
+
+## Worktree access
+
+Only main is handed main's values unless the namespace says otherwise. Every namespace declares `worktrees: SecretWorktreeAccess` — what a caller that is **not main** gets: an agent worktree's backend, a composition namespace (`promo-film.<main checkout>` included), a CLI acting for a worktree checkout, a process that names no namespace (the agent process). Main is `MAIN_WORKTREE_NAME` exactly, or central's own in-process callers; a missing claim is not main.
+
+- **`readable`** — it reads main's value. For what cannot act on the outside world, or whose power is bounded elsewhere. Shared both ways: a `machine` one is written from any checkout, as before (a Claude account added in a worktree's Settings).
+- **`main-only`** — a read of a value only main's layer holds is refused: 403 over HTTP, `SecretsRefusedError` in the client, central's message naming the namespace, the declared `why`, and the coming opt-in. An `instance` namespace keeps the caller's own overlay (what it set, it reads back; its first write's `changed` is judged against its own layer, so history never tells it whether it guessed main's value). A `machine` namespace has no layer of its own: its non-main writes are refused too. `has` / `meta` / `list` still answer — set or not, never the value — so a UI can say "set on main".
+
+| namespace | scope | worktrees | what |
+|---|---|---|---|
+| `auth-tokens` | machine | main-only | every account's stored tokens; checkouts get central's narrowed tokens (`auth`'s checkoutAccess) |
+| `config-fields` | machine | main-only | secret config fields: OAuth client secrets, Apple signing / App Store Connect keys |
+| `deploy-ssh` | instance | main-only | each server's deploy (root) key |
+| `deploy-secrets` | instance | main-only | what main deploys to its sites (the Resend key, …) |
+| `deploy-secret-grants` | instance | main-only | the fingerprint HMAC key (with the DB's fingerprints it would confirm a guess) |
+| `site-feeds` | instance | main-only | syndication webhooks / tokens that post publicly |
+| `deploy-inspect` | machine | readable | the box's inspect key: read-only, audited (`./equin box`) |
+| `claude-accounts` | machine | readable | the added Claude accounts' API keys every agent runs on |
+
+What breaks for a worktree: `./equin deploy` (the deploy key), the Deploy app's SSH checks and box reads (refused with the reason), the Deploy app's Secrets section and syndication, and saving a secret config field. `./equin box` works from every checkout, as that checkout (it never claims main).
+
+The declaration rides on every request (`worktrees`, beside `scope`), like the scope: central judges by the namespace's declaration and the caller's claim (`SECRETS_CALLER_HEADER`). The claim is the caller's own — an accident guard against our own code in a worktree, not authentication. The declaration is checked against central's (main's) closed record of the namespaces that were `main-only` when access was introduced (`central/internal/legacy-scope.ts`): a `readable` claim for one is a 400, so a checkout editing its own declaration past a refusal gets nothing. A request with no declaration (a build from before) is told a main-only value is unset (never refused — its config loader would fail its boot) and its machine writes are refused, except the closed record of the two pre-declaration `readable` namespaces.
+
+A refused read in a checkout: the config-fields loader logs it and shows the field set with an empty value; servers' boot backfill skips main's rows; a release builds unsigned (logged). Everything else surfaces central's message. Only a 403 worded by the store (`Secrets: …`) becomes `SecretsRefusedError`.
 
 ## Write history
 
@@ -46,7 +70,7 @@ On central's first boot after upgrade, `migrateLegacyAuthTokens` decrypts `~/.eq
 
 - **Hardware-backed keys** (Secure Enclave / TPM). Overkill for a dev tool.
 - **Key rotation.** No `rotateKey()` yet; the blob version byte in `crypto.ts` gives us a hook if we need it.
-- **Per-secret ACLs.** HTTP access is gated by the localhost trust boundary — same threat model as every other dev tool, and unchanged from when the unix socket gated reads with 0600 file permissions.
+- **Per-secret ACLs.** Beyond each namespace's worktree access (above, a guard against our own code by the caller's claim), HTTP access is gated by the localhost trust boundary — same threat model as every other dev tool, and unchanged from when the unix socket gated reads with 0600 file permissions.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
@@ -87,10 +111,12 @@ On central's first boot after upgrade, `migrateLegacyAuthTokens` decrypts `~/.eq
     - `SecretNamespace`
     - `SecretRef`
     - `SecretScope`
+    - `SecretWorktreeAccess`
     - `SecretWrite`
   - Exports (values):
     - `defineSecretNamespace`
     - `SECRET_HISTORY_LIMIT`
+    - `SECRET_WORKTREE_ACCESS_KINDS`
     - `SECRETS_CALLER_HEADER`
     - `secretsDelete`
     - `SecretsError`
@@ -100,12 +126,14 @@ On central's first boot after upgrade, `migrateLegacyAuthTokens` decrypts `~/.eq
     - `secretsList`
     - `SecretsMainOfflineError`
     - `secretsMeta`
+    - `SecretsRefusedError`
     - `secretsSet`
     - `SecretWriteSchema`
 - Cross-plugin:
   - Imported by:
     - `apps/deploy/box-access`
     - `apps/deploy/deploy-secrets/approvals`
+    - `apps/deploy/health`
     - `apps/deploy/servers`
     - `apps/deploy/site-feeds/syndication`
     - `auth`

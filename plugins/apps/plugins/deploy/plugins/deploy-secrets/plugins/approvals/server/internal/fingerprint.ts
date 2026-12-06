@@ -9,6 +9,12 @@ import { defineSecretNamespace } from "@plugins/infra/plugins/secrets/core";
 const HMAC_KEY_REF = {
   namespace: defineSecretNamespace("deploy-secret-grants", {
     scope: "instance",
+    // With it and the fingerprints in the database, a guess at a deploy
+    // secret could be checked.
+    worktrees: {
+      kind: "main-only",
+      why: "the key deploy secret fingerprints are made with",
+    },
   }),
   key: "hmac-v1",
 };

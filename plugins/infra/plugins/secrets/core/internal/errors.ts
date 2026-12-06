@@ -22,3 +22,15 @@ export class SecretsKeychainLockedError extends SecretsError {
     this.name = "SecretsKeychainLockedError";
   }
 }
+
+/**
+ * Central refused this caller: a value only main is handed (a `main-only`
+ * namespace's value in main's layer), or a write it may not make. Its message
+ * is central's — it names the namespace, why, and what to do instead.
+ */
+export class SecretsRefusedError extends SecretsError {
+  constructor(message: string) {
+    super(message);
+    this.name = "SecretsRefusedError";
+  }
+}

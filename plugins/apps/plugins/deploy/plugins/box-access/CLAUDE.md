@@ -114,9 +114,10 @@ through `systemd-run`, so it behaves exactly like an SSH session.
 
 ## The key
 
-Each server's inspect key is a **machine-scoped** secret (`deploy-inspect`,
-`INSPECT_KEY_NAMESPACE`). Unlike the instance-scoped deploy key, any
-checkout's agent reads the same value. A worktree-minted key in an overlay
+Each server's inspect key is a **machine-scoped**, worktree-**readable**
+secret (`deploy-inspect`, `INSPECT_KEY_NAMESPACE`). Unlike the deploy key
+(instance-scoped and main-only: a worktree is never handed it), any checkout's
+agent reads the same value; `./equin box` reads it as its own checkout. A worktree-minted key in an overlay
 would be invisible to the other agents, and the next converge from main would
 replace it on the box.
 

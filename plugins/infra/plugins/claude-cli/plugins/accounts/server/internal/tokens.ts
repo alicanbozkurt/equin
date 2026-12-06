@@ -12,6 +12,12 @@ import { API_KEY_PREFIXES, SYSTEM_ACCOUNT_ID } from "../../core";
 
 const TOKENS_NAMESPACE = defineSecretNamespace("claude-accounts", {
   scope: "machine",
+  // Every agent, in every checkout, runs on these: its process (which names
+  // no namespace) reads its account's key at start.
+  worktrees: {
+    kind: "readable",
+    why: "the added Claude accounts' API keys, which every agent runs on",
+  },
 });
 
 export async function saveClaudeAccountCredential(

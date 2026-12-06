@@ -4,7 +4,10 @@ import {
   deleteSecret,
   getSecretMetadata,
 } from "@plugins/infra/plugins/secrets/server";
-import { SecretsMainOfflineError } from "@plugins/infra/plugins/secrets/core";
+import {
+  SecretsMainOfflineError,
+  SecretsRefusedError,
+} from "@plugins/infra/plugins/secrets/core";
 import type { FieldStorageProvider } from "@plugins/config_v2/server";
 import { getAllDescriptors } from "@plugins/config_v2/server";
 import { configSecretMetaServed } from "./resource";
@@ -32,6 +35,15 @@ export const secretStorageProvider: FieldStorageProvider = {
     } catch (err) {
       if (err instanceof SecretsMainOfflineError) {
         return { value: "", set: false };
+      }
+      // Not main: `config-fields` is main-only, so this checkout is not handed
+      // the value. It is set (Settings shows so, from the metadata); the
+      // value stays main's, and a save here is refused with the reason.
+      if (err instanceof SecretsRefusedError) {
+        console.warn(
+          `[config-fields] ${descriptorName}.${fieldKey}: not handed to this checkout — ${err.message}`,
+        );
+        return { value: "", set: true };
       }
       throw err;
     }

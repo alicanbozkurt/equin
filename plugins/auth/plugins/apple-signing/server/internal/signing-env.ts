@@ -1,4 +1,5 @@
 import { getSecret } from "@plugins/infra/plugins/secrets/server";
+import { SecretsRefusedError } from "@plugins/infra/plugins/secrets/core";
 import { getConfig } from "@plugins/config_v2/server";
 import { CONFIG_FIELD_SECRETS } from "@plugins/fields/plugins/secret/plugins/config/core";
 import { appleSigningConfig } from "../../shared/config";
@@ -18,11 +19,25 @@ async function readSecret(field: string): Promise<string> {
  * (graceful degradation, no hard failure).
  */
 export async function getAppleSigningEnv(): Promise<Record<string, string> | null> {
-  const [p12Cert, p12Password, ascApiKey] = await Promise.all([
-    readSecret("p12Cert"),
-    readSecret("p12Password"),
-    readSecret("ascApiKey"),
-  ]);
+  let secrets: [string, string, string];
+  try {
+    secrets = await Promise.all([
+      readSecret("p12Cert"),
+      readSecret("p12Password"),
+      readSecret("ascApiKey"),
+    ]);
+  } catch (err) {
+    // Not main: the signing keys are main's only (`config-fields` is
+    // main-only), so a release built here is unsigned — said, not silent.
+    if (err instanceof SecretsRefusedError) {
+      console.warn(
+        `[apple-signing] building unsigned: this checkout is not handed the signing keys — ${err.message}`,
+      );
+      return null;
+    }
+    throw err;
+  }
+  const [p12Cert, p12Password, ascApiKey] = secrets;
 
   const text = getConfig(appleSigningConfig);
   const signingIdentity = (text.signingIdentity ?? "").trim();

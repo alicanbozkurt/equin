@@ -9,6 +9,12 @@
 // through to the base, and writes only its overlay (a delete is a tombstone, so
 // main's value does not reappear). A caller that names no namespace reads the
 // base and may not write an instance namespace at all.
+//
+// Worktree access: what a caller that is not main gets of MAIN's values is the
+// namespace's declared `worktrees` (`SecretWorktreeAccess`). Under `main-only`
+// a value only main's layer holds is refused to it (its own overlay entry it
+// still reads), and its write to a machine namespace is refused. Central's own
+// in-process callers count as main.
 
 import { z } from "zod";
 import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
@@ -18,6 +24,7 @@ import {
   SecretWriteSchema,
   type SecretMetadata,
   type SecretScope,
+  type SecretWorktreeAccess,
   type SecretWrite,
 } from "@plugins/infra/plugins/secrets/core";
 
@@ -89,6 +96,48 @@ export interface Access {
   readonly scope: SecretScope;
   /** The caller's own namespace claim, `null` when it named none. */
   readonly caller: string | null;
+  /**
+   * Is the caller main — handed main's values whatever the namespace's worktree
+   * access? Main's exact namespace over HTTP, or central's own in-process
+   * callers. Never a missing claim: fail closed.
+   */
+  readonly main: boolean;
+  /**
+   * The namespace's declared worktree access, or `undeclared` when the request
+   * carried none (a backend built before declarations existed) — handed out
+   * like `main-only`.
+   */
+  readonly worktrees: SecretWorktreeAccess | { kind: "undeclared" };
+}
+
+const OPT_IN_NOTE =
+  "Agent worktrees are never handed credentials that act on the outside world (the server, email, your accounts); a per-worktree opt-in for live writes is being designed (see infra/secrets' CLAUDE.md, Worktree access). Run it from main, or ask the user.";
+
+function callerName(caller: string | null): string {
+  return caller === null ? "a caller that named no namespace" : `"${caller}"`;
+}
+
+function refusedWhy(access: Access): string {
+  return access.worktrees.kind === "undeclared"
+    ? "the caller's build predates worktree-access declarations (rebase it)"
+    : access.worktrees.why;
+}
+
+/** A non-main caller asked for a value only main is handed, or for a write only main makes. */
+export class WorktreeRefusedError extends SecretsError {
+  constructor(access: Access, namespace: string, what: "read" | "write") {
+    super(
+      what === "read"
+        ? `Secrets: "${namespace}" holds ${refusedWhy(access)} — only main is handed it, and ${callerName(access.caller)} is not main. ${OPT_IN_NOTE}`
+        : `Secrets: "${namespace}" holds ${refusedWhy(access)} — one value for every checkout, written only by main, and ${callerName(access.caller)} is not main. ${OPT_IN_NOTE}`,
+    );
+    this.name = "WorktreeRefusedError";
+  }
+}
+
+/** Does this namespace hand main's values to a caller that is not main? */
+function handsMainValues(access: Access): boolean {
+  return access.main || access.worktrees.kind === "readable";
 }
 
 /** A write to an instance namespace from a caller that named no namespace. */
@@ -126,13 +175,29 @@ export function readEntry(
   );
 }
 
+/**
+ * The value the caller sees. A `main-only` value in main's layer is refused to
+ * a non-main caller (its own overlay entry, a tombstone included, it reads);
+ * a key nobody set reads as unset, as `has` / `meta` already say.
+ */
 export function readValue(
   blob: StoreBlob,
   access: Access,
   namespace: string,
   key: string,
 ): string | undefined {
-  return readEntry(blob, access, namespace, key)?.value ?? undefined;
+  const own = overlayOf(blob, access)?.[namespace]?.[key];
+  if (own !== undefined) return own.value ?? undefined;
+  const base = blob.namespaces[namespace]?.[key];
+  if (base?.value == null) return undefined;
+  if (!handsMainValues(access)) {
+    // A build from before declarations cannot read a refusal (its config
+    // loader would fail its boot): it is told "unset" — closed, and nothing
+    // of main's leaks.
+    if (access.worktrees.kind === "undeclared") return undefined;
+    throw new WorktreeRefusedError(access, namespace, "read");
+  }
+  return base.value;
 }
 
 export function metadataOf(
@@ -164,10 +229,19 @@ export function listKeys(
   return [...merged].filter(([, e]) => e.value !== null).map(([k]) => k);
 }
 
-/** Refuse a write to an instance namespace from a caller that named no namespace. */
+/**
+ * Refuse a write to an instance namespace from a caller that named no
+ * namespace, and a non-main write to a `main-only` machine namespace: it has
+ * no layer of its own, so the write would replace main's value. A `readable`
+ * machine namespace is shared both ways, as before (a Claude account added or
+ * removed from any checkout's Settings).
+ */
 function assertMayWrite(access: Access, namespace: string): void {
   if (access.scope === "instance" && access.caller === null) {
     throw new InstanceWriteRefusedError(namespace);
+  }
+  if (access.scope === "machine" && !handsMainValues(access)) {
+    throw new WorktreeRefusedError(access, namespace, "write");
   }
 }
 
@@ -199,8 +273,20 @@ export function applyWrite(
   now: number,
 ): boolean {
   assertMayWrite(access, namespace);
-  const seen = readEntry(blob, access, namespace, key)?.value ?? null;
-  if (value === null && seen === null) return false;
+  // A caller main's values are not handed to compares with its own layer only:
+  // `changed` against main's value would tell it whether it guessed that value.
+  const seen =
+    (handsMainValues(access)
+      ? readEntry(blob, access, namespace, key)
+      : overlayOf(blob, access)?.[namespace]?.[key]
+    )?.value ?? null;
+  // A delete is a no-op only when the caller sees nothing set: deleting main's
+  // value from an overlay tombstones it there (it says unset, as before).
+  if (
+    value === null &&
+    (readEntry(blob, access, namespace, key)?.value ?? null) === null
+  )
+    return false;
   const target = writeLayer(blob, access);
   const own = target[namespace]?.[key];
   const write: SecretWrite = {

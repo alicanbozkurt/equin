@@ -6,17 +6,35 @@ import {
   emptyBlob,
   InstanceWriteRefusedError,
   listKeys,
+  WorktreeRefusedError,
   metadataOf,
   readValue,
   upgradeBlob,
   type Access,
 } from "./layers";
-import { resolveScope, ScopeMismatchError } from "./legacy-scope";
+import {
+  resolveScope,
+  resolveWorktreeAccess,
+  ScopeMismatchError,
+  WorktreeAccessMismatchError,
+} from "./legacy-scope";
 
-const main: Access = { scope: "instance", caller: MAIN_WORKTREE_NAME };
-const wt: Access = { scope: "instance", caller: "att-1-abc" };
-const film: Access = { scope: "instance", caller: `promo-film.att-1-abc` };
-const anon: Access = { scope: "instance", caller: null };
+const READABLE = { kind: "readable", why: "a test value" } as const;
+const MAIN_ONLY = { kind: "main-only", why: "the server's SSH key" } as const;
+
+/** An HTTP caller's access, as the handler builds it: main is main's exact name. */
+function as(
+  scope: Access["scope"],
+  caller: string | null,
+  worktrees: Access["worktrees"] = READABLE,
+): Access {
+  return { scope, caller, main: caller === MAIN_WORKTREE_NAME, worktrees };
+}
+
+const main = as("instance", MAIN_WORKTREE_NAME);
+const wt = as("instance", "att-1-abc");
+const film = as("instance", `promo-film.att-1-abc`);
+const anon = as("instance", null);
 const NS = "deploy-secrets";
 
 describe("instance namespaces", () => {
@@ -41,14 +59,7 @@ describe("instance namespaces", () => {
 
   test("a composition namespace on main's checkout is not main", () => {
     const blob = emptyBlob();
-    applyWrite(
-      blob,
-      { scope: "instance", caller: "promo-film" },
-      NS,
-      "K",
-      "x",
-      1,
-    );
+    applyWrite(blob, as("instance", "promo-film"), NS, "K", "x", 1);
     expect(blob.namespaces[NS]).toBeUndefined();
     expect(readValue(blob, main, NS, "K")).toBeUndefined();
   });
@@ -94,22 +105,173 @@ describe("instance namespaces", () => {
 });
 
 describe("machine namespaces", () => {
-  test("one value for every caller, an unidentified one included", () => {
+  test("one value: main writes it, every caller reads it when readable", () => {
     const blob = emptyBlob();
-    const ns = "config-fields";
+    const ns = "deploy-inspect";
+    applyWrite(blob, as("machine", MAIN_WORKTREE_NAME), ns, "K", "v1", 1);
+    // Central's own in-process callers are main, though they name no namespace.
     applyWrite(
       blob,
-      { scope: "machine", caller: "att-1-abc" },
+      { scope: "machine", caller: null, main: true, worktrees: READABLE },
       ns,
       "K",
-      "v1",
-      1,
+      "v2",
+      2,
     );
-    applyWrite(blob, { scope: "machine", caller: null }, ns, "K", "v2", 2);
     for (const caller of [MAIN_WORKTREE_NAME, "att-2-def", null]) {
-      expect(readValue(blob, { scope: "machine", caller }, ns, "K")).toBe("v2");
+      expect(readValue(blob, as("machine", caller), ns, "K")).toBe("v2");
     }
     expect(blob.overlays).toEqual({});
+  });
+
+  test("a readable one is shared both ways: a non-main caller writes it too", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      as("machine", "att-1-abc"),
+      "claude-accounts",
+      "K",
+      "x",
+      1,
+    );
+    expect(
+      readValue(
+        blob,
+        as("machine", MAIN_WORKTREE_NAME),
+        "claude-accounts",
+        "K",
+      ),
+    ).toBe("x");
+  });
+});
+
+describe("worktree access: main-only", () => {
+  const mainOnly = (scope: Access["scope"], caller: string | null) =>
+    as(scope, caller, MAIN_ONLY);
+
+  test("main's value is refused to every non-main caller, naming why", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      mainOnly("instance", MAIN_WORKTREE_NAME),
+      NS,
+      "K",
+      "real",
+      1,
+    );
+    expect(
+      readValue(blob, mainOnly("instance", MAIN_WORKTREE_NAME), NS, "K"),
+    ).toBe("real");
+    for (const caller of ["att-1-abc", "promo-film", null]) {
+      expect(() =>
+        readValue(blob, mainOnly("instance", caller), NS, "K"),
+      ).toThrow(/the server's SSH key — only main is handed it/);
+    }
+  });
+
+  test("a caller that sent no declaration (an older build) is told unset — nothing of main's, and no refusal it cannot read", () => {
+    const blob = emptyBlob();
+    applyWrite(blob, main, NS, "K", "real", 1);
+    expect(
+      readValue(
+        blob,
+        as("instance", "att-1-abc", { kind: "undeclared" }),
+        NS,
+        "K",
+      ),
+    ).toBeUndefined();
+    expect(() =>
+      applyWrite(
+        blob,
+        as("machine", "att-1-abc", { kind: "undeclared" }),
+        "config-fields",
+        "K",
+        "x",
+        2,
+      ),
+    ).toThrow(/predates worktree-access declarations/);
+  });
+
+  test("deleting main's value from an overlay tombstones it there", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      mainOnly("instance", MAIN_WORKTREE_NAME),
+      NS,
+      "K",
+      "real",
+      1,
+    );
+    const w = mainOnly("instance", "att-1-abc");
+    expect(applyWrite(blob, w, NS, "K", null, 2)).toBe(true);
+    expect(metadataOf(blob, w, NS, "K").set).toBe(false);
+    expect(listKeys(blob, w, NS)).toEqual([]);
+    expect(blob.namespaces[NS]?.K?.value).toBe("real");
+  });
+
+  test("its own overlay it reads back; main's stays untouched and unseen", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      mainOnly("instance", MAIN_WORKTREE_NAME),
+      NS,
+      "K",
+      "real",
+      1,
+    );
+    const w = mainOnly("instance", "att-1-abc");
+    applyWrite(blob, w, NS, "K", "mine", 2);
+    expect(readValue(blob, w, NS, "K")).toBe("mine");
+    applyWrite(blob, w, NS, "K", null, 3);
+    expect(readValue(blob, w, NS, "K")).toBeUndefined();
+    expect(blob.namespaces[NS]?.K?.value).toBe("real");
+  });
+
+  test("its first write records `changed` against its own layer, not main's value", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      mainOnly("instance", MAIN_WORKTREE_NAME),
+      NS,
+      "K",
+      "real",
+      1,
+    );
+    const w = mainOnly("instance", "att-1-abc");
+    applyWrite(blob, w, NS, "K", "real", 2);
+    expect(metadataOf(blob, w, NS, "K").history).toEqual([
+      { at: 2, op: "set", by: "att-1-abc", changed: true },
+    ]);
+  });
+
+  test("a key nobody set reads as unset; has / meta / list still answer", () => {
+    const blob = emptyBlob();
+    applyWrite(
+      blob,
+      mainOnly("instance", MAIN_WORKTREE_NAME),
+      NS,
+      "K",
+      "real",
+      1,
+    );
+    const w = mainOnly("instance", "att-1-abc");
+    expect(readValue(blob, w, NS, "other")).toBeUndefined();
+    expect(metadataOf(blob, w, NS, "K").set).toBe(true);
+    expect(listKeys(blob, w, NS)).toEqual(["K"]);
+  });
+
+  test("a machine namespace: refused both ways to a non-main caller", () => {
+    const blob = emptyBlob();
+    const ns = "config-fields";
+    applyWrite(blob, mainOnly("machine", MAIN_WORKTREE_NAME), ns, "K", "v", 1);
+    const w = mainOnly("machine", "att-1-abc");
+    expect(() => readValue(blob, w, ns, "K")).toThrow(WorktreeRefusedError);
+    expect(() => applyWrite(blob, w, ns, "K", "x", 2)).toThrow(
+      WorktreeRefusedError,
+    );
+    expect(
+      readValue(blob, mainOnly("machine", MAIN_WORKTREE_NAME), ns, "K"),
+    ).toBe("v");
   });
 });
 
@@ -200,5 +362,49 @@ describe("resolveScope", () => {
       ScopeMismatchError,
     );
     expect(resolveScope("deploy-secrets", "instance")).toBe("instance");
+  });
+});
+
+describe("resolveWorktreeAccess", () => {
+  test("a sent access wins; an older build's is readable only for the closed record", () => {
+    expect(resolveWorktreeAccess("deploy-inspect", MAIN_ONLY)).toEqual(
+      MAIN_ONLY,
+    );
+    expect(resolveWorktreeAccess("claude-accounts", undefined).kind).toBe(
+      "readable",
+    );
+    expect(resolveWorktreeAccess("deploy-inspect", undefined).kind).toBe(
+      "readable",
+    );
+    for (const ns of [
+      "deploy-ssh",
+      "deploy-secrets",
+      "config-fields",
+      "auth-tokens",
+      "site-feeds",
+    ]) {
+      expect(resolveWorktreeAccess(ns, undefined)).toEqual({
+        kind: "undeclared",
+      });
+    }
+  });
+});
+
+describe("a readable claim for a known main-only namespace", () => {
+  test("is refused: the declaration is main's, never a checkout's", () => {
+    for (const ns of [
+      "deploy-ssh",
+      "deploy-secrets",
+      "config-fields",
+      "auth-tokens",
+      "site-feeds",
+      "deploy-secret-grants",
+    ]) {
+      expect(() => resolveWorktreeAccess(ns, READABLE)).toThrow(
+        WorktreeAccessMismatchError,
+      );
+      expect(resolveWorktreeAccess(ns, MAIN_ONLY)).toEqual(MAIN_ONLY);
+    }
+    expect(resolveWorktreeAccess("brand-new-ns", READABLE)).toEqual(READABLE);
   });
 });

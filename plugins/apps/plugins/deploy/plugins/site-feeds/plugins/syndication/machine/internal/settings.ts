@@ -25,6 +25,10 @@ import { _siteFeedSyndicationSettings } from "../../server/internal/tables";
  */
 export const SYNDICATION_SECRETS = defineSecretNamespace("site-feeds", {
   scope: "instance",
+  worktrees: {
+    kind: "main-only",
+    why: "the site feeds' syndication secrets (webhook URLs and tokens that post publicly)",
+  },
 });
 
 function secretRef(feedId: string, targetId: string, fieldKey: string) {

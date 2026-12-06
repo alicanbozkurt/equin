@@ -92,7 +92,9 @@ export function hasLocal(
   namespace: string,
   key: string,
 ): boolean {
-  return getLocal(access, namespace, key) !== undefined;
+  // Whether it is set, never the value: answered to every caller, a `main-only`
+  // namespace's included (the value read is what is refused).
+  return metadataOf(ensureLoaded(), access, namespace, key).set;
 }
 
 export function getMetadataLocal(

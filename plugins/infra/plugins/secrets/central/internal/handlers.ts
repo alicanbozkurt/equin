@@ -1,5 +1,8 @@
 import { HttpError, implement } from "@plugins/infra/plugins/endpoints/core";
-import { isNamespace } from "@plugins/infra/plugins/namespace/core";
+import {
+  isNamespace,
+  MAIN_WORKTREE_NAME,
+} from "@plugins/infra/plugins/namespace/core";
 import {
   secretsGet,
   secretsSet,
@@ -9,9 +12,15 @@ import {
   secretsList,
   SECRETS_CALLER_HEADER,
   type SecretScope,
+  type SecretWorktreeAccess,
 } from "@plugins/infra/plugins/secrets/core";
-import { InstanceWriteRefusedError } from "./layers";
-import { resolveScope, ScopeMismatchError } from "./legacy-scope";
+import { InstanceWriteRefusedError, WorktreeRefusedError } from "./layers";
+import {
+  resolveScope,
+  resolveWorktreeAccess,
+  ScopeMismatchError,
+  WorktreeAccessMismatchError,
+} from "./legacy-scope";
 import {
   deleteLocal,
   getLocal,
@@ -23,14 +32,19 @@ import {
 } from "./store";
 
 /**
- * Who asks, about which kind of namespace: the scope the namespace was declared
- * with (the body), and the caller's own namespace claim (the header — absent for
- * a process that declared none). A header that is not a namespace is a 400, not
- * an anonymous caller.
+ * Who asks, about which kind of namespace: the scope and worktree access the
+ * namespace was declared with (the body), and the caller's own namespace claim
+ * (the header — absent for a process that declared none). Only main's exact
+ * name is main: a missing claim is not. A header that is not a namespace is a
+ * 400, not an anonymous caller.
  */
 function accessOf(
   req: Request,
-  body: { namespace: string; scope?: SecretScope },
+  body: {
+    namespace: string;
+    scope?: SecretScope;
+    worktrees?: SecretWorktreeAccess;
+  },
 ): Access {
   const caller = req.headers.get(SECRETS_CALLER_HEADER);
   if (caller !== null && !isNamespace(caller)) {
@@ -40,20 +54,31 @@ function accessOf(
     );
   }
   try {
-    return { scope: resolveScope(body.namespace, body.scope), caller };
+    return {
+      scope: resolveScope(body.namespace, body.scope),
+      caller,
+      main: caller === MAIN_WORKTREE_NAME,
+      worktrees: resolveWorktreeAccess(body.namespace, body.worktrees),
+    };
   } catch (err) {
-    if (err instanceof ScopeMismatchError)
+    if (
+      err instanceof ScopeMismatchError ||
+      err instanceof WorktreeAccessMismatchError
+    )
       throw new HttpError(400, err.message);
     throw err;
   }
 }
 
-/** A refused instance write is the caller's error, loud: 403 with the reason. */
-async function refusable(write: () => Promise<void>): Promise<void> {
+/** A refused read or write is the caller's error, loud: 403 with the reason. */
+async function refusable<T>(op: () => T | Promise<T>): Promise<T> {
   try {
-    await write();
+    return await op();
   } catch (err) {
-    if (err instanceof InstanceWriteRefusedError) {
+    if (
+      err instanceof InstanceWriteRefusedError ||
+      err instanceof WorktreeRefusedError
+    ) {
       throw new HttpError(403, err.message);
     }
     throw err;
@@ -61,7 +86,9 @@ async function refusable(write: () => Promise<void>): Promise<void> {
 }
 
 export const handleGet = implement(secretsGet, async ({ body, req }) => {
-  const value = getLocal(accessOf(req, body), body.namespace, body.key);
+  const value = await refusable(() =>
+    getLocal(accessOf(req, body), body.namespace, body.key),
+  );
   return { value: value ?? null };
 });
 

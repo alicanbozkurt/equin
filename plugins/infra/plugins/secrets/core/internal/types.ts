@@ -19,16 +19,42 @@ export const SECRET_SCOPES = [
   "instance",
 ] as const satisfies readonly SecretScope[];
 
+/**
+ * What a caller that is not main (an agent worktree's backend, a composition,
+ * a CLI or process that names no namespace) gets of main's values — declared
+ * once, at the namespace's definition, so every namespace decides (a new one
+ * that does not is a tsc error):
+ *
+ * - `readable`  — it reads main's value. Only for what cannot act on the
+ *   outside world, or whose power is bounded elsewhere (the box's read-only
+ *   inspect key). A write to a `machine` namespace is still main's only: it
+ *   would replace the value every checkout reads.
+ * - `main-only` — main's value is never handed to it: a read of a value only
+ *   main's layer holds is refused, naming `why`. An `instance` namespace keeps
+ *   the caller's own overlay (what it set itself it reads back); a `machine`
+ *   namespace has no layer of its own, so its writes are refused too.
+ *
+ * `why` says what the value is, in words a refusal can quote.
+ */
+export type SecretWorktreeAccess =
+  { kind: "readable"; why: string } | { kind: "main-only"; why: string };
+export const SECRET_WORKTREE_ACCESS_KINDS = [
+  "readable",
+  "main-only",
+] as const satisfies readonly SecretWorktreeAccess["kind"][];
+
 declare const SECRET_NAMESPACE_BRAND: unique symbol;
 
 /**
- * A declared secrets namespace: its id and its scope. Minted only by
- * `defineSecretNamespace`, so a `SecretRef` naming an undeclared namespace — or
- * one whose scope nobody chose — does not compile.
+ * A declared secrets namespace: its id, its scope and what non-main callers
+ * get of it. Minted only by `defineSecretNamespace`, so a `SecretRef` naming an
+ * undeclared namespace — or one whose scope or worktree access nobody chose —
+ * does not compile.
  */
 export interface SecretNamespace {
   readonly id: string;
   readonly scope: SecretScope;
+  readonly worktrees: SecretWorktreeAccess;
   readonly [SECRET_NAMESPACE_BRAND]: true;
 }
 

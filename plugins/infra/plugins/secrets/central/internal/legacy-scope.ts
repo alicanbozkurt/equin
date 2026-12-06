@@ -1,4 +1,7 @@
-import type { SecretScope } from "@plugins/infra/plugins/secrets/core";
+import type {
+  SecretScope,
+  SecretWorktreeAccess,
+} from "@plugins/infra/plugins/secrets/core";
 
 /**
  * The instance-scoped namespaces that existed when scopes were introduced. A
@@ -35,4 +38,54 @@ export function resolveScope(
   }
   if (sent !== undefined) return sent;
   return preScopeInstance ? "instance" : "machine";
+}
+
+/**
+ * The namespaces declared `readable` when worktree access was introduced. A
+ * process built before then sends no `worktrees`: these keep working for it
+ * (an agent process started from main's previous build reads its Claude
+ * account's key; an older checkout's `./equin box` its inspect key), and every
+ * other namespace is handed out `main-only` — fail closed.
+ *
+ * Closed on purpose, like the scope record above: a namespace declared later is
+ * always sent with its access, so nothing is ever added here.
+ */
+const PRE_DECLARATION_READABLE: ReadonlyMap<string, string> = new Map([
+  ["claude-accounts", "the added Claude accounts' API keys"],
+  ["deploy-inspect", "each server's inspect key"],
+]);
+
+/**
+ * The namespaces declared `main-only` when worktree access was introduced:
+ * a request claiming `readable` for one is refused (as a `machine` claim for a
+ * known instance namespace is), so a checkout that edits its own declaration
+ * to get past a refusal is not handed main's deploy key or tokens for it.
+ * Central runs main's code, so this record is main's, not the caller's.
+ */
+const KNOWN_MAIN_ONLY: ReadonlySet<string> = new Set([
+  "auth-tokens",
+  "config-fields",
+  "deploy-ssh",
+  "deploy-secrets",
+  "deploy-secret-grants",
+  "site-feeds",
+]);
+
+/** A request that claims `readable` for a namespace central knows is main-only. */
+export class WorktreeAccessMismatchError extends Error {
+  override readonly name = "WorktreeAccessMismatchError";
+}
+
+export function resolveWorktreeAccess(
+  namespace: string,
+  sent: SecretWorktreeAccess | undefined,
+): SecretWorktreeAccess | { kind: "undeclared" } {
+  if (sent?.kind === "readable" && KNOWN_MAIN_ONLY.has(namespace)) {
+    throw new WorktreeAccessMismatchError(
+      `secrets namespace "${namespace}" is main-only; a request sent it as "readable". Its declaration is main's: change it on main, never in a checkout to get past a refusal.`,
+    );
+  }
+  if (sent !== undefined) return sent;
+  const why = PRE_DECLARATION_READABLE.get(namespace);
+  return why === undefined ? { kind: "undeclared" } : { kind: "readable", why };
 }
