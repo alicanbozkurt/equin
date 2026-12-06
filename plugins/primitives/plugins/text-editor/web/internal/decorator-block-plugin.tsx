@@ -101,16 +101,27 @@ function splitParagraphBeforeAdjacentDecorator(
 // Structural healer: when an inline decorator directly follows a line break,
 // drop the line break and move the decorator (plus everything after it on that
 // line) into a new paragraph, so the decorator starts a block.
-//
-// A selection point on `parent` by child offset past the line break names a
-// position among the moved nodes, so it moves with them. Left alone, Lexical
-// clamps it to the end of the now-shorter `parent`: pasting an image on a fresh
-// line put the caret (and the next keystroke) back at the end of the line above.
 export function hoistDecoratorAfterLineBreakToNewBlock(
   lineBreak: LineBreakNode,
 ): void {
-  const next = lineBreak.getNextSibling();
-  if (!$isInlineDecorator(next)) return;
+  if (!$isInlineDecorator(lineBreak.getNextSibling())) return;
+  $splitParagraphAtLineBreak(lineBreak);
+}
+
+/**
+ * Turn a line break into a paragraph boundary: the break goes, and everything
+ * after it in its paragraph moves into a new paragraph right after. The
+ * markdown is unchanged (a paragraph boundary serializes as the same newline),
+ * but the lines after it now have an element of their own — what a plugin
+ * decorating whole lines (`useNodeClasses`) needs.
+ *
+ * A selection point on the paragraph by child offset past the line break names
+ * a position among the moved nodes, so it moves with them. Left alone, Lexical
+ * clamps it to the end of the now-shorter paragraph: pasting an image on a
+ * fresh line put the caret (and the next keystroke) back at the end of the
+ * line above.
+ */
+export function $splitParagraphAtLineBreak(lineBreak: LineBreakNode): void {
   const parent = lineBreak.getParentOrThrow();
   const breakIndex = lineBreak.getIndexWithinParent();
   const newParagraph = $createParagraphNode();
@@ -128,7 +139,8 @@ export function hoistDecoratorAfterLineBreakToNewBlock(
     )
     .map((point) => ({ point, offset: point.offset - breakIndex - 1 }));
   const moved: LexicalNode[] = [];
-  for (let n = next; n !== null; n = n.getNextSibling()) moved.push(n);
+  for (let n = lineBreak.getNextSibling(); n !== null; n = n.getNextSibling())
+    moved.push(n);
   lineBreak.remove();
   for (const n of moved) newParagraph.append(n);
   parent.insertAfter(newParagraph);

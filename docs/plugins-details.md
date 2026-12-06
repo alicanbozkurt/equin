@@ -324,14 +324,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Contributes:
           - `ActiveData.Tag` "go" → `GoBlock`
           - `TextEditorSlots.Plugin` → `GoRegionPlugin`
-        - Uses: 25 symbols — full list in [`plugins/active-data/plugins/go/REFERENCE.md`](../plugins/active-data/plugins/go/REFERENCE.md)
+        - Uses: 24 symbols — full list in [`plugins/active-data/plugins/go/REFERENCE.md`](../plugins/active-data/plugins/go/REFERENCE.md)
           - `primitives/css/ui-kit` ×3
+          - `primitives/text-editor` ×3
           - `active-data` ×2
-          - `primitives/css/clip` ×2
-          - `primitives/dom/element-size` ×2
           - `conversations/conversation-view.usePromptComposer`
           - `network/live/live-state.ResourceErrorInline`
           - `primitives/css/center.Center`
+          - `primitives/css/clip.Clip`
           - `primitives/css/coords.Placed`
           - `primitives/css/fill.Fill`
           - `primitives/css/grow.growClass`
@@ -343,7 +343,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/loading.Loading`
           - `primitives/markdown.Markdown`
           - `primitives/text-editor/token-extension.registerTokenFamily`
-          - `primitives/text-editor.TextEditorSlots`
           - `ui/icons.Icon`
       - Cross-plugin:
         - Uses tokens:
@@ -60462,11 +60461,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useResizeObserver`
               - `useResizeObserverSet`
           - Cross-plugin:
-            - Imported by: 57 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
+            - Imported by: 56 plugins — full list in [`plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/element-size/REFERENCE.md)
               - `primitives` ×29
               - `apps` ×18
               - `shell` ×2
-              - `active-data/go`
               - `apps-core/phone-actions`
               - `companions/panel`
               - `conversations/conversation-view/jsonl-viewer`
@@ -65363,6 +65361,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/text-editor/token-extension/node.TokenPastePlugin`
           - `primitives/undo-redo.localUndoProps`
         - Exports (types):
+          - `NodeClasses`
           - `NodeExtension`
           - `TextEditorOptions`
           - `TextEditorPluginProps`
@@ -65372,6 +65371,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TextEditor`
           - `TextEditorSlots`
           - `useInsertMarkdown`
+          - `useNodeClasses`
           - `useReadMarkdown`
           - `useTakeMarkdownWith`
       - Cross-plugin:

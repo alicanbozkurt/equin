@@ -108,15 +108,19 @@ the last line (`goDraft`) so the caret lands below the region. `<go>` and
 `</go>` become marker tokens (`web/internal/marker-node.tsx`): the opening one
 draws nothing, the closing one the ✕ that drops the whole region
 (`$removeGoRegion` in `web/internal/go-regions.ts`) — a cap on one line, a
-rail on a box's right edge (placed where the region plugin measured it,
-`web/internal/go-rails.ts`), and the words between stay
+rail on a box's right edge (at the end of the box's last line), and the words between stay
 ordinary editable text — so the draft's markdown is exactly what is sent, with no
 serializer of its own. A picked line's `- [x] ` prefix is a token too, drawn as
 the checked box the agent's checklist rows use (`pick-node.tsx`). `GoRegionPlugin` paints each region: one line tinted in
-place, several as a rounded box — a background layer on the editor root,
-measured from the markers, since the root scrolls its content and Lexical owns
-its children (an insert puts line breaks inside ONE paragraph, so there is no
-line element to box). A marker whose partner was deleted goes with
+place, several as a rounded box drawn BY the region's lines: classes on the
+paragraphs from the one after the open marker's through the close marker's
+(text-editor's `useNodeClasses`), the rail strip a pseudo-element of each, the
+✕ placed against the last line. Nothing is measured, so the box scrolls,
+rewraps and moves with the words by construction — it used to be background
+layers and an absolutely placed rail at measured offsets, which a compositor
+scroll left behind. So the lines are paragraphs: the line break after either
+marker is made a paragraph boundary (`$splitBlockEdges`, a root transform —
+the same newline in the markdown). A marker whose partner was deleted goes with
 it (`$repairOrphans`, a root transform, so the edit and its repair are one undo
 step), so a region never leaves an invisible half behind — a lone `<go>` that
 arrives unpaired (a paste) stays literal text. A box's
@@ -158,14 +162,14 @@ back the same way.
   - Contributes:
     - `ActiveData.Tag` "go" → `GoBlock`
     - `TextEditorSlots.Plugin` → `GoRegionPlugin`
-  - Uses: 25 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 24 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×3
+    - `primitives/text-editor` ×3
     - `active-data` ×2
-    - `primitives/css/clip` ×2
-    - `primitives/dom/element-size` ×2
     - `conversations/conversation-view.usePromptComposer`
     - `network/live/live-state.ResourceErrorInline`
     - `primitives/css/center.Center`
+    - `primitives/css/clip.Clip`
     - `primitives/css/coords.Placed`
     - `primitives/css/fill.Fill`
     - `primitives/css/grow.growClass`
@@ -177,7 +181,6 @@ back the same way.
     - `primitives/loading.Loading`
     - `primitives/markdown.Markdown`
     - `primitives/text-editor/token-extension.registerTokenFamily`
-    - `primitives/text-editor.TextEditorSlots`
     - `ui/icons.Icon`
 - Cross-plugin:
   - Uses tokens:

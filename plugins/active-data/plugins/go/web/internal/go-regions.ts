@@ -9,6 +9,7 @@ import {
   type LexicalNode,
 } from "lexical";
 import { isBlockForm } from "@plugins/active-data/core";
+import { $splitParagraphAtLineBreak } from "@plugins/primitives/plugins/text-editor/web";
 
 /**
  * The `<go>` regions of a draft, read off the marker tokens. Markers are
@@ -162,4 +163,40 @@ export function $liftOffOpenLine(node: LexicalNode): void {
     marker.insertBefore(next);
     next = after;
   }
+}
+
+/**
+ * A block region's lines as whole paragraphs, so the box can be drawn BY them
+ * (`go-region-plugin.tsx`): the open marker ends its paragraph and the close
+ * marker ends its own. An insert puts a multi-line snippet's lines in ONE
+ * paragraph, joined by line breaks; the break right after either marker is
+ * turned into a paragraph boundary — the same newline in the markdown, so
+ * what is sent is unchanged. Lines inside the box may stay joined by breaks:
+ * a paragraph is in the box whole.
+ */
+export function $splitBlockEdges(): void {
+  for (const region of $scan().regions) {
+    if (!region.block) continue;
+    for (const key of [region.open, region.close]) {
+      const next = $getNodeByKey(key)?.getNextSibling();
+      if (next && $isLineBreakNode(next)) $splitParagraphAtLineBreak(next);
+    }
+  }
+}
+
+/**
+ * The paragraphs a block region's box is drawn on: the one after the open
+ * marker's (whose line is the prose above the card) through the close
+ * marker's. Empty while the edges are not paragraph edges yet.
+ */
+export function $boxLines(region: Region): string[] {
+  const first = $getNodeByKey(region.open)?.getParent();
+  const last = $getNodeByKey(region.close)?.getParent();
+  if (!first || !last || first === last) return [];
+  const lines: string[] = [];
+  for (let p = first.getNextSibling(); p; p = p.getNextSibling()) {
+    lines.push(p.getKey());
+    if (p === last) return lines;
+  }
+  return [];
 }

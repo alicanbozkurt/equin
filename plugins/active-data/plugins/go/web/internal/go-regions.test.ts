@@ -18,7 +18,14 @@ import {
   type ParagraphNode,
 } from "lexical";
 import { defineInlineTokenNode } from "@plugins/primitives/plugins/text-editor/plugins/token-extension/plugins/node/core";
-import { $liftOffOpenLine, $repairOrphans, GO_MARKER_TYPE } from "./go-regions";
+import {
+  $boxLines,
+  $liftOffOpenLine,
+  $repairOrphans,
+  $scan,
+  $splitBlockEdges,
+  GO_MARKER_TYPE,
+} from "./go-regions";
 
 const marker = defineInlineTokenNode<{ edge: "open" | "close" }>({
   type: GO_MARKER_TYPE,
@@ -176,5 +183,64 @@ describe("a marker left without its partner", () => {
         .map((n) => n.getType()),
     );
     expect(types).not.toContain(GO_MARKER_TYPE);
+  });
+});
+
+describe("a block region's box is drawn by whole paragraphs", () => {
+  // As an insert lands it: every line in ONE paragraph, joined by breaks.
+  function inserted(): LexicalEditor {
+    const editor = createEditor({
+      namespace: "go-box-test",
+      nodes: [marker.Node],
+      onError: (e) => {
+        throw e;
+      },
+    });
+    editor.registerNodeTransform(RootNode, () => {
+      $repairOrphans();
+      $splitBlockEdges();
+    });
+    editor.update(
+      () => {
+        $getRoot().append(
+          $createParagraphNode().append(
+            $createTextNode("intro"),
+            $createLineBreakNode(),
+            marker.create({ edge: "open" }),
+            $createLineBreakNode(),
+            $createTextNode("a"),
+            $createLineBreakNode(),
+            $createTextNode("b"),
+            marker.create({ edge: "close" }),
+            $createLineBreakNode(),
+            $createTextNode("after"),
+          ),
+        );
+      },
+      { discrete: true },
+    );
+    return editor;
+  }
+
+  test("the breaks after both markers become paragraph edges; the text is unchanged", () => {
+    const editor = inserted();
+    const paras = editor.getEditorState().read(() =>
+      $getRoot()
+        .getChildren()
+        .map((p) => p.getTextContent()),
+    );
+    expect(paras).toEqual(["intro\n<go>", "a\nb</go>", "after"]);
+  });
+
+  test("the box is the paragraphs after the open marker's through the close marker's", () => {
+    const editor = inserted();
+    const { lines, middle } = editor.getEditorState().read(() => {
+      const [region] = $scan().regions;
+      return {
+        lines: region ? $boxLines(region) : [],
+        middle: $getRoot().getChildAtIndex(1)?.getKey(),
+      };
+    });
+    expect(lines).toEqual([middle!]);
   });
 });

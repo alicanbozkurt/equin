@@ -163,6 +163,7 @@ start matching across lines.
     - `primitives/text-editor/token-extension/node.TokenPastePlugin`
     - `primitives/undo-redo.localUndoProps`
   - Exports (types):
+    - `NodeClasses`
     - `NodeExtension`
     - `TextEditorOptions`
     - `TextEditorPluginProps`
@@ -172,6 +173,7 @@ start matching across lines.
     - `TextEditor`
     - `TextEditorSlots`
     - `useInsertMarkdown`
+    - `useNodeClasses`
     - `useReadMarkdown`
     - `useTakeMarkdownWith`
 - Cross-plugin:
