@@ -31,6 +31,16 @@ const SSH_SESSIONS = 2;
 export const sshSessions = createSemaphore(SSH_SESSIONS);
 
 /**
+ * Run one SSH session to a box under the shared cap ({@link SSH_SESSIONS} at
+ * once, across every reader here and every other plugin's own session): for
+ * a plugin that opens its own `sshRun` (as another account) rather than a
+ * host-only route.
+ */
+export function withBoxSshSession<T>(session: () => Promise<T>): Promise<T> {
+  return sshSessions.run(session);
+}
+
+/**
  * Where a deployment's box is and how to reach it — read by the queries here
  * and by `machine/`'s file transfer, so the two cannot resolve it apart.
  */

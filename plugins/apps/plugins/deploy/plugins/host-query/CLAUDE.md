@@ -106,7 +106,7 @@ Run the tests with `./equin test plugins/apps/plugins/deploy/plugins/host-query`
 
 ## Plugin reference
 
-- Description: The deploy app's shared pieces for a section that reads its deployment's box over SSH: HostQueryFailureState renders every way the read can fail (no SSH key, unverified host, SSH failure, failed request, unreadable answer) in one vocabulary, and useDeploymentShips(deploymentId, pluginId) answers whether the deployment's composition closure includes a plugin (useShipsGate: the tab gate over it — shown unless the answer is no); useDeploymentShipsEach(deploymentId, pluginIds) answers which of several plugins it ships. hostOnlyQueryOverSsh(deploymentId, path, schema, { maxAnswerBytes? }): resolves a deployment's server and pinned SSH target, curls one host-only route of the install through its own gateway on the loopback port (two SSH sessions at most), refuses an answer over maxAnswerBytes unread (curl --max-filesize on the box, re-checked here), and answers the parsed answer, which of SSH, the request or the answer failed, or not-found. hostOnlyWriteOverSsh(deploymentId, path, body, schema, { maxSeconds? }): the POST sibling — the JSON body on the SSH session's stdin, never in an argv — with the same resolution, failures and stand-in arm. markServerBoxIsThisInstance(serverId) marks a demo's server whose box is this instance: its host-only routes are answered through this instance's own gateway, no SSH (the same answer cap applies); standInServerIds() lists those servers.
+- Description: The deploy app's shared pieces for a section that reads its deployment's box over SSH: HostQueryFailureState renders every way the read can fail (no SSH key, unverified host, SSH failure, failed request, unreadable answer) in one vocabulary, and useDeploymentShips(deploymentId, pluginId) answers whether the deployment's composition closure includes a plugin (useShipsGate: the tab gate over it — shown unless the answer is no); useDeploymentShipsEach(deploymentId, pluginIds) answers which of several plugins it ships. hostOnlyQueryOverSsh(deploymentId, path, schema, { maxAnswerBytes? }): resolves a deployment's server and pinned SSH target, curls one host-only route of the install through its own gateway on the loopback port (two SSH sessions at most), refuses an answer over maxAnswerBytes unread (curl --max-filesize on the box, re-checked here), and answers the parsed answer, which of SSH, the request or the answer failed, or not-found. hostOnlyWriteOverSsh(deploymentId, path, body, schema, { maxSeconds? }): the POST sibling — the JSON body on the SSH session's stdin, never in an argv — with the same resolution, failures and stand-in arm. markServerBoxIsThisInstance(serverId) marks a demo's server whose box is this instance: its host-only routes are answered through this instance's own gateway, no SSH (the same answer cap applies); standInServerIds() lists those servers. withBoxSshSession(fn) runs a plugin's own SSH session to a box under the same two-session cap.
 - Web:
   - Uses:
     - `network/live.LiveRowResult`
@@ -144,6 +144,7 @@ Run the tests with `./equin test plugins/apps/plugins/deploy/plugins/host-query`
     - `hostOnlyWriteOverSsh`
     - `markServerBoxIsThisInstance`
     - `standInServerIds`
+    - `withBoxSshSession`
 - Core:
   - Uses: `infra/ssh.SshFailureKindSchema`
   - Exports (types): `HostQueryFailure`
@@ -155,6 +156,7 @@ Run the tests with `./equin test plugins/apps/plugins/deploy/plugins/host-query`
   - Imported by:
     - `apps/deploy/analytics/dashboard`
     - `apps/deploy/analytics/sessions`
+    - `apps/deploy/box-access/audit`
     - `apps/deploy/box-link/link`
     - `apps/deploy/fixtures`
     - `apps/deploy/site-feeds/editor`

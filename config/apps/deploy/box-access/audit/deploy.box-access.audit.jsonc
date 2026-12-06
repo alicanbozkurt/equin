@@ -1,0 +1,17 @@
+// @hash 6ec84829688d
+// One table, newest command first: the audit reads as a log.
+{
+  "views": [
+    {
+      "id": "commands",
+      "name": "Commands",
+      "view": {
+        "type": "table",
+        "sort": [{ "fieldId": "startedAt", "direction": "desc" }]
+      }
+    }
+  ],
+  "sortPresets": [],
+  "filterPresets": [],
+  "customColumns": []
+}

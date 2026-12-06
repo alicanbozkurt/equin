@@ -416,6 +416,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `active-data/report`
           - `active-data/song`
           - `active-data/task-link`
+          - `apps/deploy/box-access/audit`
           - `apps/mail/thread-chip`
           - `conversations/conversation-view/jsonl-viewer/teammate-message`
           - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`
@@ -2641,9 +2642,84 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `inspectSqlScript`
               - `splitInspectStderr`
           - Cross-plugin:
+            - Uses tokens: `ui/tokens/shadow --shadow`
             - Imported by:
+              - `apps/deploy/box-access/audit`
               - `framework/cli/box`
               - `framework/cli/deploy`
+          - Plugins:
+            - **`audit`** — Agent access tab of a site's page: every command agents ran on the site's box as the read-only account equin-inspect, read back from the box's own journal with the inspect key when the tab opens and on Refresh (no local copy) — a DataView newest first: started, command, conversation (a chip; this tab's own reads, no conversation and raw ssh named in words), outcome, duration, output size — under the server's name and when it was read; a typed sentence when the audit cannot be read (no pinned host key, no inspect key yet, SSH failing). Serves deploy.box-access.audit: a deployment's box audit read from the box's own journal (journalctl -t equin-inspect, the newest 1000 entries) over SSH as equin-inspect with the server's inspect key, when a reader asks (a snapshot value: on mount and on Refresh) — each start entry paired with its session's end; every state the user fixes elsewhere (no pinned host key, no inspect key yet, SSH failing, an unreadable answer) a typed unreadable answer.
+              - Web:
+                - Contributes:
+                  - `SiteTabs.View` "Agent access" → `AgentAccessTab`
+                  - `FieldPresentation.Register` "collection:deploy.box-access.audit-command"
+                - Uses:
+                  - `active-data/id-chip.IdChip`
+                  - `apps/deploy/deployments.SiteCard`
+                  - `apps/deploy/deployments.SiteCardBody`
+                  - `apps/deploy/deployments.SiteTabs`
+                  - `network/live.FieldPresentation`
+                  - `network/live.useLive`
+                  - `network/live/live-state.ResourceErrorInline`
+                  - `primitives/css/spacing.Stack`
+                  - `primitives/css/text.Text`
+                  - `primitives/css/ui-kit.Button`
+                  - `primitives/data-view.DataView`
+                  - `primitives/data-view.defineDataView`
+                  - `primitives/loading.Loading`
+                  - `primitives/relative-time.RelativeTime`
+              - Server:
+                - Contributes: `resource.declare` "deploy.box-access.audit"
+                - Uses:
+                  - `apps/deploy/box-access.readInspectKey`
+                  - `apps/deploy/deployments._deployDeployments`
+                  - `apps/deploy/health.serverHealth`
+                  - `apps/deploy/host-query.standInServerIds`
+                  - `apps/deploy/host-query.withBoxSshSession`
+                  - `apps/deploy/servers._deployServers`
+                  - `database.db`
+                  - `infra/ssh.sshRun`
+                  - `network/live.serveValue`
+                - Resources: `deploy.box-access.audit` (invalidate, snapshot, capped: AUDIT_COMMAND_MAX)
+              - Core:
+                - Uses:
+                  - `apps/deploy/box-access.INSPECT_ACCOUNT`
+                  - `apps/deploy/box-access.INSPECT_JOURNAL_ID`
+                  - `fields.nullable`
+                  - `fields/bool/config.boolField`
+                  - `fields/byte-size/config.byteSizeField`
+                  - `fields/date/config.dateField`
+                  - `fields/duration/config.durationField`
+                  - `fields/int/config.intField`
+                  - `fields/text/config.enumTextField`
+                  - `fields/text/config.textField`
+                  - `infra/ssh.SshFailureKindSchema`
+                  - `network/live.liveValue`
+                  - `network/live.rowKind`
+                  - `packages/list-bound.cappedList`
+                - Exports (types):
+                  - `AgentAccessAudit`
+                  - `AuditCommand`
+                  - `AuditOutcome`
+                - Exports (values):
+                  - `AGENT_ACCESS_TAB_ATTRIBUTION`
+                  - `agentAccessAudit`
+                  - `AgentAccessAuditSchema`
+                  - `AUDIT_COMMAND_MAX`
+                  - `AUDIT_COMMAND_TEXT_MAX`
+                  - `AUDIT_ENTRY_LIMIT`
+                  - `AUDIT_JOURNAL_COMMAND`
+                  - `AUDIT_OUTCOMES`
+                  - `AUDIT_UNREADABLE_REASONS`
+                  - `AUDIT_WRITERS`
+                  - `auditCommandRow`
+                  - `AuditCommandSchema`
+                  - `AuditParseError`
+                  - `parseAuditJournal`
+              - Cross-plugin:
+                - Uses tokens: `ui/tokens/font-family --font-mono`
+              - Exemptions:
+                - Exempts itself from: `no-db-backed-notify` — `server/internal/read-audit.ts` (sanctioned)
         - **`box-link`** — The permanent link from this computer to each deployed site's box: the NDJSON stream protocol (hello, beat, signal), the link-state union and the deploy.box-links live value; the box half serving the stream and the local half holding one tunnel per server and one stream per deployment.
           - Core:
             - Uses:
@@ -3093,8 +3169,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `sitesIndexPane.Actions`
               - `sitePane.Actions`
               - `deploy-deployment-detail.actions`
-            - Slot contributors: 28 contributors — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
-              - `SiteTabs.View` ×6
+            - Slot contributors: 29 contributors — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+              - `SiteTabs.View` ×7
               - `SiteOverview.Card` ×4
               - `DeploymentDetail.Section` ×3
               - `SiteBanner` ×3
@@ -3358,27 +3434,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/font-family --font-mono`
               - `ui/tokens/shape --radius`
               - `ui/tokens/shape --spacing`
-            - Imported by:
-              - `apps/deploy/analytics/dashboard`
-              - `apps/deploy/analytics/sessions`
-              - `apps/deploy/box-link/link`
-              - `apps/deploy/composition`
-              - `apps/deploy/deploy-history`
-              - `apps/deploy/deploy-history/investigate-failure`
-              - `apps/deploy/deploy-history/rollback`
-              - `apps/deploy/deploy-secrets/approvals`
-              - `apps/deploy/deployments/runs-arm`
-              - `apps/deploy/fixtures`
-              - `apps/deploy/host-query`
-              - `apps/deploy/local-serve`
-              - `apps/deploy/remote-deploy`
-              - `apps/deploy/remote-deploy/site-live`
-              - `apps/deploy/site-feeds/editor`
-              - `apps/deploy/site-messages/inbox`
-              - `apps/deploy/site-mirror/pull`
-              - `apps/deploy/site-subscribers/list`
-              - `framework/cli/box`
-              - `framework/cli/deploy`
+            - Imported by: 21 plugins — full list in [`plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md`](../plugins/apps/plugins/deploy/plugins/deployments/REFERENCE.md)
+              - `apps` ×19
+              - `framework` ×2
             - Extended by:
               - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)
               - `apps/deploy/site-messages/inbox` (table `deploy_deployments_ext_messages_seen`)
@@ -3530,6 +3588,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/font-family --font-mono`
               - `ui/tokens/shape --radius`
             - Imported by:
+              - `apps/deploy/box-access/audit`
               - `apps/deploy/box-link/link`
               - `apps/deploy/deployments`
               - `apps/deploy/fixtures`
@@ -3551,7 +3610,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ServerHealthRowSchema`
               - `serverHealthShape`
               - `SshCheckResultSchema`
-        - **`host-query`** — The deploy app's shared pieces for a section that reads its deployment's box over SSH: HostQueryFailureState renders every way the read can fail (no SSH key, unverified host, SSH failure, failed request, unreadable answer) in one vocabulary, and useDeploymentShips(deploymentId, pluginId) answers whether the deployment's composition closure includes a plugin (useShipsGate: the tab gate over it — shown unless the answer is no); useDeploymentShipsEach(deploymentId, pluginIds) answers which of several plugins it ships. hostOnlyQueryOverSsh(deploymentId, path, schema, { maxAnswerBytes? }): resolves a deployment's server and pinned SSH target, curls one host-only route of the install through its own gateway on the loopback port (two SSH sessions at most), refuses an answer over maxAnswerBytes unread (curl --max-filesize on the box, re-checked here), and answers the parsed answer, which of SSH, the request or the answer failed, or not-found. hostOnlyWriteOverSsh(deploymentId, path, body, schema, { maxSeconds? }): the POST sibling — the JSON body on the SSH session's stdin, never in an argv — with the same resolution, failures and stand-in arm. markServerBoxIsThisInstance(serverId) marks a demo's server whose box is this instance: its host-only routes are answered through this instance's own gateway, no SSH (the same answer cap applies); standInServerIds() lists those servers.
+        - **`host-query`** — The deploy app's shared pieces for a section that reads its deployment's box over SSH: HostQueryFailureState renders every way the read can fail (no SSH key, unverified host, SSH failure, failed request, unreadable answer) in one vocabulary, and useDeploymentShips(deploymentId, pluginId) answers whether the deployment's composition closure includes a plugin (useShipsGate: the tab gate over it — shown unless the answer is no); useDeploymentShipsEach(deploymentId, pluginIds) answers which of several plugins it ships. hostOnlyQueryOverSsh(deploymentId, path, schema, { maxAnswerBytes? }): resolves a deployment's server and pinned SSH target, curls one host-only route of the install through its own gateway on the loopback port (two SSH sessions at most), refuses an answer over maxAnswerBytes unread (curl --max-filesize on the box, re-checked here), and answers the parsed answer, which of SSH, the request or the answer failed, or not-found. hostOnlyWriteOverSsh(deploymentId, path, body, schema, { maxSeconds? }): the POST sibling — the JSON body on the SSH session's stdin, never in an argv — with the same resolution, failures and stand-in arm. markServerBoxIsThisInstance(serverId) marks a demo's server whose box is this instance: its host-only routes are answered through this instance's own gateway, no SSH (the same answer cap applies); standInServerIds() lists those servers. withBoxSshSession(fn) runs a plugin's own SSH session to a box under the same two-session cap.
           - Web:
             - Uses:
               - `network/live.LiveRowResult`
@@ -3589,6 +3648,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hostOnlyWriteOverSsh`
               - `markServerBoxIsThisInstance`
               - `standInServerIds`
+              - `withBoxSshSession`
           - Core:
             - Uses: `infra/ssh.SshFailureKindSchema`
             - Exports (types): `HostQueryFailure`
@@ -3600,6 +3660,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/deploy/analytics/dashboard`
               - `apps/deploy/analytics/sessions`
+              - `apps/deploy/box-access/audit`
               - `apps/deploy/box-link/link`
               - `apps/deploy/fixtures`
               - `apps/deploy/site-feeds/editor`
@@ -3878,6 +3939,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/font-family --font-mono`
             - Imported by:
               - `apps/deploy/box-access`
+              - `apps/deploy/box-access/audit`
               - `apps/deploy/box-link/link`
               - `apps/deploy/deployments`
               - `apps/deploy/deployments/runs-arm`
@@ -28362,8 +28424,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 208 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×60
+    - Imported by: 209 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×61
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -33953,9 +34015,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 158 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 159 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
-      - `apps` ×32
+      - `apps` ×33
       - `conversations` ×12
       - `tasks` ×9
       - `infra` ×6
@@ -34127,8 +34189,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `boolField`
               - `boolSample`
           - Cross-plugin:
-            - Imported by: 95 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
-              - `apps` ×33
+            - Imported by: 96 plugins — full list in [`plugins/fields/plugins/bool/plugins/config/REFERENCE.md`](../plugins/fields/plugins/bool/plugins/config/REFERENCE.md)
+              - `apps` ×34
               - `debug` ×14
               - `backup` ×11
               - `conversations` ×7
@@ -34245,6 +34307,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `byteSizeField`
           - Cross-plugin:
             - Imported by:
+              - `apps/deploy/box-access/audit`
               - `backup`
               - `backup/runs-arm`
         - **`filter`** — Byte size field type: data-view filter — number's operators, with operands typed in units.
@@ -34396,8 +34459,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 79 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×24
+            - Imported by: 80 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×25
               - `conversations` ×12
               - `tasks` ×9
               - `infra` ×7
@@ -34663,6 +34726,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Imported by:
               - `apps/deploy/analytics/sessions`
+              - `apps/deploy/box-access/audit`
               - `apps/events/events-core`
               - `apps/home/usage-fields`
               - `apps/sonata/library`
@@ -35237,8 +35301,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `intField`
               - `intSample`
           - Cross-plugin:
-            - Imported by: 71 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
-              - `apps` ×22
+            - Imported by: 72 plugins — full list in [`plugins/fields/plugins/int/plugins/config/REFERENCE.md`](../plugins/fields/plugins/int/plugins/config/REFERENCE.md)
+              - `apps` ×23
               - `debug` ×14
               - `conversations` ×9
               - `infra` ×6
@@ -36365,8 +36429,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 130 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×40
+            - Imported by: 131 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×41
               - `conversations` ×23
               - `tasks` ×18
               - `infra` ×8
@@ -46613,6 +46677,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`ssh`** — Hermetic SSH client primitive: sshRun (one remote command) and sshUpload (one file, over scp) open a session to (host, port, user) with EXACTLY the private key they are given — IdentitiesOnly + IdentityAgent=none + -F /dev/null keep the machine's own agent, config and multiplexed sessions out, so a connection test proves the key it was handed works — and return a discriminated result whose failures are classified from OpenSSH stderr (dns / unreachable / timeout / auth / host-key-mismatch / command-failed / unknown). Both are built from one shared hermetic invocation, so the isolation flags cannot drift between them. Host-key policy is pinned-or-learn with no 'off'; the key is materialized 0600 into a mkdtemp dir removed in finally. A long-lived ssh is built from the same block: materializeHermetic returns a caller-owned handle (the scratch dir with key and pinned known_hosts, its argv builder, dispose), sshTunnelArgv turns it into a forward-only ssh (-N, local Unix socket → remote loopback TCP port, ExitOnForwardFailure, 15 s keep-alives, StreamLocalBindUnlink; socket paths under macOS's 104-byte sun_path, asserted), and classifyTunnelStderr / classifyTunnelStderrLine read its stderr into its own vocabulary (adds forwarding-refused and disconnected; tunnelFailureRetryable in core says which a respawn can fix). An upload lands on a staging sibling and is renamed over its destination, so it can neither fail because the destination is being executed nor leave a truncated file where a working one was.
       - Cross-plugin:
         - Imported by:
+          - `apps/deploy/box-access/audit`
           - `apps/deploy/box-link`
           - `apps/deploy/box-link/link`
           - `apps/deploy/health`
@@ -48641,8 +48706,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `FieldPresentation.Register`
           - `ClientFields.Resolve`
-        - Slot contributors: 48 contributors — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `FieldPresentation.Register` ×44
+        - Slot contributors: 49 contributors — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `FieldPresentation.Register` ×45
           - `ClientFields.Resolve` ×4
         - Uses: 23 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `network/live/live-state` ×18
@@ -49034,8 +49099,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 394 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×105
+        - Imported by: 395 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×106
           - `conversations` ×76
           - `tasks` ×37
           - `debug` ×36
@@ -49477,8 +49542,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 348 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
-              - `apps` ×96
+            - Imported by: 349 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+              - `apps` ×97
               - `conversations` ×50
               - `debug` ×31
               - `tasks` ×30
@@ -50336,8 +50401,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 153 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
-          - `apps` ×40
+        - Imported by: 154 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+          - `apps` ×41
           - `debug` ×21
           - `conversations` ×17
           - `infra` ×17
@@ -58163,8 +58228,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
-              - `apps` ×125
+            - Imported by: 499 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+              - `apps` ×126
               - `conversations` ×79
               - `primitives` ×60
               - `debug` ×38
@@ -58542,8 +58607,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 472 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
-              - `apps` ×125
+            - Imported by: 473 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+              - `apps` ×126
               - `conversations` ×84
               - `primitives` ×51
               - `debug` ×39
@@ -58892,8 +58957,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 508 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×126
+            - Imported by: 509 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×127
               - `primitives` ×117
               - `conversations` ×54
               - `page` ×27
@@ -59225,8 +59290,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ← `primitives.data-view`
           - `DataViewSlots.FieldExtension` ← `primitives.data-view.custom-columns`
           - `DataViewSlots.RowOrder` ← `primitives.data-view.view-order`
-        - Contributes: 124 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.WebRegister` ×114
+        - Contributes: 125 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.WebRegister` ×115
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
@@ -59545,8 +59610,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useViewRowCounts`
           - `wearsTimeInk`
       - Server:
-        - Contributes: 116 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `ConfigV2.Register` ×114
+        - Contributes: 117 contributions — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `ConfigV2.Register` ×115
           - `ids.kind` ×2
         - Uses:
           - `config_v2.getAllDescriptors`
@@ -59778,9 +59843,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale` ×6
           - `ui/tokens/shadow` ×5
           - `ui/tokens/shape` ×3
-        - Imported by: 136 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+        - Imported by: 137 plugins — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
           - `fields` ×40
-          - `apps` ×32
+          - `apps` ×33
           - `debug` ×17
           - `primitives` ×10
           - `conversations` ×9
@@ -62625,8 +62690,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-size-body`
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-body`
-        - Imported by: 251 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
-          - `apps` ×77
+        - Imported by: 252 plugins — full list in [`plugins/primitives/plugins/loading/REFERENCE.md`](../plugins/primitives/plugins/loading/REFERENCE.md)
+          - `apps` ×78
           - `conversations` ×26
           - `ui` ×25
           - `primitives` ×21
@@ -64785,8 +64850,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from: `sortable-list/no-raw-dnd-kit` — `web` (sanctioned)
     - **`relative-time`** — Formats a Date as a human-readable relative string (just now, Nm ago, Nh ago, Nd ago — or the short now / Nm / Nh / Nd), and a running duration as a clock (m:ss). Exposes formatRelativeTime(), <RelativeTime date={…} />, formatElapsed(), useNow() and <ElapsedTime since={…} />.
       - Cross-plugin:
-        - Imported by: 83 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
-          - `apps` ×29
+        - Imported by: 84 plugins — full list in [`plugins/primitives/plugins/relative-time/REFERENCE.md`](../plugins/primitives/plugins/relative-time/REFERENCE.md)
+          - `apps` ×30
           - `debug` ×15
           - `conversations` ×11
           - `tasks` ×6
@@ -74485,8 +74550,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useWantedSprites`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/shadow --shadow`
-        - Imported by: 636 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
-          - `apps` ×167
+        - Imported by: 637 plugins — full list in [`plugins/ui/plugins/icons/REFERENCE.md`](../plugins/ui/plugins/icons/REFERENCE.md)
+          - `apps` ×168
           - `conversations` ×123
           - `primitives` ×60
           - `page` ×51
@@ -76093,9 +76158,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `FontFamilyTokenValues`
             - Exports (values): `fontFamilyGroup`
           - Cross-plugin:
-            - Tokens used by: 167 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
+            - Tokens used by: 168 plugins — full list in [`plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/font-family/REFERENCE.md)
               - `conversations` ×39
-              - `apps` ×27
+              - `apps` ×28
               - `plugin-meta` ×23
               - `debug` ×20
               - `primitives` ×15
@@ -76386,8 +76451,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ShadowParamsSchema`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --popover`
-            - Tokens used by: 58 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
-              - `apps` ×24
+            - Tokens used by: 59 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shadow/REFERENCE.md)
+              - `apps` ×25
               - `primitives` ×13
               - `ui` ×6
               - `page` ×3

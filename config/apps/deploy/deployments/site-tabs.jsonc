@@ -1,4 +1,4 @@
-// @hash 9230a9f7236e
+// @hash 8e8821aac449
 // @legend — how to write this file (rewritten by ./equin build; edits inside this block are lost):
 //   Item: "<key>" (terse; <key> is "<pluginId>:<id>")
 //   Hide: { "item": "<key>", "hidden": true }
@@ -41,6 +41,7 @@
     "apps.deploy.site-messages.inbox:messages",
     "apps.deploy.site-subscribers.list:subscribers",
     "apps.deploy.deploy-history:deployments",
+    "apps.deploy.box-access.audit:agent-access",
     "apps.deploy.deployments:settings"
   ]
 }

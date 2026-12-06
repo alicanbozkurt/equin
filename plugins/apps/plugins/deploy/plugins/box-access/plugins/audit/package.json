@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-deploy-box-access-audit",
+  "description": "Agent access tab of a site's page: every command agents ran on the site's box as equin-inspect, read back from the box's own journal (journalctl -t equin-inspect) with the inspect key when the tab opens and on Refresh — no local copy.",
+  "private": true,
+  "version": "0.0.1"
+}

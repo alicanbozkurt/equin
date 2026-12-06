@@ -446,8 +446,8 @@ default, a left rail revealing each (`useRevealSection`).
     - `sitesIndexPane.Actions`
     - `sitePane.Actions`
     - `deploy-deployment-detail.actions`
-  - Slot contributors: 28 contributors — full list in [REFERENCE.md](./REFERENCE.md)
-    - `SiteTabs.View` ×6
+  - Slot contributors: 29 contributors — full list in [REFERENCE.md](./REFERENCE.md)
+    - `SiteTabs.View` ×7
     - `SiteOverview.Card` ×4
     - `DeploymentDetail.Section` ×3
     - `SiteBanner` ×3
@@ -711,27 +711,9 @@ default, a left rail revealing each (`useRevealSection`).
     - `ui/tokens/font-family --font-mono`
     - `ui/tokens/shape --radius`
     - `ui/tokens/shape --spacing`
-  - Imported by:
-    - `apps/deploy/analytics/dashboard`
-    - `apps/deploy/analytics/sessions`
-    - `apps/deploy/box-link/link`
-    - `apps/deploy/composition`
-    - `apps/deploy/deploy-history`
-    - `apps/deploy/deploy-history/investigate-failure`
-    - `apps/deploy/deploy-history/rollback`
-    - `apps/deploy/deploy-secrets/approvals`
-    - `apps/deploy/deployments/runs-arm`
-    - `apps/deploy/fixtures`
-    - `apps/deploy/host-query`
-    - `apps/deploy/local-serve`
-    - `apps/deploy/remote-deploy`
-    - `apps/deploy/remote-deploy/site-live`
-    - `apps/deploy/site-feeds/editor`
-    - `apps/deploy/site-messages/inbox`
-    - `apps/deploy/site-mirror/pull`
-    - `apps/deploy/site-subscribers/list`
-    - `framework/cli/box`
-    - `framework/cli/deploy`
+  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×19
+    - `framework` ×2
   - Extended by:
     - `apps/deploy/box-link/link` (table `deploy_deployments_ext_box_link`)
     - `apps/deploy/site-messages/inbox` (table `deploy_deployments_ext_messages_seen`)

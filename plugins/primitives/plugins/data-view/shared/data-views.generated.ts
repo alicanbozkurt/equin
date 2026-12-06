@@ -60,6 +60,7 @@ export const dataViews: DataViewEntry[] = [
   { id: "debug.worktree-cleanup.worktrees", pluginId: "debug.worktree-cleanup" },
   { id: "deploy-sessions", pluginId: "apps.deploy.analytics.sessions" },
   { id: "deploy.activity", pluginId: "apps.deploy.deploy-history" },
+  { id: "deploy.box-access.audit", pluginId: "apps.deploy.box-access.audit" },
   { id: "deploy.deployment.history", pluginId: "apps.deploy.deploy-history" },
   { id: "deploy.deployment.overview-runs", pluginId: "apps.deploy.deploy-history" },
   { id: "deploy.deployment.secrets", pluginId: "apps.deploy.deploy-secrets.approvals" },

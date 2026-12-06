@@ -19,6 +19,7 @@
 - Cross-plugin:
   - Imported by:
     - `apps/deploy/analytics/sessions`
+    - `apps/deploy/box-access/audit`
     - `apps/events/events-core`
     - `apps/home/usage-fields`
     - `apps/sonata/library`

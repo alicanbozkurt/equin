@@ -114,6 +114,7 @@ derives from the kind; nothing here names a family.
     - `active-data/report`
     - `active-data/song`
     - `active-data/task-link`
+    - `apps/deploy/box-access/audit`
     - `apps/mail/thread-chip`
     - `conversations/conversation-view/jsonl-viewer/teammate-message`
     - `conversations/conversation-view/jsonl-viewer/tool-call/orchestration-tools`

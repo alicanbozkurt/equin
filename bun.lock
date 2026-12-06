@@ -411,6 +411,10 @@
       "name": "@equin/plugin-apps-deploy-box-access",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/deploy/plugins/box-access/plugins/audit": {
+      "name": "@equin/plugin-apps-deploy-box-access-audit",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/deploy/plugins/box-link": {
       "name": "@equin/plugin-apps-deploy-box-link",
       "version": "0.0.1",
@@ -9069,6 +9073,8 @@
     "@equin/plugin-apps-deploy-analytics-sessions": ["@equin/plugin-apps-deploy-analytics-sessions@workspace:plugins/apps/plugins/deploy/plugins/analytics/plugins/sessions"],
 
     "@equin/plugin-apps-deploy-box-access": ["@equin/plugin-apps-deploy-box-access@workspace:plugins/apps/plugins/deploy/plugins/box-access"],
+
+    "@equin/plugin-apps-deploy-box-access-audit": ["@equin/plugin-apps-deploy-box-access-audit@workspace:plugins/apps/plugins/deploy/plugins/box-access/plugins/audit"],
 
     "@equin/plugin-apps-deploy-box-link": ["@equin/plugin-apps-deploy-box-link@workspace:plugins/apps/plugins/deploy/plugins/box-link"],
 
