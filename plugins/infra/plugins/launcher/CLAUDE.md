@@ -348,26 +348,15 @@ Design: [`research/2026-09-15-global-declared-runtime-environment.md`](../../../
 
 - Description: Boots and tears down the self-contained stack (Go gateway, embedded Postgres, PgBouncer) for ./equin start, serve-app and the release launcher, and keeps the gateway's launch spec in one place. In a running backend it attaches the gateway it runs behind as a long-lived process in Background activity.
 - Server:
-  - Uses:
-    - `database/admin.ensureDatabase`
-    - `database/admin.getAdminPool`
-    - `database/embedded.PG_PORT`
-    - `database/embedded.PG_SERVICE_NAME`
-    - `database/embedded.PG_SOCKET_DIR`
-    - `database/embedded.PG_USER`
-    - `database/embedded.pgPostmasterPidFile`
-    - `database/pgbouncer.PGBOUNCER_PORT`
-    - `database/pgbouncer.PGBOUNCER_SERVICE_NAME`
-    - `database/pgbouncer.PGBOUNCER_SOCKET_DIR`
-    - `database/pgbouncer.pgbouncerPidFileUnder`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `database/embedded` ×6
+    - `database/pgbouncer` ×5
+    - `infra/paths` ×3
+    - `database/admin` ×2
+    - `infra/worktree` ×2
     - `infra/asset-mirror/bundle.seedAssetMirrorCache`
     - `infra/endpoints.callEndpoint`
-    - `infra/paths.releaseIdentityEnv`
-    - `infra/paths.worktreeArtifacts`
-    - `infra/paths.worktreesDir`
     - `infra/spawn/daemon.defineDaemon`
-    - `infra/worktree.WorktreeSpec`
-    - `infra/worktree.writeWorktreeSpec`
   - Exports (types):
     - `GatewayGeneration`
     - `GatewayGenerationRead`

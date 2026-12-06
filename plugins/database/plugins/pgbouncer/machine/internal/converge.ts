@@ -1,14 +1,12 @@
 import { rename, writeFile } from "node:fs/promises";
 import { readFile } from "@plugins/packages/plugins/timed-fs/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
-import { pgbouncerConfigFiles } from "../../server";
-import {
-  PGBOUNCER_CONFIG_FILE,
-  PGBOUNCER_PID_FILE,
-  PGBOUNCER_USERLIST_FILE,
-} from "../../shared";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
+import { pgbouncerConfigFiles, pgbouncerLayout } from "../../server";
 
 export type PgbouncerConvergence =
+  /** This cluster's PgBouncer was never started on this host (no config written): nothing to converge. */
+  | { kind: "never-started" }
   /** The files on disk already were the rendered config. */
   | { kind: "current" }
   /** No running PgBouncer was found to tell (the files were rewritten if they differed). */
@@ -49,6 +47,8 @@ async function writeAtomic(path: string, text: string): Promise<void> {
  * that needs the new config in effect confirms it by logging in.
  */
 export async function convergePgbouncerConfig(opts: {
+  /** Which cluster's PgBouncer (one per cluster, `pgbouncerLayout`). */
+  cluster: DatabaseCluster;
   /**
    * `if-changed`: signal only when the files were rewritten. `always`: signal
    * even when they already were current — for a daemon known to run an older
@@ -56,11 +56,21 @@ export async function convergePgbouncerConfig(opts: {
    */
   reload: "if-changed" | "always";
 }): Promise<PgbouncerConvergence> {
-  const { ini, userlist } = pgbouncerConfigFiles();
+  const {
+    configFile: PGBOUNCER_CONFIG_FILE,
+    userlistFile: PGBOUNCER_USERLIST_FILE,
+    pidFile: PGBOUNCER_PID_FILE,
+  } = pgbouncerLayout(opts.cluster);
+  const { ini, userlist } = pgbouncerConfigFiles(opts.cluster);
   const [onDiskIni, onDiskUserlist] = await Promise.all([
     readOrNull(PGBOUNCER_CONFIG_FILE),
     readOrNull(PGBOUNCER_USERLIST_FILE),
   ]);
+  // The scratch cluster's PgBouncer exists only once the gateway started it
+  // (its start writes the config first): no file, nothing running to tell.
+  if (onDiskIni === null && opts.cluster === "scratch") {
+    return { kind: "never-started" };
+  }
   const current = onDiskIni === ini && onDiskUserlist === userlist;
   if (current && opts.reload === "if-changed") return { kind: "current" };
   if (!current) {

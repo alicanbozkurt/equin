@@ -23,6 +23,8 @@ export interface DatabaseConfig {
     start: string[];
     ready: { unix: string } | { tcp: string };
     watchdog?: { intervalSec?: number };
+    /** The gateway serves without it: a failed start is reported, not fatal (the scratch cluster's services). */
+    optional?: boolean;
   }>;
 }
 

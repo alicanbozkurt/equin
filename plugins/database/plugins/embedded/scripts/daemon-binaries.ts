@@ -26,8 +26,9 @@ import { PG_MAJOR } from "../shared";
  */
 export async function startOnDeclaredBinaries(
   start: (binDir: string) => Promise<void>,
+  instance: string | undefined,
 ): Promise<void> {
-  await startOn(postgresBinaries, start);
+  await startOn(postgresBinaries, start, instance);
 }
 
 /**
@@ -42,14 +43,21 @@ export async function startOnDeclaredBinaries(
 export async function startOnPreviousBinaries(
   start: (binDir: string) => Promise<void>,
 ): Promise<void> {
-  await startOn(postgresBinariesPrevious, start);
+  await startOn(postgresBinariesPrevious, start, undefined);
 }
 
+/**
+ * `instance`: the scratch cluster's postmaster is a daemon of its own on the
+ * same binaries — holds and a failure mark of its own (`startDaemonDep`), so
+ * its start never moves, frees or blocks the install the durable one runs.
+ */
 async function startOn(
   dep: typeof postgresBinaries,
   start: (binDir: string) => Promise<void>,
+  instance: string | undefined,
 ): Promise<void> {
   await startDaemonOnDeclared(dep, {
+    instance,
     exec: cliExecContext(),
     say: (line) => console.log(`pg: ${line}`),
     start: (ready) => start(join(packageCopyDir(ready), "native", "bin")),
@@ -63,8 +71,10 @@ async function startOn(
  */
 export async function markReattachedBinariesGood(
   clusterMajor: number,
+  instance: string | undefined,
 ): Promise<void> {
   await markDaemonRunningGood(
     clusterMajor === PG_MAJOR ? postgresBinaries : postgresBinariesPrevious,
+    { instance },
   );
 }

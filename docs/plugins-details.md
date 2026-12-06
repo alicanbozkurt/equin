@@ -28857,6 +28857,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - **`embedded`** — Embedded Postgres binaries for the gateway-owned cluster. Provides shared connection constants used by every worktree backend.
       - Cross-plugin:
         - Imported by:
+          - `database`
           - `database/embedded/major-upgrade`
           - `database/pgbouncer`
           - `database/query-deadline`
@@ -28872,8 +28873,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `ClusterDir`
           - `ClusterLifecycleLock`
+          - `PgClusterLayout`
         - Exports (values):
           - `clusterDir`
+          - `clusterFromArgv`
           - `clusterMajor`
           - `dataDirName`
           - `ensureSymlinks`
@@ -28885,30 +28888,41 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PG_MAJOR`
           - `PG_MAJOR_DECLARATION_PATH`
           - `PG_PORT`
+          - `PG_SCRATCH_SERVICE_NAME`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
           - `PG_USER`
+          - `pgClusterLayout`
           - `pgPostmasterPidFile`
           - `postmasterPidFileOf`
           - `readClusterMajor`
           - `resolveClusterDir`
+          - `scratchPgbouncerPidFile`
+          - `scratchPostmasterPidFile`
           - `serverMajor`
           - `takeClusterLifecycleLock`
           - `writeClusterPointer`
+      - Core:
+        - Exports (types): `DatabaseCluster`
+        - Exports (values): `DATABASE_CLUSTERS`
       - Shared:
         - Exports (types):
           - `ClusterDir`
           - `ClusterLifecycleLock`
           - `ClusterSettingsClient`
           - `PendingServerSetting`
+          - `PgClusterLayout`
+          - `ScratchWipe`
           - `SkippedClusterSetting`
         - Exports (values):
           - `adoptClusterPointer`
           - `applyClusterSettings`
           - `BUILD_DEPENDENT_CLUSTER_SETTINGS`
           - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
+          - `CLUSTER_POINTER`
           - `CLUSTER_SESSION_SETTINGS`
           - `clusterDir`
+          - `clusterFromArgv`
           - `clusterLogSettings`
           - `clusterMajor`
           - `clusterServerSettings`
@@ -28926,14 +28940,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PG_MAJOR`
           - `PG_MAJOR_DECLARATION_PATH`
           - `PG_PORT`
+          - `PG_SCRATCH_SERVICE_NAME`
           - `PG_SERVICE_NAME`
           - `PG_SOCKET_DIR`
           - `PG_USER`
+          - `pgClusterLayout`
           - `pgPostmasterPidFile`
           - `postmasterPidFileOf`
           - `readClusterMajor`
           - `resolveClusterDir`
           - `RETIRED_CLUSTER_SETTINGS`
+          - `scratchPgbouncerPidFile`
+          - `scratchPostmasterPidFile`
+          - `scratchServerSettings`
+          - `scratchSharedBuffersBytes`
+          - `scratchWipe`
           - `serverMajor`
           - `sharedBuffersBytes`
           - `takeClusterLifecycleLock`
@@ -29406,14 +29427,17 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Uses:
           - `database/embedded.MAX_CONNECTIONS`
-          - `database/embedded.PG_PORT`
           - `database/embedded.PG_USER`
+          - `database/embedded.pgClusterLayout`
+        - Exports (types): `PgbouncerLayout`
         - Exports (values):
           - `PGBOUNCER_LOG_FILE`
           - `PGBOUNCER_PORT`
+          - `PGBOUNCER_SCRATCH_SERVICE_NAME`
           - `PGBOUNCER_SERVICE_NAME`
           - `PGBOUNCER_SOCKET_DIR`
           - `pgbouncerConfigFiles`
+          - `pgbouncerLayout`
           - `pgbouncerPidFileUnder`
       - Cross-plugin:
         - Imported by:
@@ -29437,6 +29461,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `PgbouncerLane`
           - `PgbouncerLaneSpec`
         - Exports (values):
+          - `backgroundLaneRoleSql`
           - `laneUser`
           - `LOCAL_SOCKET_BUFFER_BYTES`
           - `PGBOUNCER_LANES`
@@ -44572,26 +44597,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `execContextForTests` — An `ExecContext` for tests: origin `cli`, admission that admits at once.
     - **`launcher`** — Boots and tears down the self-contained stack (Go gateway, embedded Postgres, PgBouncer) for ./equin start, serve-app and the release launcher, and keeps the gateway's launch spec in one place. In a running backend it attaches the gateway it runs behind as a long-lived process in Background activity.
       - Server:
-        - Uses:
-          - `database/admin.ensureDatabase`
-          - `database/admin.getAdminPool`
-          - `database/embedded.PG_PORT`
-          - `database/embedded.PG_SERVICE_NAME`
-          - `database/embedded.PG_SOCKET_DIR`
-          - `database/embedded.PG_USER`
-          - `database/embedded.pgPostmasterPidFile`
-          - `database/pgbouncer.PGBOUNCER_PORT`
-          - `database/pgbouncer.PGBOUNCER_SERVICE_NAME`
-          - `database/pgbouncer.PGBOUNCER_SOCKET_DIR`
-          - `database/pgbouncer.pgbouncerPidFileUnder`
+        - Uses: 21 symbols — full list in [`plugins/infra/plugins/launcher/REFERENCE.md`](../plugins/infra/plugins/launcher/REFERENCE.md)
+          - `database/embedded` ×6
+          - `database/pgbouncer` ×5
+          - `infra/paths` ×3
+          - `database/admin` ×2
+          - `infra/worktree` ×2
           - `infra/asset-mirror/bundle.seedAssetMirrorCache`
           - `infra/endpoints.callEndpoint`
-          - `infra/paths.releaseIdentityEnv`
-          - `infra/paths.worktreeArtifacts`
-          - `infra/paths.worktreesDir`
           - `infra/spawn/daemon.defineDaemon`
-          - `infra/worktree.WorktreeSpec`
-          - `infra/worktree.writeWorktreeSpec`
         - Exports (types):
           - `GatewayGeneration`
           - `GatewayGenerationRead`

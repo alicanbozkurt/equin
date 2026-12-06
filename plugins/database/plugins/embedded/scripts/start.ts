@@ -16,6 +16,13 @@
  * channel's backups and runs this script with `--reopen-log`, which asks the
  * cluster for a fresh file (`pg_rotate_logfile()`) and starts nothing.
  *
+ * One script, two clusters (`--cluster durable|scratch`, `database/embedded`'s
+ * `DatabaseCluster`; absent = durable): the same lifecycle over each one's
+ * layout (`pgClusterLayout`). The scratch cluster differs in four ways — its
+ * server settings are crash-unsafe (`scratchServerSettings`), it holds no base
+ * database, it runs only the major main declares, and its start wipes it
+ * (`scratchWipe`) after an OS crash or a major change instead of trusting it.
+ *
  * Exits 0 on success (PG is running, or its log reopened), non-zero on failure.
  */
 import {
@@ -28,14 +35,15 @@ import {
 } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/core";
 import { adoptFd } from "@plugins/packages/plugins/owned-fd/core";
 import { adoptLegacyLogSync } from "@plugins/infra/plugins/launcher/plugins/gateway-logs/data-dirs";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync } from "node:fs";
 import {
   existsSync,
+  readdirSync,
   readFileSync,
   statSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 import { dirname, join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import type { Client } from "pg";
 import { z } from "zod";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
@@ -53,15 +61,15 @@ import {
   type PidFileRead,
 } from "@plugins/packages/plugins/pid-file-holder/core";
 import {
-  PG_PORT,
   PG_USER,
   PG_BASE_DATABASE,
-  PG_DIR,
-  PG_SOCKET_DIR,
-  PG_LOG_FILE,
-  PG_LEGACY_LOG_FILE,
   PG_MAJOR,
   adoptClusterPointer,
+  CLUSTER_POINTER,
+  clusterFromArgv,
+  pgClusterLayout,
+  scratchServerSettings,
+  scratchWipe,
   applyClusterSettings,
   dataDirName,
   lifecycleLockBusyMessage,
@@ -76,14 +84,28 @@ import {
   serverMajor,
 } from "../shared";
 
-import { totalmem } from "node:os";
+import { totalmem, uptime } from "node:os";
+import { wallNow } from "@plugins/packages/plugins/deadline/core";
+
+/** The cluster this run starts (`--cluster`), and where it lives. */
+const LAYOUT = pgClusterLayout(clusterFromArgv(process.argv));
+const PG_DIR = LAYOUT.dir;
+const PG_SOCKET_DIR = LAYOUT.socketDir;
+const PG_PORT = LAYOUT.port;
+const PG_LOG_FILE = LAYOUT.logFile;
+const SCRATCH = LAYOUT.cluster === "scratch";
+/** The scratch postmaster is a daemon of its own on the same binaries (its own holds). */
+const DAEMON_INSTANCE = SCRATCH ? "scratch" : undefined;
 
 /**
- * This machine's postmaster-start settings (`max_connections`,
- * `shared_buffers`) and where the cluster writes its log.
+ * This machine's postmaster-start settings for the cluster (`max_connections`,
+ * `shared_buffers`, and the scratch cluster's crash-unsafe ones) and where the
+ * cluster writes its log.
  */
 const SERVER_SETTINGS = {
-  ...clusterServerSettings(totalmem()),
+  ...(SCRATCH
+    ? scratchServerSettings(totalmem())
+    : clusterServerSettings(totalmem())),
   ...clusterLogSettings(PG_LOG_FILE),
 };
 
@@ -178,7 +200,7 @@ async function runOnBinaries(
   }
   if (clusterMajor === PG_MAJOR) {
     const { startOnDeclaredBinaries } = await import("./daemon-binaries");
-    await startOnDeclaredBinaries(start);
+    await startOnDeclaredBinaries(start, DAEMON_INSTANCE);
     return;
   }
   if (clusterMajor === PG_MAJOR - 1) {
@@ -224,7 +246,7 @@ function vendoredBinDir(
 async function markReattachedGood(clusterMajor: number): Promise<void> {
   if (readEnv("PG_BIN_DIR")) return;
   const { markReattachedBinariesGood } = await import("./daemon-binaries");
-  await markReattachedBinariesGood(clusterMajor);
+  await markReattachedBinariesGood(clusterMajor, DAEMON_INSTANCE);
 }
 
 // ─── major version ──────────────────────────────────────────
@@ -364,13 +386,16 @@ async function dataDirValid(cluster: Cluster): Promise<boolean> {
  * appends to. A fresh start moves the pre-relay log file into its rotation.
  */
 function preparePostmasterLog(): void {
-  const adopted = adoptLegacyLogSync(PG_LEGACY_LOG_FILE, PG_LOG_FILE);
-  if (adopted.kind === "moved")
-    console.log(`pg: moved ${PG_LEGACY_LOG_FILE} to ${adopted.to}`);
-  if (adopted.kind === "slots-full")
-    console.log(
-      `pg: left ${PG_LEGACY_LOG_FILE} in place: every backup slot of ${PG_LOG_FILE} is taken`,
-    );
+  const legacy = LAYOUT.legacyLogFile;
+  if (legacy !== null) {
+    const adopted = adoptLegacyLogSync(legacy, PG_LOG_FILE);
+    if (adopted.kind === "moved")
+      console.log(`pg: moved ${legacy} to ${adopted.to}`);
+    if (adopted.kind === "slots-full")
+      console.log(
+        `pg: left ${legacy} in place: every backup slot of ${PG_LOG_FILE} is taken`,
+      );
+  }
   mkdirSync(dirname(PG_LOG_FILE), { recursive: true });
 }
 
@@ -569,7 +594,8 @@ async function ensureClusterState(): Promise<void> {
   const client = clusterClient();
   await client.connect();
   try {
-    await ensureBaseDatabase(client);
+    // The scratch cluster holds only copies: nothing is minted from it.
+    if (!SCRATCH) await ensureBaseDatabase(client);
     for (const s of await applyClusterSettings(client)) {
       console.log(
         `pg: ${s.name} left as it is: this Postgres build does not offer '${s.value}' (it offers ${s.offered.join(", ")})`,
@@ -663,13 +689,33 @@ async function main(): Promise<void> {
   if (lock.kind === "busy")
     throw new Error(lifecycleLockBusyMessage(lock.holder));
 
-  const cluster = await resolveCluster();
+  let cluster = await resolveCluster();
 
   // Reattach: PG is already running, so there is no cluster to start — but we
   // still fall through to the base-database and settings checks below, whose
   // deadline-bearing session is what says a live postmaster is not answering.
-  const judged = readPidFile(cluster);
-  const holder = postmasterHolder(cluster, judged);
+  let judged = readPidFile(cluster);
+  let holder = postmasterHolder(cluster, judged);
+  if (SCRATCH && holder.kind !== "live") {
+    removeWipedLeftovers();
+    const decided = scratchWipe({
+      major: (await dataDirValid(cluster)) ? cluster.major : null,
+      declaredMajor: PG_MAJOR,
+      // Any pidfile no live postmaster of this cluster holds: stale, or one
+      // naming a pid another process reuses since the reboot (foreign), or
+      // half-written (unreadable) — older than the boot, none of them can be
+      // a postmaster running now.
+      stalePidFileMtimeMs: judged === null ? null : judged.mtimeMs,
+      // The OS's boot instant, against a file's mtime: both wall instants.
+      bootedAtMs: wallNow("external") - uptime() * 1000,
+    });
+    if (decided.wipe) {
+      wipeScratchCluster(cluster, decided.reason);
+      cluster = await resolveCluster();
+      judged = readPidFile(cluster);
+      holder = postmasterHolder(cluster, judged);
+    }
+  }
   switch (holder.kind) {
     case "live":
       assertReattachable(cluster, holder.pid, judged!);
@@ -699,6 +745,52 @@ async function main(): Promise<void> {
   await lock.release();
 
   console.log("pg: embedded PG ready");
+}
+
+// ─── the scratch cluster's wipe ─────────────────────────────
+
+/** What a wiped data dir is renamed to, beside the live one, until it is deleted. */
+const WIPED_PREFIX = "wiped-";
+
+/**
+ * Throw the scratch cluster's data away (`scratchWipe` said why): the data dir
+ * is renamed aside and the pointer removed, so the start goes on as on a
+ * machine with no cluster (initdb of the declared major), then the renamed
+ * dir is deleted in the background — gigabytes of copies, which the start
+ * command's bound must not wait on. Every worktree's database and the test
+ * pool are gone with it: a worktree re-forks from main.
+ */
+function wipeScratchCluster(cluster: Cluster, reason: string): void {
+  console.log(`pg: wiping the scratch cluster: ${reason}`);
+  const aside = join(PG_DIR, `${WIPED_PREFIX}${Date.now()}`);
+  // The pointer first: a start cut short between the two then finds a data
+  // dir and no pointer (adopted again, wiped again), never a pointer naming a
+  // dir that is gone (refused loudly on every later start).
+  rmSync(join(PG_DIR, CLUSTER_POINTER), { force: true });
+  renameSync(cluster.dataDir, aside);
+  deleteInBackground(aside);
+}
+
+/** Delete what an earlier wipe left (its background delete cut short). */
+function removeWipedLeftovers(): void {
+  for (const name of readdirOrEmpty(PG_DIR)) {
+    if (name.startsWith(WIPED_PREFIX)) deleteInBackground(join(PG_DIR, name));
+  }
+}
+
+function readdirOrEmpty(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch (err: any) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+/** `rm -rf dir` in a process of its own session, outliving this script. */
+function deleteInBackground(dir: string): void {
+  console.log(`pg: deleting ${dir} in the background`);
+  spawn("rm", ["-rf", dir], { detached: true, stdio: "ignore" }).unref();
 }
 
 /**

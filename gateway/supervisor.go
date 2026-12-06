@@ -61,6 +61,14 @@ type ServiceConfig struct {
 	// service_log.go) or serviceLogPipe (into its log sink, read by a relay,
 	// log_sink.go).
 	Log string `json:"log,omitempty"`
+	// Optional: the gateway serves without this service — the scratch
+	// Postgres cluster and its PgBouncer (worktree and test databases): main
+	// and its own durable cluster must serve whether or not it comes up. Its
+	// start at boot or adoption runs in the background once the required
+	// services are up (a first start runs initdb, and must neither delay the
+	// listeners nor outlast a handover's ready deadline), and one that fails is
+	// left crashed and filed as a service-down report.
+	Optional bool `json:"optional,omitempty"`
 }
 
 const (
@@ -230,6 +238,10 @@ type Supervisor struct {
 	// (defaultStartCommandTimeout; tests shorten it).
 	startCommandTimeout time.Duration
 
+	// optionalDone is closed once the optional services StartAll / AdoptAll
+	// left to the background have each started or been filed (nil before).
+	optionalDone chan struct{}
+
 	// runCtx is the context StartAll / AdoptAll ran under — the gateway's
 	// life — which a Release's start and the watchdog it re-arms run under,
 	// rather than the releasing request's.
@@ -329,11 +341,64 @@ func parseReadyProbe(raw json.RawMessage) (ReadyProbe, error) {
 // readiness, arm watchdog.
 func (sup *Supervisor) StartAll(ctx context.Context) error {
 	sup.setRunCtx(ctx)
+	var optional []*Service
 	for _, svc := range sup.services {
-		if err := sup.startService(ctx, svc); err != nil {
-			return fmt.Errorf("service %q: %w", svc.config.Name, err)
+		if svc.config.Optional {
+			optional = append(optional, svc)
+			continue
+		}
+		if err := sup.startOrFile(ctx, svc); err != nil {
+			return err
 		}
 	}
+	sup.startInBackground(ctx, optional)
+	return nil
+}
+
+// startInBackground starts the optional services, in their order, off the
+// boot path: StartAll / AdoptAll return without waiting for them, so "the
+// gateway is listening" still implies every REQUIRED service came up. Each
+// failure is filed by startOrFile. Each start is a lifecycle transition, so a
+// handover's freeze waits it out. Done is closed when all have settled (tests
+// wait on it).
+func (sup *Supervisor) startInBackground(ctx context.Context, svcs []*Service) {
+	done := make(chan struct{})
+	sup.optionalDone = done
+	go func() {
+		defer close(done)
+		for _, svc := range svcs {
+			// A lifecycle transition, like a hold or a release: a handover's
+			// freeze waits for a start in flight, so a successor never adopts
+			// a service its predecessor is still starting (it would find the
+			// start script's lifecycle lock busy and file it crashed).
+			release, err := sup.gate.enter(ctx)
+			if err != nil {
+				// Handed over (the successor adopts it) or shutting down.
+				return
+			}
+			// Never an error: an optional service's failure is filed, not returned.
+			_ = sup.startOrFile(ctx, svc)
+			release()
+		}
+	}()
+}
+
+// startOrFile starts a service at boot or adoption: a required one's failure
+// is the caller's (fatal); an optional one's is left crashed (startService
+// recorded why) and filed as a service-down report, and nil is returned so
+// the gateway goes on to serve.
+func (sup *Supervisor) startOrFile(ctx context.Context, svc *Service) error {
+	detectedAt := time.Now()
+	out, err := sup.startServiceOutput(ctx, svc)
+	if err == nil {
+		return nil
+	}
+	if !svc.config.Optional || ctx.Err() != nil {
+		return fmt.Errorf("service %q: %w", svc.config.Name, err)
+	}
+	slog.Error("supervisor: optional service failed to start; serving without it", "name", svc.config.Name, "err", err)
+	outage := sup.newOutage(svc, err, detectedAt)
+	sup.reportServiceDown(outage.settle(outcomeCrashed, time.Now(), out, err))
 	return nil
 }
 
@@ -347,6 +412,7 @@ func (sup *Supervisor) StartAll(ctx context.Context) error {
 // neither probed nor started; its watchdog is armed for after its release.
 func (sup *Supervisor) AdoptAll(ctx context.Context, heldByName map[string]ServiceHold) error {
 	sup.setRunCtx(ctx)
+	var optional []*Service
 	for _, svc := range sup.services {
 		if h, ok := heldByName[svc.config.Name]; ok {
 			svc.mu.Lock()
@@ -363,20 +429,33 @@ func (sup *Supervisor) AdoptAll(ctx context.Context, heldByName map[string]Servi
 			sup.startWatchdog(ctx, svc)
 			continue
 		}
-		if err := sup.startService(ctx, svc); err != nil {
-			return fmt.Errorf("service %q: %w", svc.config.Name, err)
+		if svc.config.Optional {
+			optional = append(optional, svc)
+			continue
+		}
+		if err := sup.startOrFile(ctx, svc); err != nil {
+			return err
 		}
 	}
+	sup.startInBackground(ctx, optional)
 	return nil
 }
 
 func (sup *Supervisor) startService(ctx context.Context, svc *Service) error {
+	_, err := sup.startServiceOutput(ctx, svc)
+	return err
+}
+
+// startServiceOutput is startService, also returning the start command's
+// output (what a service-down report carries).
+func (sup *Supervisor) startServiceOutput(ctx context.Context, svc *Service) (string, error) {
 	svc.setState(ServiceStarting)
 	slog.Info("supervisor: starting service", "name", svc.config.Name)
 
-	if _, err := sup.execStartCommand(ctx, svc.config); err != nil {
+	out, err := sup.execStartCommand(ctx, svc.config)
+	if err != nil {
 		svc.setCrashed(err)
-		return err
+		return out, err
 	}
 
 	// Verify readiness by polling the probe (the start command may return
@@ -384,13 +463,13 @@ func (sup *Supervisor) startService(ctx context.Context, svc *Service) error {
 	if !waitForReady(ctx, svc.probe, startReadyTimeout) {
 		err := fmt.Errorf("service did not become ready within %s", startReadyTimeout)
 		svc.setCrashed(err)
-		return err
+		return out, err
 	}
 
 	svc.setState(ServiceRunning)
 	slog.Info("supervisor: service ready", "name", svc.config.Name)
 	sup.startWatchdog(ctx, svc)
-	return nil
+	return out, nil
 }
 
 // execStartCommand runs a service's start command to completion with the

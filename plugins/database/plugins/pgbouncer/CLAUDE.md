@@ -43,6 +43,14 @@ refusing logins.
 
 Design: [`research/2026-11-04-global-pgbouncer-pool-per-lane.md`](../../../../research/2026-11-04-global-pgbouncer-pool-per-lane.md).
 
+## One PgBouncer per cluster
+
+Each cluster (`database/embedded`'s durable and scratch, decision D46) has its own PgBouncer beside it (`pgbouncerLayout`): its config, userlist and pidfile in the cluster's directory, listening on the same `PGBOUNCER_PORT` number in the cluster's own socket dir (no new port), routing `*` to its own cluster only. The start script takes `--cluster durable|scratch` (absent = durable); the scratch one is the gateway's `pgbouncer-scratch` service, `optional` like its cluster.
+
+Why not one PgBouncer routing by database name: PgBouncer names a database only literally, so the durable set would be a list kept in step with the catalog by every process that creates one, and each lane's `max_user_connections` would span two clusters. One per cluster keeps `* = <its cluster>` and budgets each cluster's lanes against that cluster alone — both have `MAX_CONNECTIONS`, so the same lane table fits both.
+
+The scratch PgBouncer's start also makes the background lane's role exist on its cluster (`backgroundLaneRoleSql`, the statement the durable cluster's host-singleton boot runs): that cluster can be wiped and re-initialized under a running app. `convergePgbouncerConfig({ cluster })` converges either; the host singleton's boot converges both (the scratch one only once its start wrote a config).
+
 ## Config
 
 PgBouncer uses a catch-all `* = host=<PG_SOCKET_DIR> port=5433` — any database name routes to the embedded cluster automatically. No SIGHUP needed on worktree create/destroy.
@@ -84,14 +92,17 @@ The pre-relay `postgres/pgbouncer.log` is moved into that rotation (as the newes
 - Server:
   - Uses:
     - `database/embedded.MAX_CONNECTIONS`
-    - `database/embedded.PG_PORT`
     - `database/embedded.PG_USER`
+    - `database/embedded.pgClusterLayout`
+  - Exports (types): `PgbouncerLayout`
   - Exports (values):
     - `PGBOUNCER_LOG_FILE`
     - `PGBOUNCER_PORT`
+    - `PGBOUNCER_SCRATCH_SERVICE_NAME`
     - `PGBOUNCER_SERVICE_NAME`
     - `PGBOUNCER_SOCKET_DIR`
     - `pgbouncerConfigFiles`
+    - `pgbouncerLayout`
     - `pgbouncerPidFileUnder`
 - Cross-plugin:
   - Imported by:
@@ -115,6 +126,7 @@ The pre-relay `postgres/pgbouncer.log` is moved into that rotation (as the newes
     - `PgbouncerLane`
     - `PgbouncerLaneSpec`
   - Exports (values):
+    - `backgroundLaneRoleSql`
     - `laneUser`
     - `LOCAL_SOCKET_BUFFER_BYTES`
     - `PGBOUNCER_LANES`

@@ -209,6 +209,35 @@ describe("startDaemonDep", () => {
   });
 });
 
+describe("startDaemonDep — instances", () => {
+  const startAs = (d: ReturnType<typeof daemon>, instance: string) =>
+    startDaemonDep(dep, exec, { start: d.start, root, store, instance });
+
+  test("a second instance on the same dependency holds what it runs under its own name", async () => {
+    version("1");
+    await start(daemon());
+    version("2");
+    expect((await startAs(daemon(), "scratch")).kind).toBe("started");
+    // The instance runs 2; the dependency's own daemon still runs, and keeps, 1.
+    expect(await held("machine-daemon-test-scratch-running")).toBe("2");
+    expect(await held("machine-daemon-test-scratch")).toBe("2");
+    expect(await held("machine-daemon-test-running")).toBe("1");
+    expect(await held("machine-daemon-test")).toBe("1");
+  });
+
+  test("an instance's failed start does not keep the other daemon off that install", async () => {
+    version("1");
+    await start(daemon());
+    await startAs(daemon(), "scratch");
+    version("2");
+    const failed = await startAs(daemon(["2"]), "scratch");
+    expect(failed.kind).toBe("rolled-back");
+    const d = daemon();
+    expect((await start(d)).kind).toBe("started");
+    expect(d.ran).toEqual(["2"]);
+  });
+});
+
 describe("daemonStatus", () => {
   test("running, and what the checkout declares against it", async () => {
     version("1");

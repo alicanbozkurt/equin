@@ -1,4 +1,5 @@
 export {
+  backgroundLaneRoleSql,
   laneUser,
   PGBOUNCER_LANES,
   renderPgbouncerConfig,

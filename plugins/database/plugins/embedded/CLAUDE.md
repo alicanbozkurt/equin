@@ -11,7 +11,7 @@ This plugin ships:
 
 ## Topology
 
-- **Single embedded cluster, supervised by the gateway.** The gateway's generic service supervisor invokes `scripts/start.ts`, which runs `initdb` on first start (writing to `~/.equin/postgres/data-pg18/` and pointing `postgres/current` at it), `pg_ctl start -w` to launch PG, and then `CREATE DATABASE` for the base database if the cluster does not have it. `pg_ctl` daemonizes PG (forks + setsid), so the spawned process exits as soon as PG is ready, leaving PG running with no parent. PG listens on a Unix socket at `~/.equin/postgres/socket/.s.PGSQL.5433`.
+- **The durable cluster, supervised by the gateway** (the scratch one is the same lifecycle, see "Two clusters" below). The gateway's generic service supervisor invokes `scripts/start.ts`, which runs `initdb` on first start (writing to `~/.equin/postgres/data-pg18/` and pointing `postgres/current` at it), `pg_ctl start -w` to launch PG, and then `CREATE DATABASE` for the base database if the cluster does not have it. `pg_ctl` daemonizes PG (forks + setsid), so the spawned process exits as soon as PG is ready, leaving PG running with no parent. PG listens on a Unix socket at `~/.equin/postgres/socket/.s.PGSQL.5433`.
 - **The base database is born with the cluster.** The base database is the one that is nobody's copy — every other database in the app is minted from it — so the script that brings the cluster up creates it, empty, on every start (reattach included, so a dropped one comes back). Its schema is not this plugin's business: the first backend to boot against it runs the migrations. Before this, nothing anywhere created it, and a fresh clone's first build waited 60s for a fork of a database that did not exist.
 - **Session settings are the cluster's.** A setting every session on every database must start with (`CLUSTER_SESSION_SETTINGS` in `shared/` — today `idle_in_transaction_session_timeout` (5 min, `IDLE_IN_TRANSACTION_TIMEOUT_MS`: the bound around app code that stalls between two statements of a transaction — it holds row locks, a lane slot, and if it wrote the live-update watermark of every database; every session it ends is reported, see `database/lock-watch`), `client_connection_check_interval`, so a statement whose client closed its connection — a call lost to its deadline, which `database/connection` closes — is cancelled within 10 s instead of running or waiting on a lock to completion, and `log_connections` — `receipt,setup_durations`, so a connection stall shows in Postgres's log whether the postmaster accepted the socket and how long the backend took to be ready) — plus the build-dependent `BUILD_DEPENDENT_CLUSTER_SETTINGS`, applied only where the running server's `enumvals` offer the value (today `wal_compression` = `lz4`, `WAL_COMPRESSION`: each backend compresses the full-page images it logs, a stopgap for the WAL worktree copies and test databases write into this crash-safe cluster, decision D43, measured in `research/2026-12-06-global-worktree-db-cluster-split.md`; the darwin builds have lz4, the linux ones do not, and there the start script logs it as left as it is) is written by the start script with `ALTER SYSTEM` + `pg_reload_conf()` on every start, reattach included — one writer per cluster start. The same start `ALTER DATABASE … RESET`s a cluster setting on every database still carrying its own copy, which would override the cluster's value there (the first, per-database version of the idle-in-transaction timeout left one on every database that booted it). A setting the cluster must no longer carry goes in `RETIRED_CLUSTER_SETTINGS`: the start `ALTER SYSTEM RESET`s it and resets its per-database copies the same way (none today). A changed setting reaches a running cluster on the next gateway start (or `cluster-settings.test.ts`, which applies the same values). Never `ALTER DATABASE … SET` it from a backend's boot: every process booting the DB layer (the server and each supervised exec child) would write the same `pg_db_role_setting` row, and concurrent boots fail with `tuple concurrently updated`; a fork would not carry it either.
 - **Server settings are passed at postmaster start.** What Postgres reads only when the postmaster starts (`clusterServerSettings(ram)` in `shared/` — `max_connections` and `shared_buffers`) is passed on `pg_ctl`'s command line (`-c`, which wins over `postgresql.conf`). `shared_buffers` is 1/16 of RAM, clamped to 128 MB…1 GB: 1 GB holds main's non-archive tables (~770 MB, ~300 MB hot) plus the running worktrees' hot copies, where initdb's 128 MB turned over every ~20 s under ~490 databases' autovacuum visits (measurements in `server-settings.ts`). A reattach cannot apply a changed value: the start script logs each one that differs (`pendingServerSettings`) — it lands on the cluster's next full restart.
@@ -26,6 +26,25 @@ This plugin ships:
 - **Binaries from `embedded-postgres` npm.** The package vendors PG 18 binaries per platform via `@embedded-postgres/<platform>` optionalDependencies. The package only ships `postgres`, `initdb`, and `pg_ctl`. Client tools (`pg_isready`, `psql`) are replaced with `pg.Client` calls / `net.Dial` socket pings; `pg_dump`/`pg_restore` are vendored by the sibling [`client-tools`](../client-tools/CLAUDE.md) plugin, built from the same Postgres release — the `postgres-release` lockstep group (in client-tools' `package.json`) makes the npm updater move both together, and `deps-npm:groups-coherent` fails when the lock disagrees.
 - **Lazy `dylib` symlinks.** The platform tarballs ship versioned dylibs (e.g. `libicudata.77.1.dylib`) but PG's runtime loader expects unversioned aliases. The start script reads the package's `pg-symlinks.json` manifest and creates the missing symlinks on first use.
 - **PgBouncer pooling.** The sibling `plugins/database/plugins/pgbouncer/` plugin fronts this cluster with PgBouncer in transaction mode. App query pools connect through PgBouncer (port 6432); admin, worker, and subprocess connections bypass it and go direct to PG (port 5433).
+
+## Two clusters: durable and scratch
+
+A dev host runs two clusters (`DatabaseCluster` (`database/embedded`'s core), decision D46, `research/2026-12-06-global-worktree-db-cluster-split.md`), one start script for both (`--cluster durable|scratch` on its argv; absent = durable, every start command written before the split), each over its own layout (`pgClusterLayout` in `shared/`):
+
+| | durable | scratch |
+|---|---|---|
+| holds | main's and each composition's database | every worktree's database, the test pool |
+| dir | `postgres/` (grandfathered) | `services/postgres-scratch/` |
+| socket | `<dir>/socket/.s.PGSQL.<PG_PORT>` | the same port number in its own socket dir — no new port |
+| gateway service | `postgres` (required) | `postgres-scratch` (`optional`: started in the background once the required services are up; a failed start is a service-down report, never a gateway that cannot boot) |
+| binaries | `postgres-binaries`, holder `machine-postgres` | the same install, a daemon instance of its own (holder `machine-postgres-scratch`, its own failure mark): its start never moves, frees or blocks the install the durable one runs |
+| settings | crash-safe (`clusterServerSettings`) | crash-UNSAFE (`scratchServerSettings`: `fsync`, `synchronous_commit`, `full_page_writes` off, `wal_level = minimal`, 30 min checkpoints; `shared_buffers` capped at 640 MB) |
+| base database | created on every start | none: it holds only copies |
+| major | upgraded by `major-upgrade` | never upgraded: one of another major is wiped and re-initialized |
+
+**The scratch cluster is wiped, not trusted, after an OS crash** (`scratchWipe`, pure, tested): with `fsync = off` a Postgres crash loses nothing (the OS page cache holds the writes), but an OS crash can. Postgres removes `postmaster.pid` on a clean shutdown, so a pidfile older than the machine's boot (whatever process its pid names now) means the postmaster was running when the OS went down: the start drops the pointer, renames the data dir aside (`wiped-<ms>`, deleted in the background, and again by the next start if that was cut short) and initdbs a fresh cluster. Every worktree database and the test pool are gone with it. A stale one newer than the boot (a killed postmaster) starts as usual. A reboot whose shutdown killed the postmaster before it finished its own shutdown counts as a crash too: only copies are lost. Postgres logged 2 unclean stops from May 2 to Dec 6.
+
+Its background lane role is made by its PgBouncer's start (`database/pgbouncer`; this plugin cannot import the lane table without a cycle). A re-initialization happens at a fresh start of the scratch Postgres, which after a reboot is followed by its PgBouncer's fresh start; one under a PgBouncer that stays up (a major change applied by a watchdog re-start) leaves the role missing until that PgBouncer's next start, and the background lane's first login says so.
 
 ## Its log
 
@@ -62,6 +81,7 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
 - Load-bearing: yes
 - Cross-plugin:
   - Imported by:
+    - `database`
     - `database/embedded/major-upgrade`
     - `database/pgbouncer`
     - `database/query-deadline`
@@ -77,8 +97,10 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
   - Exports (types):
     - `ClusterDir`
     - `ClusterLifecycleLock`
+    - `PgClusterLayout`
   - Exports (values):
     - `clusterDir`
+    - `clusterFromArgv`
     - `clusterMajor`
     - `dataDirName`
     - `ensureSymlinks`
@@ -90,30 +112,41 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `PG_MAJOR`
     - `PG_MAJOR_DECLARATION_PATH`
     - `PG_PORT`
+    - `PG_SCRATCH_SERVICE_NAME`
     - `PG_SERVICE_NAME`
     - `PG_SOCKET_DIR`
     - `PG_USER`
+    - `pgClusterLayout`
     - `pgPostmasterPidFile`
     - `postmasterPidFileOf`
     - `readClusterMajor`
     - `resolveClusterDir`
+    - `scratchPgbouncerPidFile`
+    - `scratchPostmasterPidFile`
     - `serverMajor`
     - `takeClusterLifecycleLock`
     - `writeClusterPointer`
+- Core:
+  - Exports (types): `DatabaseCluster`
+  - Exports (values): `DATABASE_CLUSTERS`
 - Shared:
   - Exports (types):
     - `ClusterDir`
     - `ClusterLifecycleLock`
     - `ClusterSettingsClient`
     - `PendingServerSetting`
+    - `PgClusterLayout`
+    - `ScratchWipe`
     - `SkippedClusterSetting`
   - Exports (values):
     - `adoptClusterPointer`
     - `applyClusterSettings`
     - `BUILD_DEPENDENT_CLUSTER_SETTINGS`
     - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
+    - `CLUSTER_POINTER`
     - `CLUSTER_SESSION_SETTINGS`
     - `clusterDir`
+    - `clusterFromArgv`
     - `clusterLogSettings`
     - `clusterMajor`
     - `clusterServerSettings`
@@ -131,14 +164,21 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
     - `PG_MAJOR`
     - `PG_MAJOR_DECLARATION_PATH`
     - `PG_PORT`
+    - `PG_SCRATCH_SERVICE_NAME`
     - `PG_SERVICE_NAME`
     - `PG_SOCKET_DIR`
     - `PG_USER`
+    - `pgClusterLayout`
     - `pgPostmasterPidFile`
     - `postmasterPidFileOf`
     - `readClusterMajor`
     - `resolveClusterDir`
     - `RETIRED_CLUSTER_SETTINGS`
+    - `scratchPgbouncerPidFile`
+    - `scratchPostmasterPidFile`
+    - `scratchServerSettings`
+    - `scratchSharedBuffersBytes`
+    - `scratchWipe`
     - `serverMajor`
     - `sharedBuffersBytes`
     - `takeClusterLifecycleLock`

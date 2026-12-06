@@ -30,12 +30,15 @@ export async function startDaemonOnDeclared<S extends DepSource>(
     /** The script's log, a line at a time (it prefixes its own). */
     say: (line: string) => void;
     start: (ready: Ready<S>) => Promise<void>;
+    /** Which daemon of several run from `dep` (`startDaemonDep`'s `instance`); absent = its own. */
+    instance?: string;
   },
 ): Promise<void> {
   const { say } = opts;
   const outcome = await startDaemonDep(dep, opts.exec, {
     start: opts.start,
     log: say,
+    instance: opts.instance,
   });
   switch (outcome.kind) {
     case "started":
@@ -58,7 +61,10 @@ export async function startDaemonOnDeclared<S extends DepSource>(
       );
       await fileReportFromProcess(
         daemonRollbackReport({
-          dep: dep.id,
+          dep:
+            opts.instance === undefined
+              ? dep.id
+              : `${dep.id} (${opts.instance})`,
           failed,
           running,
           error: outcome.error,

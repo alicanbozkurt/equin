@@ -35,7 +35,11 @@ import {
   spawnPassthrough,
 } from "@plugins/infra/plugins/spawn/core";
 import { sdkAgentPidsDir } from "@plugins/conversations/plugins/runtime-sdk/data-dirs";
-import { pgPostmasterPidFile } from "@plugins/database/plugins/embedded/server";
+import {
+  pgPostmasterPidFile,
+  scratchPgbouncerPidFile,
+  scratchPostmasterPidFile,
+} from "@plugins/database/plugins/embedded/server";
 import { pgbouncerPidFileUnder } from "@plugins/database/plugins/pgbouncer/server";
 import {
   DATABASE_CONFIG_PATH,
@@ -333,6 +337,23 @@ async function applyStopped(
   const pgPidFile = await pgPostmasterPidFile(oldRoot);
   if (pgPidFile !== null) {
     await stopByPidFile("Postgres", pgPidFile, "SIGINT", 10 * 60_000);
+  }
+  // The scratch cluster (worktree and test databases) and its PgBouncer,
+  // likewise: nothing may write under the root while it moves.
+  await stopByPidFile(
+    "the scratch PgBouncer",
+    scratchPgbouncerPidFile(asAppPath(oldRoot)),
+    "SIGTERM",
+    30_000,
+  );
+  const scratchPidFile = await scratchPostmasterPidFile(asAppPath(oldRoot));
+  if (scratchPidFile !== null) {
+    await stopByPidFile(
+      "the scratch Postgres",
+      scratchPidFile,
+      "SIGINT",
+      10 * 60_000,
+    );
   }
 
   // Anything that started between the first check and the stop (a gateway

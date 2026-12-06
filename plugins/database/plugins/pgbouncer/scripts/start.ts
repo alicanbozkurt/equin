@@ -1,4 +1,12 @@
 #!/usr/bin/env bun
+/**
+ * PgBouncer's lifecycle script, run by the gateway's service supervisor. One
+ * script, one PgBouncer per cluster (`--cluster durable|scratch`; absent =
+ * durable): each beside its cluster, routing every database to it
+ * (`pgbouncerLayout`). The scratch one also makes the background lane's role
+ * exist on its cluster first — that cluster can be re-initialized under a
+ * running app, so nobody else would.
+ */
 import {
   envName,
   readEnv,
@@ -25,16 +33,25 @@ import {
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { connect } from "node:net";
+import { buildConnectionString } from "@plugins/database/core";
+import { createDbClient } from "@plugins/database/plugins/connection/server";
 import {
-  PGBOUNCER_PORT,
-  PGBOUNCER_SOCKET_DIR,
-  PGBOUNCER_CONFIG_FILE,
-  PGBOUNCER_USERLIST_FILE,
-  PGBOUNCER_LOG_FILE,
-  PGBOUNCER_LEGACY_LOG_FILE,
-  PGBOUNCER_PID_FILE,
-} from "../shared";
-import { pgbouncerConfigFiles } from "../server";
+  clusterFromArgv,
+  PG_USER,
+} from "@plugins/database/plugins/embedded/server";
+import { backgroundLaneRoleSql } from "../core";
+import { pgbouncerConfigFiles, pgbouncerLayout } from "../server";
+
+/** The PgBouncer this run starts (`--cluster`), and where it lives. */
+const LAYOUT = pgbouncerLayout(clusterFromArgv(process.argv));
+const PGBOUNCER_PORT = LAYOUT.listenPort;
+const PGBOUNCER_SOCKET_DIR = LAYOUT.socketDir;
+const PGBOUNCER_CONFIG_FILE = LAYOUT.configFile;
+const PGBOUNCER_USERLIST_FILE = LAYOUT.userlistFile;
+const PGBOUNCER_LOG_FILE = LAYOUT.logFile;
+const PGBOUNCER_PID_FILE = LAYOUT.pidFile;
+/** The scratch PgBouncer is a daemon of its own on the same binary (its own holds). */
+const DAEMON_INSTANCE = LAYOUT.cluster === "scratch" ? "scratch" : undefined;
 
 const READY_TIMEOUT_MS = 30_000;
 const STOP_TIMEOUT_MS = 10_000;
@@ -68,14 +85,14 @@ async function runOnBinary(
     return;
   }
   const { startOnDeclaredBinary } = await import("./daemon-binary");
-  await startOnDeclaredBinary(start);
+  await startOnDeclaredBinary(start, DAEMON_INSTANCE);
 }
 
 /** A reattach: the binary the live daemon runs becomes the fallback (none on a release). */
 async function markReattachedGood(): Promise<void> {
   if (readEnv("PGBOUNCER_BIN")) return;
   const { markReattachedBinaryGood } = await import("./daemon-binary");
-  await markReattachedBinaryGood();
+  await markReattachedBinaryGood(DAEMON_INSTANCE);
 }
 
 // ─── socket probe ───────────────────────────────────────────
@@ -106,19 +123,41 @@ function pingSocket(timeoutMs: number): Promise<boolean> {
  * rotation, and the channel's directory made.
  */
 function prepareLog(): void {
-  const adopted = adoptLegacyLogSync(
-    PGBOUNCER_LEGACY_LOG_FILE,
-    PGBOUNCER_LOG_FILE,
-  );
-  if (adopted.kind === "moved")
-    console.log(
-      `pgbouncer: moved ${PGBOUNCER_LEGACY_LOG_FILE} to ${adopted.to}`,
-    );
-  if (adopted.kind === "slots-full")
-    console.log(
-      `pgbouncer: left ${PGBOUNCER_LEGACY_LOG_FILE} in place: every backup slot of ${PGBOUNCER_LOG_FILE} is taken`,
-    );
+  const legacy = LAYOUT.legacyLogFile;
+  if (legacy !== null) {
+    const adopted = adoptLegacyLogSync(legacy, PGBOUNCER_LOG_FILE);
+    if (adopted.kind === "moved")
+      console.log(`pgbouncer: moved ${legacy} to ${adopted.to}`);
+    if (adopted.kind === "slots-full")
+      console.log(
+        `pgbouncer: left ${legacy} in place: every backup slot of ${PGBOUNCER_LOG_FILE} is taken`,
+      );
+  }
   mkdirSync(dirname(PGBOUNCER_LOG_FILE), { recursive: true });
+}
+
+/**
+ * The scratch cluster's background lane role, made to exist (the durable
+ * cluster's is the host singleton's database driver's, at its boot). Over the
+ * cluster's own socket, as its superuser; idempotent, so every start runs it —
+ * a reattach too, since the cluster may have been re-initialized under this
+ * PgBouncer.
+ */
+async function ensureScratchLaneRole(): Promise<void> {
+  if (LAYOUT.cluster !== "scratch") return;
+  const client = createDbClient({
+    name: "cluster-start",
+    connectionString: buildConnectionString(
+      { host: LAYOUT.socketDir, port: LAYOUT.pgPort, user: PG_USER },
+      "postgres",
+    ),
+  });
+  await client.connect();
+  try {
+    await client.query(backgroundLaneRoleSql(PG_USER));
+  } finally {
+    await client.end();
+  }
 }
 
 /**
@@ -254,6 +293,8 @@ async function main(): Promise<void> {
     return;
   }
 
+  await ensureScratchLaneRole();
+
   const judged = readPidFile();
   const holder = pgbouncerHolder(judged);
   switch (holder.kind) {
@@ -294,7 +335,7 @@ async function main(): Promise<void> {
 
   // Generate config fresh each boot (idempotent), from the lane table — the
   // same rendering every backend converges the running daemon onto.
-  const { ini, userlist } = pgbouncerConfigFiles();
+  const { ini, userlist } = pgbouncerConfigFiles(LAYOUT.cluster);
   writeFileSync(PGBOUNCER_USERLIST_FILE, userlist);
   writeFileSync(PGBOUNCER_CONFIG_FILE, ini);
 

@@ -8,6 +8,11 @@ export {
   pgbouncerPidFileUnder,
 } from "../shared";
 export { pgbouncerConfigFiles } from "./internal/config";
+export {
+  pgbouncerLayout,
+  PGBOUNCER_SCRATCH_SERVICE_NAME,
+  type PgbouncerLayout,
+} from "./internal/layout";
 
 export default {
   description:

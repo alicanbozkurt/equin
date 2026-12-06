@@ -65,4 +65,28 @@ export const pgClusterDir = defineDataDir({
   ],
 });
 
-export default [pgClusterDir];
+/**
+ * The scratch cluster (`database/embedded`'s `DatabaseCluster`): the crash-unsafe
+ * Postgres every worktree's database and the test pool live in, with its
+ * socket dir and PgBouncer's files beside it, as for the durable one. Every
+ * database in it is a copy of something durable, so losing the directory
+ * costs a re-copy per worktree, never data — and its start wipes it itself
+ * after an OS crash.
+ */
+export const pgScratchClusterDir = defineDataDir({
+  kind: "services",
+  name: "postgres-scratch",
+  owner: "database/embedded",
+  description:
+    "The scratch Postgres cluster (worktree databases, test pool; crash-unsafe by design): data dir, socket dir, and its PgBouncer's config/pid",
+  reclaim: { kind: "restart" },
+  notLogs: [
+    {
+      pattern: "data-pg*",
+      reason:
+        "Postgres's data directory: the server writes its log through its logging collector into the gateway's service channel, never here",
+    },
+  ],
+});
+
+export default [pgClusterDir, pgScratchClusterDir];

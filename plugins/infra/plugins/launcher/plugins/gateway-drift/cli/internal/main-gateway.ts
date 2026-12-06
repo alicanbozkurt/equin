@@ -126,7 +126,10 @@ export async function adoptGatewayLaunch(
     gatewayBuild(gateway),
     log,
   );
-  await ensureDatabaseConfig(asAppPath(launch.cwd), log);
+  // The dev gateway's host: it serves worktrees, so it runs the scratch cluster.
+  await ensureDatabaseConfig(asAppPath(launch.cwd), log, {
+    scratchCluster: true,
+  });
   log(
     launch.bindHost === null
       ? `Binding the gateway to every interface (${envName("LISTEN")}=:${launch.port})`

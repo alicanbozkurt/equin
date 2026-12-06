@@ -18,6 +18,7 @@ export {
 } from "./internal/paths";
 export {
   adoptClusterPointer,
+  CLUSTER_POINTER,
   dataDirName,
   readClusterMajor,
   resolveClusterDir,
@@ -43,7 +44,18 @@ export {
   clusterLogSettings,
   clusterServerSettings,
   pendingServerSettings,
+  scratchServerSettings,
+  scratchSharedBuffersBytes,
   sharedBuffersBytes,
   type PendingServerSetting,
 } from "./internal/server-settings";
 export { ensureSymlinks, serverMajor } from "./internal/server-binaries";
+export {
+  clusterFromArgv,
+  pgClusterLayout,
+  PG_SCRATCH_SERVICE_NAME,
+  scratchPgbouncerPidFile,
+  scratchPostmasterPidFile,
+  type PgClusterLayout,
+} from "./internal/cluster-layout";
+export { scratchWipe, type ScratchWipe } from "./internal/scratch-wipe";

@@ -1,10 +1,12 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { z } from "zod";
-import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
+import {
+  joinAppPath,
+  type AppPath,
+} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import type { ExecContext } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import { REPO_ROOT } from "@plugins/infra/plugins/paths/plugins/repo-root/core";
 import { exists, readFile } from "@plugins/packages/plugins/timed-fs/core";
-import { dirname } from "node:path";
 import type { Dep, DepDaemon, DepSource, Ready } from "./dep";
 import { ensureDep } from "./ensure";
 import { heldDep, holdDep } from "./hold";
@@ -60,19 +62,49 @@ export type DaemonStartOutcome<S extends DepSource> =
 
 interface DaemonOptions<S extends DepSource> {
   start: DaemonStart<S>;
+  /**
+   * Which of several daemons run from this one dependency (`^[a-z][a-z0-9-]*$`):
+   * each instance has holds and a failure mark of its own — the scratch
+   * Postgres cluster beside the durable one — so one instance's start never
+   * moves, frees or blocks the install another runs. Absent: the dependency's
+   * own daemon (`DepDaemon.holder`).
+   */
+  instance?: string;
   /** The checkout whose declaration to run. Default: this one (main's, for the gateway's start scripts). */
   root?: AppPath;
   store?: DepStore;
   log?: (line: string) => void;
 }
 
-function daemonOf(dep: Dep<DepSource>): DepDaemon {
+function daemonOf(dep: Dep<DepSource>, instance?: string): DepDaemon {
   if (dep.daemon === null) {
     throw new Error(
       `${dep.id} declares no daemon: it is run by the checkout's own code (ensureDep), not by a host daemon`,
     );
   }
-  return dep.daemon;
+  if (instance === undefined) return dep.daemon;
+  if (!/^[a-z][a-z0-9-]*$/.test(instance)) {
+    throw new Error(
+      `${dep.id}: daemon instance ${JSON.stringify(instance)} is not a plain name`,
+    );
+  }
+  return { ...dep.daemon, holder: `${dep.daemon.holder}-${instance}` };
+}
+
+/** Where a start marks an install failed, per daemon instance. */
+function daemonFailedFile(
+  dep: Dep<DepSource>,
+  identity: string,
+  store: DepStore,
+  instance: string | undefined,
+): AppPath {
+  const file = installPaths(store, dep.id, identity).daemonFailed;
+  return instance === undefined
+    ? file
+    : joinAppPath(
+        installPaths(store, dep.id, identity).root,
+        `daemon-failed-${instance}.json`,
+      );
 }
 
 /** The hold naming the install the live daemon was started from. */
@@ -101,7 +133,7 @@ export async function startDaemonDep<S extends DepSource>(
   exec: ExecContext,
   opts: DaemonOptions<S>,
 ): Promise<DaemonStartOutcome<S>> {
-  const daemon = daemonOf(dep);
+  const daemon = daemonOf(dep, opts.instance);
   const store = opts.store ?? (await defaultStore());
   const good = await heldDep(dep, daemon.holder, { store });
   const fallback = good.kind === "held" ? good.ready : null;
@@ -126,7 +158,9 @@ export async function startDaemonDep<S extends DepSource>(
 
   const usable = fallback !== null && fallback.identity !== declared.identity;
   if (usable) {
-    const failure = await readDaemonFailed(dep, declared.identity, store);
+    const failure = await readDaemonFailed(
+      daemonFailedFile(dep, declared.identity, store, opts.instance),
+    );
     if (failure !== null) {
       await run(fallback, opts.start, daemon, store);
       return {
@@ -144,10 +178,10 @@ export async function startDaemonDep<S extends DepSource>(
   } catch (err) {
     if (!usable) throw err;
     const error = messageOf(err);
-    await writeDaemonFailed(dep, declared.identity, store, {
-      at: new Date().toISOString(),
-      error,
-    });
+    await writeDaemonFailed(
+      daemonFailedFile(dep, declared.identity, store, opts.instance),
+      { at: new Date().toISOString(), error },
+    );
     try {
       await run(fallback, opts.start, daemon, store);
     } catch (again) {
@@ -177,32 +211,24 @@ async function run<S extends DepSource>(
  */
 export async function markDaemonRunningGood(
   dep: Dep<DepSource>,
-  opts: { store?: DepStore } = {},
+  opts: { store?: DepStore; instance?: string } = {},
 ): Promise<void> {
-  const daemon = daemonOf(dep);
+  const daemon = daemonOf(dep, opts.instance);
   const running = await heldDep(dep, runningHolder(daemon), opts);
   if (running.kind === "held")
     await holdDep(running.ready, daemon.holder, opts);
 }
 
-async function readDaemonFailed(
-  dep: Dep<DepSource>,
-  identity: string,
-  store: DepStore,
-): Promise<DaemonFailed | null> {
-  const file = installPaths(store, dep.id, identity).daemonFailed;
+async function readDaemonFailed(file: AppPath): Promise<DaemonFailed | null> {
   if (!(await exists(file))) return null;
   return DaemonFailedSchema.parse(JSON.parse(await readFile(file, "utf8")));
 }
 
 async function writeDaemonFailed(
-  dep: Dep<DepSource>,
-  identity: string,
-  store: DepStore,
+  file: AppPath,
   failed: DaemonFailed,
 ): Promise<void> {
-  const file = installPaths(store, dep.id, identity).daemonFailed;
-  await mkdir(dirname(file), { recursive: true });
+  await mkdir(file.slice(0, file.lastIndexOf("/")), { recursive: true });
   await writeFile(`${file}.tmp`, JSON.stringify(failed));
   await rename(`${file}.tmp`, file);
 }
@@ -265,7 +291,9 @@ export async function daemonStatus(
     declared: {
       kind: "differs",
       install,
-      failed: await readDaemonFailed(dep, install.identity, store),
+      failed: await readDaemonFailed(
+        daemonFailedFile(dep, install.identity, store, undefined),
+      ),
     },
   };
 }

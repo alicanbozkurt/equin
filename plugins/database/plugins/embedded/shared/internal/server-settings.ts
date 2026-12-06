@@ -62,6 +62,60 @@ export function clusterServerSettings(
 }
 
 /**
+ * The scratch cluster's buffer cache: the running worktrees' hot copies of
+ * main's tables (~300 MB each, a handful at once) and the test pool. Sized
+ * like the durable one (1/16 of RAM) but capped lower — the durable cluster
+ * keeps its 1 GB until its next restart, and the two together should stay
+ * within what one cluster had: measure both hit rates after the move before
+ * moving either.
+ */
+const SCRATCH_SHARED_BUFFERS_MAX_BYTES = 640 * MB;
+
+/** The scratch cluster's `shared_buffers` for a machine with `ramBytes`, in whole MB. */
+export function scratchSharedBuffersBytes(ramBytes: number): number {
+  return Math.min(
+    SCRATCH_SHARED_BUFFERS_MAX_BYTES,
+    sharedBuffersBytes(ramBytes),
+  );
+}
+
+/**
+ * The scratch cluster's postmaster-start settings: crash-UNSAFE by design.
+ * Every database in it is a copy of something durable (a worktree's fork of
+ * main, a test-pool member), so no write in it is worth an fsync:
+ *
+ * - `fsync = off`, `synchronous_commit = off`: nothing waits on the disk. A
+ *   Postgres crash still loses nothing (the OS page cache holds the writes
+ *   and recovery replays WAL as usual); an OS crash may corrupt the cluster,
+ *   which its start then wipes (`scripts/start.ts`).
+ * - `full_page_writes = off`: no page images after a checkpoint — half of
+ *   the old shared cluster's WAL bytes.
+ * - `wal_level = minimal` (needs `max_wal_senders = 0`): a table created and
+ *   filled in one transaction writes no WAL at all, which is what a fork's
+ *   frozen load does (`database/admin`).
+ * - `checkpoint_timeout = 30min`, `max_wal_size = 8GB`: checkpoints exist
+ *   only to bound recovery, and recovery here is cheap to give up.
+ *
+ * Same `max_connections` as the durable cluster: its PgBouncer budgets the
+ * lanes against it the same way (`database/pgbouncer`).
+ */
+export function scratchServerSettings(
+  ramBytes: number,
+): Readonly<Record<string, string>> {
+  return {
+    max_connections: String(MAX_CONNECTIONS),
+    shared_buffers: `${scratchSharedBuffersBytes(ramBytes) / MB}MB`,
+    fsync: "off",
+    synchronous_commit: "off",
+    full_page_writes: "off",
+    wal_level: "minimal",
+    max_wal_senders: "0",
+    checkpoint_timeout: "30min",
+    max_wal_size: "8GB",
+  };
+}
+
+/**
  * Where Postgres writes its log: itself, through its logging collector — a
  * child of the postmaster, restarted by it if it dies — appending to
  * `logFile` (`PG_LOG_FILE`, the gateway's service channel). Never through a

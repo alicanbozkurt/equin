@@ -23,8 +23,14 @@ export {
   serverMajor,
   takeClusterLifecycleLock,
   writeClusterPointer,
+  clusterFromArgv,
+  pgClusterLayout,
+  PG_SCRATCH_SERVICE_NAME,
+  scratchPgbouncerPidFile,
+  scratchPostmasterPidFile,
   type ClusterDir,
   type ClusterLifecycleLock,
+  type PgClusterLayout,
 } from "../shared";
 
 // Server side has nothing to register — the embedded PG cluster is owned

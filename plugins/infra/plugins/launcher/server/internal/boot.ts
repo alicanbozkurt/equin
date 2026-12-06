@@ -49,12 +49,14 @@ import {
   PG_PORT,
   PG_SERVICE_NAME,
   PG_USER,
+  pgClusterLayout,
   pgPostmasterPidFile,
 } from "@plugins/database/plugins/embedded/server";
 import {
   PGBOUNCER_SOCKET_DIR,
   PGBOUNCER_PORT,
   PGBOUNCER_SERVICE_NAME,
+  pgbouncerLayout,
   pgbouncerPidFileUnder,
 } from "@plugins/database/plugins/pgbouncer/server";
 import { dbConfigDir } from "@plugins/database/data-dirs";
@@ -250,9 +252,62 @@ export function pgbouncerConnection() {
   return { host: PGBOUNCER_SOCKET_DIR, port: PGBOUNCER_PORT };
 }
 
+/**
+ * The scratch cluster's two services, after the durable ones (`database/embedded`'s
+ * `DatabaseCluster`): its Postgres and its PgBouncer, each the durable one's
+ * start script with `--cluster scratch`. `optional`: the gateway serves
+ * without them — main's own database is in the durable cluster — so one that
+ * fails to start is filed as a service-down report, never a gateway that
+ * cannot boot.
+ */
+export function scratchClusterServices(repoRoot: AppPath) {
+  const pg = pgClusterLayout("scratch");
+  const bouncer = pgbouncerLayout("scratch");
+  return [
+    {
+      name: pg.serviceName,
+      start: [
+        "bun",
+        "run",
+        join(repoRoot, "plugins/database/plugins/embedded/scripts/start.ts"),
+        "--cluster",
+        "scratch",
+      ],
+      ready: { unix: join(pg.socketDir, `.s.PGSQL.${pg.port}`) },
+      watchdog: { intervalSec: 2 },
+      optional: true,
+    },
+    {
+      name: bouncer.serviceName,
+      start: [
+        "bun",
+        "run",
+        join(repoRoot, "plugins/database/plugins/pgbouncer/scripts/start.ts"),
+        "--cluster",
+        "scratch",
+      ],
+      ready: {
+        unix: join(bouncer.socketDir, `.s.PGSQL.${bouncer.listenPort}`),
+      },
+      watchdog: { intervalSec: 2 },
+      optional: true,
+    },
+  ];
+}
+
 export async function ensureDatabaseConfig(
   repoRoot: AppPath,
-  log: LogFn = noop,
+  log: LogFn,
+  opts: {
+    /**
+     * Whether this host runs the scratch cluster (`database/embedded`): the
+     * dev gateway's host (`./equin start`, main's follow), which serves
+     * worktrees. Never a self-contained app (a release, `serve-app`, a
+     * preview): one app, no worktrees, and a teardown that stops only the
+     * durable cluster.
+     */
+    scratchCluster: boolean;
+  },
 ): Promise<void> {
   // Upgrade existing config: add pgbouncer service if packages are now installed.
   if (await exists(DATABASE_CONFIG_PATH)) {
@@ -271,6 +326,28 @@ export async function ensureDatabaseConfig(
         nextServices = [...nextServices, pgbouncerService(repoRoot)];
         changed = true;
         log("Updated database config: added PgBouncer");
+      }
+      // The scratch cluster joins an embedded host with PgBouncer: its two
+      // services, idle until its databases are routed there (decision D46).
+      // Only a dev host: one whose Postgres is the checkout's start script
+      // (`bun run …`; a file written before `provider` existed has none) and
+      // which has PgBouncer. A release's runs a compiled start binary and
+      // has no worktrees: its config is `releaseDatabaseConfig`, left as is.
+      const devPostgres = (
+        services as Array<{ name: string; start?: string[] }>
+      ).find((s) => s.name === PG_SERVICE_NAME)?.start?.[0];
+      const embeddedWithPgBouncer =
+        opts.scratchCluster &&
+        devPostgres === "bun" &&
+        nextServices.some((s) => s.name === PGBOUNCER_SERVICE_NAME);
+      const scratch = scratchClusterServices(repoRoot);
+      if (
+        embeddedWithPgBouncer &&
+        !nextServices.some((s) => s.name === scratch[0]!.name)
+      ) {
+        nextServices = [...nextServices, ...scratch];
+        changed = true;
+        log("Updated database config: added the scratch cluster");
       }
       if (changed) {
         existing.services = nextServices;
@@ -317,6 +394,9 @@ export async function ensureDatabaseConfig(
             watchdog: { intervalSec: 2 },
           },
           ...(hasPgBouncer ? [pgbouncerService(repoRoot)] : []),
+          ...(hasPgBouncer && opts.scratchCluster
+            ? scratchClusterServices(repoRoot)
+            : []),
         ],
       }
     : {
@@ -926,7 +1006,7 @@ export async function bootSelfContainedApp(opts: {
   const logLevel = opts.logLevel ?? "info";
   const log = opts.log ?? noop;
 
-  await ensureDatabaseConfig(repoRoot, log);
+  await ensureDatabaseConfig(repoRoot, log, { scratchCluster: false });
   const spec: WorktreeSpec = {
     name,
     server,

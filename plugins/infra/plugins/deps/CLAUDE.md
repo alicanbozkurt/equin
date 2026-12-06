@@ -170,6 +170,12 @@ decision is the upgrade that moves the declaration, proven before it lands
   (`kept-previous`); removing it (`./equin deps remove <id>` in main's
   checkout) is the retry. Nothing to fall back to, or the fallback failing
   too, throws. `start` must leave nothing running when it throws.
+- **`instance`** (on both): several daemons on one dependency — the scratch
+  Postgres cluster beside the durable one, each with its own PgBouncer — each
+  get holds of their own (`<holder>-<instance>`, `…-running`) and a failure
+  mark of their own (`daemon-failed-<instance>.json`), so one instance's start
+  never moves, frees or blocks the install another runs. The health row reads
+  the dependency's own daemon.
 - **`markDaemonRunningGood(dep)`**: a reattach (the daemon already ran) makes
   the install it runs the fallback — a machine whose daemon predates this gets
   one at once.

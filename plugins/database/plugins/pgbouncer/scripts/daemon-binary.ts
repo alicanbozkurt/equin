@@ -22,8 +22,10 @@ import { pgbouncerBinary } from "@plugins/database/plugins/pgbouncer/plugins/bin
  */
 export async function startOnDeclaredBinary(
   start: (binary: string) => Promise<void>,
+  instance: string | undefined,
 ): Promise<void> {
   await startDaemonOnDeclared(pgbouncerBinary, {
+    instance,
     exec: cliExecContext(),
     say: (line) => console.log(`pgbouncer: ${line}`),
     start: (ready) =>
@@ -32,6 +34,8 @@ export async function startOnDeclaredBinary(
 }
 
 /** A reattached PgBouncer started fine on what it runs: make that the fallback. */
-export async function markReattachedBinaryGood(): Promise<void> {
-  await markDaemonRunningGood(pgbouncerBinary);
+export async function markReattachedBinaryGood(
+  instance: string | undefined,
+): Promise<void> {
+  await markDaemonRunningGood(pgbouncerBinary, { instance });
 }

@@ -46,6 +46,7 @@ import {
 } from "@plugins/database/plugins/connection/server";
 import { tagSqlWithOrigin } from "@plugins/database/plugins/connection/core";
 import {
+  backgroundLaneRoleSql,
   laneUser,
   LOCAL_SOCKET_BUFFER_BYTES,
   PGBOUNCER_LANES,
@@ -53,6 +54,7 @@ import {
 } from "@plugins/database/plugins/pgbouncer/core";
 import { raiseSocketSendBuffer } from "@plugins/packages/plugins/socket-buffer/machine";
 import { convergePgbouncerConfig } from "@plugins/database/plugins/pgbouncer/machine";
+import { DATABASE_CLUSTERS } from "@plugins/database/plugins/embedded/core";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { SchemaNotReadyError } from "@plugins/framework/plugins/server-core/core";
 import { isHostSingleton } from "@plugins/infra/plugins/paths/core";
@@ -957,38 +959,14 @@ async function warmOne(p: Pool): Promise<void> {
 // per-database advisory lock enough to serialize them. Each step runs only when
 // missing, so a boot against a converged cluster writes nothing.
 const LANE_ROLE_LOCK_KEY = "equin.database.lane-roles";
-const PG_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
 async function ensureBackgroundRole(): Promise<void> {
-  const base = config().connection.user;
-  const role = laneUser(base, "background");
-  for (const name of [base, role]) {
-    if (!PG_IDENTIFIER.test(name)) {
-      throw new Error(
-        `[database] lane role ${JSON.stringify(name)} is not a plain Postgres identifier`,
-      );
-    }
-  }
+  const roleSql = backgroundLaneRoleSql(config().connection.user);
   await realDb().transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${LANE_ROLE_LOCK_KEY}))`,
     );
-    await tx.execute(
-      sql.raw(`DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
-    CREATE ROLE "${role}" LOGIN;
-  END IF;
-  IF NOT pg_has_role('${role}', '${base}', 'MEMBER') THEN
-    GRANT "${base}" TO "${role}";
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
-    WHERE r.rolname = '${role}' AND s.setdatabase = 0 AND 'role=${base}' = ANY (s.setconfig)
-  ) THEN
-    ALTER ROLE "${role}" SET role = '${base}';
-  END IF;
-END $$`),
-    );
+    await tx.execute(sql.raw(roleSql));
   });
 }
 
@@ -1038,7 +1016,10 @@ async function awaitBackgroundLane(mayReload: boolean): Promise<void> {
         lastErr = err;
         if (mayReload && !reloadSent) {
           reloadSent = true;
-          await convergePgbouncerConfig({ reload: "always" });
+          await convergePgbouncerConfig({
+            cluster: "durable",
+            reload: "always",
+          });
         }
         return null;
       }
@@ -1096,7 +1077,11 @@ export const pgDriver: DatabaseDriverImpl = {
     const ownsLaneSetup = viaPgbouncer() && serving && isHostSingleton();
     if (ownsLaneSetup) {
       await ensureBackgroundRole();
-      await convergePgbouncerConfig({ reload: "if-changed" });
+      // Each cluster has its own PgBouncer (`database/pgbouncer`), both on
+      // the one lane table; the scratch one only once the gateway started it.
+      for (const cluster of DATABASE_CLUSTERS) {
+        await convergePgbouncerConfig({ cluster, reload: "if-changed" });
+      }
     }
     // Every serving backend checks its background lane logs in; an exec child
     // meets a broken lane at its first background statement, just as loudly.

@@ -52,6 +52,44 @@ export function laneUser(baseUser: string, lane: PgbouncerLane): string {
   return baseUser + PGBOUNCER_LANES[lane].userSuffix;
 }
 
+const PG_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
+
+/**
+ * The statement that makes the background lane's login role exist on a
+ * cluster, run only where it is missing: LOGIN and a member of the cluster
+ * user, with `role` defaulted to the cluster user — so every background
+ * session runs as `current_user = <cluster user>` (the same ownership and
+ * privileges as the interactive lane) while its `session_user`, what
+ * `pg_stat_activity.usename` shows, names the lane. A role is a cluster-wide
+ * object, so each cluster needs it once: the durable one's is made by the host
+ * singleton's database driver at boot, the scratch one's by its PgBouncer's
+ * start (the cluster can be re-initialized under a running app).
+ */
+export function backgroundLaneRoleSql(baseUser: string): string {
+  const role = laneUser(baseUser, "background");
+  for (const name of [baseUser, role]) {
+    if (!PG_IDENTIFIER.test(name)) {
+      throw new Error(
+        `lane role ${JSON.stringify(name)} is not a plain Postgres identifier`,
+      );
+    }
+  }
+  return `DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
+    CREATE ROLE "${role}" LOGIN;
+  END IF;
+  IF NOT pg_has_role('${role}', '${baseUser}', 'MEMBER') THEN
+    GRANT "${baseUser}" TO "${role}";
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+    WHERE r.rolname = '${role}' AND s.setdatabase = 0 AND 'role=${baseUser}' = ANY (s.setconfig)
+  ) THEN
+    ALTER ROLE "${role}" SET role = '${baseUser}';
+  END IF;
+END $$`;
+}
+
 // ─── The cluster's connection budget ─────────────────────────
 //
 // Postgres's `max_connections` is shared by every worktree on the machine.
