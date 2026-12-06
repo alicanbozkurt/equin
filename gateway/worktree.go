@@ -252,11 +252,16 @@ type backend struct {
 	// cleanly instead of resetting into a 502. ws holds the WebSocket
 	// connections (live-state, terminal, logs) proxied to it — long-lived,
 	// never closed on their own, so they are NOT waited on at drain: they are
-	// closed the moment the backend stops serving (retireWS), and their
-	// clients reconnect to its successor. retired: it no longer serves, so a
-	// WebSocket still dialling it is refused rather than pinned to it. Each
-	// connection is a record of what it is (connections.go), never a bare
-	// count: a backend held up by one must be able to say by what.
+	// closed the moment the backend stops serving (retire), and their
+	// clients reconnect to its successor. A STANDING response (an HTTP
+	// response the backend marked with standingHeader: a stream that never
+	// ends on its own, like an MCP subscriptions/listen stream) stays in
+	// httpConns but is treated as a WebSocket is: not waited on, cut at
+	// retire (standing.go). retired: it no longer serves, so a WebSocket
+	// still dialling it is refused rather than pinned to it, and a response
+	// that declares itself standing on it is cut at once. Each connection is
+	// a record of what it is (connections.go), never a bare count: a backend
+	// held up by one must be able to say by what.
 	//
 	// handedOff: this generation was replaced by a handover's successor
 	// (handover.go) and proxies nothing new to b — a request that reaches it
@@ -301,13 +306,19 @@ func (b *backend) closeHTTP(c *openConn) {
 // without waiting for this generation to exit. Idempotent.
 func (b *backend) handOff() <-chan struct{} {
 	b.connMu.Lock()
-	defer b.connMu.Unlock()
 	if !b.handedOff {
 		b.handedOff = true
 		b.handedOffIdle = make(chan struct{})
 		b.signalIdleLocked()
 	}
-	return b.handedOffIdle
+	idle := b.handedOffIdle
+	// Its standing responses never end on their own, so idle would wait for
+	// them until the handover's budget: cut them, and their clients reconnect
+	// — through the successor.
+	cut := b.takeStandingLocked()
+	b.connMu.Unlock()
+	cutStanding(cut)
+	return idle
 }
 
 // signalIdleLocked closes handedOffIdle once a handed-off b holds no
@@ -323,7 +334,7 @@ func (b *backend) signalIdleLocked() {
 	}
 }
 
-// addWS registers a WebSocket connection proxied to b, closed by retireWS.
+// addWS registers a WebSocket connection proxied to b, closed by retire.
 // It answers false — the caller must give the connection up — once b is
 // retired: a WebSocket whose Ensure resolved to b just before a hot restart
 // swapped it out must reconnect to the successor, never live on the old one.
@@ -347,16 +358,17 @@ func (b *backend) removeWS(c io.Closer) {
 	b.connMu.Unlock()
 }
 
-// retireWS marks b as no longer serving and closes every WebSocket proxied to
-// it, so each client reconnects — through the gateway, to the backend now
-// serving. Called the moment a hot restart swaps b out, never deferred to its
+// retire marks b as no longer serving and closes every WebSocket proxied to
+// it and cuts every standing response (standing.go), so each client
+// reconnects — through the gateway, to the backend now serving. Called the
+// moment a hot restart swaps b out, never deferred to its
 // drain: the drain may wait minutes (a gateway handover's predecessor), and a
 // client whose socket stays on the old backend while its HTTP reads reach the
 // new one sees two servers at once — two boot epochs the live-state client
 // cannot reconcile (report-1794916004-gmwdaj: sonata's attachments.bytes
 // dropped as stale-epoch for two minutes). Idempotent; returns how many it
-// closed.
-func (b *backend) retireWS() int {
+// closed and cut.
+func (b *backend) retire() retired {
 	b.connMu.Lock()
 	b.retired = true
 	conns := make([]io.Closer, 0, len(b.ws))
@@ -365,17 +377,30 @@ func (b *backend) retireWS() int {
 	}
 	b.ws = nil
 	b.signalIdleLocked()
+	cut := b.takeStandingLocked()
 	b.connMu.Unlock()
 	for _, c := range conns {
 		_ = c.Close()
 	}
-	return len(conns)
+	cutStanding(cut)
+	return retired{ws: len(conns), standing: len(cut)}
 }
 
+// retired is what retire closed: WebSockets, and standing responses cut.
+type retired struct{ ws, standing int }
+
+// httpCount is the in-flight HTTP requests a drain waits on: every one but
+// the standing responses, which never end on their own (retire cuts them).
 func (b *backend) httpCount() int {
 	b.connMu.Lock()
 	defer b.connMu.Unlock()
-	return len(b.httpConns)
+	n := 0
+	for c := range b.httpConns {
+		if !c.standing {
+			n++
+		}
+	}
+	return n
 }
 
 func (b *backend) wsCount() int {
@@ -918,9 +943,9 @@ func (w *Worktree) Restart(ctx context.Context, cand *DeploySpec) error {
 	// --- Step 4: cut the old backend's WebSockets now, drain it in background ---
 	// Its clients reconnect to the backend now serving, so none keeps a
 	// socket on the old process while its HTTP reads reach the new one.
-	if n := oldBk.retireWS(); n > 0 {
-		slog.Info("hot restart: cut the old backend's WebSocket connections; clients will reconnect",
-			"worktree", w.Name, "wsConns", n)
+	if n := oldBk.retire(); n.ws+n.standing > 0 {
+		slog.Info("hot restart: cut the old backend's WebSocket connections and standing responses; clients will reconnect",
+			"worktree", w.Name, "wsConns", n.ws, "standing", n.standing)
 	}
 	go w.drainAfterPredecessor(oldBk)
 	return nil
@@ -975,11 +1000,12 @@ func (w *Worktree) drainAfterPredecessor(bk *backend) {
 	w.drainAndStop(bk)
 }
 
-// drainAndStop lets in-flight HTTP requests on bk finish (up to drainTimeout)
+// drainAndStop lets in-flight HTTP requests on bk finish (up to drainTimeout;
+// a standing response is not one — retire cut it)
 // before terminating the process — killing mid-request resets the connection
 // and the client sees a 502. WebSocket connections (live-state, terminal, logs)
 // are long-lived and never close on their own, so they are NOT waited on; a
-// hot restart already cut them at its swap (retireWS), and any left (a backend
+// hot restart already cut them at its swap (retire), and any left (a backend
 // adopted from a predecessor generation) are cut here, before the process
 // stops. Runs in a goroutine kicked off by Restart(); never modifies w.phase.
 func (w *Worktree) drainAndStop(bk *backend) {
@@ -991,9 +1017,9 @@ func (w *Worktree) drainAndStop(bk *backend) {
 		slog.Warn("drain timeout; forcing stop with in-flight HTTP requests",
 			"worktree", w.Name, "httpConns", n)
 	}
-	if n := bk.retireWS(); n > 0 {
-		slog.Info("hot restart: cutting WebSocket connections; clients will reconnect",
-			"worktree", w.Name, "wsConns", n)
+	if n := bk.retire(); n.ws+n.standing > 0 {
+		slog.Info("hot restart: cutting WebSocket connections and standing responses; clients will reconnect",
+			"worktree", w.Name, "wsConns", n.ws, "standing", n.standing)
 	}
 	w.terminateBackend(context.Background(), bk, "hot restart drain")
 	w.releaseBackendArtifacts(bk)

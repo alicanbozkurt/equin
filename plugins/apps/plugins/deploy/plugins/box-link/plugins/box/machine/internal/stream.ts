@@ -2,6 +2,7 @@ import {
   ndjsonResponse,
   type NdjsonEmit,
 } from "@plugins/infra/plugins/ndjson-stream/server";
+import { standingResponse } from "@plugins/framework/plugins/http-router/core";
 import { hostOnly } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/host-only/server";
 import { getServerCommit } from "@plugins/build/plugins/server-build-id/server";
 import {
@@ -112,11 +113,13 @@ export function boxLinkStreamResponse(req: Request): Response {
     sampler: createHostSampler(),
     beatMs: BOX_LINK_BEAT_MS,
   };
-  return ndjsonResponse(
-    (emit, signal) => produceBoxStream(emit, signal, deps),
-    {
+  // Standing: the stream has no end of its own and the link reconnects when
+  // it ends, so the box's gateway cuts it when this backend is swapped out
+  // instead of waiting 30 s for it — the link then reads the new backend.
+  return standingResponse(
+    ndjsonResponse((emit, signal) => produceBoxStream(emit, signal, deps), {
       signal: req.signal,
-    },
+    }),
   );
 }
 

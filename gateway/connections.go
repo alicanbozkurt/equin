@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"sort"
@@ -67,6 +68,12 @@ type openConn struct {
 	lastByteNs atomic.Int64
 	// reported: a backend-held entry already names it (connections_report.go).
 	reported atomic.Bool
+
+	// HTTP only. cut cancels the proxied request (set before the request is
+	// recorded, never changed); standing: the backend marked its response
+	// standing (standing.go), guarded by the backend's connMu.
+	cut      context.CancelFunc
+	standing bool
 }
 
 func newOpenConn(kind string, r *http.Request, now time.Time) *openConn {
@@ -197,6 +204,18 @@ func (b countingBody) Read(p []byte) (int, error) {
 type countingResponse struct {
 	http.ResponseWriter
 	conn *openConn
+	bk   *backend
+}
+
+// WriteHeader is where a response's headers arrive from the backend: a
+// standing one (standingHeader, stripped here) is recorded as such
+// (backend.markStanding).
+func (w countingResponse) WriteHeader(code int) {
+	if h := w.Header(); h.Get(standingHeader) != "" {
+		h.Del(standingHeader)
+		w.bk.markStanding(w.conn)
+	}
+	w.ResponseWriter.WriteHeader(code)
 }
 
 func (w countingResponse) Write(p []byte) (int, error) {

@@ -1,12 +1,16 @@
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { answerThrowWith } from "@plugins/framework/plugins/http-router/core";
+import {
+  answerThrowWith,
+  standingResponse,
+} from "@plugins/framework/plugins/http-router/core";
 import {
   bodyMessages,
   hasHandshake,
   hasRequest,
   hasToolCall,
   hasToolsList,
+  isListenOnly,
 } from "./messages";
 import { MCP_SERVER_NAME, MCP_UNATTACHED_ID } from "../../core";
 import { runContribution } from "./isolate";
@@ -160,7 +164,12 @@ async function answerMcpRequest(
     : await answerModern(req, serverForRequest, sdk, toolCall);
   if (isEventStream(answer.res)) {
     // The tool is still running: the server lives until its stream ends.
-    return openedStream(answer.res, prelude, answer.end);
+    const stream = openedStream(answer.res, prelude, answer.end);
+    // A 2026-07-28 `subscriptions/listen` stream has no end of its own: every
+    // Claude Code session holds one open and reopens it when it ends. Marked,
+    // the gateway does not wait on it at a hot restart but cuts it at the
+    // swap, and the client listens again on the backend now serving.
+    return isListenOnly(messages) ? standingResponse(stream) : stream;
   }
   answer.end();
   return stale ? await withToolsListChanged(answer.res) : answer.res;

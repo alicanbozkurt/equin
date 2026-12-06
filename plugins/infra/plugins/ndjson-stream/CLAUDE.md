@@ -35,7 +35,10 @@ It has exactly two uses:
    reads a box's signals over an SSH tunnel). It carries signals, not data
    the browser renders. Its producer must heartbeat well inside Bun's 60 s
    `idleTimeout` (the box link beats every 15 s) and release everything on
-   its abort signal.
+   its abort signal. Such a stream has no end of its own: wrap its response
+   in `standingResponse` (`framework/http-router`), so a hot restart's drain
+   does not wait 30 s for it but cuts it at the swap and the peer reconnects
+   to the new backend. A mutation's progress is bounded: never mark it.
 
 It is never a browser READ. A progressive read — a heavy fan-out whose rows
 should render as they arrive — is a `notified` live value filled by its

@@ -7,3 +7,4 @@ export {
   serverTimingValue,
 } from "./server-timing";
 export type { ServerTimingStamp } from "./server-timing";
+export { standingResponse } from "./standing";

@@ -34,6 +34,7 @@ export const checkEntries: CollectedEntry[] = [
   { pluginPath: "framework/plugins/cli/plugins/cli-name", id: "framework.cli.cli-name", loader: () => import("@plugins/framework/plugins/cli/plugins/cli-name/check"), dependsOn: [] },
   { pluginPath: "framework/plugins/cli/plugins/push", id: "framework.cli.push", loader: () => import("@plugins/framework/plugins/cli/plugins/push/check"), dependsOn: [] },
   { pluginPath: "framework/plugins/cli/plugins/release", id: "framework.cli.release", loader: () => import("@plugins/framework/plugins/cli/plugins/release/check"), dependsOn: ["framework/plugins/tooling/plugins/codegen", "framework/plugins/tooling/plugins/codegen/plugins/composition-registries"] },
+  { pluginPath: "framework/plugins/http-router", id: "framework.http-router", loader: () => import("@plugins/framework/plugins/http-router/check"), dependsOn: [] },
   { pluginPath: "framework/plugins/principal", id: "framework.principal", loader: () => import("@plugins/framework/plugins/principal/check"), dependsOn: [] },
   { pluginPath: "framework/plugins/product-name", id: "framework.product-name", loader: () => import("@plugins/framework/plugins/product-name/check"), dependsOn: [] },
   { pluginPath: "framework/plugins/server-core", id: "framework.server-core", loader: () => import("@plugins/framework/plugins/server-core/check"), dependsOn: ["framework/plugins/tooling/plugins/boundaries", "framework/plugins/tooling/plugins/codegen", "infra/plugins/namespace", "infra/plugins/paths", "plugin-meta/plugins/parse-utils"] },

@@ -460,8 +460,8 @@ func TestRetireWSClosesAndRefuses(t *testing.T) {
 	a, b := &closeRecorder{}, &closeRecorder{}
 	bk.addWS(a, &openConn{})
 	bk.addWS(b, &openConn{})
-	if n := bk.retireWS(); n != 2 {
-		t.Fatalf("retireWS closed %d, want 2", n)
+	if n := bk.retire(); n.ws != 2 {
+		t.Fatalf("retire closed %d, want 2", n.ws)
 	}
 	if a.closed.Load() != 1 || b.closed.Load() != 1 {
 		t.Fatalf("closes = %d, %d; want 1 each", a.closed.Load(), b.closed.Load())
@@ -473,8 +473,8 @@ func TestRetireWSClosesAndRefuses(t *testing.T) {
 	if bk.addWS(late, &openConn{}) {
 		t.Fatal("a retired backend accepted a WebSocket")
 	}
-	if n := bk.retireWS(); n != 0 {
-		t.Fatalf("a second retireWS closed %d", n)
+	if n := bk.retire(); n.ws != 0 {
+		t.Fatalf("a second retire closed %d", n.ws)
 	}
 }
 

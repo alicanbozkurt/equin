@@ -52,3 +52,16 @@ function methodOf(m: unknown): string | undefined {
 export function hasToolCall(messages: readonly unknown[]): boolean {
   return messages.some((m) => methodOf(m) === "tools/call");
 }
+
+/**
+ * Whether the messages are only 2026-07-28 `subscriptions/listen` requests:
+ * streams the client holds open for change notifications, which never end on
+ * their own. Only, not "contain": a body batching one with a tool call is
+ * bounded by the call, and must not be cut mid-way as a standing stream.
+ */
+export function isListenOnly(messages: readonly unknown[]): boolean {
+  return (
+    messages.length > 0 &&
+    messages.every((m) => methodOf(m) === "subscriptions/listen")
+  );
+}

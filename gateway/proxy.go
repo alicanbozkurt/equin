@@ -487,11 +487,7 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, wt *Worktree)
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	conn := newOpenConn(connHTTP, r, time.Now())
-	if r.Body != nil && r.Body != http.NoBody {
-		r.Body = countingBody{r.Body, conn}
-	}
-	if !bk.openHTTP(conn) {
+	if !bk.serveHTTP(w, r) {
 		// Handed off to a handover's successor since Ensure answered: the
 		// request is the successor's.
 		if !p.handover.forwardIfHandedOver(w, r, errHandedOver) {
@@ -499,15 +495,35 @@ func (p *Proxy) handleHTTP(w http.ResponseWriter, r *http.Request, wt *Worktree)
 		}
 		return
 	}
-	defer bk.closeHTTP(conn)
-	bk.proxy.ServeHTTP(countingResponse{w, conn}, r)
 	wt.TouchBackend()
+}
+
+// serveHTTP proxies r to b, recorded as one of its connections for as long as
+// it is in flight. It answers false, having written nothing, when b was
+// handed off to a handover's successor (the request is the successor's).
+func (b *backend) serveHTTP(w http.ResponseWriter, r *http.Request) bool {
+	conn := newOpenConn(connHTTP, r, time.Now())
+	// The gateway's own way to end the response, should it turn out standing
+	// (standing.go): cancelling the proxied request aborts it.
+	ctx, cut := context.WithCancel(r.Context())
+	defer cut()
+	conn.cut = cut
+	r = r.WithContext(ctx)
+	if r.Body != nil && r.Body != http.NoBody {
+		r.Body = countingBody{r.Body, conn}
+	}
+	if !b.openHTTP(conn) {
+		return false
+	}
+	defer b.closeHTTP(conn)
+	b.proxy.ServeHTTP(countingResponse{w, conn, b}, r)
+	return true
 }
 
 // handleWebSocket cold-starts the backend, hijacks the client connection, and
 // shuttles bytes both ways until either side closes. The connection lives on
 // the backend that was active at dial time only while that backend serves: a
-// hot restart closes it at its swap (backend.retireWS), and the client
+// hot restart closes it at its swap (backend.retire), and the client
 // reconnects to the new backend.
 func (p *Proxy) handleWebSocket(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 	bk, err := wt.Ensure(r.Context(), startReasonOf(r), startCause(r, "websocket"))

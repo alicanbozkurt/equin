@@ -876,6 +876,38 @@ describe("a 2026-07-28 client", () => {
     expect(rest).toContain('"text":"late"');
   });
 
+  test("a subscriptions/listen stream is marked standing, a tool call's is not", async () => {
+    // http-router's STANDING_RESPONSE_HEADER (not public: only this test reads it by name).
+    const STANDING_RESPONSE_HEADER = "X-Equin-Standing";
+    const listen = await postModern({
+      id: 7,
+      method: "subscriptions/listen",
+      params: { notifications: { toolsListChanged: true } },
+    });
+    expect(listen.status).toBe(200);
+    expect(listen.headers.get("content-type")).toStartWith("text/event-stream");
+    expect(listen.headers.get(STANDING_RESPONSE_HEADER)).toBe("1");
+    const body = listen.body;
+    if (body === null) throw new Error("no body");
+    const reader = body.getReader();
+    let seen = "";
+    while (!seen.includes("notifications/subscriptions/acknowledged")) {
+      const { done, value } = await reader.read();
+      if (done) throw new Error(`the listen stream ended: ${seen}`);
+      seen += new TextDecoder().decode(value);
+    }
+    await reader.cancel();
+
+    const call = await postModern({
+      id: 8,
+      method: "tools/call",
+      params: { name: "echo", arguments: { text: "hi" } },
+    });
+    expect(call.headers.get("content-type")).toStartWith("text/event-stream");
+    expect(call.headers.get(STANDING_RESPONSE_HEADER)).toBeNull();
+    await call.text();
+  });
+
   test("a version the server does not speak is refused naming those it does", async () => {
     const res = await handleMcpRequest(
       new Request(`http://localhost/api/mcp/${CONVERSATION}`, {

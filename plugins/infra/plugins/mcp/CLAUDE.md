@@ -97,6 +97,17 @@ notice when due, the SDK's 15 s keep-alives, the reply. The request's
 
 - A long tool still owes a deadline of its own that names what it waited on.
 
+## A listen stream is standing
+
+A 2026-07-28 client opens a `subscriptions/listen` stream as soon as the
+server advertises `tools.listChanged` (Claude Code does, once per session),
+and holds it open: the SDK's handler acknowledges it and sends keep-alives
+every 15 s. The server publishes nothing on it (the stale-listing notice rides
+each request's own answer, above). It is answered `standingResponse`
+(`framework/http-router`), so a hot restart does not wait on it but cuts it at
+the swap, and the client listens again on the new backend. Before, each one
+held main's old backend the drain's full 30 s (report-1795631244-jxa565).
+
 ## Unattached sessions
 
 A `claude` started in a terminal — the usual way to recover a broken main —
