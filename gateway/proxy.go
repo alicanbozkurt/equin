@@ -126,6 +126,16 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if worktreeName == "" {
+		// An API path on a host that names no app reached the gateway only as
+		// a central route — and central does not serve it. Say that, typed,
+		// rather than the namespace hint: the caller (a backend calling
+		// central through its gateway) is not missing a host name, it is
+		// asking a central whose code — and so whose route manifest — is
+		// older than its own, or a route central never had.
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/ws/") {
+			writeCentralRouteUnknown(w, r, p.routes.Get())
+			return
+		}
 		http.Error(w, "equin gateway. Use <name>.localhost.", http.StatusNotFound)
 		return
 	}

@@ -115,6 +115,18 @@ export class ResponseBodyDecodeError extends Error {
 export class EndpointAgentWriteRefusedError extends EndpointError {}
 
 /**
+ * Central does not serve the route the request named: the gateway's typed
+ * refusal of a call to central (`isCentralRouteUnknown`). Central's code is
+ * older than the caller's (a deploy whose new backend reached central before
+ * central restarted onto the same code — report-1796590934-fwhjkd), central
+ * has not booted, or the route does not exist. Not central being down: that is
+ * a 502 / 503 / no answer.
+ */
+export class EndpointCentralRouteUnknownError extends EndpointError {
+  override readonly name = "EndpointCentralRouteUnknownError";
+}
+
+/**
  * A request to an endpoint got no answer at all: the sender rejected with a
  * `TypeError` (fetch's network failure — "Failed to fetch", Firefox's
  * "NetworkError when attempting to fetch resource.", Safari's "Load failed").

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { defineEndpoint } from "./define-endpoint";
 import {
+  EndpointCentralRouteUnknownError,
   EndpointError,
   EndpointForeignAnswerError,
   EndpointNetworkError,
@@ -125,6 +126,31 @@ describe("readEndpointResponse — a refusal names its request", () => {
     expect(err.message).toBe(
       "HTTP 403 from POST /api/x/collect: Refused: a cross-site request.",
     );
+  });
+
+  test("the gateway's central-route refusal is its own error, worded by its message", async () => {
+    // The body gateway/central_routes.go writes (writeCentralRouteUnknown).
+    const err = await refusal(
+      Response.json(
+        {
+          reason: "central-route-unknown",
+          route: "POST /api/x/collect",
+          routeCount: 41,
+          manifestWrittenAt: "2026-12-06T21:01:50Z",
+          message:
+            "Central does not serve this route: the route manifest it wrote at boot (2026-12-06T21:01:50Z) lacks it — central runs older code than the caller, or the route does not exist.",
+        },
+        { status: 404 },
+      ),
+    );
+    expect(err).toBeInstanceOf(EndpointCentralRouteUnknownError);
+    expect(err.message).toBe(
+      "HTTP 404 from POST /api/x/collect: Central does not serve this route: the route manifest it wrote at boot (2026-12-06T21:01:50Z) lacks it — central runs older code than the caller, or the route does not exist.",
+    );
+    // Another 404 is not it.
+    expect(
+      await refusal(Response.json({ reason: "nope" }, { status: 404 })),
+    ).not.toBeInstanceOf(EndpointCentralRouteUnknownError);
   });
 
   test("a body with only a reason gives the reason", async () => {

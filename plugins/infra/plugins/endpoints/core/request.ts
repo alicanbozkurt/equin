@@ -2,6 +2,7 @@ import { UNREVERTED_WRITE_HEADER } from "@plugins/infra/plugins/request-origin/c
 import type { AnyEndpointDef as AnyDef } from "./define-endpoint";
 import {
   EndpointAgentWriteRefusedError,
+  EndpointCentralRouteUnknownError,
   EndpointError,
   EndpointForeignAnswerError,
   EndpointNetworkError,
@@ -10,6 +11,7 @@ import {
   ResponseBodyDecodeError,
 } from "./endpoint-error";
 import { isAgentWriteRefusal, SAFE_METHODS } from "./agent-write";
+import { isCentralRouteUnknown } from "./central-route";
 import { extractPath, interpolatePath } from "./route-params";
 
 /** Any kind of endpoint — a request is built and read the same way. */
@@ -288,6 +290,14 @@ export async function readEndpointResponse<
       describeRefusal(endpoint.route, res.status, errorBody);
     if (isAgentWriteRefusal(res.status, errorBody)) {
       throw new EndpointAgentWriteRefusedError(
+        endpoint.route,
+        res.status,
+        errorBody,
+        message,
+      );
+    }
+    if (isCentralRouteUnknown(res.status, errorBody)) {
+      throw new EndpointCentralRouteUnknownError(
         endpoint.route,
         res.status,
         errorBody,

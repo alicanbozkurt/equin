@@ -622,12 +622,14 @@ const { mutateAsync } = useEndpointMutation(deleteTask, { meta: { suppressError:
     - `defineEndpoint`
     - `documentLink`
     - `EndpointAgentWriteRefusedError`
+    - `EndpointCentralRouteUnknownError`
     - `EndpointError`
     - `EndpointNetworkError`
     - `getRouteSlowThresholdMs`
     - `HttpError`
     - `implement`
     - `isAgentWriteRefusal`
+    - `isCentralRouteUnknown`
     - `isCodec`
     - `isLostInTransit`
     - `mainWriteWatchSink`

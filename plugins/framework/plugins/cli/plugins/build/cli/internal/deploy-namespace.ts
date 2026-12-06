@@ -154,6 +154,15 @@ export interface DeployNamespaceOptions {
    * waits for its health (run.ts). Idempotent; a no-op outside a slot.
    */
   handOver: () => Promise<void>;
+  /**
+   * Run once this target's dist is published and before its backend is
+   * touched (its spec, its adoption question, its restart): what must serve
+   * this tree's code before a backend running it may call it. Main's own
+   * target moves central here (run.ts): a new backend calling a central route
+   * the old central does not serve got the gateway's 404 until central
+   * restarted after it (report-1796590934-fwhjkd). `null`: nothing.
+   */
+  beforeBackend: (() => Promise<void>) | null;
   onSteps: (steps: StepResult[]) => void;
   hooks: ArtifactHooks;
 }
@@ -709,6 +718,11 @@ export async function deployNamespace(
         backend: ServedBackend;
       };
   const serve = async (): Promise<ServeResult> => {
+    // What the new backend depends on goes first — while the namespace is
+    // still served by its previous backend, which a throw here leaves
+    // serving (the frontend goes back with it).
+    if (opts.beforeBackend !== null) await opts.beforeBackend();
+
     // DATABASE — opposite operations, not one function with a flag.
     //
     // The checkout's own app runs on the worktree FORK: it carries main's data and

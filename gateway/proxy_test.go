@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -416,5 +417,54 @@ func TestMultiLabelUnknownNamespaceResolvesThenMisses(t *testing.T) {
 	}
 	if strings.Contains(body, "Use <name>.localhost") {
 		t.Fatalf("router rejected the multi-label host instead of resolving it: %q", body)
+	}
+}
+
+// An API path on a host naming no app is a call to central (its routes are
+// the only API a bare host serves). One central does not serve gets a typed
+// refusal naming that cause — not the namespace hint, which sent
+// report-1796590934-fwhjkd's reader after a routing bug.
+func TestBareHostAPIPathCentralDoesNotServeIsTyped(t *testing.T) {
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "central-routes.json")
+	if err := os.WriteFile(manifest, []byte(`{"backend":"central","routes":["/api/auth/token"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &Config{SocketsDir: t.TempDir(), ChildEnv: testChildEnv(t)}
+	routes := NewCentralRoutesStore(manifest)
+	routes.Load()
+	p := NewProxy(NewRegistry(cfg), routes, &Supervisor{}, "", newPanicReporter("", panicReportWindow))
+
+	rec := serve(p, "localhost:9000", "/api/auth/service-state")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("body is not JSON: %q", rec.Body.String())
+	}
+	if body["reason"] != "central-route-unknown" || body["route"] != "GET /api/auth/service-state" {
+		t.Fatalf("unexpected refusal: %v", body)
+	}
+	if body["routeCount"] != float64(1) || body["manifestWrittenAt"] == nil {
+		t.Fatalf("refusal should name the manifest it read: %v", body)
+	}
+	if !strings.Contains(body["message"].(string), "older code than the caller") {
+		t.Fatalf("message should name the cause: %v", body["message"])
+	}
+
+	// No manifest at all: still typed, saying so.
+	rec = serve(newTestProxy(t, ""), "localhost:9000", "/ws/anything")
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"reason":"central-route-unknown"`) {
+		t.Fatalf("no manifest: status %d body %q", rec.Code, rec.Body.String())
+	}
+
+	// A page path — and the crawl files a backend serves on an app's host —
+	// keeps the namespace hint.
+	for _, path := range []string{"/", "/robots.txt"} {
+		rec = serve(p, "localhost:9000", path)
+		if !strings.Contains(rec.Body.String(), "Use <name>.localhost") {
+			t.Fatalf("%s keeps the namespace hint, got %q", path, rec.Body.String())
+		}
 	}
 }

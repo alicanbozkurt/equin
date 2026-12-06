@@ -42136,12 +42136,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineEndpoint`
           - `documentLink`
           - `EndpointAgentWriteRefusedError`
+          - `EndpointCentralRouteUnknownError`
           - `EndpointError`
           - `EndpointNetworkError`
           - `getRouteSlowThresholdMs`
           - `HttpError`
           - `implement`
           - `isAgentWriteRefusal`
+          - `isCentralRouteUnknown`
           - `isCodec`
           - `isLostInTransit`
           - `mainWriteWatchSink`

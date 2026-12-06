@@ -1,5 +1,8 @@
 import { callEndpoint } from "@plugins/infra/plugins/endpoints/server";
-import { EndpointError } from "@plugins/infra/plugins/endpoints/core";
+import {
+  EndpointCentralRouteUnknownError,
+  EndpointError,
+} from "@plugins/infra/plugins/endpoints/core";
 import type { SecretStoreImpl } from "@plugins/infra/plugins/secrets/server";
 import {
   secretsDelete,
@@ -53,10 +56,13 @@ function isCentralOffline(err: EndpointError): boolean {
   if (err.status === 502 || err.status === 503 || err.status === 504) {
     return true;
   }
-  // The gateway answers "<product> gateway. Use <name>.localhost." while the
-  // central-routes manifest hasn't loaded yet. Matched on the part after the
-  // product name, so a gateway binary built before the rename (which still says
-  // its old name) is recognised too.
+  // The gateway refuses a call to a route central does not list while its
+  // central-routes manifest hasn't loaded (central not booted yet): typed
+  // (`EndpointCentralRouteUnknownError`), or — from a gateway before the
+  // typed refusal — "<product> gateway. Use <name>.localhost.", matched on the
+  // part after the product name so a binary built before the rename (which
+  // still says its old name) is recognised too.
+  if (err instanceof EndpointCentralRouteUnknownError) return true;
   return (
     err.status === 404 &&
     typeof err.body === "string" &&

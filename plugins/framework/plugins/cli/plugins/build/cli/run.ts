@@ -38,6 +38,7 @@ import { buildFailureEnd } from "./internal/failure-end";
 import { resolveBuildTargets } from "./internal/build-targets";
 import { checkPassUnits } from "./internal/grant-split";
 import { deployNamespace } from "./internal/deploy-namespace";
+import { adaptiveTimeoutMs } from "@plugins/framework/plugins/cli/plugins/bootstrap/cli";
 import { askAdoption } from "./internal/adopt";
 import { runConvergence } from "./internal/converge";
 import {
@@ -2072,122 +2073,41 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
           ],
         });
       }
-      const fanned = await deployEachTarget(
-        targets,
-        async (target, { index: i, first }) => {
-          attempted.add(target.namespace);
-          // Namespaces are the only thing separating N otherwise identical step
-          // blocks in the transcript.
-          if (targets.length > 1) {
-            console.log(
-              `\n── ${target.namespace} (${i + 1}/${targets.length}) ──────────────`,
-            );
-          }
-          openReceipt(target.namespace);
-          const deployed = await deployNamespace({
-            target,
-            root,
-            webDir,
-            buildId,
-            commit: headAtStart,
-            checkout,
-            minify: opts.minify,
-            // The red frame marks an agent-worktree deploy, and that is a fact
-            // about the CHECKOUT, not about the composition — so every namespace
-            // a worktree publishes carries it, and main's publishes none.
-            experimental: checkout.kind === "worktree",
-            background: backgroundBuild,
-            // Validation belongs to the SOURCE TREE, which every target shares,
-            // so it runs with the first target ATTEMPTED only (not index 0: a
-            // target whose registry failed in stage 1 is skipped, and the next
-            // one carries it) — early enough that a broken tree fails before
-            // burning N artifact builds, and once rather than N times. Reads
-            // like a bug at a glance; it is the opposite, and it is exactly
-            // what `hermetic-build.ts` does.
-            companions: first ? companions : [],
-            // The build's ONE grant, held across every target.
-            grant,
-            restart: opts.restart,
-            handOver,
-            onSteps,
-            hooks,
-          });
-          // A failed target's receipt stays open: `failBuild` stamps it with
-          // the build's own terminal status (failed, or superseded).
-          if (!deployed.ok) return deployed;
-          softNotes.push(...deployed.notes);
-          // This namespace IS deployed. Its receipt is stamped terminal NOW rather
-          // than at finalizeBuild, so a later target's failure — or a kill — can
-          // never rewrite a published namespace's receipt as `failed`.
-          closeReceipt(target.namespace, "ok", 0);
-          deployedUrls.push(
-            namespaceUrl(target.namespace, "", gatewayPortSync()),
-          );
-          // This app (main's own, or a composition built with it) deployed
-          // healthy from a slot: the slot holds the newest code deployed for
-          // it, so its `current/<namespace>` link moves here — whether the
-          // backend restarted onto the slot or ADOPTED the deploy from its
-          // previous slot (`kept`: identical backend code, so its spec keeps
-          // naming the slot it runs from). Everything that reads the link
-          // wants the new code: the gateway's next convergence run starts
-          // here, main's gateway is built from here, agents' guard hooks run
-          // from here — a gateway-, guard- or CLI-only change is deployed by
-          // exactly this. The previous slot stays protected while the spec
-          // still names it (`slotStates`: serving). Per target — a later
-          // target failing leaves this one served; never on a failed deploy
-          // (returned above), leaving the link on the slot still serving.
-          // Handed over first: from here code runs from the slot (a guard
-          // hook, the gateway build), and they take it shared.
-          if (
-            checkout.kind === "main" &&
-            opts.restart &&
-            (await isMainSlotCheckout(root))
-          ) {
-            await handOver();
-            await serveSlot(root, target.namespace, {
-              drainReportAfterMs: readDrainReportAfterMs(root),
-            });
-            console.log(
-              `${target.namespace} is served from ${root} now (current/${target.namespace} → this slot${deployed.served === "kept" ? "; its backend adopted the deploy and runs from its previous slot" : ""}).`,
-            );
-          }
-          return { ok: true };
-        },
-        preparedFailures,
-      );
-      const ownTarget = fanned.deployed.find((t) => t.isMainComposition);
-
-      // 6b. Contributed build steps of the `deployed` phase, once the
-      // checkout's own app is live (a build deploying only other compositions,
-      // or whose own app failed, skips them). See build/build-steps.
-      if (ownTarget !== undefined) {
-        await runBuildSteps("deployed", {
-          root,
-          log: hooks.log,
-          namespace: ownTarget.namespace,
-        });
-      }
-
-      // 6c. Register the `central` worktree spec: main's own build (the one
-      // that deployed main's app) points it at the tree it just deployed (its
-      // slot); any other build writes it only when there is none (the early
-      // write above) — never moving central off the tree main serves. A
-      // composition-only build of main's (converge builds those in slots
-      // too) leaves central alone: its slot is not the one main serves.
+      // 6c. Central onto this tree — `deployCentral(moves)`, run once per
+      // build. Register the `central` worktree spec: main's own build (the one
+      // that deploys main's app) points it at the tree it deploys (its slot);
+      // any other build writes it only when there is none (the early write
+      // above) — never moving central off the tree main serves. A
+      // composition-only build of main's (converge builds those in slots too)
+      // leaves central alone: its slot is not the one main serves.
       //
-      // Invocation-scoped, so it sits OUTSIDE the loop: central is a singleton
-      // API runtime shared by every namespace, and restarting it once per
-      // target would drop every WS connection N times. After the loop rather
-      // than before it, because the alternative is worse: central runs main's
-      // code, so restarting it early would leave the live app on its old dist
-      // talking to a new central for the whole ~10-minute heavy section. Here
-      // the only cost is that the backends just restarted above reconnect once
-      // — which the networking primitive does on its own.
-      const movesCentral = checkout.kind === "main" && ownTarget !== undefined;
-      if (
-        (movesCentral || !centralSpecExists) &&
-        existsSync(join(centralDir, "bin", "index.ts"))
-      ) {
+      // Invocation-scoped: central is a singleton API runtime shared by every
+      // namespace, and restarting it once per target would drop every WS
+      // connection N times. Main's build moves it from inside its OWN target's
+      // deploy — once that target's dist is published, before its backend is
+      // touched (`beforeBackend`): the new backend may call a central route
+      // the new code added, and the gateway forwards only the routes the
+      // running central published at boot. Moved after the fan-out (as it
+      // was), main's new backend served for seconds against the old central
+      // and its first calls to a new route got the gateway's 404
+      // (report-1796590934-fwhjkd, POST /api/auth/service-state). Not before
+      // the heavy section either: the live app would run its old dist and
+      // backend against a new central for the whole ~10 minutes.
+      //
+      // The cost of this order is the reverse skew: the previous backend
+      // talks to the new central — for one backend restart, or, when main's
+      // own deploy then fails (its backend does not come up, so its spec and
+      // dist go back), until the next main deploy; central is not moved back.
+      // That direction is the one central is built for: it serves every
+      // worktree's backend, each running code older than main's, so a route
+      // central drops already breaks those callers. Central's restart cost is
+      // unchanged: the same one restart (or none, when it adopts), only
+      // earlier. A central that does not come up on this tree fails main's
+      // deploy before its backend is touched (`centralNotRestarted`).
+      let centralDeployed = false;
+      const deployCentral = async (movesCentral: boolean): Promise<void> => {
+        if (centralDeployed) return;
+        centralDeployed = true;
         // No `composition` — see the early central write above.
         // Main's Bun (central runs main's code), never this checkout's.
         const centralCommand = await namedBackendCommand(
@@ -2287,10 +2207,6 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
           await handOver();
           await writeWorktreeSpec(centralSpec);
         }
-        // Central's spec was the last thing naming the slot main left: it
-        // serves no app now, and starts draining.
-        if (movesCentral && (await isMainSlotCheckout(root)))
-          await stampUnservedSlots(readDrainReportAfterMs(root));
         if (centralAdoption?.kind === "adopted") {
           console.log(
             "Central kept: it already runs this tree's code (no restart).",
@@ -2304,23 +2220,171 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
             { wait: true },
           );
           console.log("Restarting central...");
+          // Main's build restarts its backend only once central serves this
+          // tree's routes (6c), so a central that did not come up on them
+          // fails main's deploy: its backend is left on the previous code,
+          // which the running central serves. The same bound as a backend's
+          // restart (deploy-namespace's `restartBackend`): the gateway answers
+          // once the new central is ready, or failed and the old one kept.
+          const centralNotRestarted = (why: string): void => {
+            if (!movesCentral) {
+              console.warn(`Central restart: ${why}`);
+              return;
+            }
+            throw new Error(
+              `central did not restart onto this tree (${why}); main's backend is not restarted before it — its calls to central routes this tree added would be refused (report-1796590934-fwhjkd)`,
+            );
+          };
           try {
             const resp = await fetch(
               `${gatewayOriginSync()}/gateway/worktrees/central/restart`,
-              { method: "POST", signal: awakeTimeoutSignal(30_000) },
+              {
+                method: "POST",
+                signal: awakeTimeoutSignal(adaptiveTimeoutMs(30_000, 130_000)),
+              },
             );
             if (resp.ok) {
               const gwNote = await probeGatewayHealth();
               if (gwNote) softNotes.push(gwNote);
             } else if (resp.status !== 404) {
-              console.warn(`Central restart returned ${resp.status}`);
+              // 404: no central registered — it spawns from the spec just
+              // written on its first request.
+              const body = (await resp.text()).trim();
+              centralNotRestarted(
+                `the gateway answered ${resp.status}${body ? `: ${body}` : ""}`,
+              );
             }
-            // eslint-disable-next-line promise-safety/no-bare-catch
-          } catch {
-            // Gateway not running — central will spawn fresh on first request.
+          } catch (err) {
+            // No gateway (connection refused): nothing serves, central spawns
+            // fresh on its first request. A timeout is the restart's bound.
+            if (err instanceof TypeError) {
+              console.log("Gateway not reachable, skipping central restart");
+            } else if (err instanceof DOMException) {
+              centralNotRestarted(`no answer within its bound: ${err.message}`);
+            } else throw err;
           }
           endSpan();
         }
+      };
+
+      const fanned = await deployEachTarget(
+        targets,
+        async (target, { index: i, first }) => {
+          attempted.add(target.namespace);
+          // Namespaces are the only thing separating N otherwise identical step
+          // blocks in the transcript.
+          if (targets.length > 1) {
+            console.log(
+              `\n── ${target.namespace} (${i + 1}/${targets.length}) ──────────────`,
+            );
+          }
+          openReceipt(target.namespace);
+          const deployed = await deployNamespace({
+            target,
+            root,
+            webDir,
+            buildId,
+            commit: headAtStart,
+            checkout,
+            minify: opts.minify,
+            // The red frame marks an agent-worktree deploy, and that is a fact
+            // about the CHECKOUT, not about the composition — so every namespace
+            // a worktree publishes carries it, and main's publishes none.
+            experimental: checkout.kind === "worktree",
+            background: backgroundBuild,
+            // Validation belongs to the SOURCE TREE, which every target shares,
+            // so it runs with the first target ATTEMPTED only (not index 0: a
+            // target whose registry failed in stage 1 is skipped, and the next
+            // one carries it) — early enough that a broken tree fails before
+            // burning N artifact builds, and once rather than N times. Reads
+            // like a bug at a glance; it is the opposite, and it is exactly
+            // what `hermetic-build.ts` does.
+            companions: first ? companions : [],
+            // The build's ONE grant, held across every target.
+            grant,
+            restart: opts.restart,
+            handOver,
+            // Main's own app: central onto this tree first (6c).
+            beforeBackend:
+              checkout.kind === "main" &&
+              target.isMainComposition &&
+              existsSync(join(centralDir, "bin", "index.ts"))
+                ? () => deployCentral(true)
+                : null,
+            onSteps,
+            hooks,
+          });
+          // A failed target's receipt stays open: `failBuild` stamps it with
+          // the build's own terminal status (failed, or superseded).
+          if (!deployed.ok) return deployed;
+          softNotes.push(...deployed.notes);
+          // This namespace IS deployed. Its receipt is stamped terminal NOW rather
+          // than at finalizeBuild, so a later target's failure — or a kill — can
+          // never rewrite a published namespace's receipt as `failed`.
+          closeReceipt(target.namespace, "ok", 0);
+          deployedUrls.push(
+            namespaceUrl(target.namespace, "", gatewayPortSync()),
+          );
+          // This app (main's own, or a composition built with it) deployed
+          // healthy from a slot: the slot holds the newest code deployed for
+          // it, so its `current/<namespace>` link moves here — whether the
+          // backend restarted onto the slot or ADOPTED the deploy from its
+          // previous slot (`kept`: identical backend code, so its spec keeps
+          // naming the slot it runs from). Everything that reads the link
+          // wants the new code: the gateway's next convergence run starts
+          // here, main's gateway is built from here, agents' guard hooks run
+          // from here — a gateway-, guard- or CLI-only change is deployed by
+          // exactly this. The previous slot stays protected while the spec
+          // still names it (`slotStates`: serving). Per target — a later
+          // target failing leaves this one served; never on a failed deploy
+          // (returned above), leaving the link on the slot still serving.
+          // Handed over first: from here code runs from the slot (a guard
+          // hook, the gateway build), and they take it shared.
+          if (
+            checkout.kind === "main" &&
+            opts.restart &&
+            (await isMainSlotCheckout(root))
+          ) {
+            await handOver();
+            await serveSlot(root, target.namespace, {
+              drainReportAfterMs: readDrainReportAfterMs(root),
+            });
+            console.log(
+              `${target.namespace} is served from ${root} now (current/${target.namespace} → this slot${deployed.served === "kept" ? "; its backend adopted the deploy and runs from its previous slot" : ""}).`,
+            );
+          }
+          return { ok: true };
+        },
+        preparedFailures,
+      );
+      const ownTarget = fanned.deployed.find((t) => t.isMainComposition);
+
+      // 6b. Contributed build steps of the `deployed` phase, once the
+      // checkout's own app is live (a build deploying only other compositions,
+      // or whose own app failed, skips them). See build/build-steps.
+      if (ownTarget !== undefined) {
+        await runBuildSteps("deployed", {
+          root,
+          log: hooks.log,
+          namespace: ownTarget.namespace,
+        });
+      }
+
+      // Central after the fan-out: a build that is not main's (central's
+      // spec when there is none), or main's whose own target did not reach its
+      // backend step — `deployCentral` is a no-op when that target already
+      // moved it.
+      const movesCentral = checkout.kind === "main" && ownTarget !== undefined;
+      if (
+        (movesCentral || !centralSpecExists) &&
+        existsSync(join(centralDir, "bin", "index.ts"))
+      ) {
+        await deployCentral(movesCentral);
+        // Central's spec was the last thing naming the slot main left: it
+        // serves no app now, and starts draining. After the fan-out: main's
+        // own spec named it until its target moved.
+        if (movesCentral && (await isMainSlotCheckout(root)))
+          await stampUnservedSlots(readDrainReportAfterMs(root));
       }
 
       // Any target that did not deploy fails the build — after central and

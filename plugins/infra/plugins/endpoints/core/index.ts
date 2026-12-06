@@ -41,6 +41,7 @@ export { documentLink } from "./document-link";
 export {
   EndpointError,
   EndpointAgentWriteRefusedError,
+  EndpointCentralRouteUnknownError,
   EndpointNetworkError,
   isLostInTransit,
 } from "./endpoint-error";
@@ -50,6 +51,7 @@ export {
   isAgentWriteRefusal,
   mainWriteWatchSink,
 } from "./agent-write";
+export { isCentralRouteUnknown } from "./central-route";
 export { getRouteSlowThresholdMs } from "./slow-threshold";
 export type { ByteStreamBody, Codec } from "./codec";
 export { blob, byteStream, multipart, isCodec } from "./codec";

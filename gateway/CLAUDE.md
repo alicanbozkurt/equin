@@ -141,6 +141,17 @@ bundle carries its own gateway).
 
 `/api/*` and `/ws/*` are the same prefixes as the Vite dev proxy in `web/vite.config.ts`.
 
+**An `/api/` or `/ws/` path on a host naming no app is a call to central** — central's
+routes (the manifest central writes at boot, `central_routes.go`) are the only
+API a bare `localhost` serves. One the manifest does not list is refused
+`404 {"reason":"central-route-unknown","route","routeCount","manifestWrittenAt"?,"message"}`
+(`writeCentralRouteUnknown`), never the namespace hint "Use <name>.localhost"
+(kept for page paths). The client reads it as `EndpointCentralRouteUnknownError`
+(`infra/endpoints`). It means central's code is older than the caller's, central
+has not booted, or the route does not exist. Main's build moves central onto
+the new code before main's backend restarts (build `run.ts`, 6c), so a new
+route is served before main's backend calls it (report-1796590934-fwhjkd).
+
 **Static files are served precompressed, never compressed per request**
 (`encoding.go`). Every dist file is write-once, so the build writes `<file>.br`
 and `<file>.gz` beside each compressible one when it publishes it (web-artifacts
