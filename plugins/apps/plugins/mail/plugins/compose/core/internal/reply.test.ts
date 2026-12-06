@@ -3,8 +3,15 @@ import {
   messageId,
   type MessageContent,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
-import { formatAddressList, parseAddressList } from "./addresses";
 import {
+  formatAddressList,
+  formatRecipientPieces,
+  parseAddressList,
+  recipientPieces,
+} from "./addresses";
+import {
+  answerKinds,
+  answerRecipients,
   messageIdsIn,
   plainTextOf,
   prefixedSubject,
@@ -32,6 +39,7 @@ function message(over: Partial<MessageContent> = {}): MessageContent {
     bcc: [],
     replyTo: [],
     sender: null,
+    listPost: null,
     signedBy: [],
     subject: "Lease renewal",
     date: new Date("2026-11-25T09:30:00Z"),
@@ -110,7 +118,7 @@ describe("startFrom", () => {
       "  Hi, this is a **bold** test with *italic* and [a link](https://x.example).",
     );
     expect(quoted).toContain("  * one");
-    expect(startFrom("forward", m, ME, "t1", fmt).body).toContain(
+    expect(startFrom("forward", m, ME, "t1", fmt).quote).toContain(
       "Hi, this is a **bold** test",
     );
   });
@@ -191,20 +199,18 @@ describe("startFrom", () => {
     expect(prefixedSubject("forward", "Fwd: x")).toBe("Fwd: x");
     expect(prefixedSubject("forward", "x")).toBe("Fwd: x");
   });
-  test("forward: nobody yet, the message in the body, its files but not inline images", () => {
+  test("forward: nobody yet, an empty body, the message under it, its files but not inline images", () => {
     const c = startFrom("forward", message(), ME, "t1", fmt);
     expect(c.to).toBe("");
     expect(c.subject).toBe("Fwd: Lease renewal");
-    // A line to write on and a blank line above the header: kept by the
-    // dialect, so the caret does not open on the header.
-    expect(c.body.split("\n").slice(0, 3)).toEqual([
-      "",
-      "",
+    // The person's text is the body alone: the forwarded message is sent
+    // under it, so a switch to Reply never has to cut it out.
+    expect(c.body).toBe("");
+    expect(c.quote!.split("\n")[0]).toBe(
       "---------- Forwarded message ---------",
-    ]);
-    expect(c.body).toContain("From: Ana Example \\<ana@x.com>");
-    expect(c.body).toContain("Signed copy attached.");
-    expect(c.quote).toBeNull();
+    );
+    expect(c.quote).toContain("From: Ana Example \\<ana@x.com>");
+    expect(c.quote).toContain("Signed copy attached.");
     expect(c.attachments).toEqual([
       {
         kind: "forwarded",
@@ -285,5 +291,65 @@ describe("signature and message text", () => {
     expect(messageText("Thanks Mia", "Mia", null)).toBe(
       "Thanks Mia\n\n-- \nMia\n",
     );
+  });
+});
+
+describe("recipient pieces", () => {
+  test("in order, an invalid piece kept as typed between addresses", () => {
+    const pieces = recipientPieces(
+      'Ana <ana@x.com>, bob at home; "Doe, J" <j@y.org>',
+    );
+    expect(pieces).toEqual([
+      { kind: "address", participant: { name: "Ana", address: "ana@x.com" } },
+      { kind: "invalid", text: "bob at home" },
+      { kind: "address", participant: { name: "Doe, J", address: "j@y.org" } },
+    ]);
+    expect(formatRecipientPieces(pieces)).toBe(
+      'Ana <ana@x.com>, bob at home, "Doe, J" <j@y.org>',
+    );
+  });
+});
+
+describe("answer kinds", () => {
+  const list = { name: "Equin dev", address: "equin-dev@googlegroups.com" };
+  const nora = { name: "Nora", address: "nora@lindqvist.se" };
+  test("reply to list writes to the list alone", () => {
+    expect(
+      answerRecipients("reply-list", message({ listPost: list }), ME),
+    ).toEqual({ to: [list], cc: [] });
+  });
+  test("list mail offers Reply to list; not when Reply already writes to the list", () => {
+    const viaList = message({ from: nora, to: [list], cc: [], listPost: list });
+    expect(answerKinds(viaList, ME)).toEqual([
+      "reply",
+      "reply-list",
+      "reply-all",
+      "forward",
+    ]);
+    expect(answerKinds({ ...viaList, replyTo: [list] }, ME)).toEqual([
+      "reply",
+      "forward",
+    ]);
+  });
+  test("Reply all only when it reaches someone Reply does not", () => {
+    const toMeAlone = message({ to: [{ name: null, address: ME }], cc: [] });
+    expect(answerKinds(toMeAlone, ME)).toEqual(["reply", "forward"]);
+    // One message to several people (no thread needed).
+    expect(answerKinds(message(), ME)).toContain("reply-all");
+  });
+  test("reply all keeps the Reply-To first and the others in Cc", () => {
+    const r = answerRecipients(
+      "reply-all",
+      message({ replyTo: [{ name: null, address: "desk@x.com" }] }),
+      ME,
+    );
+    expect(r.to).toEqual([{ name: null, address: "desk@x.com" }]);
+    expect(r.cc.map((p) => p.address)).toEqual(["bob@y.org", "carol@z.io"]);
+  });
+  test("forward goes to nobody yet", () => {
+    expect(answerRecipients("forward", message(), ME)).toEqual({
+      to: [],
+      cc: [],
+    });
   });
 });

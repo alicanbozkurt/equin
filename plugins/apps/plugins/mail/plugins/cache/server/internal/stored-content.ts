@@ -14,12 +14,13 @@ import {
 /**
  * The stored content's schema version. A body stored by an older one lacks
  * what the contract added since (2: each message's `Sender` header and its
- * DKIM signing domains — the reader's "via <domain>"), so it does not answer
+ * DKIM signing domains — the reader's "via <domain>"; 3: the list it came
+ * through, `List-Post` — a reply's Reply to list), so it does not answer
  * an open: the thread is fetched again then (`storedContentCurrent`), as for a
  * reply landed since. Its missing fields load as none meanwhile (an
  * enricher may still read it: no enricher needs them).
  */
-export const CONTENT_SCHEMA = 2;
+export const CONTENT_SCHEMA = 3;
 
 const ParticipantSchema = z.object({
   name: z.string().nullable(),
@@ -44,6 +45,8 @@ export const StoredContentSchema = z.object({
       bcc: z.array(ParticipantSchema),
       replyTo: z.array(ParticipantSchema),
       sender: ParticipantSchema.nullable().default(null),
+      /** Absent on content stored before `List-Post` was read. */
+      listPost: ParticipantSchema.nullable().default(null),
       signedBy: z.array(z.string()).default([]),
       subject: z.string(),
       date: z.iso.datetime(),

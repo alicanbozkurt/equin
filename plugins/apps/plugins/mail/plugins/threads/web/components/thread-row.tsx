@@ -29,13 +29,15 @@ import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import { ThreadFactMarks } from "@plugins/apps/plugins/mail/plugins/facts/web";
 import { SenderAvatar } from "@plugins/apps/plugins/mail/plugins/avatars/web";
 import {
-  avatarColor,
   fullName,
-  initials,
   listTime,
   oneLine,
   shortName,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
+import {
+  avatarColor,
+  initials,
+} from "@plugins/apps/plugins/mail/plugins/avatars/core";
 
 const attachIcon = symbol("attach-file");
 const pinIcon = symbol("keep");

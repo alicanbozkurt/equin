@@ -679,11 +679,75 @@ describe("send", () => {
       messageId: "m1",
     });
     expect(d.content.subject).toBe("Fwd: Lease");
-    expect(d.content.body).toContain("Signed copy attached.");
-    await h.outbox.send(id, { ...d.content, to: "carol@z.test" });
+    expect(d.content.body).toBe("");
+    expect(d.quote).toContain("Signed copy attached.");
+    await h.outbox.send(id, {
+      ...d.content,
+      to: "carol@z.test",
+      body: "FYI",
+      bodyFormat: "document",
+    });
     h.advance(10_000);
     await h.due(id);
     expect((await h.row(id))!.state).toBe("sent");
+    // The forwarded message goes under what was written.
+    const sent = h.written.find((w) => w.method === "send")!.mime;
+    expect(sent.indexOf("FYI")).toBeLessThan(
+      sent.indexOf("---------- Forwarded message"),
+    );
+    expect(sent).toContain("Signed copy attached.");
+  });
+});
+
+describe("switching what a draft answers as", () => {
+  const start = async (h: ReturnType<typeof harness>, id: string) =>
+    h.outbox.start(id, { kind: "reply", threadId: "t1", messageId: "m1" });
+
+  test("reply to forward and back: the text and an added recipient stay, the derived ones and the subject follow", async () => {
+    const h = harness();
+    const id = newId();
+    const d = await start(h, id);
+    const typed = {
+      ...d.content,
+      to: `${d.content.to}, Dan <dan@w.test>`,
+      body: "Thanks!",
+      bodyFormat: "document" as const,
+    };
+    const fwd = await h.outbox.switchKind(id, "forward", "m1", typed);
+    expect(fwd.kind).toBe("forward");
+    expect(fwd.content.to).toBe("Dan <dan@w.test>");
+    expect(fwd.content.subject).toBe("Fwd: Lease");
+    expect(fwd.content.body).toBe("Thanks!");
+    expect(fwd.quote).toContain("---------- Forwarded message");
+    expect(fwd.replyingTo).toBeNull();
+    const back = await h.outbox.switchKind(id, "reply", "m1", fwd.content);
+    expect(back.content.to).toBe("Ana <ana@x.test>, Dan <dan@w.test>");
+    expect(back.content.subject).toBe("Re: Lease");
+    expect(back.quote).toContain("wrote:");
+    expect(h.mirrors.filter((m) => m === id).length).toBeGreaterThan(0);
+  });
+
+  test("a subject the person rewrote is kept; text that is not an address yet stays", async () => {
+    const h = harness();
+    const id = newId();
+    const d = await start(h, id);
+    const s = await h.outbox.switchKind(id, "forward", "m1", {
+      ...d.content,
+      to: `${d.content.to}, bob at home`,
+      subject: "About the lease",
+    });
+    expect(s.content.subject).toBe("About the lease");
+    expect(s.content.to).toBe("bob at home");
+  });
+
+  test("refused once queued", async () => {
+    const h = harness();
+    const id = newId();
+    const d = await start(h, id);
+    await h.outbox.send(id, d.content);
+    expect(h.outbox.switchKind(id, "forward", "m1", d.content)).rejects.toThrow(
+      /waiting to be sent/,
+    );
   });
 });
 

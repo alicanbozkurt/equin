@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { orgDomain, repliesGoElsewhere, sentVia, toWhom } from "./recipients";
+import { sentVia, toWhom } from "./recipients";
 
 const me = "you@gmail.com";
 const p = (name: string | null, address: string) => ({ name, address });
@@ -32,39 +32,6 @@ describe("toWhom", () => {
   });
   test("account not known yet: nobody is me", () => {
     expect(toWhom({ to: [p(null, me)], cc: [] }, null)).toBe("to you");
-  });
-});
-
-describe("orgDomain", () => {
-  test("last two labels, three under a shared second level", () => {
-    expect(orgDomain("reply+x@reply.github.com")).toBe("github.com");
-    expect(orgDomain("a@mail.example.co.uk")).toBe("example.co.uk");
-    expect(orgDomain("a@Example.FR")).toBe("example.fr");
-  });
-});
-
-describe("repliesGoElsewhere", () => {
-  test("replies to the sender: nothing to say", () => {
-    expect(
-      repliesGoElsewhere({ from: tom, replyTo: [p(null, "TOM@equin.dev")] }),
-    ).toBeNull();
-    expect(repliesGoElsewhere({ from: tom, replyTo: [] })).toBeNull();
-  });
-  test("a desk on the sender's own organisation", () => {
-    expect(
-      repliesGoElsewhere({
-        from: p("Linear", "notifications@linear.app"),
-        replyTo: [p(null, "support+4821@linear.app")],
-      }),
-    ).toEqual({ to: [p(null, "support+4821@linear.app")], otherOrg: false });
-  });
-  test("another organisation", () => {
-    expect(
-      repliesGoElsewhere({
-        from: p("EDF", "service-client@edf.fr"),
-        replyTo: [p(null, "edf.recouvrement@gmail.com")],
-      })?.otherOrg,
-    ).toBe(true);
   });
 });
 

@@ -30,6 +30,8 @@ const ListHeadersSchema = z.object({
   unsubscribe: z.string().nullable(),
   unsubscribePost: z.string().nullable(),
   listId: z.string().nullable(),
+  /** Absent on summaries stored before `List-Post` was kept. */
+  listPost: z.string().nullable().default(null),
   autoSubmitted: z.string().nullable(),
   precedence: z.string().nullable(),
 });
@@ -38,6 +40,7 @@ const NO_LIST = {
   unsubscribe: null,
   unsubscribePost: null,
   listId: null,
+  listPost: null,
   autoSubmitted: null,
   precedence: null,
 };

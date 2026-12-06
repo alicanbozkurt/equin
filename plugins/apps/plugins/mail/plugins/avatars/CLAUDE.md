@@ -157,7 +157,9 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
     - `MailAvatarSource`
   - Exports (values):
     - `addressDomainOf`
+    - `avatarColor`
     - `CONTACTS_SCOPES`
+    - `initials`
     - `MAIL_AVATAR_SOURCES`
     - `MAIL_AVATARS_WANT_MAX`
     - `mailAvatarAttachmentLinks`
@@ -167,10 +169,13 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
     - `mailAvatars`
     - `MailAvatarSchema`
     - `mailAvatarsEntityRef`
+    - `nameWords`
     - `wantMailAvatars`
 - Cross-plugin:
   - Imported by:
+    - `apps/mail/compose`
     - `apps/mail/reader`
+    - `apps/mail/shell`
     - `apps/mail/threads`
   - Endpoint callers:
     - `cache`

@@ -12,6 +12,7 @@ import {
   type MessageBody,
   type MessageContent,
   type ThreadContent,
+  listPostAddress,
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { threadOfGmail } from "./thread-id";
 import {
@@ -211,6 +212,10 @@ async function messageContent(
     bcc: parseAddressList(header(headers, "Bcc")),
     replyTo: parseAddressList(header(headers, "Reply-To")),
     sender: sender === null ? null : parseMailbox(sender),
+    listPost: listPostAddress(
+      header(headers, "List-Post"),
+      header(headers, "List-Id"),
+    ),
     signedBy: signingDomains(headers ?? []),
     subject: decodeEncodedWords(header(headers, "Subject") ?? ""),
     date: messageDate(m, what),

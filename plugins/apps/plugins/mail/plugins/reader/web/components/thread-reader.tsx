@@ -64,11 +64,17 @@ import {
   hoverRevealTarget,
 } from "@plugins/primitives/plugins/hover-reveal/web";
 import {
-  avatarColor,
   fullName,
-  initials,
   listTime,
 } from "@plugins/apps/plugins/mail/plugins/shell/core";
+import {
+  avatarColor,
+  initials,
+} from "@plugins/apps/plugins/mail/plugins/avatars/core";
+import {
+  isMe,
+  repliesGoElsewhere,
+} from "@plugins/apps/plugins/mail/plugins/provider/core";
 import {
   mailAttachment,
   mailThread,
@@ -89,12 +95,7 @@ import {
   opensInImageViewer,
   useOpensInPane,
 } from "../internal/attachment-file";
-import {
-  isMe,
-  repliesGoElsewhere,
-  sentVia,
-  toWhom,
-} from "../internal/recipients";
+import { sentVia, toWhom } from "../internal/recipients";
 import { mailAttachmentPane } from "../panes";
 
 const checkIcon = symbol("check");

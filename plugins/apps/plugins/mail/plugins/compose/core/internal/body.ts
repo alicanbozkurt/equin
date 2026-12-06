@@ -81,6 +81,21 @@ export function quoteDocument(
 }
 
 /**
+ * A forward's forwarded message as a document, sent under the body as a
+ * reply's quote is: its header lines ("---------- Forwarded message
+ * ---------", From, Date, Subject, To), then the message as it was drawn.
+ */
+export function forwardDocument(
+  header: string,
+  original: SerializedBlock[],
+): string {
+  return serializeDocument(
+    [...plainTextForest(`${header}\n`), ...original],
+    MAIL_BODY_DIALECT,
+  );
+}
+
+/**
  * A quote as drafts started before the quote was a document hold it ("On …,
  * … wrote:" then `> ` lines) as one: its header line, then the original as
  * one quote, each line a literal paragraph.

@@ -27,6 +27,7 @@ import {
   bodyText,
   EMPTY_DRAFT_CONTENT,
   formatAddressList,
+  formatRecipientPieces,
   MAIL_THREAD_OUTBOX_MAX,
   isDraftEmpty,
   messageIdsIn,
@@ -37,8 +38,10 @@ import {
   mailDraftIdKind,
   parseAddressList,
   plainTextOf,
+  recipientPieces,
   signatureText,
   startFrom,
+  type AnswerKind,
   type DraftAttachment,
   type DraftContent,
   type DraftStart,
@@ -384,7 +387,6 @@ export function createOutbox(deps: OutboxDeps) {
         cc: c.cc,
         bcc: "",
         subject: c.subject,
-        // A forward's forwarded message, under a line to write on.
         body: c.body,
         bodyFormat: "document",
         attachments: c.attachments,
@@ -497,6 +499,88 @@ export function createOutbox(deps: OutboxDeps) {
       await refusedWrite(id, "discard");
     }
     await deps.enqueueMirror(id);
+  }
+
+  /**
+   * Switches what a draft answering `messageId` is, from what the editor
+   * holds now (`switchMailDraftKind`): the old kind's recipients give way to
+   * the new kind's, the person's own additions (and anything they typed that
+   * is not an address yet) stay; the body and uploads stay; the quote or
+   * forwarded message, `replyingTo` and a forward's files are the new
+   * kind's; the subject follows only while it is the old kind's own.
+   */
+  async function switchKind(
+    idText: string,
+    kind: AnswerKind,
+    messageId: string,
+    content: DraftContent,
+  ): Promise<MailDraft> {
+    const id = mailDraftIdKind.key(idText);
+    const r = await row(id);
+    if (r === null || r.state !== "editing") return refusedWrite(id, "switch");
+    if (r.kind === "new" || r.threadId === null) {
+      throw new HttpError(400, "This draft answers no message.");
+    }
+    const sender = await deps.sender(r.accountId);
+    const { message } = await sourceMessage(r.threadId, messageId);
+    const fmt = deps.dateFormatter();
+    const was = startFrom(r.kind, message, sender.address, r.threadId, fmt);
+    const next = startFrom(kind, message, sender.address, r.threadId, fmt);
+    const derived = new Set(
+      [
+        ...parseAddressList(was.to).addresses,
+        ...parseAddressList(was.cc).addresses,
+      ].map((p) => p.address.toLowerCase()),
+    );
+    const seen = new Set<string>();
+    /** A field as the new kind writes it, then the person's own pieces of it, each address once across the fields. */
+    const field = (derivedText: string, typed: string): string => {
+      const pieces = [
+        ...recipientPieces(derivedText),
+        ...recipientPieces(typed).filter(
+          (p) =>
+            p.kind === "invalid" ||
+            !derived.has(p.participant.address.toLowerCase()),
+        ),
+      ].filter((p) => {
+        if (p.kind === "invalid") return true;
+        const a = p.participant.address.toLowerCase();
+        if (seen.has(a)) return false;
+        seen.add(a);
+        return true;
+      });
+      return formatRecipientPieces(pieces);
+    };
+    const switched: DraftContent = {
+      ...content,
+      to: field(next.to, content.to),
+      cc: field(next.cc, content.cc),
+      bcc: field("", content.bcc),
+      subject:
+        content.subject.trim() === was.subject ? next.subject : content.subject,
+      attachments: [
+        ...content.attachments.filter(
+          (a) => !(a.kind === "forwarded" && a.messageId === messageId),
+        ),
+        ...next.attachments,
+      ],
+    };
+    await deps.linkFiles(id, await attachmentIdsOf(switched));
+    const [done] = await db
+      .update(_mailDrafts)
+      .set({
+        kind,
+        replyingTo: next.replyingTo,
+        quoteDocument: next.quote,
+        quote: null,
+        content: switched,
+        revision: sql`${_mailDrafts.revision} + 1`,
+      })
+      .where(and(eq(_mailDrafts.id, id), eq(_mailDrafts.state, "editing")))
+      .returning();
+    if (done === undefined) return refusedWrite(id, "switch");
+    await deps.enqueueMirror(id);
+    return toDraft(done);
   }
 
   // ── building the message ────────────────────────────────────────────────
@@ -820,6 +904,7 @@ export function createOutbox(deps: OutboxDeps) {
     send,
     undoSend,
     discard,
+    switchKind,
     mirror,
     sendDue,
     sendFailed,

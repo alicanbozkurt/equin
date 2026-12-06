@@ -50,7 +50,7 @@ import { useMailLabelSource } from "../internal/label-source";
 import { ComposeButton } from "@plugins/apps/plugins/mail/plugins/compose/web";
 import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { useLive } from "@plugins/network/plugins/live/web";
-import { avatarColor } from "@plugins/apps/plugins/mail/plugins/shell/core";
+import { avatarColor } from "@plugins/apps/plugins/mail/plugins/avatars/core";
 import { useConfig } from "@plugins/config_v2/web";
 import { mailSortingConfig } from "@plugins/apps/plugins/mail/plugins/sorting/core";
 import { LabelBundleToggle } from "./bundle-row";

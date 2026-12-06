@@ -52,6 +52,8 @@ export const ReaderMessageSchema = z.object({
   replyTo: AddressListSchema,
   /** The `Sender` header: who sent it for the From (a list, a sending service); null: none. */
   sender: ParticipantSchema.nullable(),
+  /** The list it came through, as a recipient (`List-Post`): what Reply to list writes to; null: none. */
+  listPost: ParticipantSchema.nullable(),
   /** The domains that signed it (DKIM), first as listed — what "via" is read from. */
   signedBy: wholeList(z.string(), {
     reason: "the DKIM signatures of one message: one or two",

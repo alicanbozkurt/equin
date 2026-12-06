@@ -36,6 +36,7 @@ export const SUMMARY_HEADERS = [
   "List-Unsubscribe",
   "List-Unsubscribe-Post",
   "List-Id",
+  "List-Post",
   "Auto-Submitted",
   "Precedence",
 ] as const;
@@ -50,6 +51,7 @@ function listHeadersOf(m: GmailMessage): MessageListHeaders {
     unsubscribe: h("List-Unsubscribe"),
     unsubscribePost: h("List-Unsubscribe-Post"),
     listId: h("List-Id"),
+    listPost: h("List-Post"),
     autoSubmitted: h("Auto-Submitted"),
     precedence: h("Precedence"),
   };

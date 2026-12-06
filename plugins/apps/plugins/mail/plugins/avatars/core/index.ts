@@ -13,3 +13,4 @@ export {
 } from "./internal/avatars";
 export type { MailAvatar, MailAvatarSource } from "./internal/avatars";
 export { CONTACTS_SCOPES } from "./internal/scopes";
+export { avatarColor, initials, nameWords } from "./internal/initials";

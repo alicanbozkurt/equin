@@ -15,8 +15,22 @@ export const MAIL_ATTACHMENTS_MAX_BYTES = 25 * 1024 * 1024;
 /** The most files one draft carries. */
 export const MAIL_DRAFT_ATTACHMENTS_MAX = 100;
 
-/** What a draft is: a new message, an answer to one, or a forward of one. */
-export const DRAFT_KINDS = ["new", "reply", "reply-all", "forward"] as const;
+/**
+ * How a draft answers a message: to its sender (`reply`), to the list it came
+ * through (`reply-list`), to everyone on it (`reply-all`), or on to someone
+ * else (`forward`). A draft answering one switches between them in place
+ * (`switchMailDraftKind`).
+ */
+export const ANSWER_KINDS = [
+  "reply",
+  "reply-list",
+  "reply-all",
+  "forward",
+] as const;
+export type AnswerKind = (typeof ANSWER_KINDS)[number];
+
+/** What a draft is: a new message, or an answer to one. */
+export const DRAFT_KINDS = ["new", ...ANSWER_KINDS] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
 
 /**
@@ -184,7 +198,7 @@ export const mailSignature = liveValue("mail.signature", {
 export const DraftStartSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("new") }),
   z.object({
-    kind: z.enum(["reply", "reply-all", "forward"]),
+    kind: z.enum(ANSWER_KINDS),
     threadId: z.string().min(1),
     messageId: z.string().min(1),
   }),
@@ -224,6 +238,25 @@ export const sendMailDraft = defineEndpoint({
   route: "POST /api/mail/drafts/:id/send",
   body: z.object({ content: DraftContentSchema }),
   response: z.object({ sendAt: z.string() }),
+});
+
+/**
+ * Switches what a draft answering `messageId` is (Reply ↔ Reply to list ↔
+ * Reply all ↔ Forward) in place, from what the editor holds now (`content`):
+ * the recipients the old kind filled in give way to the new kind's, the ones
+ * the person added stay; the text and uploaded files stay; the quote (a
+ * reply's) or forwarded message (a forward's) is the new kind's; the subject
+ * follows (`Re:` ↔ `Fwd:`) only while it is the one the old kind wrote, and a
+ * forward's files come and go with it. Answers the draft as saved.
+ */
+export const switchMailDraftKind = defineEndpoint({
+  route: "POST /api/mail/drafts/:id/kind",
+  body: z.object({
+    kind: z.enum(ANSWER_KINDS),
+    messageId: z.string().min(1),
+    content: DraftContentSchema,
+  }),
+  response: MailDraftSchema,
 });
 
 /** Takes a queued send back to the draft, while it has not gone; `too-late` once it is being sent or sent. */

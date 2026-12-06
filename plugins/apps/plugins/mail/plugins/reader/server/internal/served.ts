@@ -75,6 +75,7 @@ async function readerMessage(
     cc: m.cc,
     replyTo: m.replyTo,
     sender: m.sender,
+    listPost: m.listPost,
     signedBy: [...m.signedBy],
     subject: m.subject,
     date: m.date === null ? null : m.date.toISOString(),

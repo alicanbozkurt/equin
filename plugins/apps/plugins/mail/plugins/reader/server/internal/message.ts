@@ -26,6 +26,8 @@ export type SourceMessage = {
   cc: ContentMessage["cc"];
   replyTo: ContentMessage["replyTo"];
   sender: ContentMessage["sender"];
+  /** The list it came through, as a recipient (a reply's Reply to list); null: none. */
+  listPost: ContentMessage["listPost"];
   signedBy: readonly string[];
   subject: string;
   /** Null for an attached message whose Date header is missing or unreadable. */
@@ -63,6 +65,7 @@ export function threadMessage(m: ContentMessage): SourceMessage {
     cc: m.cc,
     replyTo: m.replyTo,
     sender: m.sender,
+    listPost: m.listPost,
     signedBy: m.signedBy,
     subject: m.subject,
     date: m.date,
@@ -121,6 +124,8 @@ export async function readMessage(
     cc: p.cc,
     replyTo: p.replyTo,
     sender: p.sender,
+    // An attached message is read, never answered.
+    listPost: null,
     signedBy: p.signedBy,
     subject: p.subject,
     date: p.date,

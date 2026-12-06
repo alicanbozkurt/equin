@@ -1,10 +1,14 @@
 export { mailDraftIdKind, type MailDraftId } from "./internal/id-kinds";
 export {
   formatAddressList,
+  formatRecipientPieces,
   parseAddressList,
+  recipientPieces,
   type AddressListParse,
+  type RecipientPiece,
 } from "./internal/addresses";
 export {
+  ANSWER_KINDS,
   DRAFT_KINDS,
   DRAFT_STATES,
   DraftAttachmentSchema,
@@ -26,7 +30,9 @@ export {
   saveMailDraft,
   sendMailDraft,
   startMailDraft,
+  switchMailDraftKind,
   undoSendMailDraft,
+  type AnswerKind,
   type DraftAttachment,
   type DraftContent,
   type DraftKind,
@@ -35,6 +41,9 @@ export {
   type MailDraft,
 } from "./internal/draft";
 export {
+  answerKinds,
+  answerRecipients,
+  forwardedFiles,
   htmlToPlainText,
   messageIdsIn,
   plainTextOf,
@@ -42,6 +51,7 @@ export {
   quoteOf,
   signatureText,
   startFrom,
+  type AnswerSource,
   type DraftStartContent,
 } from "./internal/reply";
 export { mailComposeConfig } from "./internal/config";
@@ -52,6 +62,7 @@ export {
   messageParts,
   plainTextBody,
   contentForest,
+  forwardDocument,
   legacyQuoteDocument,
   quoteDocument,
   type MessageParts,

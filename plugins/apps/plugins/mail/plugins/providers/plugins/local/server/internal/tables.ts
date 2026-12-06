@@ -29,6 +29,8 @@ export const ListHeadersSchema = z.object({
   unsubscribe: z.string().nullable(),
   unsubscribePost: z.string().nullable(),
   listId: z.string().nullable(),
+  /** Absent on headers stored before `List-Post` was kept. */
+  listPost: z.string().nullable().default(null),
   autoSubmitted: z.string().nullable(),
   precedence: z.string().nullable(),
 });

@@ -36,13 +36,12 @@ groups without counts), selected in `config/ui/theme-engine/@app/mail/theme.json
   - Exports (values): `MailShell`
 - Core:
   - Uses:
+    - `apps/mail/avatars.nameWords`
     - `primitives/pane.defineApp`
     - `primitives/pane.defineRoute`
     - `ui/icons.symbol`
   - Exports (values):
-    - `avatarColor`
     - `fullName`
-    - `initials`
     - `listTime`
     - `mailApp`
     - `mailThreadRoute`

@@ -11,9 +11,12 @@ import {
   mailComposeConfig,
   mailDraftIdKind,
   mailSignature,
+  recipientPieces,
   saveMailDraft,
   sendMailDraft,
   startMailDraft,
+  switchMailDraftKind,
+  type AnswerKind,
   type DraftContent,
   type DraftStart,
   type MailDraft,
@@ -76,10 +79,24 @@ export function useMailSignature() {
 }
 
 export type DraftEditor = {
-  /** The server's draft, as it is now (its state, its last send's failure). */
+  /** The server's draft, as it is now (its state, its last send's failure; its kind and quote after a switch). */
   draft: MailDraft;
   content: DraftContent;
+  /** The content as of now, with every change made so far (what a handler reads between renders). */
+  latest: () => DraftContent;
   update: (patch: Partial<DraftContent>) => void;
+  /**
+   * Registers what a field commits before the content is read whole (a send,
+   * a switch, a close): a recipient field's half-typed address. Answers the
+   * unregister.
+   */
+  onCommit: (commit: () => void) => () => void;
+  /**
+   * Switches what the draft answers as (Reply ↔ Reply to list ↔ Reply all ↔
+   * Forward), from what is typed now: the server keeps the text and the
+   * recipients added by hand (`switchMailDraftKind`).
+   */
+  switchKind: (kind: AnswerKind, messageId: string) => Promise<void>;
   /** Saves what is typed now (no quiet wait). */
   save: () => Promise<void>;
   addFiles: (files: readonly File[]) => Promise<void>;
@@ -106,6 +123,12 @@ export function useDraftEditor(draft: MailDraft): DraftEditor {
   // A body saved as plain text opens as plain paragraphs, and is saved back
   // as a document with the next change.
   const [seed] = useState(() => asDocumentContent(draft.content));
+  const [current, setCurrent] = useState(draft);
+  const commits = useRef(new Set<() => void>());
+  /** Every field's half-typed part committed into the content. */
+  const commitFields = () => {
+    for (const c of commits.current) c();
+  };
   const [content, setContent] = useState<DraftContent>(seed);
   const latest = useRef<DraftContent>(seed);
   const dirty = useRef(false);
@@ -179,10 +202,36 @@ export function useDraftEditor(draft: MailDraft): DraftEditor {
   };
 
   return {
-    draft,
+    draft: current,
     content,
+    latest: () => latest.current,
     update: (patch) => change((c) => ({ ...c, ...patch })),
-    save: flush,
+    onCommit: (commit) => {
+      commits.current.add(commit);
+      return () => commits.current.delete(commit);
+    },
+    switchKind: async (kind, messageId) => {
+      commitFields();
+      await settleSaves();
+      try {
+        const d = await fetchEndpoint(
+          switchMailDraftKind,
+          { id },
+          { body: { kind, messageId, content: latest.current } },
+        );
+        latest.current = d.content;
+        setContent(d.content);
+        setCurrent(d);
+      } catch (err) {
+        // Not switched: what is typed is still unsaved.
+        dirty.current = true;
+        throw err;
+      }
+    },
+    save: () => {
+      commitFields();
+      return flush();
+    },
     addFiles: async (files) => {
       const total =
         latest.current.attachments.reduce((n, a) => n + a.size, 0) +
@@ -220,6 +269,17 @@ export function useDraftEditor(draft: MailDraft): DraftEditor {
         attachments: c.attachments.filter((_, i) => i !== index),
       })),
     send: async () => {
+      commitFields();
+      const invalid = (["to", "cc", "bcc"] as const).flatMap((f) =>
+        recipientPieces(latest.current[f]).flatMap((p) =>
+          p.kind === "invalid" ? [p.text] : [],
+        ),
+      );
+      if (invalid.length > 0) {
+        throw new Error(
+          `${invalid.map((x) => `"${x}"`).join(", ")} ${invalid.length === 1 ? "is not an email address" : "are not email addresses"}: fix or remove it to send.`,
+        );
+      }
       await settleSaves();
       try {
         await fetchEndpoint(
@@ -236,6 +296,7 @@ export function useDraftEditor(draft: MailDraft): DraftEditor {
       sent(id);
     },
     close: async () => {
+      commitFields();
       if (isDraftEmpty(latest.current)) {
         await settleSaves();
         await fetchEndpoint(discardMailDraft, { id });

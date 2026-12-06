@@ -98,6 +98,7 @@ describe("stored summaries: the schema version", () => {
             unsubscribe: null,
             unsubscribePost: null,
             listId: "<l.x.test>",
+            listPost: null,
             autoSubmitted: null,
             precedence: null,
           },

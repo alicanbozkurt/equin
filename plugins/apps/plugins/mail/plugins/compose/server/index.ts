@@ -9,6 +9,7 @@ import {
   saveMailDraft,
   sendMailDraft,
   startMailDraft,
+  switchMailDraftKind,
   undoSendMailDraft,
 } from "../core";
 import "./internal/declarations";
@@ -44,6 +45,11 @@ export default {
     ),
     [discardMailDraft.route]: implement(discardMailDraft, ({ params }) =>
       outbox.discard(params.id),
+    ),
+    [switchMailDraftKind.route]: implement(
+      switchMailDraftKind,
+      ({ params, body }) =>
+        outbox.switchKind(params.id, body.kind, body.messageId, body.content),
     ),
   },
   contributions: [

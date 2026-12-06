@@ -31,6 +31,7 @@ import {
   listCursor,
   MAIL_QUERY_COLUMNS,
   mailboxRoleOf,
+  listPostAddress,
   NO_LIST_HEADERS,
   MailRefusedError,
   messageId as toMessageId,
@@ -179,6 +180,7 @@ function listHeadersOf(l: Partial<MessageListHeaders>): MessageListHeaders {
     unsubscribe: l.unsubscribe ?? null,
     unsubscribePost: l.unsubscribePost ?? null,
     listId: l.listId ?? null,
+    listPost: l.listPost ?? null,
     autoSubmitted: l.autoSubmitted ?? null,
     precedence: l.precedence ?? null,
   };
@@ -702,6 +704,10 @@ export function createLocalMail({ db }: { db: Db }) {
               r.senderAddress === null
                 ? null
                 : { name: r.senderName, address: r.senderAddress },
+            listPost: listPostAddress(
+              r.list?.listPost ?? null,
+              r.list?.listId ?? null,
+            ),
             signedBy: r.signedBy,
             subject: r.subject,
             date: r.date,

@@ -25,6 +25,7 @@ export {
 } from "./internal/mailbox";
 export {
   assertOutgoingMessageId,
+  listPostAddress,
   mimeMessageId,
   NO_LIST_HEADERS,
   THREAD_PARTICIPANTS_MAX,
@@ -82,3 +83,9 @@ export {
   decodeCanonicalMailQuery,
 } from "./internal/canonical";
 export { deriveThreadSummary, type SummaryMessage } from "./internal/summary";
+export {
+  isMe,
+  isNoReplyAddress,
+  orgDomain,
+  repliesGoElsewhere,
+} from "./internal/participants";

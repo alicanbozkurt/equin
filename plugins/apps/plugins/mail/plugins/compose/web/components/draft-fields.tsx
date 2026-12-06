@@ -26,12 +26,8 @@ import {
   DocumentFieldModeSwitch,
   type DocumentFieldMode,
 } from "@plugins/page/plugins/document-field/web";
-import {
-  bodySigned,
-  MAIL_BODY_DIALECT,
-  parseAddressList,
-  type DraftContent,
-} from "../../core";
+import { bodySigned, MAIL_BODY_DIALECT, type DraftContent } from "../../core";
+import { RecipientFields, RecipientNotes } from "./recipients";
 import type { DraftEditor, SignatureRead } from "../internal/use-draft";
 import type { ClassName } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 
@@ -77,80 +73,24 @@ function FieldRow({
   );
 }
 
-/** A recipient field: as typed, flagged while a piece of it is not an address. */
-function RecipientInput({
-  value,
-  onChange,
-  autoFocus,
-  name,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  autoFocus?: boolean;
-  name: string;
-}): ReactNode {
-  const parsed = parseAddressList(value);
-  return (
-    <Input
-      bare
-      name={name}
-      aria-label={name}
-      autoFocus={autoFocus}
-      aria-invalid={parsed.kind === "invalid" ? true : undefined}
-      className={cn(
-        fillClasses("x"),
-        "bg-transparent text-foreground outline-none",
-        parsed.kind === "invalid" && "text-destructive",
-      )}
-      keep={transient("saved to the server's draft as it is typed")}
-      value={value}
-      onChange={(e) => onChange(e.currentTarget.value)}
-    />
-  );
-}
-
 /**
  * The compose window's header fields: To (with Cc / Bcc shown on demand or
- * when the draft has them) and Subject.
+ * when the draft has them) as chips, what is worth knowing about them, and
+ * Subject.
  */
 export function HeaderFields({ editor }: { editor: Ready }): ReactNode {
   const { content, update } = editor;
-  const [copies, setCopies] = useState(
-    content.cc.trim() !== "" || content.bcc.trim() !== "",
-  );
   return (
     <Stack gap="none">
-      <FieldRow label="To">
-        <RecipientInput
-          name="To"
-          value={content.to}
-          onChange={(to) => update({ to })}
+      <Inset x="lg" className="border-t border-border">
+        <RecipientFields
+          editor={editor}
+          answered={null}
           autoFocus={content.to === ""}
+          className="py-2xs"
         />
-        {copies ? null : (
-          <Button variant="ghost" onClick={() => setCopies(true)}>
-            Cc Bcc
-          </Button>
-        )}
-      </FieldRow>
-      {copies ? (
-        <>
-          <FieldRow label="Cc">
-            <RecipientInput
-              name="Cc"
-              value={content.cc}
-              onChange={(cc) => update({ cc })}
-            />
-          </FieldRow>
-          <FieldRow label="Bcc">
-            <RecipientInput
-              name="Bcc"
-              value={content.bcc}
-              onChange={(bcc) => update({ bcc })}
-            />
-          </FieldRow>
-        </>
-      ) : null}
+        <RecipientNotes editor={editor} answered={null} kind={null} />
+      </Inset>
       <FieldRow label="Subject">
         <Input
           bare
@@ -207,10 +147,11 @@ export function BodyField({
 }
 
 /**
- * The quote of what a reply answers, under the body and signature: folded
- * behind "…" (Show quoted text) as the prototype does, shown when opened in the
- * editor's view — its header line, then the original as one quote. Read-only:
- * the send appends it as it was answered.
+ * What is sent under the body and signature: a reply's quote — folded behind
+ * "…" (Show quoted text) as the prototype does, shown when opened in the
+ * editor's view, its header line then the original as one quote — or a
+ * forward's forwarded message, shown open (it is what the forward is).
+ * Read-only: the send appends it as it was answered.
  */
 export function QuoteBlock({
   editor,
@@ -219,9 +160,10 @@ export function QuoteBlock({
   editor: Ready;
   view: EditorView;
 }): ReactNode {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
   const body = editor.draft.quote;
   if (body === null) return null;
+  const open = opened || editor.draft.kind === "forward";
   if (!open) {
     return (
       <Inset x="lg" b="xsm">
@@ -236,6 +178,8 @@ export function QuoteBlock({
   return (
     <Inset x="lg" b="xsm">
       <DocumentField
+        // A switch of kind brings another quote: drawn afresh.
+        key={body}
         initial={body}
         onChange={() => {}}
         readOnly

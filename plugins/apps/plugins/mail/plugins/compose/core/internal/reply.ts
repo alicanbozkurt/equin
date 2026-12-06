@@ -1,8 +1,4 @@
 import { decodeHtmlText } from "@plugins/infra/plugins/html-decode/core";
-import {
-  plainTextForest,
-  serializeDocument,
-} from "@plugins/page/plugins/document-field/core";
 import type {
   MessageContent,
   Participant,
@@ -10,17 +6,17 @@ import type {
 } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
 import { formatAddressList } from "./addresses";
-import type { DraftAttachment, DraftKind } from "./draft";
-import { contentForest, MAIL_BODY_DIALECT, quoteDocument } from "./body";
+import type { AnswerKind, DraftAttachment } from "./draft";
+import { contentForest, forwardDocument, quoteDocument } from "./body";
 
 /** What a reply or forward starts as, derived from the message it answers. */
 export type DraftStartContent = {
   to: string;
   cc: string;
   subject: string;
-  /** What the editor opens with, a document in Mail's dialect (a forward's forwarded message; empty for a reply). */
+  /** What the editor opens with: empty (the forwarded message is `quote`, so the person's text is theirs alone). */
   body: string;
-  /** The quote of the answered message (`quoteOf`), a document sent below a reply's body (null: none). */
+  /** What is sent below the body, a document: a reply's quote (`quoteOf`) or a forward's forwarded message (`forwardDocument`). */
   quote: string | null;
   inReplyTo: string | null;
   references: string[];
@@ -120,69 +116,35 @@ export function quoteOf(m: MessageContent, fmt: DateFormatter): string {
   );
 }
 
+/** What decides who an answer goes to: the answered message's addresses. */
+export type AnswerSource = Pick<
+  MessageContent,
+  "from" | "to" | "cc" | "replyTo" | "listPost"
+>;
+
 /**
- * How a reply, reply all or forward of `source` starts, written from `me`
- * (the account's address):
- * - reply: to the Reply-To (else the sender) — or, answering your own
- *   message, to its recipients ("Follow up");
- * - reply all: the same, plus every other To and Cc in Cc, you left out;
- * - forward: nobody yet, the message forwarded in the body, its files
- *   (not the inline images) attached by reference;
- * - every one threads: In-Reply-To the source's Message-ID, References its
- *   References plus it.
+ * Who an answer to `source` goes to, written from `me` (the account's
+ * address) — the one rule the server starts a draft with and the reply box
+ * offers its kinds by:
+ * - reply: the Reply-To (else the sender) — or, answering your own message,
+ *   its recipients ("Follow up"), you left out unless it went to you alone;
+ * - reply-list: the list it came through (`listPost`);
+ * - reply-all: the reply's, plus every other To and Cc in Cc, you left out;
+ * - forward: nobody yet.
  */
-export function startFrom(
-  kind: Exclude<DraftKind, "new">,
-  source: MessageContent,
+export function answerRecipients(
+  kind: AnswerKind,
+  source: AnswerSource,
   me: string,
-  /** The thread `source` is in (what a forwarded file is fetched through). */
-  threadId: string,
-  fmt: DateFormatter,
-): DraftStartContent {
-  const mine = new Set([me.toLowerCase()]);
-  const own = messageIdsIn(source.rfc822MessageId)[0] ?? null;
-  const references = [
-    ...new Set([
-      ...source.references.flatMap(messageIdsIn),
-      ...(own === null ? [] : [own]),
-    ]),
-  ];
-  const threading = { inReplyTo: own, references };
-  if (kind === "forward") {
-    const header = [
-      "---------- Forwarded message ---------",
-      `From: ${source.from ? formatAddressList([source.from]) : ""}`,
-      `Date: ${longDate(source.date, fmt)}`,
-      `Subject: ${source.subject}`,
-      `To: ${formatAddressList(source.to)}`,
-      ...(source.cc.length ? [`Cc: ${formatAddressList(source.cc)}`] : []),
-    ].join("\n");
-    return {
-      to: "",
-      cc: "",
-      subject: prefixedSubject("forward", source.subject),
-      // A line to write on and a blank line, then the header and the
-      // message as it was drawn (its HTML read, as a reply's quote is).
-      body: serializeDocument(
-        [...plainTextForest(`\n\n${header}\n`), ...contentForest(source)],
-        MAIL_BODY_DIALECT,
-      ),
-      quote: null,
-      ...threading,
-      attachments: source.attachments
-        .filter((a) => !a.inline)
-        .map((a) => ({
-          kind: "forwarded" as const,
-          threadId,
-          messageId: source.id as string,
-          partId: a.ref.partId,
-          filename: a.filename,
-          mimeType: a.mimeType,
-          size: a.size,
-        })),
-      replyingTo: null,
-    };
+): { to: Participant[]; cc: Participant[] } {
+  if (kind === "forward") return { to: [], cc: [] };
+  if (kind === "reply-list") {
+    if (source.listPost === null) {
+      throw new Error("Reply to list: this message came through no list.");
+    }
+    return { to: [source.listPost], cc: [] };
   }
+  const mine = new Set([me.toLowerCase()]);
   const fromMe = source.from !== null && mine.has(lower(source.from));
   const primary = fromMe
     ? source.to
@@ -202,6 +164,74 @@ export function startFrom(
           new Set([...mine, ...to.map(lower)]),
         )
       : [];
+  return { to, cc };
+}
+
+/**
+ * The kinds an answer to `source` can take, in the order the reply box offers
+ * them: Reply; Reply to list when it came through a list that Reply does not
+ * already write to; Reply all when it reaches someone Reply does not; Forward.
+ */
+export function answerKinds(source: AnswerSource, me: string): AnswerKind[] {
+  const reply = answerRecipients("reply", source, me);
+  const list =
+    source.listPost !== null &&
+    !reply.to.some((p) => lower(p) === lower(source.listPost!));
+  const all = answerRecipients("reply-all", source, me).cc.length > 0;
+  return [
+    "reply",
+    ...(list ? (["reply-list"] as const) : []),
+    ...(all ? (["reply-all"] as const) : []),
+    "forward",
+  ];
+}
+
+/**
+ * How an answer to `source` starts, written from `me`: its recipients
+ * (`answerRecipients`), its subject (`Re:` / `Fwd:`), the quote under the
+ * body — a reply's "On … wrote:", a forward's forwarded message with its
+ * header — its files (a forward's, not the inline images, attached by
+ * reference) and its threading: In-Reply-To the source's Message-ID,
+ * References its References plus it. The body starts empty: what the
+ * person writes is theirs alone, so the kind switches without touching it.
+ */
+export function startFrom(
+  kind: AnswerKind,
+  source: MessageContent,
+  me: string,
+  /** The thread `source` is in (what a forwarded file is fetched through). */
+  threadId: string,
+  fmt: DateFormatter,
+): DraftStartContent {
+  const own = messageIdsIn(source.rfc822MessageId)[0] ?? null;
+  const references = [
+    ...new Set([
+      ...source.references.flatMap(messageIdsIn),
+      ...(own === null ? [] : [own]),
+    ]),
+  ];
+  const threading = { inReplyTo: own, references };
+  const { to, cc } = answerRecipients(kind, source, me);
+  if (kind === "forward") {
+    const header = [
+      "---------- Forwarded message ---------",
+      `From: ${source.from ? formatAddressList([source.from]) : ""}`,
+      `Date: ${longDate(source.date, fmt)}`,
+      `Subject: ${source.subject}`,
+      `To: ${formatAddressList(source.to)}`,
+      ...(source.cc.length ? [`Cc: ${formatAddressList(source.cc)}`] : []),
+    ].join("\n");
+    return {
+      to: "",
+      cc: "",
+      subject: prefixedSubject("forward", source.subject),
+      body: "",
+      quote: forwardDocument(header, contentForest(source)),
+      ...threading,
+      attachments: forwardedFiles(source, threadId),
+      replyingTo: null,
+    };
+  }
   return {
     to: formatAddressList(to),
     cc: formatAddressList(cc),
@@ -218,6 +248,24 @@ export function startFrom(
       date: source.date.toISOString(),
     },
   };
+}
+
+/** A forward's files: the source's attachments (not its inline images), attached by reference. */
+export function forwardedFiles(
+  source: Pick<MessageContent, "id" | "attachments">,
+  threadId: string,
+): DraftAttachment[] {
+  return source.attachments
+    .filter((a) => !a.inline)
+    .map((a) => ({
+      kind: "forwarded" as const,
+      threadId,
+      messageId: source.id as string,
+      partId: a.ref.partId,
+      filename: a.filename,
+      mimeType: a.mimeType,
+      size: a.size,
+    }));
 }
 
 /** A send-as identity's signature as plain text (null: none, or nothing left once the tags are out). */

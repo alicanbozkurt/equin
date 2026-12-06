@@ -61,13 +61,15 @@ export type ThreadSummary = {
  * design §1, stage 0): a list mail names itself (`List-Id`), offers an
  * unsubscribe (`List-Unsubscribe`, one-click when `List-Unsubscribe-Post`
  * says `List-Unsubscribe=One-Click`), and a machine's mail says so
- * (`Auto-Submitted`, `Precedence: bulk | list | junk`). A provider whose list
- * read cannot see headers answers {@link NO_LIST_HEADERS}.
+ * (`Auto-Submitted`, `Precedence: bulk | list | junk`), and a list you can
+ * write to says where (`List-Post`, read by {@link listPostAddress}). A
+ * provider whose list read cannot see headers answers {@link NO_LIST_HEADERS}.
  */
 export type MessageListHeaders = {
   unsubscribe: string | null;
   unsubscribePost: string | null;
   listId: string | null;
+  listPost: string | null;
   autoSubmitted: string | null;
   precedence: string | null;
 };
@@ -77,6 +79,7 @@ export const NO_LIST_HEADERS: MessageListHeaders = Object.freeze({
   unsubscribe: null,
   unsubscribePost: null,
   listId: null,
+  listPost: null,
   autoSubmitted: null,
   precedence: null,
 });
@@ -159,6 +162,12 @@ export type MessageContent = {
    * sending service); null when the message names none.
    */
   sender: Participant | null;
+  /**
+   * The list it came through, as a recipient (`List-Post`'s mailto, named by
+   * `List-Id`'s phrase: {@link listPostAddress}); null when it names none or
+   * says posting is not allowed (`List-Post: NO`).
+   */
+  listPost: Participant | null;
   /**
    * The domains that signed it (DKIM), first as listed: the ones the
    * receiving server verified when it recorded its check, else the
@@ -256,4 +265,30 @@ export function assertOutgoingMessageId(m: OutgoingMessage): void {
       `mail: the outgoing message says its Message-ID is ${m.rfc822MessageId} but its headers declare ${declared ?? "none"}`,
     );
   }
+}
+
+/**
+ * The address a list takes posts at, as a recipient: the first `mailto:` of a
+ * `List-Post` header (RFC 2369: `<mailto:list@host>`, maybe after other URLs,
+ * maybe with a `?subject=`), named by the phrase of `List-Id`
+ * (`Equin dev <equin-dev.googlegroups.com>`). Null for none, `NO`, or no mailto.
+ */
+export function listPostAddress(
+  listPost: string | null,
+  listId: string | null,
+): Participant | null {
+  if (listPost === null) return null;
+  const m = /<\s*mailto:([^>?\s]+)[^>]*>/i.exec(listPost);
+  if (m === null) return null;
+  let address: string;
+  try {
+    address = decodeURIComponent(m[1]!);
+  } catch (err) {
+    if (err instanceof URIError) return null;
+    throw err;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return null;
+  const phrase = listId === null ? "" : listId.replace(/<[^>]*>/g, "").trim();
+  const name = phrase.replace(/^"(.*)"$/, "$1").trim();
+  return { name: name === "" ? null : name, address };
 }

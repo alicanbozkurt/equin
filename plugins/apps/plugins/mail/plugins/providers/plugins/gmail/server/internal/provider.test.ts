@@ -206,6 +206,7 @@ describe("Gmail provider: reads", () => {
           "List-Unsubscribe",
           "List-Unsubscribe-Post",
           "List-Id",
+          "List-Post",
           "Auto-Submitted",
           "Precedence",
         ]);
@@ -281,6 +282,7 @@ describe("Gmail provider: reads", () => {
       unsubscribe: "<https://x.test/u>",
       unsubscribePost: "List-Unsubscribe=One-Click",
       listId: "Weekly news <weekly.x.test>",
+      listPost: null,
       autoSubmitted: null,
       precedence: null,
     });

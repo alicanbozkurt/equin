@@ -7731,7 +7731,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailAvatarSource`
             - Exports (values):
               - `addressDomainOf`
+              - `avatarColor`
               - `CONTACTS_SCOPES`
+              - `initials`
               - `MAIL_AVATAR_SOURCES`
               - `MAIL_AVATARS_WANT_MAX`
               - `mailAvatarAttachmentLinks`
@@ -7741,10 +7743,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailAvatars`
               - `MailAvatarSchema`
               - `mailAvatarsEntityRef`
+              - `nameWords`
               - `wantMailAvatars`
           - Cross-plugin:
             - Imported by:
+              - `apps/mail/compose`
               - `apps/mail/reader`
+              - `apps/mail/shell`
               - `apps/mail/threads`
             - Endpoint callers:
               - `cache`
@@ -7942,18 +7947,21 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `IdKinds.Kind` "mdraft"
               - `ConfigV2.WebRegister` "mail-compose"
-            - Uses: 38 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
+            - Uses: 43 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
               - `primitives/css/ui-kit` ×6
               - `config_v2` ×3
               - `page/document-field` ×3
               - `network/live/live-state` ×2
               - `primitives/css/fill` ×2
               - `primitives/css/spacing` ×2
+              - `apps/mail/avatars.SenderAvatar`
               - `ids.IdKinds`
               - `infra/attachments.uploadAttachment`
               - `infra/endpoints.useFetchEndpoint`
               - `network/live.useLive`
               - `primitives/css/center.Center`
+              - `primitives/css/cluster.Cluster`
+              - `primitives/css/grow.growClass`
               - `primitives/css/line.Line`
               - `primitives/css/pin.Pin`
               - `primitives/css/rigid.rigidClass`
@@ -7962,6 +7970,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/spinner.Spinner`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
+              - `primitives/css/toggle-chip.SegmentedControl`
+              - `primitives/dom/scroll-reveal.focusElement`
               - `primitives/icon-button.IconButton`
               - `primitives/loading.Loading`
               - `primitives/overlay/surface-overlay.SurfaceOverlay`
@@ -8026,6 +8036,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `POST /api/mail/drafts/:id/send`
               - `POST /api/mail/drafts/:id/undo-send`
               - `DELETE /api/mail/drafts/:id`
+              - `POST /api/mail/drafts/:id/kind`
           - Core:
             - Uses: 23 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
               - `page/document-field` ×9
@@ -8042,6 +8053,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `packages/list-bound.cappedList`
             - Exports (types):
               - `AddressListParse`
+              - `AnswerKind`
+              - `AnswerSource`
               - `DraftAttachment`
               - `DraftContent`
               - `DraftKind`
@@ -8051,8 +8064,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailDraft`
               - `MailDraftId`
               - `MessageParts`
+              - `RecipientPiece`
               - `ThreadSend`
             - Exports (values):
+              - `ANSWER_KINDS`
+              - `answerKinds`
+              - `answerRecipients`
               - `asDocumentContent`
               - `bodySigned`
               - `bodyText`
@@ -8065,6 +8082,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DraftStartSchema`
               - `EMPTY_DRAFT_CONTENT`
               - `formatAddressList`
+              - `formatRecipientPieces`
+              - `forwardDocument`
+              - `forwardedFiles`
               - `htmlToPlainText`
               - `isDraftEmpty`
               - `legacyQuoteDocument`
@@ -8090,11 +8110,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `prefixedSubject`
               - `quoteDocument`
               - `quoteOf`
+              - `recipientPieces`
               - `saveMailDraft`
               - `sendMailDraft`
               - `signatureText`
               - `startFrom`
               - `startMailDraft`
+              - `switchMailDraftKind`
               - `ThreadSendSchema`
               - `undoSendMailDraft`
           - Cross-plugin:
@@ -8103,12 +8125,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --destructive`
               - `ui/tokens/color-palette --foreground`
               - `ui/tokens/color-palette --input`
+              - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --muted-foreground`
+              - `ui/tokens/color-palette --primary`
               - `ui/tokens/color-palette --primary-text`
+              - `ui/tokens/color-palette --warning`
               - `ui/tokens/density --space-2xs`
               - `ui/tokens/density --space-lg`
               - `ui/tokens/density --space-md`
               - `ui/tokens/density --space-smd`
+              - `ui/tokens/density --space-xs`
               - `ui/tokens/density --space-xsm`
               - `ui/tokens/shape --radius-control`
               - `ui/tokens/shape --spacing`
@@ -8398,7 +8424,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `deriveThreadSummary`
               - `draftId`
               - `isDeclaredMailOp`
+              - `isMe`
+              - `isNoReplyAddress`
               - `listCursor`
+              - `listPostAddress`
               - `MAIL_QUERY_COLUMNS`
               - `MAIL_QUERY_OPS`
               - `MAILBOX_ROLES`
@@ -8411,7 +8440,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mimeMessageId`
               - `nativeMailboxId`
               - `NO_LIST_HEADERS`
+              - `orgDomain`
               - `providerQuery`
+              - `repliesGoElsewhere`
               - `roleMailboxId`
               - `THREAD_PARTICIPANTS_MAX`
               - `threadIdKind`
@@ -8697,13 +8728,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `MailShell`
           - Core:
             - Uses:
+              - `apps/mail/avatars.nameWords`
               - `primitives/pane.defineApp`
               - `primitives/pane.defineRoute`
               - `ui/icons.symbol`
             - Exports (values):
-              - `avatarColor`
               - `fullName`
-              - `initials`
               - `listTime`
               - `mailApp`
               - `mailThreadRoute`
@@ -57235,8 +57265,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ClusterProps`
             - Exports (values): `Cluster`
           - Cross-plugin:
-            - Imported by: 73 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
-              - `apps` ×31
+            - Imported by: 74 plugins — full list in [`plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/cluster/REFERENCE.md)
+              - `apps` ×32
               - `debug` ×12
               - `conversations` ×7
               - `primitives` ×7
@@ -57536,6 +57566,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `active-data/go`
               - `apps/deploy/remote-deploy/site-live`
+              - `apps/mail/compose`
               - `apps/pages/page-tree`
               - `apps/sonata/sources/ultimate-guitar`
               - `conversations/agent-thread`
@@ -58756,8 +58787,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette` ×12
               - `ui/tokens/type-scale` ×7
               - `ui/tokens/shape` ×4
-            - Imported by: 58 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
-              - `apps` ×22
+            - Imported by: 59 plugins — full list in [`plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/toggle-chip/REFERENCE.md)
+              - `apps` ×23
               - `primitives` ×8
               - `debug` ×5
               - `stats` ×5
@@ -61292,8 +61323,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `revealElement`
               - `useRevealOnActive`
           - Cross-plugin:
-            - Imported by: 63 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
-              - `apps` ×26
+            - Imported by: 64 plugins — full list in [`plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md`](../plugins/primitives/plugins/dom/plugins/scroll-reveal/REFERENCE.md)
+              - `apps` ×27
               - `primitives` ×17
               - `page` ×7
               - `conversations` ×4

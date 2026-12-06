@@ -279,7 +279,10 @@ The cache and e2e tests run on it, never on Gmail.
     - `deriveThreadSummary`
     - `draftId`
     - `isDeclaredMailOp`
+    - `isMe`
+    - `isNoReplyAddress`
     - `listCursor`
+    - `listPostAddress`
     - `MAIL_QUERY_COLUMNS`
     - `MAIL_QUERY_OPS`
     - `MAILBOX_ROLES`
@@ -292,7 +295,9 @@ The cache and e2e tests run on it, never on Gmail.
     - `mimeMessageId`
     - `nativeMailboxId`
     - `NO_LIST_HEADERS`
+    - `orgDomain`
     - `providerQuery`
+    - `repliesGoElsewhere`
     - `roleMailboxId`
     - `THREAD_PARTICIPANTS_MAX`
     - `threadIdKind`

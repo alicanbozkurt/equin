@@ -25,19 +25,31 @@ Mail has moved to another), the bytes built by `packages/mime`.
   (`findMessage` → `findDraft`) before anything is made again, and before a
   send or discard deletes it — a draft is never made twice nor orphaned.
 - **Start** (`POST /api/mail/drafts`, idempotent under its id): blank;
-  `reply` / `reply-all` / `forward` of a message (`core/internal/reply.ts`,
-  `startFrom`: recipients — the Reply-To, else the sender; your own message
-  answers its recipients — to you again when it went to you alone; reply
-  all adds every other To and Cc, you left out — `Re:` / `Fwd:`,
-  In-Reply-To and References (only the `<…@…>` ids a header holds:
-  `messageIdsIn`, so an odd received header never blocks a reply), the quote appended at
-  build time, a forward's files attached by reference); or `continue` — a
+  an answer to a message — `reply` / `reply-list` / `reply-all` / `forward`
+  (`ANSWER_KINDS`; `core/internal/reply.ts`, `startFrom`: recipients by
+  `answerRecipients` — the Reply-To, else the sender; your own message
+  answers its recipients — to you again when it went to you alone; reply to
+  list the message's `listPost` (its `List-Post`); reply all adds every
+  other To and Cc, you left out — `Re:` / `Fwd:`, In-Reply-To and References
+  (only the `<…@…>` ids a header holds: `messageIdsIn`, so an odd received
+  header never blocks a reply), an empty body, the quote under it — a
+  reply's "On … wrote:" or a forward's forwarded message (`forwardDocument`)
+  — appended at build time, a forward's files attached by reference); or `continue` — a
   draft message a thread holds: the local draft mirroring it
   (`providerMessageId`), else the provider's draft found by its message
   (`findDraft`) and adopted (its files copied as uploads).
-- Recipient fields are kept as typed and read by `parseAddressList`
-  (`core`); the mirror sends the addresses that parse, a send refuses any
-  that does not (400, named).
+- **Switch** (`POST /api/mail/drafts/:id/kind`, `switchKind`): an answer
+  changes kind in place from what the editor holds — the old kind's
+  recipients give way to the new kind's, the ones added by hand (and text
+  not yet an address) stay; body and uploads stay; quote, `replyingTo` and
+  a forward's files are the new kind's; the subject follows only while it is
+  the old kind's own. The body never holds the forwarded message, so nothing
+  is cut out of what the person wrote. (A forward started before the switch
+  existed holds it in its body and keeps it there.)
+- Recipient fields are kept as typed and read by `recipientPieces` /
+  `parseAddressList` (`core`) — the chips are a view of the text; the mirror
+  sends the addresses that parse, a send refuses any that does not (the
+  editor before asking, the server with a 400, named).
 - **Files**: an upload goes to `infra/attachments` and is linked to the
   draft (`mail_drafts_attachments`, so the sweep keeps it); a forwarded
   file is fetched from the provider when the message is built and kept
@@ -88,10 +100,24 @@ Mail has moved to another), the bytes built by `packages/mime`.
   landed loses its pill, not its report: one given up is in the bell. So a
   Mail pane works in any app's surface; nothing exported needs an ancestor
   to be put there by hand.
+- **Recipients are chips** (`RecipientFields`, reply box and compose window
+  alike; the prototype's, proto-1795656296-rtsmk5): avatar, name, address
+  and remove; typing makes a chip on Enter, Tab, `,` / `;` or leaving the
+  field (what is not an address stays a red chip; a click puts it back to
+  edit); Backspace takes the last back; past four, `+N more`; Cc / Bcc on
+  demand. A chip says what is worth noticing: red for a Reply-To of another
+  organisation than the sender's (`repliesGoElsewhere`, provider core),
+  amber for an automated address (`isNoReplyAddress`), a group mark for the
+  list. `RecipientNotes` under them, each with its one action: an address in
+  red (Send refused), Reply all to a message you are not named on (Reply to
+  the sender only), an automated address (Forward instead), Reply to list
+  (Reply to the sender only). No suggestions yet: no contacts source.
 - `ReplyBox`, the reading pane's foot (`ThreadReader`'s `footer`): Reply to
-  the sender (Follow up on your own message), Reply all (more than one
-  other party), Forward (a window), or Continue writing when the thread's
-  last message is a draft. A reply is written in place (Open in a window
+  the sender (Follow up on your own message), Reply all (when it reaches
+  someone Reply does not: `answerKinds`), Forward, or Continue writing when
+  the thread's last message is a draft. An answer is written in place, its
+  head a segmented control — Reply · Reply to list · Reply all · Forward,
+  the kinds `answerKinds` offers — switching it in place (Open in a window
   moves it). Keys `r`, `a`, `f`.
 - `ComposeButton`: the sidebar's Compose.
 - The body is one document field (`page/document-field`) over the draft's
@@ -99,8 +125,8 @@ Mail has moved to another), the bytes built by `packages/mime`.
   the Markdown | Rich switch in the footer after Attach (Discard at the far left, Send at the far right). The view is the
   user's last choice for every editor (`mail-compose` `editorView`, written
   by the switch). Under the body, in one scroll area: the signature, then a
-  reply's quote folded behind "…" (Show quoted text), drawn read-only in the
-  same view.
+  reply's quote folded behind "…" (Show quoted text) or a forward's
+  forwarded message shown open, drawn read-only in the same view.
 
 ## The body
 
@@ -170,18 +196,21 @@ footer's Add signature puts it back.
   - Contributes:
     - `IdKinds.Kind` "mdraft"
     - `ConfigV2.WebRegister` "mail-compose"
-  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 43 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/ui-kit` ×6
     - `config_v2` ×3
     - `page/document-field` ×3
     - `network/live/live-state` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/spacing` ×2
+    - `apps/mail/avatars.SenderAvatar`
     - `ids.IdKinds`
     - `infra/attachments.uploadAttachment`
     - `infra/endpoints.useFetchEndpoint`
     - `network/live.useLive`
     - `primitives/css/center.Center`
+    - `primitives/css/cluster.Cluster`
+    - `primitives/css/grow.growClass`
     - `primitives/css/line.Line`
     - `primitives/css/pin.Pin`
     - `primitives/css/rigid.rigidClass`
@@ -190,6 +219,8 @@ footer's Add signature puts it back.
     - `primitives/css/spinner.Spinner`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
+    - `primitives/css/toggle-chip.SegmentedControl`
+    - `primitives/dom/scroll-reveal.focusElement`
     - `primitives/icon-button.IconButton`
     - `primitives/loading.Loading`
     - `primitives/overlay/surface-overlay.SurfaceOverlay`
@@ -254,6 +285,7 @@ footer's Add signature puts it back.
     - `POST /api/mail/drafts/:id/send`
     - `POST /api/mail/drafts/:id/undo-send`
     - `DELETE /api/mail/drafts/:id`
+    - `POST /api/mail/drafts/:id/kind`
 - Core:
   - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `page/document-field` ×9
@@ -270,6 +302,8 @@ footer's Add signature puts it back.
     - `packages/list-bound.cappedList`
   - Exports (types):
     - `AddressListParse`
+    - `AnswerKind`
+    - `AnswerSource`
     - `DraftAttachment`
     - `DraftContent`
     - `DraftKind`
@@ -279,8 +313,12 @@ footer's Add signature puts it back.
     - `MailDraft`
     - `MailDraftId`
     - `MessageParts`
+    - `RecipientPiece`
     - `ThreadSend`
   - Exports (values):
+    - `ANSWER_KINDS`
+    - `answerKinds`
+    - `answerRecipients`
     - `asDocumentContent`
     - `bodySigned`
     - `bodyText`
@@ -293,6 +331,9 @@ footer's Add signature puts it back.
     - `DraftStartSchema`
     - `EMPTY_DRAFT_CONTENT`
     - `formatAddressList`
+    - `formatRecipientPieces`
+    - `forwardDocument`
+    - `forwardedFiles`
     - `htmlToPlainText`
     - `isDraftEmpty`
     - `legacyQuoteDocument`
@@ -318,11 +359,13 @@ footer's Add signature puts it back.
     - `prefixedSubject`
     - `quoteDocument`
     - `quoteOf`
+    - `recipientPieces`
     - `saveMailDraft`
     - `sendMailDraft`
     - `signatureText`
     - `startFrom`
     - `startMailDraft`
+    - `switchMailDraftKind`
     - `ThreadSendSchema`
     - `undoSendMailDraft`
 - Cross-plugin:
@@ -331,12 +374,16 @@ footer's Add signature puts it back.
     - `ui/tokens/color-palette --destructive`
     - `ui/tokens/color-palette --foreground`
     - `ui/tokens/color-palette --input`
+    - `ui/tokens/color-palette --muted`
     - `ui/tokens/color-palette --muted-foreground`
+    - `ui/tokens/color-palette --primary`
     - `ui/tokens/color-palette --primary-text`
+    - `ui/tokens/color-palette --warning`
     - `ui/tokens/density --space-2xs`
     - `ui/tokens/density --space-lg`
     - `ui/tokens/density --space-md`
     - `ui/tokens/density --space-smd`
+    - `ui/tokens/density --space-xs`
     - `ui/tokens/density --space-xsm`
     - `ui/tokens/shape --radius-control`
     - `ui/tokens/shape --spacing`
