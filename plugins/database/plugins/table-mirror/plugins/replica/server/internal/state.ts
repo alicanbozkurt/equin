@@ -31,6 +31,15 @@ export const ReconcileReasonSchema = z.enum([
 export type ReconcileReason = z.infer<typeof ReconcileReasonSchema>;
 
 /**
+ * The tables of the set this pass found the source does not serve (it
+ * answered `unknown-table`: a site released before this install's set gained
+ * them, or after it dropped them). The pass walks on past them; where it ends
+ * they become the replica's `unserved_tables`. Absent on progress stored
+ * before skew was tolerated: none.
+ */
+const UnservedSchema = z.array(z.string()).optional();
+
+/**
  * Progress inside a phase. `tables`: walking the set's tables in order (a copy
  * by `readMirrorCopy`, a reconcile by `readMirrorKeys`), `table` the current
  * one and `afterPk` the last key done in it. `stream`: the tables are done and
@@ -49,10 +58,12 @@ export const ReplicaProgressSchema = z.discriminatedUnion("stage", [
     /** Local keys the source no longer has, deleted (reconcile). */
     deleted: z.number().int().nonnegative(),
     reason: ReconcileReasonSchema.nullable(),
+    unserved: UnservedSchema,
   }),
   z.object({
     stage: z.literal("stream"),
     reason: ReconcileReasonSchema.nullable(),
+    unserved: UnservedSchema,
   }),
 ]);
 export type ReplicaProgress = z.infer<typeof ReplicaProgressSchema>;

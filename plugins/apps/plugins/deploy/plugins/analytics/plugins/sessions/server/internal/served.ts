@@ -120,7 +120,7 @@ async function onCopy<T>(
   );
   if (!read.ready)
     throw new Error(
-      `deploy-analytics.sessions: ${deploymentId}'s copy of its analytics is not readable yet (${read.phase}) — the tab reads it only once site-mirror.status says it is copied`,
+      `deploy-analytics.sessions: ${deploymentId}'s copy of its analytics is not readable yet (${read.phase}${read.missing.length > 0 ? `; it holds no ${read.missing.join(", ")} yet` : ""}) — the tab reads it only once site-mirror.status says it is copied`,
     );
   return read.value;
 }

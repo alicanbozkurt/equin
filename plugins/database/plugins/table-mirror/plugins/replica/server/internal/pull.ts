@@ -31,6 +31,7 @@ import {
   prepareSchema,
   type PreparedSink,
   schemaKeyHashes,
+  settleSchema,
   SourceOlderError,
 } from "./schema-sink";
 import type {
@@ -153,6 +154,12 @@ interface Sink {
     afterPk: MirrorPk | null,
     lastPk: MirrorPk | null,
   ): Promise<KeyHash[]>;
+  /**
+   * Where a pass ends, before its changes are applied: the local side holds
+   * exactly the tables the source served in it. Answers whether that
+   * changed what a reader reads.
+   */
+  settle(tx: ReplicaTx, unserved: readonly string[]): Promise<boolean>;
 }
 
 function sinkOf(
@@ -181,6 +188,7 @@ function sinkOf(
       },
       keyHashes: (exec, t, columns, afterPk, lastPk) =>
         schemaKeyHashes(exec, schema, t, columns, afterPk, lastPk),
+      settle: (tx, unserved) => settleSchema(tx, schema, set, unserved),
     };
   }
   if (custom === undefined) {
@@ -195,7 +203,7 @@ function sinkOf(
         row.id,
         set.tables.map((t) => t.name),
       );
-      return { changed: [], emptied: false };
+      return { changed: [], emptied: false, absent: [] };
     },
     columns: async (_exec, t) => [...t.columns],
     async apply(tx, batch, opts) {
@@ -217,6 +225,10 @@ function sinkOf(
     },
     keyHashes: (exec, t, _columns, afterPk, lastPk) =>
       keyIndexHashes(exec, row.id, t, afterPk, lastPk),
+    // A change stream its owner reduces: a table the source stops serving
+    // sends nothing more, and its keys stay indexed (no tombstone is handed
+    // for rows the source never said it deleted).
+    settle: async () => false,
   };
 }
 
@@ -419,7 +431,9 @@ export async function pullReplica(
     const counts = { rows: p.rows + rows, deleted: p.deleted + deleted };
     if (!done) return { ...p, ...counts, afterPk: lastPk };
     const next = tables[tables.indexOf(p.table) + 1];
-    if (next === undefined) return { stage: "stream", reason: p.reason };
+    if (next === undefined) {
+      return { stage: "stream", reason: p.reason, unserved: p.unserved };
+    }
     return {
       ...p,
       ...counts,
@@ -434,6 +448,50 @@ export async function pullReplica(
     return answer;
   };
 
+  /**
+   * The source does not serve the pass's current table (`unknown-table`: a
+   * site released before this install's set gained it, or after it dropped
+   * it). Version skew between two independently released installs, not a
+   * fault: the pass walks on past it and syncs every table both sides serve,
+   * and where it ends the copy holds none of this one (`Sink.settle`), so a
+   * reader that needs it is told "not known yet". The source starting to
+   * serve it changes its fingerprints, which reconciles — and fills it.
+   * Only a pass that read no page at all (the source serves none of the
+   * set's tables that came first, nor this last one) has nothing to stream
+   * from: that stays the refusal.
+   */
+  const skipUnserved = async (
+    from: ReplicaRow,
+    p: Extract<ReplicaProgress, { stage: "tables" }>,
+    refusal: Extract<MirrorRefusal, { kind: "unknown-table" }>,
+  ): Promise<Step> => {
+    const last = tables.indexOf(p.table) === tables.length - 1;
+    if (last && from.floor === null) {
+      return {
+        kind: "stop",
+        row: from,
+        outcome: { kind: "refused", refusal },
+      };
+    }
+    const unserved = [...new Set([...(p.unserved ?? []), p.table])];
+    const next = await commit(
+      from,
+      { progress: advance({ ...p, unserved }, true, null, 0, 0) },
+      undefined,
+      stagesFor(from),
+    );
+    return { kind: "continue", row: next };
+  };
+
+  /** The refusal names the table this step asked for, of this set. */
+  const unservedHere = (
+    answer: MirrorCopyPage | MirrorKeysPage | MirrorRefusal | MirrorFetchFailed,
+    p: Extract<ReplicaProgress, { stage: "tables" }>,
+  ): answer is Extract<MirrorRefusal, { kind: "unknown-table" }> =>
+    answer.kind === "unknown-table" &&
+    answer.table === p.table &&
+    answer.setId === set.id;
+
   async function copyStep(
     from: ReplicaRow,
     p: Extract<ReplicaProgress, { stage: "tables" }>,
@@ -447,6 +505,7 @@ export async function pullReplica(
         maxBytes: bounds.maxBytes,
       }),
     );
+    if (unservedHere(page, p)) return skipUnserved(from, p, page);
     if (page.kind !== "copy")
       return { kind: "stop", row: from, outcome: failed(page) };
     const judged = judgeHeader(from, page);
@@ -485,6 +544,7 @@ export async function pullReplica(
         maxKeys: bounds.maxKeys,
       }),
     );
+    if (unservedHere(page, p)) return skipUnserved(from, p, page);
     if (page.kind !== "keys")
       return { kind: "stop", row: from, outcome: failed(page) };
     const judged = judgeHeader(from, page);
@@ -609,13 +669,26 @@ export async function pullReplica(
         ),
       };
     }
+    // The tables the source does not serve, as this pass found them (a walk
+    // pass) or the last walk did: what reaches them is not taken. Changes
+    // for one can come only from a source that serves it after all — whose
+    // fingerprints then differ from the ones it was found unserved under,
+    // so the pass's end reconciles it instead (below).
+    const unserved =
+      from.progress?.stage === "stream"
+        ? (from.progress.unserved ?? [])
+        : (from.unservedTables ?? []);
     const byTable = new Map<
       string,
       { upserts: MirrorKeyedRow[]; deletes: MirrorPk[] }
-    >(tables.map((t) => [t, { upserts: [], deletes: [] }]));
+    >(
+      tables
+        .filter((t) => !unserved.includes(t))
+        .map((t) => [t, { upserts: [], deletes: [] }]),
+    );
     for (const c of page.changes) {
       // A table the source mirrors and this install does not (a newer
-      // source): nothing here reads it.
+      // source), or one it was found not to serve: nothing here reads it.
       const b = byTable.get(c.tbl);
       if (b === undefined) continue;
       if (c.kind === "tombstone") b.deletes.push(c.pk);
@@ -679,6 +752,18 @@ export async function pullReplica(
       );
       return { kind: "continue", row: next };
     }
+    // A table found unserved by a source whose fingerprints list it: the
+    // refusal came from another release than the one this pass adopted (the
+    // walk skipped it before its first page was read, and the site was
+    // deployed meanwhile), or the source began serving it. Either way the
+    // pass cannot vouch for it: reconcile, which walks it again.
+    const fingerprints = from.fingerprints ?? {};
+    if (unserved.some((t) => fingerprints[t] !== undefined)) {
+      return {
+        kind: "continue",
+        row: await reconcile(from, "source-fingerprints"),
+      };
+    }
     const next = await commit(
       from,
       {
@@ -690,10 +775,16 @@ export async function pullReplica(
         progress: null,
         sourceNow: page.now,
         lastSyncedAt: new Date(),
-        // The copy is whole from here on: readers may read it.
+        // The copy is whole from here on (but for the tables the source
+        // does not serve): readers may read it.
         copiedAt: from.copiedAt ?? new Date(),
+        unservedTables: unserved.length === 0 ? null : unserved,
       },
-      applyPass(batch, applyOpts),
+      async (tx) => {
+        const settled = await sink.settle(tx, unserved);
+        const applied = await applyPass(batch, applyOpts)(tx);
+        return { copyChanged: settled || applied.copyChanged };
+      },
     );
     caughtUp = true;
     return { kind: "stop", row: next, outcome: { kind: "synced" } };
@@ -706,9 +797,11 @@ export async function pullReplica(
     // already matches the set (nearly every one) commits this step without a
     // NOTIFY: readers would recompute an answer nothing changed.
     let changed: string[] = [];
+    let absent: string[] = [];
     row = await commit(row, {}, async (tx) => {
       const prepared = await sink.prepare(tx);
       changed = prepared.changed;
+      absent = prepared.absent;
       if (prepared.emptied) {
         // A rebuilt table lost its rows: not the data until reconciled.
         await tx
@@ -719,7 +812,15 @@ export async function pullReplica(
       return { copyChanged: prepared.changed.length > 0 || prepared.emptied };
     });
     const known = new Set(row.localTables ?? []);
-    const added = tables.filter((t) => !known.has(t));
+    // Between passes the copy holds every table the source serves; one it
+    // lacks (dropped by hand, or left by a release before tables appeared
+    // only filled) is filled by a reconcile like a table added to the set.
+    const unserved = new Set(row.unservedTables ?? []);
+    const between = row.phase === "live" && row.progress === null;
+    const added = tables.filter(
+      (t) =>
+        !known.has(t) || (between && absent.includes(t) && !unserved.has(t)),
+    );
     if (row.phase !== "empty" && (changed.length > 0 || added.length > 0)) {
       row = await reconcile(row, "local-schema");
     }

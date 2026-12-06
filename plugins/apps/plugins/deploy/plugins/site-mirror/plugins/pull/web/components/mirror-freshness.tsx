@@ -64,9 +64,11 @@ function OutcomeFailure({
             />
           );
         case "unknown-table":
+          // Only when the site serves none of the set's tables: a table it
+          // lacks among others is skipped, and shown as `unservedTables`.
           return (
             <HostQueryErrorState
-              title={`This site runs a release older than this app: it does not have every table of its ${subject.reading} this app copies. ${REDEPLOY}`}
+              title={`This site runs a release older than this app: it does not have the tables of its ${subject.reading} this app copies. ${REDEPLOY}`}
               detail={`The site answered unknown-table for "${r.table}" of "${r.setId}".`}
             />
           );
@@ -222,6 +224,11 @@ function FreshnessLine({
         />
       )}
       {failure}
+      {row !== undefined && row.unservedTables.length > 0 && (
+        <Text variant="caption" tone="muted">
+          {`The site's release differs from this app's: it does not serve ${row.unservedTables.join(", ")}. The rest of its ${subject.reading} stays synced; what needs ${row.unservedTables.length === 1 ? "that table" : "those tables"} shows once the site is deployed again, with nothing else to do.`}
+        </Text>
+      )}
     </Stack>
   );
 }

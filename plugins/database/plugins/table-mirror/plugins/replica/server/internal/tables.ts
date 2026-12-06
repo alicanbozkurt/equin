@@ -58,6 +58,16 @@ export const tableMirrorReplicas = pgTable("table_mirror_replicas", {
   progress: parsedJson("progress", ReplicaProgressSchema),
   /** The set's tables as of the last copy or reconcile: a table added since is reconciled. */
   localTables: parsedJson("local_tables", z.array(z.string())),
+  /**
+   * The set's tables the source did not serve when the last pass that walked
+   * the tables read them (`unknown-table`: a site released before this
+   * install's set gained them, or after it dropped them). The copy holds no
+   * such table — a reader naming one is answered not-ready, never an empty
+   * table — and the rest of the set syncs on. A source that starts serving one
+   * changes its fingerprints, so the replica reconciles and fills it. Null:
+   * none.
+   */
+  unservedTables: parsedJson("unserved_tables", z.array(z.string())),
   /** The source identity and fingerprints the current pass was read under. */
   sourceIdentity: parsedJson("source_identity", SourceIdentitySchema),
   fingerprints: parsedJson("fingerprints", TableFingerprintsSchema),

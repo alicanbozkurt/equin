@@ -1,6 +1,6 @@
 {
-  "id": "a8db57f3-b9ed-4feb-87b5-5284c6bf665d",
-  "prevId": "f038cdda-04b0-45ec-9fa2-4814e706a172",
+  "id": "b8c90985-bea2-461e-aeb2-07555193a9dc",
+  "prevId": "a8db57f3-b9ed-4feb-87b5-5284c6bf665d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12229,6 +12229,12 @@
         },
         "local_tables": {
           "name": "local_tables",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unserved_tables": {
+          "name": "unserved_tables",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

@@ -31,7 +31,13 @@ export async function readSiteMirror<T>(
     .from(tableMirrorReplicas)
     .where(eq(tableMirrorReplicas.id, replicaId));
   if (row === undefined)
-    return { ready: false, phase: "empty", progress: null };
+    return {
+      ready: false,
+      phase: "empty",
+      progress: null,
+      missing: [],
+      unserved: [],
+    };
   return withReplicaSchema(db, replicaId, fn);
 }
 

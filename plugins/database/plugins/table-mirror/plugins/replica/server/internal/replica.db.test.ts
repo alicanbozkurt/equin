@@ -110,6 +110,17 @@ const rpTotal = pgTable("rp_total", {
   amount: integer("amount").notNull(),
 });
 
+// Version skew: this install's set names both; a site released before it
+// serves only `rp_skew_a` (`oldSkewSet`, the same id).
+const rpSkewA = pgTable("rp_skew_a", {
+  id: integer("id").primaryKey(),
+  v: text("v").notNull(),
+});
+const rpSkewB = pgTable("rp_skew_b", {
+  day: text("day").primaryKey(),
+  n: integer("n").notNull(),
+});
+
 const mainSet = defineMirrorSet({
   id: "rp_main",
   tables: [rpParent, rpChild, rpPair],
@@ -122,6 +133,11 @@ const ledgerSet = defineMirrorSet({
   tables: [rpItems, rpTotal],
 });
 const numSet = defineMirrorSet({ id: "rp_num", tables: [rpNum] });
+const skewSet = defineMirrorSet({ id: "rp_skew", tables: [rpSkewA, rpSkewB] });
+const oldSkewSet: MirrorSetDefinition = {
+  id: "rp_skew",
+  tables: skewSet.tables.filter((x) => x.name === "rp_skew_a"),
+};
 const reservedSet = defineMirrorSet({
   id: "rp_reserved",
   tables: [rpReserved],
@@ -152,11 +168,13 @@ beforeAll(async () => {
     CREATE TABLE rp_total (name text PRIMARY KEY, amount int NOT NULL);
     CREATE TABLE rp_num (id int PRIMARY KEY, amount numeric, doc jsonb, big bigint, at timestamptz);
     CREATE TABLE "user" ("order" text PRIMARY KEY, "returning" boolean NOT NULL, "select" text);
+    CREATE TABLE rp_skew_a (id int PRIMARY KEY, v text NOT NULL);
+    CREATE TABLE rp_skew_b (day text PRIMARY KEY, n int NOT NULL);
   `),
   );
   await installMirrorSource(
     db,
-    [mainSet, wideSet, kvSet, numSet, reservedSet, ledgerSet],
+    [mainSet, wideSet, kvSet, numSet, reservedSet, ledgerSet, skewSet],
     [],
   );
 });
@@ -290,7 +308,13 @@ describe("a schema replica", () => {
     );
     await ensureReplica(db, { id, set: mainSet });
     const before = await withReplicaSchema(db, id, async () => 1);
-    expect(before).toEqual({ ready: false, phase: "empty", progress: null });
+    expect(before).toEqual({
+      ready: false,
+      phase: "empty",
+      progress: null,
+      missing: [],
+      unserved: [],
+    });
 
     const first = await pullReplica({
       db,
@@ -1114,5 +1138,200 @@ describe("ownership", () => {
     expect(
       ensureReplica(db, { id: "rp-main-1", set: wideSet }),
     ).rejects.toThrow(/copies set "rp_main"/);
+  });
+});
+
+describe("version skew between this install's set and the source's", () => {
+  // The site's release lags this install's (main follows every push, the
+  // site waits for a deploy): the 2026-12-06 incident, where one added table
+  // halted the whole set until the site was deployed again.
+  const old = directFetch(oldSkewSet);
+  const full = directFetch(skewSet);
+
+  const readA = (id: string) =>
+    withReplicaSchema(db, id, (tx) =>
+      executeRows(tx, {
+        query: sql.raw(`SELECT id, v FROM rp_skew_a ORDER BY id`),
+        row: z.object({ id: z.number(), v: z.string() }),
+      }),
+    );
+  const readB = (id: string) =>
+    withReplicaSchema(db, id, (tx) =>
+      executeRows(tx, {
+        query: sql.raw(`SELECT day, n FROM rp_skew_b ORDER BY day`),
+        row: z.object({ day: z.string(), n: z.number() }),
+      }),
+    );
+  const readyValue = (read: { ready: boolean; value?: unknown }): unknown => {
+    if (!read.ready) throw new Error("the copy is not readable");
+    return read.value;
+  };
+  const unservedOf = async (id: string) =>
+    (
+      await executeOne(db, {
+        query: sql`SELECT unserved_tables AS u FROM table_mirror_replicas WHERE id = ${id}`,
+        row: z.object({ u: z.array(z.string()).nullable() }),
+      })
+    ).u;
+
+  test("a table the source does not serve is skipped: the rest keeps syncing, and a read of it is not-ready, never an empty table", async () => {
+    await db.execute(
+      sql.raw(
+        `INSERT INTO rp_skew_a SELECT g, 'a' || g FROM generate_series(1, 5) g`,
+      ),
+    );
+    // Before: both sides name only rp_skew_a.
+    const id = "rp-skew-1";
+    await ensureReplica(db, { id, set: oldSkewSet });
+    expect((await sync(id, oldSkewSet, old.fetch)).outcome.kind).toBe("synced");
+
+    // This install's set gains rp_skew_b; the site still runs the old release.
+    await db.execute(
+      sql.raw(`UPDATE rp_skew_a SET v = 'changed' WHERE id = 2`),
+    );
+    await db.execute(sql.raw(`INSERT INTO rp_skew_a VALUES (6, 'a6')`));
+    const r = await sync(id, skewSet, old.fetch);
+    expect(r).toMatchObject({ phase: "live", outcome: { kind: "synced" } });
+    expect(await unservedOf(id)).toEqual(["rp_skew_b"]);
+    const a = await readA(id);
+    expect(readyValue(a)).toEqual(await rowsOf("public", "rp_skew_a", "id, v"));
+    expect(await readB(id)).toMatchObject({
+      ready: false,
+      phase: "live",
+      missing: ["rp_skew_b"],
+      unserved: ["rp_skew_b"],
+    });
+    // A missing relation outside the set is the reader's own bug: thrown.
+    expect(
+      withReplicaSchema(db, id, (tx) =>
+        tx.execute(sql.raw(`SELECT 1 FROM rp_nowhere`)),
+      ),
+    ).rejects.toThrow(/rp_nowhere/);
+
+    // The rest keeps syncing, pull after pull.
+    await db.execute(sql.raw(`DELETE FROM rp_skew_a WHERE id = 1`));
+    expect((await sync(id, skewSet, old.fetch)).outcome.kind).toBe("synced");
+    const again = await readA(id);
+    expect(readyValue(again)).toEqual(
+      await rowsOf("public", "rp_skew_a", "id, v"),
+    );
+  });
+
+  test("a first copy under skew copies what the source serves and is readable for it", async () => {
+    const id = "rp-skew-2";
+    await ensureReplica(db, { id, set: skewSet });
+    const r = await sync(id, skewSet, old.fetch);
+    expect(r).toMatchObject({ phase: "live", outcome: { kind: "synced" } });
+    const a = await readA(id);
+    expect(readyValue(a)).toEqual(await rowsOf("public", "rp_skew_a", "id, v"));
+    expect(await readB(id)).toMatchObject({
+      ready: false,
+      missing: ["rp_skew_b"],
+    });
+  });
+
+  test("a source serving a table this install does not name: the rest syncs, the extra is ignored", async () => {
+    const id = "rp-skew-3";
+    await ensureReplica(db, { id, set: oldSkewSet });
+    expect((await sync(id, oldSkewSet, full.fetch)).outcome.kind).toBe(
+      "synced",
+    );
+    const a = await readA(id);
+    expect(readyValue(a)).toEqual(await rowsOf("public", "rp_skew_a", "id, v"));
+    expect(await unservedOf(id)).toBeNull();
+  });
+
+  test("the site's deploy completes the set by itself: the new fingerprints reconcile, fetching the new table only", async () => {
+    const id = "rp-skew-1";
+    // The new release: its table, filled (a migration's backfill).
+    await db.execute(
+      sql.raw(
+        `INSERT INTO rp_skew_b VALUES ('2026-12-05', 3), ('2026-12-06', 4)`,
+      ),
+    );
+    full.stats.rowKeys = [];
+    full.stats.copied = 0;
+    const r = await sync(id, skewSet, full.fetch);
+    expect(r).toMatchObject({ phase: "live", outcome: { kind: "synced" } });
+    expect(full.stats.copied).toBe(0);
+    // Only rp_skew_b's rows travel: rp_skew_a was already in step.
+    expect(full.stats.rowKeys).toEqual([
+      { day: "2026-12-05" },
+      { day: "2026-12-06" },
+    ]);
+    expect(await unservedOf(id)).toBeNull();
+    const b = await readB(id);
+    expect(readyValue(b)).toEqual(
+      await rowsOf("public", "rp_skew_b", "day, n"),
+    );
+    // And it follows deltas from here.
+    await db.execute(
+      sql.raw(`UPDATE rp_skew_b SET n = 9 WHERE day = '2026-12-06'`),
+    );
+    expect((await sync(id, skewSet, full.fetch)).outcome.kind).toBe("synced");
+    const b2 = await readB(id);
+    expect(readyValue(b2)).toEqual(
+      await rowsOf("public", "rp_skew_b", "day, n"),
+    );
+  });
+
+  test("a source that stops serving a table (a site rolled back): its copy is dropped, never read as current", async () => {
+    const id = "rp-skew-1";
+    // The older release's install drops the log rows of tables it does not mirror.
+    await db.execute(
+      sql.raw(`DELETE FROM table_mirror_log WHERE tbl = 'rp_skew_b'`),
+    );
+    expect((await sync(id, skewSet, old.fetch)).outcome.kind).toBe("synced");
+    expect(await unservedOf(id)).toEqual(["rp_skew_b"]);
+    expect(await readB(id)).toMatchObject({
+      ready: false,
+      unserved: ["rp_skew_b"],
+    });
+    const a = await readA(id);
+    expect(a.ready).toBe(true);
+  });
+
+  test("a table refused by another release than the one the pass read (the site deployed mid-pass) is reconciled, never left partial or missing", async () => {
+    // The first ask for rp_skew_b reaches the old release; every other page
+    // the new one, whose fingerprints list rp_skew_b.
+    let refusedOnce = false;
+    const racing: MirrorFetch = {
+      ...full.fetch,
+      async copy(req) {
+        if (req.table === "rp_skew_b" && !refusedOnce) {
+          refusedOnce = true;
+          return { kind: "unknown-table", setId: req.setId, table: req.table };
+        }
+        return full.fetch.copy(req);
+      },
+    };
+    const id = "rp-skew-5";
+    await ensureReplica(db, { id, set: skewSet });
+    const r = await sync(id, skewSet, racing);
+    expect(r).toMatchObject({ phase: "live", outcome: { kind: "synced" } });
+    expect(refusedOnce).toBe(true);
+    expect(await unservedOf(id)).toBeNull();
+    expect(readyValue(await readB(id))).toEqual(
+      await rowsOf("public", "rp_skew_b", "day, n"),
+    );
+  });
+
+  test("a source serving none of the set's tables is still the refusal", async () => {
+    const none: MirrorFetch = {
+      ...old.fetch,
+      copy: async (req) => ({
+        kind: "unknown-table",
+        setId: req.setId,
+        table: req.table,
+      }),
+    };
+    const id = "rp-skew-4";
+    await ensureReplica(db, { id, set: skewSet });
+    const r = await sync(id, skewSet, none);
+    expect(r.outcome).toEqual({
+      kind: "refused",
+      refusal: { kind: "unknown-table", setId: "rp_skew", table: "rp_skew_b" },
+    });
+    expect((await readA(id)).ready).toBe(false);
   });
 });

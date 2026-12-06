@@ -114,7 +114,7 @@ list cut, the doorbell's spacing); the engine's own round trips are `table-mirro
   - Register:
     - `defineJob('site-mirror.pull')`
     - `defineJob('site-mirror.pull-all')`
-  - Resources: `site-mirror.status` (push, whole: one row per mirror set this computer declares — a handful, whole: the columns of one table this computer requires)
+  - Resources: `site-mirror.status` (push, whole: one row per mirror set this computer declares — a handful, whole: tables of one mirror set — a handful, whole: the columns of one table this computer requires)
   - Routes: `POST /api/site-mirror/sync`
 - Web:
   - Uses:

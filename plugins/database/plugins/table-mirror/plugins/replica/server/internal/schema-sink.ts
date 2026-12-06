@@ -62,12 +62,35 @@ async function columnsOf(
   });
 }
 
-/** The mirror table's columns: what a keys / rows request asks the source to hash. */
+const ExistsRowSchema = z.object({ exists: z.boolean() });
+
+/** Whether the copy holds a table for `t` yet (see `settleSchema`). */
+async function holds(
+  exec: Exec,
+  schema: string,
+  t: MirroredTable,
+): Promise<boolean> {
+  const [row] = await executeRows(exec, {
+    query: sql.raw(
+      `SELECT to_regclass(${lit(`${schema}.${ident(t.name)}`)}) IS NOT NULL AS exists`,
+    ),
+    row: ExistsRowSchema,
+    label: `table-mirror: does ${schema} hold ${t.name}`,
+  });
+  return row!.exists;
+}
+
+/**
+ * The mirror table's columns: what a keys / rows request asks the source to
+ * hash. A table the copy does not hold yet would be made LIKE public minus
+ * the omitted columns: the set's own column list.
+ */
 export async function mirrorColumns(
   exec: Exec,
   schema: string,
   t: MirroredTable,
 ): Promise<string[]> {
+  if (!(await holds(exec, schema, t))) return [...t.columns].sort();
   return (await columnsOf(exec, schema, t.name)).map((c) => c.name).sort();
 }
 
@@ -299,18 +322,26 @@ const TableNameSchema = z.object({ name: z.string() });
 
 /** What preparing a sink did to the local side. */
 export interface PreparedSink {
-  /** Tables created or rebuilt: their rows must be reconciled. */
+  /** Tables rebuilt: their rows must be reconciled. */
   changed: string[];
   /** A rebuilt table could not keep its rows: the copy is partial until a reconcile refills it. */
   emptied: boolean;
+  /**
+   * The set's tables the copy does not hold: not filled by a pass yet (one
+   * added to the set, a first copy under way) or not served by the source
+   * (`unserved_tables`). Never created here — see `settleSchema`.
+   */
+  absent: string[];
 }
 
 /**
- * Make the replica's schema match the set as this install declares it: the
- * schema and every missing table created, a table whose local DDL changed
- * rebuilt (its fingerprint — the same catalog digest the source sends —
- * differs from the local one's), every other table's indexes made the local
- * ones in place (`followIndexes`), a table the set no longer lists dropped.
+ * Make the replica's existing tables match the set as this install declares
+ * it: the schema created, a table whose local DDL changed rebuilt (its
+ * fingerprint — the same catalog digest the source sends — differs from the
+ * local one's), every other table's indexes made the local ones in place
+ * (`followIndexes`), a table the set no longer lists dropped. A table the copy
+ * does not hold yet is NOT created: it appears only filled (`settleSchema`,
+ * `applyToSchema`), so a reader never reads an empty stand-in for it.
  */
 export async function prepareSchema(
   tx: ReplicaTx,
@@ -341,6 +372,7 @@ export async function prepareSchema(
   const mirror = await readTableFingerprints(tx, schema, set.tables);
   const changed: string[] = [];
   const kept: MirroredTable[] = [];
+  const absent: string[] = [];
   let emptied = false;
   for (const t of set.tables) {
     if (local[t.name] === undefined) {
@@ -349,8 +381,7 @@ export async function prepareSchema(
       );
     }
     if (!existing.has(t.name)) {
-      await createLike(tx, schema, t);
-      changed.push(t.name);
+      absent.push(t.name);
     } else if (mirror[t.name] !== local[t.name]) {
       if (!(await rebuild(tx, schema, t))) emptied = true;
       changed.push(t.name);
@@ -360,7 +391,38 @@ export async function prepareSchema(
   }
   // A created or rebuilt table was just made LIKE public: its indexes are already the local ones.
   await followIndexes(tx, schema, kept);
-  return { changed, emptied };
+  return { changed, emptied, absent };
+}
+
+/**
+ * Where a pass ends (in its last step's transaction, before its changes are
+ * applied): the copy holds exactly the tables the source served in it. A
+ * table the source did not serve (`unserved`) is dropped — its rows, if any,
+ * are a past release's, and a reader must see "not known yet", never them
+ * presented as current; a served table the copy does not hold yet is made
+ * LIKE public (it is filled by the staged changes applied next — or it is
+ * empty on the source too). Answers whether a table was created or dropped.
+ */
+export async function settleSchema(
+  tx: ReplicaTx,
+  schema: string,
+  set: MirrorSetDefinition,
+  unserved: readonly string[],
+): Promise<boolean> {
+  let changed = false;
+  for (const t of set.tables) {
+    const held = await holds(tx, schema, t);
+    if (unserved.includes(t.name)) {
+      if (held) {
+        await tx.execute(sql.raw(`DROP TABLE ${schema}.${ident(t.name)}`));
+        changed = true;
+      }
+    } else if (!held) {
+      await createLike(tx, schema, t);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 const RowObjectSchema = z.record(z.string(), z.unknown());
@@ -405,6 +467,11 @@ export async function applyToSchema(
 ): Promise<void> {
   const target = `${schema}.${ident(t.name)}`;
   const keyCols = t.pk.map((c) => ident(c.name)).join(", ");
+  if (upserts.length + deletes.length === 0) return;
+  // A copy readers do not read yet (a first copy, an emptied one) is filled
+  // as pages arrive, so its tables are made on first use; a readable copy
+  // gets a new table only where a pass ends (`settleSchema`, then this).
+  if (!(await holds(tx, schema, t))) await createLike(tx, schema, t);
   if (deletes.length > 0) {
     // sql-writes:hand-written — tombstoned keys deleted from a replica table named per replica
     await tx.execute(
@@ -460,6 +527,8 @@ export async function schemaKeyHashes(
   afterPk: MirrorPk | null,
   lastPk: MirrorPk | null,
 ): Promise<KeyHash[]> {
+  // Not held yet: every key the source has is missing here.
+  if (!(await holds(exec, schema, t))) return [];
   const own = await mirrorColumns(exec, schema, t);
   const dropped = own.filter((c) => !columns.includes(c));
   const json =

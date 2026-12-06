@@ -76,6 +76,14 @@ export const SiteMirrorStatusSchema = z.object({
   progress: MirrorProgressSchema.nullable(),
   /** A whole copy is in place: the copy is readable (older data stays readable through a failure). */
   copied: z.boolean(),
+  /**
+   * Tables of the set the box does not serve (its release predates or
+   * postdates this app's set): the rest syncs on, and a read needing one of
+   * these waits — the site's next deploy completes the copy by itself.
+   */
+  unservedTables: wholeList(z.string(), {
+    reason: "tables of one mirror set — a handful",
+  }),
   /** When the change stream last reached the box's present (ISO). */
   lastSyncedAt: z.string().nullable(),
   /** The box's own clock at the last applied page (ISO): what the copy is "as of". */

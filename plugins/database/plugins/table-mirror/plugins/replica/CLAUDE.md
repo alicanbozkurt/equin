@@ -12,7 +12,7 @@ const r = await pullReplica({
   sink,                                  // only for a "custom" replica (site-reports' reduce step)
 });
 const read = await withReplicaSchema(db, id, (tx, { sourceNow }) => runAnalyticsQuery(tx, q, sourceNow));
-// read: { ready: true, value, sourceNow: Date } | { ready: false, phase, progress }
+// read: { ready: true, value, sourceNow: Date } | { ready: false, phase, progress, missing, unserved }
 const stop = await onReplicaApplied("analytics", (replicaId) => served.notify()); // once LISTENing
 ```
 
@@ -24,8 +24,9 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
   `pass_xmin` — the first stream page's xmin, the next floor once `done`),
   `copied_at` (a whole copy was first in place — what readers wait for),
   `source_now` (the source's clock at the last applied page: the copy's "as
-  of"), `last_synced_at`, `last_attempt_at`, `last_outcome` (`synced` |
-  `stopped` | `refused` | `fetch-failed` | `source-older`).
+  of"), `unserved_tables` (see *Version skew*), `last_synced_at`,
+  `last_attempt_at`, `last_outcome` (`synced` | `stopped` | `refused` |
+  `fetch-failed` | `source-older`).
 - **Every step is one transaction**: the replica row moves (`seq` guarded —
   a second pull of the same replica throws `ConcurrentPullError` instead of
   interleaving), the sink applies the page, `pg_notify('table_mirror',
@@ -117,6 +118,50 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
   transaction. Then the stream from the pass's floor. A source that changes
   identity or fingerprints mid-pass restarts the reconcile, and so does a
   pass whose current table the set no longer lists.
+- **Version skew** — the two sides are released apart (main follows every
+  push, a deployed site waits for a person), so this install's set and the
+  source's differ for as long as the site's deploy waits. Before 2026-12-06
+  one table added to a set (the source answering `unknown-table`) halted the
+  WHOLE set until the site was deployed again: ~2 h of equin.ai's analytics,
+  read meanwhile as stale stored totals. Now:
+  - A pass that meets `unknown-table` for its current table walks on past it
+    (progress `unserved`) and syncs every table both sides serve; where it
+    ends the list becomes `unserved_tables`. Only a pass that read no page at
+    all (the source serves none of the tables) stops on the refusal.
+  - **A table appears in a readable copy only filled.** `prepareSchema`
+    never creates one; where a pass ends `settleSchema` makes the copy hold
+    exactly the tables the source served in it (an unserved one dropped, a
+    served one made LIKE public), then the staged changes fill it — in the
+    pass's last transaction. A copy nobody reads yet makes a table on first
+    apply. So a read naming a table the copy does not hold fails 42P01 in
+    the read, which `withReplicaSchema` answers `ready: false` with
+    `missing` (and the `unserved` among them) — "not known yet", never an
+    empty table read as current (analytics' `isSettled` would have read an
+    empty `analytics_visits_changed_days` as "every stored total is
+    current"). A missing relation outside the set is rethrown. A reader that
+    needs only served tables reads on.
+  - The source starting to serve the table (the site's deploy) changes its
+    fingerprints, so the replica reconciles: only the new table's rows
+    travel, and the pass's end creates and fills it. No manual step.
+  - A refusal is trusted only under the fingerprints the pass adopted: a
+    pass whose end finds an unserved table listed in them (the walk skipped
+    it before its first page was read, and the site was deployed meanwhile)
+    reconciles instead of ending. And the stream never takes a change for
+    an unserved table, so none can be filled partly from deltas.
+  - A read racing a pass end can see a table just created with an older
+    snapshot (empty, once); the pass end's NOTIFY recomputes it — the same
+    window as a local rebuild.
+  - The other way: a table the source serves and this install does not name
+    is never asked for, and its stream changes are ignored; a table the
+    source stops serving (a rollback) reconciles and is dropped from the
+    copy.
+  - No set declares itself all-or-nothing, because partial sync cannot
+    break a cross-table rule for a reader: a read is not-ready as soon as it
+    names ONE missing table, and a read that names none depends only on
+    tables synced whole together (analytics' report names the changed-days
+    table, so it waits; its pulse reads visits only, so it reads on). A
+    custom sink keeps the key index of a table the source stops serving (no
+    tombstone is handed for rows never deleted).
 - **A custom sink** (`sink: "custom"`): no schema; the owner's
   `apply(tx, batch, { reconciling, firstCopy })` runs in the page's
   transaction, and the replica keeps the **key index** `table_mirror_keys
@@ -169,7 +214,10 @@ local index added / dropped followed in place with no row fetched,
 copy that stays unreadable through a reconcile, one source transaction over
 many pages and two tables reaching a reader whole with one NOTIFY, a
 transaction running behind the cursor that commits mid-pass (the pass is
-read again), the custom sink's key index
+read again), version skew (a table the source does not serve skipped and
+read as not-ready, the rest syncing; the site's deploy filling it by
+reconcile; a source serving an extra table; a rolled-back source; a source
+serving none), the custom sink's key index
 (and re-deliveries never handed to it),
 drop and sweep.
 

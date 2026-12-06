@@ -120,11 +120,21 @@ export async function sweepOrphanReplicaSchemas(
  * A read of a replica's copy: `ready` with the value, or not yet readable —
  * before its first copy is done (or while a local rebuild that lost a
  * table's rows is reconciled) the copy is not the data — a pending state,
- * never a partial list.
+ * never a partial list. Also not readable: a read that needs a table the
+ * copy does not hold (`missing`) — one the source does not serve (`unserved`:
+ * a site released before or after this install's set changed) or one a pass
+ * has not filled yet (added to the set). Both are empty when the whole copy
+ * is not in place.
  */
 export type ReplicaRead<T> =
   | { ready: true; value: T; sourceNow: Date }
-  | { ready: false; phase: ReplicaPhase; progress: ReplicaProgress | null };
+  | {
+      ready: false;
+      phase: ReplicaPhase;
+      progress: ReplicaProgress | null;
+      missing: string[];
+      unserved: string[];
+    };
 
 /**
  * What a read of the copy is "as of": the source's own clock at the last
@@ -153,7 +163,9 @@ export async function withReplicaSchema<T>(
   replicaId: string,
   fn: (tx: ReplicaTx, asOf: ReplicaAsOf) => Promise<T>,
 ): Promise<ReplicaRead<T>> {
-  return db.transaction(
+  // What the read found, for its failure path (set inside the transaction).
+  const seen: { state: ReplicaState | null } = { state: null };
+  const read = db.transaction(
     async (tx): Promise<ReplicaRead<T>> => {
       const [row] = await tx
         .select({
@@ -163,6 +175,8 @@ export async function withReplicaSchema<T>(
           progress: tableMirrorReplicas.progress,
           sourceNow: tableMirrorReplicas.sourceNow,
           copiedAt: tableMirrorReplicas.copiedAt,
+          localTables: tableMirrorReplicas.localTables,
+          unservedTables: tableMirrorReplicas.unservedTables,
         })
         .from(tableMirrorReplicas)
         .where(eq(tableMirrorReplicas.id, replicaId));
@@ -178,7 +192,13 @@ export async function withReplicaSchema<T>(
       // as a delta pull in progress is); before that, a reconcile of a copy
       // that never finished is still not the data.
       if (row.copiedAt === null) {
-        return { ready: false, phase: row.phase, progress: row.progress };
+        return {
+          ready: false,
+          phase: row.phase,
+          progress: row.progress,
+          missing: [],
+          unserved: [],
+        };
       }
       // Every applied page stamps `source_now` with the copy's progress, so a
       // copy in place without one is a broken invariant, not an unknown time.
@@ -188,6 +208,13 @@ export async function withReplicaSchema<T>(
         );
       }
       const sourceNow = new Date(row.sourceNow);
+      seen.state = {
+        schemaName: row.schemaName,
+        phase: row.phase,
+        progress: row.progress,
+        localTables: row.localTables,
+        unservedTables: row.unservedTables,
+      };
       await tx.execute(
         sql.raw(`SET LOCAL search_path TO ${row.schemaName}, pg_catalog`),
       );
@@ -199,4 +226,76 @@ export async function withReplicaSchema<T>(
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
+  try {
+    return await read;
+  } catch (err) {
+    const relation = undefinedRelation(err);
+    const state = seen.state;
+    if (relation === null || state === null) throw err;
+    const missing = await tablesNotHeld(db, state);
+    // Only a table of the set the copy does not hold is "not known yet"; any
+    // other missing relation is the reader's own bug. A message in another
+    // language names no relation we can read: then any table not held counts.
+    if (relation === "" ? missing.length === 0 : !missing.includes(relation)) {
+      throw err;
+    }
+    return {
+      ready: false,
+      phase: state.phase,
+      progress: state.progress,
+      missing,
+      unserved: missing.filter((t) => (state.unservedTables ?? []).includes(t)),
+    };
+  }
+}
+
+interface ReplicaState {
+  schemaName: string;
+  phase: ReplicaPhase;
+  progress: ReplicaProgress | null;
+  localTables: string[] | null;
+  unservedTables: string[] | null;
+}
+
+/**
+ * The relation a query named that does not exist (SQLSTATE 42P01), read off
+ * the error or its cause (drizzle wraps the driver's), unqualified — `""` when
+ * the message (in the server's language) does not say it in English; null
+ * for any other error.
+ */
+function undefinedRelation(err: unknown): string | null {
+  for (let e = err; e instanceof Error; e = e.cause) {
+    const { code } = e as { code?: unknown };
+    if (code !== "42P01") continue;
+    const m = /relation "([^"]+)" does not exist/.exec(e.message);
+    return m === null ? "" : m[1]!.split(".").pop()!;
+  }
+  return null;
+}
+
+/**
+ * The set's tables the copy does not hold: the tables the replica's last
+ * pass started from (`local_tables` — a table added to the set joins them at
+ * the next pull's start) less the copy's own tables. Before that pull a read
+ * of the added table fails as any missing relation does.
+ */
+async function tablesNotHeld(
+  db: NodePgDatabase,
+  state: ReplicaState,
+): Promise<string[]> {
+  const tables = new Set(state.localTables ?? []);
+  const held = new Set(
+    (
+      await executeRows(db, {
+        query: sql.raw(
+          `SELECT c.relname::text AS name FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = '${state.schemaName}' AND c.relkind IN ('r', 'p')`,
+        ),
+        row: SchemaRowSchema,
+        label: "table-mirror: tables a replica holds",
+      })
+    ).map((r) => r.name),
+  );
+  return [...tables].filter((t) => !held.has(t)).sort();
 }
