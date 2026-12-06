@@ -42,6 +42,11 @@ interface Held {
   pending: Map<object, Anchor | null>;
   /** The frame keeping the anchors, while any shrink has one. */
   frame: number | null;
+  /**
+   * The scroller's own inline `overflow-anchor`, while the browser's scroll
+   * anchoring is switched off for a landing shrink's anchor (null: on).
+   */
+  browserAnchoring: string | null;
   marker: HTMLElement;
   /** The marker's current offset from its place in the flow, px. */
   offset: number;
@@ -131,6 +136,7 @@ export function holdScrollRoom(
       floor: scroller.scrollTop + scroller.clientHeight,
       pending: new Map(),
       frame: null,
+      browserAnchoring: null,
       marker,
       offset: 0,
       onScroll: () => update(scroller),
@@ -221,6 +227,7 @@ function update(scroller: HTMLElement): void {
     state.offset = offset;
     state.marker.style.top = `${offset}px`;
   }
+  syncBrowserAnchoring(scroller, state);
   // Nothing is still landing, and the content alone reaches past the floor
   // (the scroll height is not the marker's) or the reader is back at the top
   // (no offset left to clamp): let go.
@@ -232,6 +239,28 @@ function update(scroller: HTMLElement): void {
     state.marker.remove();
     scroller.removeEventListener("scroll", state.onScroll);
     held.delete(scroller);
+  }
+}
+
+/**
+ * While a landing shrink has an anchor, the browser's scroll anchoring is off
+ * on the scroller: the hold has said what stays on screen, and the browser's
+ * anchoring answers the same question with an anchor of its own — the first
+ * box on screen, often inside the content folding away (Mail: a message's
+ * body under its pinned header). The two are not idempotent: each offset the
+ * browser wrote read here as the reader scrolling up, lowered the floor, and
+ * the view slid through the whole fold. A shrink with no anchor on screen
+ * (content folding away above the viewport) keeps the browser's anchoring:
+ * there it is what holds the view still.
+ */
+function syncBrowserAnchoring(scroller: HTMLElement, state: Held): void {
+  const anchored = [...state.pending.values()].some((a) => a !== null);
+  if (anchored && state.browserAnchoring === null) {
+    state.browserAnchoring = scroller.style.overflowAnchor;
+    scroller.style.overflowAnchor = "none";
+  } else if (!anchored && state.browserAnchoring !== null) {
+    scroller.style.overflowAnchor = state.browserAnchoring;
+    state.browserAnchoring = null;
   }
 }
 

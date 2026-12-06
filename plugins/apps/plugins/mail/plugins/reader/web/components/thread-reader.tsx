@@ -22,7 +22,6 @@ import {
   rigidClass,
 } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
-import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import {
   FirstLine,
   Inset,
@@ -55,7 +54,10 @@ import {
   RowIsland,
 } from "@plugins/primitives/plugins/css/plugins/row/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
-import { FoldMotion } from "@plugins/primitives/plugins/collapsible/web";
+import {
+  FoldMotion,
+  PinnedFold,
+} from "@plugins/primitives/plugins/collapsible/web";
 import {
   hoverRevealGroup,
   hoverRevealTarget,
@@ -568,10 +570,28 @@ export function Message({
       data-mail-message={m.id}
     >
       {/* Open, the header stays pinned at the thread's top while its body
-          scrolls under it, until the next message pushes it away. */}
-      <Sticky active={!folded} mask>
-        <Inset t="md">{header}</Inset>
-      </Sticky>
+          scrolls under it, until the next message pushes it away — and
+          while the body folds away, so a fold from the pinned header keeps
+          the header where it was clicked. The body is the head's next
+          sibling: the fold hangs from it. */}
+      <PinnedFold
+        open={!folded}
+        pin={{ mask: true }}
+        head={<Inset t="md">{header}</Inset>}
+      >
+        <Inset t="md">
+          <Stack gap="md">
+            <MessageBody threadId={threadId} message={m} />
+            {m.unknownCharset !== null ? (
+              <Text variant="caption" tone="faint">
+                This message declares the charset “{m.unknownCharset}”, which
+                can’t be decoded here: some characters may show wrong.
+              </Text>
+            ) : null}
+            <MessageFiles threadId={threadId} message={m} />
+          </Stack>
+        </Inset>
+      </PinnedFold>
       {/* Folded: its files under the header, aligned with the name. */}
       <FoldMotion open={folded} kind="state">
         <Inset t={hasFiles ? "sm" : undefined} b="sm">
@@ -584,20 +604,6 @@ export function Message({
               </Fill>
             </Line>
           ) : null}
-        </Inset>
-      </FoldMotion>
-      <FoldMotion open={!folded}>
-        <Inset t="md">
-          <Stack gap="md">
-            <MessageBody threadId={threadId} message={m} />
-            {m.unknownCharset !== null ? (
-              <Text variant="caption" tone="faint">
-                This message declares the charset “{m.unknownCharset}”, which
-                can’t be decoded here: some characters may show wrong.
-              </Text>
-            ) : null}
-            <MessageFiles threadId={threadId} message={m} />
-          </Stack>
         </Inset>
       </FoldMotion>
     </Inset>

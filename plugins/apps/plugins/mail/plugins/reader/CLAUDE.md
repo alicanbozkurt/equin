@@ -176,6 +176,7 @@ the painted body, prefetched vs cold.
     - `network/live/live-state` ×3
     - `primitives/css/spacing` ×3
     - `infra/endpoints` ×2
+    - `primitives/collapsible` ×2
     - `primitives/css/rigid` ×2
     - `primitives/css/row` ×2
     - `primitives/hover-reveal` ×2
@@ -184,7 +185,6 @@ the painted body, prefetched vs cold.
     - `apps/mail/provider.MailProviderConnect`
     - `fields/date/format.useDateFormatter`
     - `network/live.useLive`
-    - `primitives/collapsible.FoldMotion`
     - `primitives/copy-to-clipboard.useCopyToClipboard`
     - `primitives/css/center.Center`
     - `primitives/css/cluster.Cluster`
@@ -192,7 +192,6 @@ the painted body, prefetched vs cold.
     - `primitives/css/line.Line`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/scroll.Scroll`
-    - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
     - `primitives/embed/frame.InlineFrame`

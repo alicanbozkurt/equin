@@ -12,7 +12,10 @@ import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
 import { clipClasses } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
-import { FoldMotion } from "@plugins/primitives/plugins/collapsible/web";
+import {
+  FoldMotion,
+  PinnedFold,
+} from "@plugins/primitives/plugins/collapsible/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
 import {
@@ -28,9 +31,8 @@ import {
   foldGroupExpandKey,
   heldRowKeysProps,
 } from "@plugins/primitives/plugins/data-view/core";
-import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
-import { OPEN_ROW_TOP } from "./open-row-top";
+import { OPEN_ROW_PIN } from "./open-row-top";
 import { FOLD_GROUP_ATTR } from "./use-fold-dismiss";
 import { useFoldMembers } from "./fold-members";
 
@@ -152,7 +154,10 @@ export function FoldRow({
         the toolbar — while its members scroll under it, until the group
         scrolls past: the group's own box is its containing block. `active`
         keeps the element (and the row) across open / close. */}
-      <Sticky active={open} mask layer="raised" style={OPEN_ROW_TOP}>
+      <PinnedFold
+        open={open}
+        pin={OPEN_ROW_PIN}
+        head={
         <Row
           data-fold-row={group.valueKey}
           // Closed, the fold row is where its first member is drawn: it carries
@@ -175,8 +180,8 @@ export function FoldRow({
         >
           {body}
         </Row>
-      </Sticky>
-      <FoldMotion open={open}>
+        }
+      >
         <Stack gap="none">
           {folding.drawn.map((member) => (
             // Each member its own fold: one that leaves the group (marked
@@ -257,7 +262,7 @@ export function FoldRow({
             </div>
           ) : null}
         </Stack>
-      </FoldMotion>
+      </PinnedFold>
     </Stack>
   );
   if (framed) return stack;

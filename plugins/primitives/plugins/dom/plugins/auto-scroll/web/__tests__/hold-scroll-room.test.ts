@@ -175,6 +175,49 @@ describe("holdScrollRoom", () => {
     vi.restoreAllMocks();
   });
 
+  it("switches the browser's scroll anchoring off only while an anchored shrink lands", () => {
+    // The browser would anchor on a box of its own (one inside the content
+    // folding away), and every offset it wrote would read as the reader
+    // scrolling up: the floor lowered, the view sliding through the fold.
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    const { el, layout } = fakeScroller(4000, 900, 3100);
+    el.style.overflowAnchor = "auto";
+    const header = document.createElement("header");
+    el.append(header);
+    const fakeRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === header) return DOMRect.fromRect({ y: 0, height: 40 });
+      return fakeRect.call(this);
+    };
+    const plain = holdScrollRoom(el);
+    expect(el.style.overflowAnchor).toBe("auto");
+    const anchored = holdScrollRoom(el, { anchor: header });
+    expect(el.style.overflowAnchor).toBe("none");
+    layout.content = 3000;
+    anchored.landed();
+    // Given back as soon as no landing shrink has an anchor, the hold kept.
+    expect(el.style.overflowAnchor).toBe("auto");
+    plain.landed();
+    expect(el.style.overflowAnchor).toBe("auto");
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the browser's anchoring for a shrink whose anchor is off screen", () => {
+    // Content folding away above the viewport: the browser's anchoring is
+    // what holds the view still there.
+    const { el } = fakeScroller(4000, 900, 3100);
+    const header = document.createElement("header");
+    el.append(header);
+    const fakeRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === header) return DOMRect.fromRect({ y: -2000, height: 40 });
+      return fakeRect.call(this);
+    };
+    holdScrollRoom(el, { anchor: header });
+    expect(el.style.overflowAnchor).toBe("");
+  });
+
   it("never holds a stick-to-bottom follower's end", () => {
     const { el, heldEnd } = fakeScroller(1000, 400, 600);
     el.setAttribute("data-scroll-follows", "");

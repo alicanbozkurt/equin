@@ -93,6 +93,14 @@ leaver's place and an empty space is left at the end.
   section's header), row-fold the nearest row before the first hidden one
   that stays (a table group's header, a tree node, the row above a Done).
   An anchor off screen when the hold is taken is ignored.
+- **While an anchored shrink lands, the browser's scroll anchoring is off**
+  on the scroller (`overflow-anchor: none`, its own inline value put back
+  after). The browser anchors on a box of its own — the first one on screen,
+  often inside the content folding away — and every offset it wrote read here
+  as the reader scrolling up: the floor came down with it and the view slid
+  for the whole fold (Mail, a message folded from its pinned header). A
+  shrink with no anchor on screen (content folding away above the viewport)
+  keeps the browser's anchoring, which is what holds the view still there.
 - Shrinks landing one after another (two quick Dones) hold until the last.
 - **At the top nothing is held**: an offset of 0 cannot clamp, so a hold
   asked there is a no-op (most folds — sidebars, popovers, short pages), and

@@ -8417,6 +8417,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state` ×3
               - `primitives/css/spacing` ×3
               - `infra/endpoints` ×2
+              - `primitives/collapsible` ×2
               - `primitives/css/rigid` ×2
               - `primitives/css/row` ×2
               - `primitives/hover-reveal` ×2
@@ -8425,7 +8426,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/provider.MailProviderConnect`
               - `fields/date/format.useDateFormatter`
               - `network/live.useLive`
-              - `primitives/collapsible.FoldMotion`
               - `primitives/copy-to-clipboard.useCopyToClipboard`
               - `primitives/css/center.Center`
               - `primitives/css/cluster.Cluster`
@@ -8433,7 +8433,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
-              - `primitives/css/sticky.Sticky`
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
               - `primitives/embed/frame.InlineFrame`
@@ -56345,6 +56344,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Web:
         - Uses:
           - `primitives/css/motion.prefersReducedMotion`
+          - `primitives/css/sticky.Sticky`
+          - `primitives/css/sticky.StickyProps`
           - `primitives/css/ui-kit.cn`
           - `primitives/css/ui-kit.SingleLineProvider`
           - `primitives/dom/auto-scroll.findScrollParent`
@@ -56368,6 +56369,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CollapsibleWarmHandlers`
           - `ExpandAllButtonProps`
           - `FoldMotionProps`
+          - `PinnedFoldProps`
           - `UseCollapsibleOptions`
           - `UseCollapsibleReturn`
           - `UseExpandAllReturn`
@@ -56379,6 +56381,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CollapsibleTrigger`
           - `ExpandAllButton`
           - `FoldMotion`
+          - `PinnedFold`
           - `startFold`
           - `useCollapsible`
           - `useCollapsibleContext`
@@ -57914,11 +57917,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/chord/curriculum`
               - `apps/deploy/deployments`
-              - `apps/mail/reader`
               - `conversations/conversation-view/jsonl-viewer`
               - `conversations/conversations-view/data-view`
               - `debug/profiling/ops/op-gantt`
               - `debug/trace/pane`
+              - `primitives/collapsible`
               - `primitives/css/sticky/stack`
               - `primitives/css/surface-parts`
               - `primitives/data-table`
@@ -59678,15 +59681,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 108 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses: 109 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `primitives/data-view` ×57
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×7
               - `primitives/shortcuts` ×5
               - `primitives/tree` ×3
+              - `primitives/collapsible` ×2
               - `primitives/css/spacing` ×2
               - `primitives/latest-ref` ×2
-              - `primitives/collapsible.FoldMotion`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.clipClasses`

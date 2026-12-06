@@ -30,6 +30,9 @@ export type {
   UseCollapsibleReturn,
 } from "./internal/use-collapsible";
 
+export { PinnedFold } from "./internal/pinned-fold";
+export type { PinnedFoldProps } from "./internal/pinned-fold";
+
 export { startFold } from "./internal/fold-clock";
 
 export { useExpandAll } from "./internal/use-expand-all";

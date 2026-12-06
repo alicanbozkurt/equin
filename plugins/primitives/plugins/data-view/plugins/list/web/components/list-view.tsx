@@ -32,7 +32,10 @@ import {
   TreeLeading,
   TreeRowChrome,
 } from "@plugins/primitives/plugins/tree/web";
-import { FoldMotion } from "@plugins/primitives/plugins/collapsible/web";
+import {
+  FoldMotion,
+  PinnedFold,
+} from "@plugins/primitives/plugins/collapsible/web";
 import {
   CoverFrame,
   DROP_TARGET_RING,
@@ -139,7 +142,7 @@ import type { ListDetailControls, ListViewOptions } from "../../core";
 import { slotWidthVar, useSlotWidths, type SlotRef } from "./use-slot-widths";
 import { stepOrder, useStepKeys } from "./use-step-keys";
 import { FoldRow, memberKeys } from "./fold-row";
-import { OPEN_ROW_TOP } from "./open-row-top";
+import { OPEN_ROW_PIN } from "./open-row-top";
 import { useFoldDismiss } from "./use-fold-dismiss";
 import { foldLiftClass, foldLiftStyle } from "./fold-lift";
 
@@ -2272,14 +2275,11 @@ function listRowNode(
   // `active` keeps the element (and the row under it) across open / close.
   return (
     <Stack gap="none">
-      <Sticky active={open} mask layer="raised" style={OPEN_ROW_TOP}>
-        {withPrimary}
-      </Sticky>
-      <FoldMotion open={open}>
+      <PinnedFold open={open} pin={OPEN_ROW_PIN} head={withPrimary}>
         <Inset x="sm" b="sm">
           {detail(row, detailControls(config, key))}
         </Inset>
-      </FoldMotion>
+      </PinnedFold>
     </Stack>
   );
 }

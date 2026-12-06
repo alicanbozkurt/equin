@@ -142,6 +142,23 @@ passes the element before its box (its trigger, a section's header) as the
 `anchor` kept on screen — a pinned header stays put while its section folds
 away under it.
 
+## A head pinned over its fold: `PinnedFold`
+
+A header that pins while its body is open (a Mail message's header, an open
+list row over its detail, an open fold row over its members) is
+`<PinnedFold head open pin>{body}</PinnedFold>` — never a hand-written
+`<Sticky active={open}>` beside a `<FoldMotion open={open}>`. The head stays
+pinned until the fold-away has RUN (`onClosed`), not only while `open`: a head
+un-pinned in the commit that starts the fold jumps to its place in the flow
+(the top of its body, often far above the viewport), the fold's hold finds
+its anchor off screen, and the browser's scroll anchoring moves the view
+through the fold — folding a Mail message from its pinned header scrolled the
+thread for the fold's length. Pinned through it, the head is the fold's
+anchor (the element before the box): the body folds away under it and the
+scroller follows it, so it lands in the flow where it was pinned. Head and
+body are siblings in the caller's box (its sticky containing block); `pin` is
+the `Sticky`'s props, without `active`.
+
 An unfold does not wait for its mount when the pointer rested on the trigger
 first (or focus is on it). The trigger bags (`triggerProps` /
 `triggerControlProps`, `CollapsibleTrigger`, `SectionHeaderRow`) carry
@@ -190,6 +207,8 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
 - Web:
   - Uses:
     - `primitives/css/motion.prefersReducedMotion`
+    - `primitives/css/sticky.Sticky`
+    - `primitives/css/sticky.StickyProps`
     - `primitives/css/ui-kit.cn`
     - `primitives/css/ui-kit.SingleLineProvider`
     - `primitives/dom/auto-scroll.findScrollParent`
@@ -213,6 +232,7 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `CollapsibleWarmHandlers`
     - `ExpandAllButtonProps`
     - `FoldMotionProps`
+    - `PinnedFoldProps`
     - `UseCollapsibleOptions`
     - `UseCollapsibleReturn`
     - `UseExpandAllReturn`
@@ -224,6 +244,7 @@ the scroll plugin's CLAUDE.md and the `css:no-unanchored-has` check).
     - `CollapsibleTrigger`
     - `ExpandAllButton`
     - `FoldMotion`
+    - `PinnedFold`
     - `startFold`
     - `useCollapsible`
     - `useCollapsibleContext`

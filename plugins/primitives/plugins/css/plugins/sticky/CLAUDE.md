@@ -107,11 +107,11 @@ toggle, silently resetting any child component state (e.g. an inner
   - Imported by:
     - `apps/chord/curriculum`
     - `apps/deploy/deployments`
-    - `apps/mail/reader`
     - `conversations/conversation-view/jsonl-viewer`
     - `conversations/conversations-view/data-view`
     - `debug/profiling/ops/op-gantt`
     - `debug/trace/pane`
+    - `primitives/collapsible`
     - `primitives/css/sticky/stack`
     - `primitives/css/surface-parts`
     - `primitives/data-table`
