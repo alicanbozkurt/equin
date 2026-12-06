@@ -48,7 +48,7 @@ const run: CliAction<
     reason:
       opts.revert === true
         ? "Putting the database back as it was before its locale move"
-        : "Moving the database to C collation",
+        : "Moving the database to its declared locale (C.UTF-8)",
   });
   const tHeld = performance.now();
   console.log(

@@ -28300,12 +28300,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `DATABASE_CONFIG_PATH`
       - `DATABASE_LOCALE`
       - `describeDatabaseCollation`
-      - `hasCSemantics`
       - `INITDB_LOCALE_ARGS`
       - `libpqEnvSync`
       - `loadDatabaseConfig`
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
+      - `sortsByCodePoint`
   - Cross-plugin:
     - Imported by: 206 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×60
@@ -29558,14 +29558,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `toMapper`
     - **`sql-rows`** — Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
       - Cross-plugin:
-        - Imported by: 66 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
+        - Imported by: 67 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
           - `database` ×19
           - `apps` ×11
           - `debug` ×7
           - `tasks` ×7
           - `infra` ×5
+          - `network` ×4
           - `conversations` ×3
-          - `network` ×3
           - `page` ×3
           - `stats` ×3
           - `build/run-ledger`
@@ -49033,14 +49033,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Types: `ChangeFeedLayerOptions`, `TestChangeFeedListenerOptions`
         - **`filter`** — The filter language's SQL half: renderOpSql renders one op's dialect-free template over a rendered target (operands as params cast to the domain's SQL type, lists as ONE array param), and filterSql compiles a whole and/or Filter tree over a column → rendered-SQL target map.
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/network/plugins/live/plugins/filter/REFERENCE.md`](../plugins/network/plugins/live/plugins/filter/REFERENCE.md)
               - `apps` ×10
               - `fields` ×7
+              - `tasks` ×2
               - `infra/jobs`
               - `network/live`
               - `primitives/data-view`
               - `shell/notifications`
-              - `tasks/supervisor-roles`
           - Server:
             - Exports (values):
               - `filterSql`
@@ -49068,7 +49068,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `TplHole`
             - Exports (values):
               - `and`
-              - `asciiLower`
               - `canonicalizeFilter`
               - `clause`
               - `compareScalars`
@@ -49081,6 +49080,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `filterDomains`
               - `FilterError`
               - `filterOps`
+              - `FOLD_COLLATION`
+              - `foldCase`
               - `getFilterOp`
               - `isFilterGroup`
               - `isFilterOpId`

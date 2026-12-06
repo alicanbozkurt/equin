@@ -1,4 +1,5 @@
 import { useMemo, type ReactElement } from "react";
+import { foldCase } from "@plugins/network/plugins/live/plugins/filter/core";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import { linkProps } from "@plugins/primitives/plugins/link-gesture/web";
 import {
@@ -287,12 +288,16 @@ function RolesView({
   );
 }
 
-/** "New supervisor", or "New supervisor 2"… — names are unique. */
+/**
+ * "New supervisor", or "New supervisor 2"… — names are unique under the
+ * table's `lower(name)` index, folded here as `lower()` folds on the declared
+ * `C.UTF-8` database (a `C` one folds A–Z only, a subset).
+ */
 function uniqueNewName(rows: readonly RoleRow[]): string {
-  const taken = new Set(rows.map((r) => r.role.name.toLowerCase()));
+  const taken = new Set(rows.map((r) => foldCase(r.role.name)));
   for (let n = 1; ; n++) {
     const name = n === 1 ? "New supervisor" : `New supervisor ${n}`;
-    if (!taken.has(name.toLowerCase())) return name;
+    if (!taken.has(foldCase(name))) return name;
   }
 }
 

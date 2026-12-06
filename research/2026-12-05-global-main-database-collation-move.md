@@ -1,4 +1,4 @@
-# Main's database onto the declared locale (builtin `C`) — plan, rehearsal, swap
+# Main's database onto the declared locale (builtin `C.UTF-8`) — plan, rehearsal, swap
 
 Decision D40 (dec-1796305243-hjo6ik), planning task task-1796305213-9llfh3.
 Status: the code side has landed; **the swap on main waits for the user's
@@ -180,3 +180,106 @@ From main's checkout, once this code is on main:
   a per-query `COLLATE`.
 - Existing libc-`C` databases (worktree forks, the persistent test pool) keep
   `C` semantics and age out. Nothing to do.
+
+## 2026-12-06 update: the target is builtin `C.UTF-8` (task-1796571304)
+
+The user's answer on D40: SQL and memory disagreeing on `É`/`é` under
+`C.UTF-8` "looks like a bug — C.UTF-8 should be the target, and the two should
+always agree structurally". Done that way:
+
+- **Case folding is the filter's, stated, never the database's.** `eqCi` /
+  `contains` render `lower(T COLLATE "pg_c_utf8") = / LIKE lower(P COLLATE
+  "pg_c_utf8")` (not `ILIKE`); memory runs `foldCase`, a table GENERATED from
+  that same `lower()` over every code point
+  (`network/live/filter`'s `case-fold.ts`, `scripts/gen-case-fold-table.ts`;
+  1,460 mappings, Postgres 18.7, Unicode 16.0). The parity suite compares the
+  whole range with the running cluster, so a Postgres whose Unicode tables move
+  fails there. The A–Z-only fold (`asciiLower`) and the test pinning it are gone.
+  - Because the SQL states its collation, every database answers the same:
+    main's en_US today, worktrees on builtin `C`, PGlite (PG 18.6, same table —
+    checked by the reviewer), and `C.UTF-8` after the swap. PGlite's default `C`
+    already folded `É` in `lower()`, so the browser composition disagreed
+    before this change.
+  - Operands Postgres cannot store (NUL, a lone UTF-16 surrogate) are refused
+    by the codec, the only inputs that could still answer differently.
+- **Order** stays code point (byte) order: `C.UTF-8` and `C` sort alike. The
+  boot check is now `sortsByCodePoint` (builtin `C.UTF-8` or `C`, libc `C` /
+  `POSIX`): **existing worktree databases need no conversion** (every live read
+  answers alike on them); `./equin db relocale <namespace>` moves one if wanted,
+  and new forks get `C.UTF-8`.
+- `DATABASE_LOCALE.builtinLocale = "C.UTF-8"`: `createDatabaseSql` (forks,
+  `ensureDatabase`, base, scratch), `INITDB_LOCALE_ARGS`, relocale's target and
+  its `--drop-backup` check.
+
+### Rehearsal on a full copy of main (2026-12-06)
+
+Snapshot `pg_dump -Fd -j8` of main (31 s, read only) restored (13 s) into
+`relocale-rehearsal` on libc `en_US.UTF-8`, then `./equin db relocale
+relocale-rehearsal` (client at background priority, so upper bounds):
+
+| Step | Time |
+|---|---|
+| hold, rename-away | 0.0 s |
+| dump | 29.4 s |
+| restore | 17.8 s |
+| analyze | 0.9 s |
+| verify | 21.9 s |
+| publish | 0.2 s |
+| **offline in total** | **70.4 s** |
+| `--revert` | 0.6 s |
+
+**Rows:** 350 tables, 2,479,994 rows identical (JSON hash); recomputed, not
+compared: `search_documents.tsv`, `notifications.state_tone`, `job_runs.id`,
+graphile's `is_available`. The rehearsal databases were dropped afterwards.
+
+**Sorts** (server execution time, median of 5, a forced Sort node, same data):
+
+| Sort | Rows | main (live, en_US) | copy en_US | copy `C.UTF-8` | `COLLATE "C"` |
+|---|---|---|---|---|---|
+| tasks by id | 10,711 | 4.5 ms | 4.9 ms | 4.4 ms | 4.3 ms |
+| conversations by id | 9,914 | 4.3 ms | 4.1 ms | 3.2 ms | 3.2 ms |
+| page_blocks by (page_id, id) | 28,277 | 116.0 ms | 113.6 ms | 31.4 ms | 29.8 ms |
+| tasks by title | 10,711 | 62.0 ms | 58.2 ms | 5.4 ms | 5.2 ms |
+| conversations by title | 9,914 | 49.2 ms | 48.7 ms | 4.5 ms | 3.0 ms |
+
+`C.UTF-8` sorts as fast as `C` (same code path). Short ASCII ids gain little
+(en_US's abbreviated keys are cheap there); natural-text sorts gain 9–11×,
+composite ones 3.7×. The 2026-12-05 figures (31.6 → 4.8 ms for tasks by id)
+measured a sort the planner could also serve from an index; these force a Sort
+node on every side.
+
+### What people see change on main
+
+At this push (before the swap), on every database: case-insensitive filters
+(`contains`, "is" on text) match `É` with `é` and every other Unicode case
+pair, in SQL and in memory alike — main's SQL already did, its in-memory
+re-checks (optimistic row overlay, local residuals) now agree; worktrees'
+SQL folded A–Z only before.
+
+At the swap:
+
+- Text sorts become code-point order (`Zebra` before `apple`, `École` after
+  `zoo`) — the lists listed under "What changes for people on main" above.
+- Full-text search lowercases by the builtin provider: `École` indexes as
+  `école` (as en_US does today; a builtin `C` database would have kept
+  `École`). Tokens around non-ASCII punctuation next to digits shift as
+  measured above.
+- Hand-written `lower()` / `upper()` in SQL keep folding Unicode (en_US did
+  too); `supervisor_roles`' unique `lower(name)` index: 9 names, all ASCII,
+  no collision.
+
+### The swap (needs the user's approval; not run)
+
+Unchanged from "The swap on main" above, with the target read `b | C.UTF-8`:
+
+1. Before: no deploy in flight (`./equin await main-deploy` settled), > 3 GB
+   free, `select datlocprovider, datcollate from pg_database where datname =
+   'singularity'` → `c | en_US.UTF-8`.
+2. From main's checkout: **`./equin db relocale singularity --main`** (~70 s
+   offline plus main's restart; any failure puts the original back).
+3. Verify: `select datlocprovider, datlocale from pg_database where datname =
+   'singularity'` → `b | C.UTF-8`; no `sorts text by` warning in main's boot
+   log; main loads.
+4. Rollback while the original is kept: `./equin db relocale singularity
+   --main --revert` (~1 s plus restart; writes since the swap are lost). After
+   a week: `--drop-backup`, then task-1796484725-evkv67 (strict boot check).

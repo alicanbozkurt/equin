@@ -1,14 +1,15 @@
-// Scalar primitives the ops share, each written to answer exactly as the
-// cluster does: it is `C`-collated (`datcollate` / `datctype` = C), so text
-// orders by code point and `lower()` / `ILIKE` fold ASCII letters only. The
-// parity suite pins both facts against a real Postgres.
+// Scalar primitives the ops share, each written to answer exactly as Postgres
+// does. Text orders by code point: the database's default collation is
+// builtin `C.UTF-8` (or `C`, which orders the same — `database/core`'s
+// DATABASE_LOCALE, held at boot). Case folding is not the database's: the ops
+// state it (`case-fold.ts`). The parity suite pins both against a real Postgres.
 
 /** A normalized scalar: a string, a finite number (instants are epoch ms), or a boolean. */
 export type FilterScalar = string | number | boolean;
 
 /**
- * Total order over two scalars of the same type, matching Postgres on a `C`
- * collation cluster: numbers numerically, booleans false < true, strings by
+ * Total order over two scalars of the same type, matching Postgres under a
+ * code-point collation (builtin `C.UTF-8` / `C`): numbers numerically, booleans false < true, strings by
  * Unicode code point (UTF-8 byte order). Throws on a type mismatch — comparing
  * a row's number against a string operand is a declaration bug, and answering
  * `false` would hide it as "no rows match".
@@ -47,17 +48,10 @@ function codePointRank(unit: number): number {
 }
 
 /**
- * `lower()` on a `C` ctype: A–Z only. JS `toLowerCase` folds `É` → `é` (and
- * `İ` into two code units); Postgres here does not, so neither may we.
- */
-export function asciiLower(s: string): string {
-  return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
-}
-
-/**
- * The characters the `C` locale's `[[:space:]]` class holds — and the ones the
- * text domain's SQL emptiness pattern spells out literally. JS `trim()` also
- * strips U+00A0, U+2028, U+FEFF …, which Postgres keeps as content.
+ * ASCII whitespace — the characters the text domain's SQL emptiness pattern
+ * spells out literally (never `[[:space:]]`, whose members follow the
+ * database's ctype: `C.UTF-8` adds U+00A0, U+2028 …). JS `trim()` strips those
+ * too, so neither side uses a class.
  */
 export const ASCII_SPACE = " \t\n\v\f\r";
 
@@ -68,7 +62,7 @@ export function isAsciiBlank(s: string): boolean {
 }
 
 /**
- * The `ILIKE` pattern that matches `needle` as a literal substring. Postgres'
+ * The `LIKE` pattern that matches `needle` as a literal substring. Postgres'
  * default LIKE escape character is the backslash, so `\`, `%` and `_` are
  * escaped with it.
  */

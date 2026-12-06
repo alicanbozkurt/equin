@@ -1,5 +1,5 @@
 import {
-  asciiLower,
+  foldCase,
   type Filter,
 } from "@plugins/network/plugins/live/plugins/filter/core";
 import { labelOfBundle } from "../../core";
@@ -42,7 +42,7 @@ export function candidateClause(
       clause.op === "eq"
         ? [clause.operand]
         : clause.op === "eqCi" && typeof clause.operand === "string"
-          ? [asciiLower(clause.operand)]
+          ? [foldCase(clause.operand)]
           : clause.op === "in"
             ? (clause.operand as unknown[])
             : null;
@@ -80,7 +80,7 @@ function unsortedStates(c: Filter): UnsortedState[] | null {
     clause.op === "eq"
       ? [clause.operand]
       : clause.op === "eqCi" && typeof clause.operand === "string"
-        ? [asciiLower(clause.operand)]
+        ? [foldCase(clause.operand)]
         : clause.op === "in" && Array.isArray(clause.operand)
           ? clause.operand
           : null;

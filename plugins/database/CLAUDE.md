@@ -29,29 +29,34 @@ one that catches everybody once:
 through a raw `pg` client it is a `Date`; through a drizzle column it is a `Date`.
 Nothing in the SQL shows which.
 
-## Every database sorts as `C`
+## Every database sorts by code point (builtin `C.UTF-8`)
 
 Every app database is created with one declared locale, `DATABASE_LOCALE`
 (`core/internal/database-locale.ts`): Postgres's **builtin** provider, locale
-`C` — byte order, A–Z-only case folding, no OS library involved. Every creator
-states it: `createDatabaseSql(name)` (forks, `ensureDatabase`, the base
-database, the migrations check's scratch) and `INITDB_LOCALE_ARGS` (the start
-script, the smoke test, the major upgrade's new cluster) — never the template's
-default.
+`C.UTF-8` (D40) — code-point order, Unicode character semantics, no OS
+library involved. Every creator states it: `createDatabaseSql(name)` (forks,
+`ensureDatabase`, the base database, the migrations check's scratch) and
+`INITDB_LOCALE_ARGS` (the start script, the smoke test, the major upgrade's
+new cluster) — never the template's default.
 
-Why `C`: the live layer pages, compares and filters text in byte order and folds
-case on A–Z only, in SQL and in memory alike (`network/live`'s `key-order`, the
-filter's `compareScalars` / `asciiLower`, pinned by its parity test). A
-language locale (libc `en_US.UTF-8`, which main's database carried from its
-2026-05 import until D40) breaks that silently and sorted text 4–14× slower
-(task-1796304918-h35uck). `C.UTF-8` keeps the order but folds `É` → `é` in SQL
-only. A list shown to people in human-language order says so at that query (or
-sorts in the app) — never the database default.
+Why code-point order: the live layer pages and compares text in that order in
+SQL and in memory alike (`network/live`'s `key-order`, the filter's
+`compareScalars`). A language locale (libc `en_US.UTF-8`, which main's
+database carried from its 2026-05 import until D40) breaks that silently and
+sorted text 4–14× slower (task-1796304918-h35uck). A list shown to people in
+human-language order says so at that query — never the database default.
+
+Case folding is NOT the database's: the filter's case-insensitive ops state
+their collation (`lower(x COLLATE "pg_c_utf8")`) and fold in memory with a
+table generated from that same `lower()` (`network/live/filter`'s
+`case-fold.ts`, compared over every code point by its parity suite).
 
 The machine driver's readiness probe reads the database's collation on the same
-round trip and **fails the boot** of any database without `C` semantics
-(builtin `C`, or libc `C` / `POSIX` — every database made before the
-declaration). Main warns instead until its database is moved (D40).
+round trip and **fails the boot** of any database that does not order by code
+point (`sortsByCodePoint`: builtin `C.UTF-8` or `C`, libc `C` / `POSIX` —
+every database made before D40, which need no conversion; `./equin db
+relocale <namespace>` moves one if wanted). Main warns instead until its
+database is moved (D40).
 
 ## `db` over the host's driver: `DatabaseDriver`
 
@@ -612,12 +617,12 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - `DATABASE_CONFIG_PATH`
     - `DATABASE_LOCALE`
     - `describeDatabaseCollation`
-    - `hasCSemantics`
     - `INITDB_LOCALE_ARGS`
     - `libpqEnvSync`
     - `loadDatabaseConfig`
     - `loadedDatabaseConfig`
     - `readDatabaseConfigSync`
+    - `sortsByCodePoint`
 - Cross-plugin:
   - Imported by: 206 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×60

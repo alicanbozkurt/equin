@@ -47,7 +47,7 @@ export default defineCliCommand({
     >({
       name: "relocale",
       description:
-        "Move [target]'s database onto the declared locale (builtin C, " +
+        "Move [target]'s database onto the declared locale (builtin C.UTF-8, " +
         "database/core's DATABASE_LOCALE): its backend is held down, the data " +
         "dumped, restored into a database created with that locale, compared " +
         "table by table, and swapped in. The original is kept for --revert.",

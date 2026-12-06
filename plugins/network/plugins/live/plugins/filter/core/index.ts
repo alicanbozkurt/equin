@@ -44,6 +44,7 @@ export {
   FilterError,
 } from "./internal/codec";
 export { matchesFilter, testClause } from "./internal/matches";
-export { asciiLower, compareScalars } from "./internal/scalars";
+export { compareScalars } from "./internal/scalars";
+export { FOLD_COLLATION, foldCase } from "./internal/case-fold";
 export type { FilterScalar } from "./internal/scalars";
 export type { OrEachHole, Tpl, TplHole } from "./internal/tpl";

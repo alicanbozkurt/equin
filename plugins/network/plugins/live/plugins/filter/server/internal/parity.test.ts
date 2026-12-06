@@ -30,6 +30,24 @@ import {
   type FilterOpId,
 } from "../../core/internal/ops";
 import { filterSql, renderOpSql } from "./render";
+import { readPgLowerMap } from "./pg-lower";
+import {
+  FOLD_COLLATION,
+  foldCase,
+  pgLowerMap,
+} from "../../core/internal/case-fold";
+import {
+  CURRENT_DATABASE_COLLATION_SQL,
+  sortsByCodePoint,
+} from "@plugins/database/core";
+import { z } from "zod";
+import { queryOne } from "@plugins/database/plugins/sql-rows/core";
+
+const DatabaseCollationRow = z.object({
+  provider: z.string(),
+  collate: z.string(),
+  locale: z.string().nullable(),
+});
 
 // ── Fixtures ────────────────────────────────────────────────────────────
 
@@ -66,6 +84,14 @@ const TEXTS = [
   "a_b",
   "a\\b",
   "ÀB",
+  "ΟΔΟΣ",
+  "οδος",
+  "İstanbul",
+  "Straße",
+  "\u212a",
+  "\u13a0",
+  "\uab70",
+  "\u{10400}",
 ];
 
 const CASES: Record<string, Case> = {
@@ -94,6 +120,13 @@ const CASES: Record<string, Case> = {
       "\\",
       "50%",
       "àb",
+      "οδοσ",
+      "ς",
+      "istanbul",
+      "STRASSE",
+      "k",
+      "\uab70",
+      "\u{10428}",
     ],
     lists: [[], ["apple"], ["apple", "Apple", "", "É"], [...TEXTS]],
   },
@@ -259,12 +292,12 @@ afterAll(async () => {
 // ── Suites ──────────────────────────────────────────────────────────────
 
 describe("the cluster", () => {
-  test("collates and classifies text as C", async () => {
-    const r = await db.execute<{ c: string; t: string }>(
-      sql`SELECT datcollate AS c, datctype AS t FROM pg_database WHERE datname = current_database()`,
-    );
-    expect(["C", "POSIX"]).toContain(r.rows[0]!.c);
-    expect(["C", "POSIX"]).toContain(r.rows[0]!.t);
+  test("orders text by code point", async () => {
+    const c = await queryOne(client, {
+      sql: CURRENT_DATABASE_COLLATION_SQL,
+      row: DatabaseCollationRow,
+    });
+    expect(sortsByCodePoint(c)).toBe(true);
   });
 
   test("the driver truncates a µs timestamptz to ms, as the instant domain does", () => {
@@ -273,6 +306,52 @@ describe("the cluster", () => {
     expect((byId[2]!.v as Date).toISOString()).toBe("2026-06-15T12:30:00.000Z");
     expect((byId[4]!.v as Date).toISOString()).toBe("2026-06-15T12:29:59.999Z");
     expect((byId[5]!.v as Date).toISOString()).toBe("1969-12-31T23:59:59.999Z");
+  });
+});
+
+// The fold `eqCi` / `contains` run in memory IS Postgres's: compared over the
+// whole Unicode range, not a sample — a new Postgres (new Unicode tables) that
+// moves one mapping fails here.
+describe(`case fold: foldCase is lower(… COLLATE "${FOLD_COLLATION}")`, () => {
+  const REGENERATE =
+    "./equin run plugins/network/plugins/live/plugins/filter/scripts/gen-case-fold-table.ts";
+
+  test("code point by code point, over every code point", async () => {
+    const pg = await readPgLowerMap(client);
+    const mine = pgLowerMap();
+    const differ = [...new Set([...pg.keys(), ...mine.keys()])]
+      .filter((cp) => pg.get(cp) !== mine.get(cp))
+      .slice(0, 10)
+      .map(
+        (cp) =>
+          `U+${cp.toString(16).toUpperCase()}: postgres ${pg.get(cp)}, table ${mine.get(cp)}`,
+      );
+    expect({
+      differ,
+      regenerate: differ.length > 0 ? REGENERATE : null,
+    }).toEqual({
+      differ: [],
+      regenerate: null,
+    });
+  });
+
+  test("a whole string folds as its code points do (no context rules)", async () => {
+    const { s, l } = await queryOne(client, {
+      sql: `SELECT s, lower(s COLLATE "${FOLD_COLLATION}") AS l FROM (
+              SELECT string_agg(chr(cp), '' ORDER BY cp) AS s
+                FROM generate_series(1, 1114111) AS cp
+               WHERE cp NOT BETWEEN 55296 AND 57343) AS x`,
+      row: z.object({ s: z.string(), l: z.string() }),
+    });
+    expect(foldCase(s) === l).toBe(true);
+    for (const word of ["ΟΔΟΣ ΟΔΟΣ.", "İSTANBUL", "ǅemal", "ΣΑΣ"]) {
+      const r = await queryOne(client, {
+        sql: `SELECT lower($1::text COLLATE "${FOLD_COLLATION}") AS l`,
+        params: [word],
+        row: z.object({ l: z.string() }),
+      });
+      expect(foldCase(word)).toBe(r.l);
+    }
   });
 });
 

@@ -12,7 +12,7 @@ export {
   createDatabaseSql,
   INITDB_LOCALE_ARGS,
   CURRENT_DATABASE_COLLATION_SQL,
-  hasCSemantics,
+  sortsByCodePoint,
   describeDatabaseCollation,
 } from "./internal/database-locale";
 export type { DatabaseCollation } from "./internal/database-locale";

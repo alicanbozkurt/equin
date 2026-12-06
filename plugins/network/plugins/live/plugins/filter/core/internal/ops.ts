@@ -3,12 +3,8 @@ import {
   type FilterDomainId,
   type FilterValue,
 } from "./domains";
-import {
-  asciiLower,
-  compareScalars,
-  containsPattern,
-  type FilterScalar,
-} from "./scalars";
+import { FOLD_COLLATION, foldCase } from "./case-fold";
+import { compareScalars, containsPattern, type FilterScalar } from "./scalars";
 import { complementTpl, L, orEach, P, T, tpl, X, type Tpl } from "./tpl";
 
 // The ONE op table: every op carries its in-memory `test` and its SQL side by
@@ -21,6 +17,16 @@ import { complementTpl, L, orEach, P, T, tpl, X, type Tpl } from "./tpl";
 // positive, built only by `complementOf`: its test is `!pos.test` and its SQL
 // `(<pos>) IS NOT TRUE` — so "a negative keeps NULL" holds by construction,
 // never restated per op. Range ops (`lt` …) are positive and fail on NULL.
+
+/**
+ * `lower(T COLLATE fold) <cmp> lower(P COLLATE fold)` — the case-insensitive
+ * ops' SQL, folded under the one collation `foldCase` mirrors
+ * (`case-fold.ts`), whatever the database's default.
+ */
+function foldedTpl(cmp: "=" | "LIKE"): Tpl {
+  const c = `COLLATE "${FOLD_COLLATION}")`;
+  return { strings: ["lower(", ` ${c} ${cmp} lower(`, ` ${c}`], holes: [T, P] };
+}
 
 /**
  * What an op takes:
@@ -144,20 +150,21 @@ const positiveOps = {
     operand: "pattern",
     test: (value, operand) => {
       const v = scalar(value);
-      return v !== null && asciiLower(v as string) === asciiLower(operand);
+      return v !== null && foldCase(v as string) === foldCase(operand);
     },
-    sql: tpl`lower(${T}) = lower(${P})`,
+    sql: foldedTpl("="),
   }),
   contains: op({
     domains: ["text"],
     operand: "pattern",
     test: (value, operand) => {
       const v = scalar(value);
-      return (
-        v !== null && asciiLower(v as string).includes(asciiLower(operand))
-      );
+      return v !== null && foldCase(v as string).includes(foldCase(operand));
     },
-    sql: tpl`${T} ILIKE ${P}`,
+    // Not ILIKE: its fold is Postgres's own business. LIKE over the two
+    // `lower()`s is the in-memory `includes` over the two `foldCase`s, the
+    // pattern's escapes (`\ % _`) being outside every case mapping.
+    sql: foldedTpl("LIKE"),
     bind: containsPattern,
   }),
   hasAll: op({
@@ -185,8 +192,8 @@ const positiveOps = {
     operand: "none",
     test: (value, _operand, domain) => filterDomains[domain].isEmpty(value),
     sql: {
-      // The class spelled out (not [[:space:]]) so it cannot follow a ctype
-      // change away from `isAsciiBlank`.
+      // The class spelled out (not [[:space:]], which under the database's
+      // `C.UTF-8` ctype holds Unicode spaces too) — exactly `isAsciiBlank`.
       text: tpl`(${T} IS NULL OR ${T} ~ '^[ \t\n\v\f\r]*$')`,
       number: tpl`${T} IS NULL`,
       boolean: tpl`${T} IS NULL`,

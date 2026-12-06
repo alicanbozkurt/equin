@@ -86,6 +86,18 @@ function isoMs(base: string, fraction: string): number {
   return ms;
 }
 
+// Text Postgres can store: no NUL (refused by `text` and `jsonb`) and no lone
+// surrogate (the driver sends one as U+FFFD, which memory would not match). A
+// stored value is always such text, so an operand outside it could only make
+// SQL and memory answer differently — refused at the codec instead.
+const NOT_STORABLE =
+  /\0|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+const textOperand = z.string().refine((s) => !NOT_STORABLE.test(s), {
+  message:
+    "a text operand is text Postgres can store: no NUL character and no lone UTF-16 surrogate",
+});
+
 function operandInstantMs(s: string): number {
   if (!OPERAND_INSTANT.test(s)) return Number.NaN;
   const [base, fraction = ""] = s.slice(0, -1).split(".");
@@ -133,9 +145,9 @@ export const filterDomains: Readonly<Record<FilterDomainId, DomainDef>> = {
       raw === null || typeof raw === "string"
         ? raw
         : wrongType("text", column, raw),
-    // NULL, or nothing but ASCII whitespace (the C locale's [[:space:]]).
+    // NULL, or nothing but ASCII whitespace (spelled literally in its SQL too).
     isEmpty: (value) => value === null || isAsciiBlank(value as string),
-    operand: z.string(),
+    operand: textOperand,
     canonicalOperand: identity,
     operandValue: identity,
   },
@@ -186,7 +198,7 @@ export const filterDomains: Readonly<Record<FilterDomainId, DomainDef>> = {
     },
     isEmpty: (value) =>
       value === null || (value as readonly string[]).length === 0,
-    operand: z.string(),
+    operand: textOperand,
     canonicalOperand: identity,
     operandValue: identity,
   },

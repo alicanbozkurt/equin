@@ -1692,10 +1692,12 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
   collection's own declaration: the collection signature infers `F` from
   argument 0 alone and the query's `where` is `LiveWhere<F>` itself, so
   `or(…)` infers its clauses against it.
-- String order is code-point in memory and the database's `C` collation in SQL
-  (pinned by the parity suite; group tiebreaks rely on it). Every database is
-  created with it (`database/core`'s `DATABASE_LOCALE`) and a backend refuses to
-  boot on another (see `database/CLAUDE.md`, "Every database sorts as `C`").
+- String order is code-point in memory and the database's builtin `C.UTF-8`
+  collation in SQL (pinned by the parity suite; group tiebreaks rely on it).
+  Every database is created with it (`database/core`'s `DATABASE_LOCALE`) and a
+  backend refuses to boot on one that orders otherwise (see `database/CLAUDE.md`,
+  "Every database sorts by code point"). Case folding is the filter's own,
+  stated in its SQL (its CLAUDE.md).
 
 ## Wire params
 

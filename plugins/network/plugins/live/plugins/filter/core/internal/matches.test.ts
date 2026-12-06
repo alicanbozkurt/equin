@@ -78,17 +78,24 @@ describe("matchesFilter", () => {
     expect(m(row, clause("tags", "hasAll", []))).toBe(false);
   });
 
-  it("text emptiness is ASCII whitespace only; case folding is ASCII only", () => {
+  it("text emptiness is ASCII whitespace only", () => {
     expect(m({ title: " \t\n" }, clause("title", "isEmpty"))).toBe(true);
-    expect(m({ title: " " }, clause("title", "isEmpty"))).toBe(false);
-    expect(m({ title: "École" }, clause("title", "contains", "cole"))).toBe(
-      true,
-    );
-    expect(m({ title: "École" }, clause("title", "contains", "éCOLE"))).toBe(
-      false,
-    );
-    expect(m({ title: "École" }, clause("title", "eqCi", "éCOLE"))).toBe(false);
-    expect(m({ title: "École" }, clause("title", "eqCi", "ÉCOLE"))).toBe(true);
+    expect(m({ title: "\u00a0" }, clause("title", "isEmpty"))).toBe(false);
+  });
+
+  // What these answer is Postgres's `lower()` under pg_c_utf8, checked over
+  // every code point by the parity suite; these name the cases a hand-written
+  // fold gets wrong.
+  it("case folding is Postgres's simple Unicode lowercase", () => {
+    const ci = (title: string, op: "eqCi" | "contains", operand: string) =>
+      m({ title }, clause("title", op, operand));
+    expect(ci("École", "contains", "éCOLE")).toBe(true);
+    expect(ci("École", "eqCi", "éCOLE")).toBe(true);
+    expect(ci("ΟΔΟΣ", "eqCi", "οδοσ")).toBe(true); // no final-sigma context
+    expect(ci("οδος", "eqCi", "ΟΔΟΣ")).toBe(false); // ς is its own lowercase
+    expect(ci("İstanbul", "eqCi", "istanbul")).toBe(true); // simple, not i̇
+    expect(ci("Straße", "eqCi", "STRASSE")).toBe(false); // no ß → ss
+    expect(ci("\u212a", "eqCi", "k")).toBe(true); // Kelvin sign
   });
 
   it("instants: Date or ISO-Z, µs truncated to ms", () => {
