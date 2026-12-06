@@ -47,6 +47,8 @@ function readingFor(slots: number, sampledAt = Date.now()): FleetMemoryReading {
     heldUnits: 0,
     holders: [],
     workReserves: {},
+    freeBytes: null,
+    pageInsPerSec: null,
   };
 }
 

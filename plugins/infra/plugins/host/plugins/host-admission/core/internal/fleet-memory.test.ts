@@ -39,6 +39,8 @@ function reading(r: Partial<FleetMemoryReading>): FleetMemoryReading {
     heldUnits: 0,
     holders: [],
     workReserves: {},
+    freeBytes: null,
+    pageInsPerSec: null,
     ...r,
   };
 }
@@ -214,6 +216,76 @@ describe("a holder admitted since the reading", () => {
     );
     expect(w.admittedBytes).toBe(8.1 * GB);
     expect(w.slots).toBe(1);
+  });
+});
+
+describe("the file cache counts as room only while the compressor is calm", () => {
+  // The 2026-11-27 02:34:08 reading the builds were admitted off: one build
+  // measured at 5 GB (reserved 8.1), 7.5 GB left beside it once the file
+  // cache counts — but 0.15 GB free and the compressor at 12k
+  // decompressions/s (the episode began 40 s later).
+  const nov27 = reading({
+    otherBytes: 48.12 * GB,
+    opsBytes: 5 * GB,
+    heldUnits: 1,
+    holders: [
+      {
+        pid: 1,
+        since: 1,
+        work: "build",
+        units: 1,
+        bytes: 5 * GB,
+        reserveBytes: 8.1 * GB,
+        reserveBasis: "measured",
+      },
+    ],
+    workReserves: { build: 8.1 * GB },
+    freeBytes: 0.15 * GB,
+    pageInsPerSec: 12_000,
+  });
+
+  test("2026-11-27 02:34: paging, so no slot beyond the one held (was 2 more)", () => {
+    const calmModel = fleetWindow({ ...nov27, pageInsPerSec: null }, BOX);
+    expect(calmModel.slots).toBe(3);
+    const w = fleetWindow(nov27, BOX);
+    expect(w.paging).toBe(true);
+    // 0.15 GB free + the 5 GB the build holds = 5.15 GB, against 8.1 charged.
+    expect(w.allowedBytes).toBeCloseTo(5.15 * GB, -6);
+    expect(w.slots).toBe(1);
+    expect(laneCapacity(w.slots, "background", BOX)).toBe(0);
+  });
+
+  test("2026-12-05 16:20, a calm box: unchanged (window 8)", () => {
+    // Main's live reading: 29.2 GB left, nothing held, 9.0 GB free, 47
+    // decompressions/s.
+    const calm = reading({
+      wiredBytes: 4.81 * GB,
+      otherBytes: 34.71 * GB,
+      freeBytes: 9.0 * GB,
+      pageInsPerSec: 47,
+    });
+    const w = fleetWindow(calm, BOX);
+    expect(w.paging).toBe(false);
+    expect(w.slots).toBe(8);
+    expect(w.slots).toBe(
+      fleetWindow({ ...calm, pageInsPerSec: null }, BOX).slots,
+    );
+  });
+
+  test("the threshold is inclusive, and plenty free still admits while paging", () => {
+    const w = fleetWindow(
+      reading({ freeBytes: 20 * GB, pageInsPerSec: 10_000 }),
+      BOX,
+    );
+    expect(w.paging).toBe(true);
+    expect(w.allowedBytes).toBe(20 * GB);
+    expect(w.slots).toBe(5);
+  });
+
+  test("an unknown rate (first reading, no counter, older sampler) counts the cache", () => {
+    const w = fleetWindow(reading({ freeBytes: 0.1 * GB }), BOX);
+    expect(w.paging).toBe(false);
+    expect(w.allowedBytes).toBeCloseTo(43.72 * GB, -6);
   });
 });
 
@@ -570,6 +642,8 @@ describe("laneCapacity", () => {
         heldUnits: 0,
         holders: [],
         workReserves: {},
+        freeBytes: null,
+        pageInsPerSec: null,
       },
       host,
     );

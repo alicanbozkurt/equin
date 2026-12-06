@@ -46,6 +46,36 @@ const channel = defineLogSink({
 
 let baseline: CpuBaseline | null = null;
 
+// The pages paged back in so far (decompressed from the compressor, plus
+// swapped in from disk) at the previous reading, on the monotonic clock (a
+// sleep pauses it and the counters alike), so each reading carries the rate
+// over its own window — host admission stops counting the file cache as room
+// while it is high (PAGING_PAGE_INS_PER_SEC). Swap-ins too: a Linux box
+// without zswap pages processes out to disk only, and its decompressions
+// stay 0.
+let lastPageIns: { count: number; atMs: number } | null = null;
+
+/**
+ * Pages paged in per second since the previous reading, or null (first
+ * reading, no counters). Called right after the counters are read, so the
+ * window is the counters' own.
+ */
+function pageInRate(
+  counters: { decompressions: number; swapIns: number } | null,
+): number | null {
+  const atMs = performance.now();
+  const previous = lastPageIns;
+  const count =
+    counters === null ? null : counters.decompressions + counters.swapIns;
+  lastPageIns = count === null ? null : { count, atMs };
+  if (count === null || previous === null) return null;
+  const seconds = (atMs - previous.atMs) / 1000;
+  // A counter that went back (a wrap) or no time elapsed: no rate, never a
+  // negative one.
+  if (seconds <= 0 || count < previous.count) return null;
+  return (count - previous.count) / seconds;
+}
+
 // Each holder's peak, kept across ticks; a holder that ends is written to the
 // holder-peak ledger, which the reservations are derived from.
 const holderLedger = createHolderLedger({
@@ -130,6 +160,7 @@ async function publishFleetReading({
       `[machine-usage] host memory is not measured on ${read.platform}: host admission has no fleet reading`,
     );
   const memory = read.memory;
+  const pageInsPerSec = pageInRate(memory.counters);
   // Both clocks, so admission ages the reading by the time the machine was
   // awake: a nap freezes this sampler and the memory it measures alike.
   const clocks = clockStampNow();
@@ -151,6 +182,8 @@ async function publishFleetReading({
     // After `observe`, which refreshes the ledger: what an acquire books a
     // holder admitted before the next reading (its work's reservation).
     workReserves: holderLedger.workReserves(),
+    freeBytes: memory.freeBytes,
+    pageInsPerSec,
   });
 }
 
@@ -172,6 +205,7 @@ export function startOwnerSampler(): void {
   if (ownerSamplerTimer.running) return;
   // A restart's first window would span the stopped gap: start over.
   baseline = null;
+  lastPageIns = null;
   ownerSamplerTimer.start();
 }
 

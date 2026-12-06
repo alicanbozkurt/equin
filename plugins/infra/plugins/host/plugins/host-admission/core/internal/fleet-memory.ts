@@ -85,6 +85,17 @@ import {
 // it holds (`admittedSinceReading`). From the next reading on it is a measured
 // holder like any other.
 //
+// **The file cache is room only while the compressor is calm.** What is left of
+// RAM beside the processes and the kernel is free pages plus the file cache,
+// and the cache is room only while the kernel gives it up rather than pages
+// processes out. Once it pages processes in and out of the compressor, the
+// cache left is the working set the kernel kept, and the only room is the
+// free pages: on 2026-11-27 02:34 the window read ~10 GB of room with 0.15 GB
+// free and the compressor at 12k decompressions/s; the builds it admitted
+// tipped the host into 232 s of thrash (decision D41 = A). So while the
+// reading's decompressions are at or above `PAGING_PAGE_INS_PER_SEC`,
+// what the fleet may have is the free pages beside what its ops hold now.
+//
 // The window is then the slots already held plus as many more quanta as fit in
 // what is left — never above `B`, never below 1 (one op can always run, so the
 // line always moves: the same floor `cpuBudget` keeps on a small host). At 1,
@@ -138,8 +149,37 @@ export const FleetMemoryReadingSchema = z.object({
     .record(z.string(), z.number().nonnegative())
     .nullable()
     .default(null),
+  /**
+   * Free pages (host-memory `freeBytes`): the room while the compressor is
+   * paging (`PAGING_PAGE_INS_PER_SEC`). Null from a sampler that
+   * predates it.
+   */
+  freeBytes: z.number().nonnegative().nullable().default(null),
+  /**
+   * The compressor's decompressions per second over the sampler's window.
+   * Null when not known: the sampler's first reading, an OS without the
+   * counter, a sampler that predates it — the cache then counts, as before.
+   */
+  pageInsPerSec: z.number().nonnegative().nullable().default(null),
 });
 export type FleetMemoryReading = z.infer<typeof FleetMemoryReadingSchema>;
+
+/**
+ * The paging rate (pages paged back in per second — decompressed from the
+ * compressor plus swapped in from disk — over the sampler's 30 s window) from
+ * which the file cache no longer counts as room (`fleetWindow`). Calibrated
+ * on macOS decompressions, main's host sampler over 2026-11-26 → 12-05
+ * (60,000 10 s readings): p50 16/s, p90 3.6k/s, p95 8.0k/s, p99 25k/s (swap-
+ * ins there are ~0.01 % of them). The 2026-11-27 episode ran 12k/s in the
+ * minute before it (the reading its builds were admitted off), and the
+ * duress latch trips at 50k/s decompressions (sentinel's
+ * `onDecompressionsPerSec`) — by then it is an episode. 10k/s is above the
+ * p95 (a busy box still counts its cache ~95 % of the time) and below the
+ * 2026-11-27 pre-episode rate. The gate reads a 30 s mean, smoother than the
+ * 10 s readings measured, so it closes a little less often than that p95
+ * says.
+ */
+export const PAGING_PAGE_INS_PER_SEC = 10_000;
 
 /**
  * How long a reading may have been AWAKE and still decide admission: four of
@@ -204,8 +244,14 @@ export function admittedSinceReading(
 
 /** What the fleet is charged and what it may have, in bytes and in slots. */
 export interface FleetWindow {
-  /** RAM left for the fleet: RAM − wired − every non-op process's footprint. */
+  /**
+   * RAM left for the fleet: RAM − wired − every non-op process's footprint;
+   * while the compressor is paging (`paging`), at most the free pages beside
+   * what the ops hold now.
+   */
   allowedBytes: number;
+  /** The compressor was paging at the reading: the file cache counts as no room. */
+  paging: boolean;
   /** The fleet's charge: every holder's measured tree, room for one to peak, and the rest of the ops (`fleetCharge`). */
   chargedBytes: number;
   /** Of the charge, the room booked for one holder to reach its reservation (`FleetCharge.peakRoomBytes`). */
@@ -230,8 +276,19 @@ export function fleetWindow(
   host: HostFacts = thisHost(),
   admitted: readonly AdmittedHolder[] = [],
 ): FleetWindow {
-  const allowedBytes =
+  const cacheIncluded =
     reading.ramBytes - reading.wiredBytes - reading.otherBytes;
+  const paging =
+    reading.freeBytes !== null &&
+    reading.pageInsPerSec !== null &&
+    reading.pageInsPerSec >= PAGING_PAGE_INS_PER_SEC;
+  // Paging: the ops keep what they hold, and what is left for anything more
+  // is the free pages — what the charge books beyond the ops' measured use
+  // (one holder's room to peak, holders admitted since) must fit in those.
+  const allowedBytes =
+    paging && reading.freeBytes !== null
+      ? Math.min(cacheIncluded, reading.freeBytes + reading.opsBytes)
+      : cacheIncluded;
   const charge = fleetCharge(reading);
   let admittedBytes = 0;
   let admittedUnits = 0;
@@ -255,6 +312,7 @@ export function fleetWindow(
   );
   return {
     allowedBytes,
+    paging,
     chargedBytes,
     peakRoomBytes: charge.peakRoomBytes,
     peakRoomWork: charge.peakRoomWork,

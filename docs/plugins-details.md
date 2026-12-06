@@ -43390,6 +43390,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `laneCapacity`
               - `LOW_PRIORITY_MAX_WAIT_MS`
               - `measuredWorkReserves`
+              - `PAGING_PAGE_INS_PER_SEC`
               - `peaksByWork`
               - `PER_UNIT_BYTES`
               - `rawFleetCeiling`

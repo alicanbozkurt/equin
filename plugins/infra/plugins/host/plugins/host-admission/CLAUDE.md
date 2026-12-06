@@ -90,6 +90,7 @@ So every `cpu` acquire is capped to a **measured window** of `B`
 
 ```
 allowed = RAM − wired − otherBytes                    // the rest of the machine, measured
+          (paging: min(that, freeBytes + opsBytes))    // ≥ 10k pages in/s: only free pages are room
 charged = Σ holders treeBytes                          // what every holder uses now
         + max over measured holders of                 // room for ONE of them to peak
             max(0, reserve(work) − treeBytes)
@@ -101,6 +102,25 @@ window  = clamp(heldUnits + max(0, admittedUnits − unmarkedUnits)
                 + floor((allowed − charged) / PER_UNIT_BYTES), 1, B)
 ```
 
+- **The file cache is room only while the compressor is calm** (decision D41
+  = A). `allowed` counts free pages plus the file cache, and the cache is room
+  only while the kernel gives it up rather than paging processes out. While
+  the host pages at or above `PAGING_PAGE_INS_PER_SEC` (10k pages in/s:
+  compressor decompressions plus swap-ins, so a Linux box without zswap
+  counts too, over the sampler's 30 s window; the reading's
+  `pageInsPerSec` and `freeBytes`, from host-memory's counters and
+  `freeBytes`), the room is the free pages beside what the ops hold now. Why
+  10k: main's host sampler over 2026-11-26 → 12-05 read decompressions p90
+  3.6k/s, p95 8.0k/s, p99 25k/s (10 s readings; the gate's 30 s mean is
+  smoother); the 2026-11-27 episode ran 12k/s in the minute before
+  it, with ~10 GB of cache counted as room and 0.15 GB free; duress trips at
+  50k/s. Replayed: that reading's window 3 → 1 (no background slot); main's
+  calm reading of 2026-12-05 (47/s) unchanged at 8. An unknown rate (the
+  sampler's first reading, no counter, an older sampler) counts the cache.
+  macOS's own floor (`vm.vm_page_filecache_min`, below which the kernel
+  compresses processes rather than evict files) was not used: it sat at
+  ~20 GB with 13.4 GB of cache on a calm box, which would have left only
+  free pages as room all day.
 - **A share admitted since the reading is booked its whole reservation at
   once** (`admittedSinceReading`, core). The reading is up to 30 s old, and an
   acquire between two readings used to see a just-admitted share only as the
@@ -649,6 +669,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `laneCapacity`
     - `LOW_PRIORITY_MAX_WAIT_MS`
     - `measuredWorkReserves`
+    - `PAGING_PAGE_INS_PER_SEC`
     - `peaksByWork`
     - `PER_UNIT_BYTES`
     - `rawFleetCeiling`

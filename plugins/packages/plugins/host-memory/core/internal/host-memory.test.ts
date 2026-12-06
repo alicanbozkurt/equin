@@ -56,6 +56,10 @@ describe("hostMemoryFromProc", () => {
     expect(memory.availableBytes).toBe(7012988 * 1024);
   });
 
+  test("free is MemFree", () => {
+    expect(memory.freeBytes).toBe(5212344 * 1024);
+  });
+
   test("kernel memory is what is neither free, on an LRU nor reclaimable slab", () => {
     expect(memory.kernelBytes).toBe(
       (8131700 -
@@ -112,6 +116,7 @@ Decompressions:                            4.
     expect(hostMemoryFromVmStat(vm)).toEqual({
       platform: "darwin",
       availableBytes: 60 * 16384,
+      freeBytes: 10 * 16384,
       kernelBytes: 40 * 16384,
       processBytes: 110 * 16384,
       compressorBytes: 50 * 16384,

@@ -44,6 +44,7 @@ export {
   fleetAdmission,
   fleetWindow,
   laneCapacity,
+  PAGING_PAGE_INS_PER_SEC,
   unmeasuredWindow,
 } from "./internal/fleet-memory";
 export type {

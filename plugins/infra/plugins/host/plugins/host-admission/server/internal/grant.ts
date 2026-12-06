@@ -305,8 +305,11 @@ function describeAdmission(admission: FleetAdmission, lane: Lane): string {
         : "";
   return (
     `memory window ${window.slots} of ${cpuBudget().B} slots: ${none}` +
-    `${gb(window.allowedBytes)} left for agent ops beside the rest of the machine ` +
-    `(${gb(reading.otherBytes)} + ${gb(reading.wiredBytes)} wired), ` +
+    (window.paging
+      ? `the host is paging (${Math.round(reading.pageInsPerSec ?? 0)} pages in/s), so the file cache is no room: ` +
+        `${gb(window.allowedBytes)} for agent ops (at most ${gb(reading.freeBytes ?? 0)} free + the ${gb(reading.opsBytes)} they hold), `
+      : `${gb(window.allowedBytes)} left for agent ops beside the rest of the machine ` +
+        `(${gb(reading.otherBytes)} + ${gb(reading.wiredBytes)} wired), `) +
     `ops charged ${gb(window.chargedBytes)} (${reading.heldUnits} slots held, ${gb(reading.opsBytes)} measured` +
     (window.peakRoomWork !== null
       ? ` + ${gb(window.peakRoomBytes)} for one ${window.peakRoomWork} to peak`

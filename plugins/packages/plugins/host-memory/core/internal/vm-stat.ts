@@ -38,6 +38,18 @@ export function availableMemBytes(vm: VmStat): number {
 }
 
 /**
+ * Pages nothing holds, in bytes ("Pages free", without the speculative
+ * read-ahead pages vm_stat lists apart): what a new allocation gets without
+ * the kernel evicting the file cache or compressing a process. Throws when
+ * the line is missing, like `availableMemBytes`.
+ */
+export function freeMemBytes(vm: VmStat): number {
+  const pages = vm.map["Pages free"];
+  if (pages === undefined) throw new Error(`vm_stat has no "Pages free" line`);
+  return pages * vm.pageSize;
+}
+
+/**
  * Kernel wired memory, in bytes ("Pages wired down"): memory the kernel keeps
  * resident for itself and drivers, which no process's physical footprint
  * carries. Throws when the line is missing, like `availableMemBytes`.

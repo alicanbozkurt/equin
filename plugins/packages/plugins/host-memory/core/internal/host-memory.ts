@@ -1,11 +1,13 @@
 import {
   meminfoAvailableBytes,
+  meminfoFreeBytes,
   meminfoKernelBytes,
   meminfoProcessBytes,
   type Meminfo,
 } from "./proc-meminfo";
 import {
   availableMemBytes,
+  freeMemBytes,
   processMemBytes,
   wiredMemBytes,
   type VmStat,
@@ -26,6 +28,8 @@ export interface HostMemory {
   platform: HostMemoryPlatform;
   /** What the system can hand out without swapping (macOS free + speculative + inactive; Linux MemAvailable). */
   availableBytes: number;
+  /** Pages nothing holds, not even the file cache (macOS "Pages free"; Linux MemFree): what is left once the cache is not given up. */
+  freeBytes: number;
   /** Kernel memory in no process's footprint (macOS wired pages; Linux RAM neither free, on a page LRU nor reclaimable slab — slab, stacks, page tables, vmalloc, huge pages, zswap/zram pools, drivers). */
   kernelBytes: number;
   /** RAM processes hold (macOS anonymous + compressor pages; Linux AnonPages + Shmem). */
@@ -55,6 +59,7 @@ export function hostMemoryFromVmStat(vm: VmStat): HostMemory {
   return {
     platform: "darwin",
     availableBytes: availableMemBytes(vm),
+    freeBytes: freeMemBytes(vm),
     kernelBytes: wiredMemBytes(vm),
     processBytes: processMemBytes(vm),
     compressorBytes:
@@ -82,6 +87,7 @@ export function hostMemoryFromProc(
   return {
     platform: "linux",
     availableBytes: meminfoAvailableBytes(meminfo),
+    freeBytes: meminfoFreeBytes(meminfo),
     kernelBytes: meminfoKernelBytes(meminfo),
     processBytes: meminfoProcessBytes(meminfo),
     compressorBytes: meminfo["Zswap"] ?? 0,

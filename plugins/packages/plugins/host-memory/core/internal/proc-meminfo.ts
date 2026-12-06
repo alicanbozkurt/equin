@@ -50,6 +50,11 @@ export function meminfoAvailableBytes(mi: Meminfo): number {
   return sum(mi, ["MemAvailable"], [], "/proc/meminfo");
 }
 
+/** RAM nothing holds, page cache included (`MemFree`). Throws when missing. */
+export function meminfoFreeBytes(mi: Meminfo): number {
+  return sum(mi, ["MemFree"], [], "/proc/meminfo");
+}
+
 /**
  * Kernel memory no process carries — Linux's counterpart of macOS's wired
  * pages — as the residual: RAM that is neither free, on a page LRU (file or
