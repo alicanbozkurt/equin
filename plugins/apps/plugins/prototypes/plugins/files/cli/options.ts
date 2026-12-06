@@ -5,6 +5,7 @@ import {
   pickedColor,
   pickedValue,
   resolvePicks,
+  sceneLabel,
   type OptionPicks,
   type PrototypeOption,
 } from "../core";
@@ -21,7 +22,8 @@ const SCREENSHOT_SCRIPT =
  * `./equin prototype options <id>` — which variant of a prototype the
  * user is looking at: each option the live page declares, the value on screen
  * and whether the user picked it or it is the page's default, then the
- * document URL of exactly that variant and the command that screenshots it.
+ * document URL of exactly that variant and the command that screenshots it,
+ * then every declared scene: its chip spelling and its document URL.
  *
  * The agent's way in to the picks. They are ONE shared record per prototype
  * that every surface reads and writes (`_picks/<id>.json`), so this is what the
@@ -97,6 +99,25 @@ export const prototypeOptionsAction: CliAction<[string], object> = async (
       "Show the user one variant: write the id followed by its query — a chip opening exactly it:",
     );
     console.log(`  ${id}${query === "" ? "?<option>=<value>" : `?${query}`}`);
+  }
+
+  // Scenes: named states of the page, each opened by its own URL fragment.
+  // The chip spelling and the document URL of each, so an agent can link and
+  // screenshot one without reading the page's code.
+  console.log("");
+  if (meta.scenes.length === 0) {
+    console.log("Declares no scenes (prototypes/CLAUDE.md § Scenes).");
+    return;
+  }
+  console.log(
+    "Scenes — show the user one: write the id followed by #<scene> (after any ?query):",
+  );
+  const sceneWidth = Math.max(...meta.scenes.map((s) => s.name.length));
+  for (const scene of meta.scenes) {
+    console.log(
+      `  ${id}#${scene.name.padEnd(sceneWidth)}  ${sceneLabel(scene)}`,
+    );
+    console.log(`    ${doc.url(id, picks)}${scene.fragment}`);
   }
 };
 

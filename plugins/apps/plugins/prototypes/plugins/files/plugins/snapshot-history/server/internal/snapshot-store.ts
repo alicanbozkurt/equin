@@ -12,8 +12,9 @@ import {
   PROTOTYPE_ENTRY_FILE,
   PROTOTYPE_VERSION_KINDS,
   protoIdKind,
-  readPrototypeOptions,
+  readDocumentDeclarations,
   type PrototypeOption,
+  type PrototypeScene,
   type PrototypeVersion,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import {
@@ -98,7 +99,10 @@ const writer = systemOrigin("prototype snapshot history");
  * options are read once per process — the history is re-read on every edit of
  * its folder (the dirty flag).
  */
-const versionOptionsMemo = new Map<string, PrototypeOption[]>();
+const versionDeclarationsMemo = new Map<
+  string,
+  { options: PrototypeOption[]; scenes: PrototypeScene[] }
+>();
 
 /** The snapshot store over the prototypes tree `files`. */
 export function openSnapshotHistoryStore(files: Mount): HistoryStore {
@@ -199,25 +203,25 @@ export function openSnapshotHistoryStore(files: Mount): HistoryStore {
       subject: v.subject,
       conversationId: v.conversationId,
       messageId: v.messageId,
-      options: await versionOptions(id, v),
+      ...(await versionDeclarations(id, v)),
     };
   }
 
-  async function versionOptions(
+  async function versionDeclarations(
     id: string,
     v: SnapshotVersion,
-  ): Promise<PrototypeOption[]> {
-    const memo = versionOptionsMemo.get(v.sha);
+  ): Promise<{ options: PrototypeOption[]; scenes: PrototypeScene[] }> {
+    const memo = versionDeclarationsMemo.get(v.sha);
     if (memo !== undefined) return memo;
     const hash = v.files[PROTOTYPE_ENTRY_FILE];
     // No `index.html` in a version is a version that declares nothing — an
     // empty folder's baseline — not a failed read.
-    const options =
+    const declarations =
       hash === undefined
-        ? []
-        : readPrototypeOptions(await readBlobText(id, hash)).options;
-    versionOptionsMemo.set(v.sha, options);
-    return options;
+        ? { options: [], scenes: [] }
+        : readDocumentDeclarations(await readBlobText(id, hash));
+    versionDeclarationsMemo.set(v.sha, declarations);
+    return declarations;
   }
 
   async function readBlob(

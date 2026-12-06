@@ -7,6 +7,7 @@ import {
 import { defineEndpoint } from "@plugins/infra/plugins/endpoints/core";
 import { PROTOTYPE_OPTIONS_REASON, PrototypeOptionSchema } from "./prototypes";
 import { prototypeAnswerSchema } from "./answer";
+import { PROTOTYPE_SCENES_REASON, PrototypeSceneSchema } from "./scenes";
 
 // The wire half of a prototype's version history. The store itself (one private
 // git repo per prototype, beside the folder) is Node-only and lives in
@@ -59,6 +60,8 @@ export const PrototypeVersionSchema = z.object({
   options: wholeList(PrototypeOptionSchema, {
     reason: PROTOTYPE_OPTIONS_REASON,
   }),
+  /** The scenes THIS version's `index.html` declares — read like `options`. */
+  scenes: wholeList(PrototypeSceneSchema, { reason: PROTOTYPE_SCENES_REASON }),
 });
 export type PrototypeVersion = z.infer<typeof PrototypeVersionSchema>;
 

@@ -4,6 +4,7 @@ import { mocksProblemDetail, parseMocks } from "./mocks";
 import { parseViewport, viewportProblemDetail } from "./viewport";
 import { readPrototypeEntry, type PrototypeEntry } from "./option-source";
 import { foldOptions } from "./options";
+import { foldScenes } from "./scenes";
 
 // The rules that make a folder a prototype, as one pure function.
 //
@@ -326,6 +327,10 @@ export function scanPrototypeFolder(
       // Every `prototype-option` line that cannot be an option: it is left out
       // of the app's picker, so the card is where the author learns why.
       for (const detail of foldOptions(facts.optionSource).problems) {
+        problems.push({ path: fileName, detail });
+      }
+      // Likewise every `prototype-scene` tag that cannot be a scene.
+      for (const detail of foldScenes(facts.sceneSource).problems) {
         problems.push({ path: fileName, detail });
       }
     }

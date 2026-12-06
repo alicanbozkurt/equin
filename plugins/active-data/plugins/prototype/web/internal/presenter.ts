@@ -6,7 +6,7 @@ import {
 } from "@plugins/primitives/plugins/pane/web";
 import {
   humanizeToken,
-  parseVariantQuery,
+  parsePrototypeQualifier,
   prototypesList,
   variantParam,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
@@ -41,26 +41,33 @@ export function usePrototypePane(id: string): PaneTarget {
 }
 
 /**
- * The pane of a chip that names a variant after the id
- * (`proto-…?pane=floating`): the mock opened on that variant — frame A shows
- * it, and the user's own picks are left as they are. Written with no variant,
- * the plain {@link usePrototypePane}.
+ * The pane of a chip that names a variant and/or a scene after the id
+ * (`proto-…?pane=floating#bcc-warning`): the mock opened on that variant and
+ * at that scene — frame A shows them, and the user's own picks are left as
+ * they are. Written with neither, the plain {@link usePrototypePane}.
  */
-export function usePrototypeVariantPane(
+export function usePrototypeQualifiedPane(
   id: string,
   written: string,
 ): PaneTarget {
-  return paneTarget(
-    prototypeDetailPane,
-    written === ""
-      ? { name: id }
-      : { name: id, variant: variantParam(parseVariantQuery(written)) },
-  );
+  const { picks, scene } = parsePrototypeQualifier(written);
+  return paneTarget(prototypeDetailPane, {
+    name: id,
+    ...(Object.keys(picks).length > 0 ? { variant: variantParam(picks) } : {}),
+    ...(scene !== undefined ? { scene } : {}),
+  });
 }
 
-/** A written variant as a chip adds it to the title: its values, humanized ("Floating · #10b981"). */
-export function prototypeVariantLabel(written: string): string {
-  return Object.values(parseVariantQuery(written))
-    .map((v) => (v.startsWith("#") ? v : humanizeToken(v)))
-    .join(" · ");
+/**
+ * A written qualifier as a chip adds it to the title: the variant's values
+ * then the scene's name, humanized ("Floating · #10b981 · Bcc warning").
+ */
+export function prototypeQualifierLabel(written: string): string {
+  const { picks, scene } = parsePrototypeQualifier(written);
+  return [
+    ...Object.values(picks).map((v) =>
+      v.startsWith("#") ? v : humanizeToken(v),
+    ),
+    ...(scene !== undefined ? [humanizeToken(scene)] : []),
+  ].join(" · ");
 }

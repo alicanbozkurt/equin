@@ -10,7 +10,7 @@ import { LIVE_VERSION, encodePicks, encodeSize } from "./present-link";
 // pages' own components can link to each other without an import cycle.
 
 /**
- * `present/<id>/<version>/<size>[/<picks>]`:
+ * `present/<id>/<version>/<size>[/<picks>][;scene=<name>]`:
  *
  * - `version` — a recorded version's sha, or `live` for the live folder. It is
  *   required rather than optional because a route may have only ONE optional
@@ -21,10 +21,13 @@ import { LIVE_VERSION, encodePicks, encodeSize } from "./present-link";
  * - `picks` — the frame's OWN picks (`a=b,c=d`), so a frame other than A opens
  *   on its variant. Absent, the page reads the shared picks record, as frame A
  *   does.
+ * - `;scene=` — the scene the frame opens on (a scene name its document
+ *   declares); absent, the page as it loads. A key, not a part: the one
+ *   optional part is `picks`'s.
  */
 export const prototypePresentRoute = defineRoute({
   id: "prototypes-present",
-  segment: "present/:name/:version/:size/:picks?",
+  segment: "present/:name/:version/:size/:picks?;scene",
 });
 
 /** The in-app path of one frame presented as a page of its own. */
@@ -33,6 +36,7 @@ export function presentPath({
   sha,
   picks,
   size,
+  scene,
 }: {
   name: string;
   /** The recorded version on show — `undefined` for the live folder. */
@@ -41,11 +45,14 @@ export function presentPath({
   picks: StoredPicks | undefined;
   /** The size to open at — `undefined` for the one the prototype declares. */
   size?: PrototypeViewport;
+  /** The scene the frame opens on — `null` / absent for the page as it loads. */
+  scene?: string | null;
 }): string {
   return prototypePresentRoute.link(prototypesApp, {
     name,
     version: sha ?? LIVE_VERSION,
     size: encodeSize(size),
     ...(picks === undefined ? {} : { picks: encodePicks(picks) }),
+    ...(scene === undefined || scene === null ? {} : { scene }),
   });
 }

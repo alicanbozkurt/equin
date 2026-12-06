@@ -9,7 +9,7 @@ import {
 import type { PrototypeMeta } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import { presentPath } from "../internal/routes";
 
-/** What a prototype frame's page shows: its version, and its own picks (not A's). */
+/** What a prototype frame's page shows: its version, its own picks (not A's), and its scene. */
 function frameTarget(frame: PrototypeFrame, meta: PrototypeMeta) {
   return {
     name: meta.name,
@@ -17,6 +17,7 @@ function frameTarget(frame: PrototypeFrame, meta: PrototypeMeta) {
     // Frame A reads the shared record, and so will the page; any other frame
     // carries its own variant along.
     picks: frame.picks === "shared" ? undefined : frame.picks,
+    scene: frame.scene,
   };
 }
 

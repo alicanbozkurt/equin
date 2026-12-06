@@ -2,7 +2,7 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 import { idChipServer } from "@plugins/active-data/plugins/id-chip/server";
 import {
   protoIdKind,
-  VARIANT_QUERY_PATTERN,
+  PROTOTYPE_QUALIFIER_PATTERN,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import { readPrototypeTitle } from "@plugins/apps/plugins/prototypes/plugins/files/server";
 import { PROTOTYPE_CHIP_SURFACES } from "../core";
@@ -21,8 +21,8 @@ export default {
           "a prototype's title is its index.html on disk, outside the change feed",
       },
       surfaces: PROTOTYPE_CHIP_SURFACES,
-      // The web half's qualifier: a variant written after the id.
-      qualifier: VARIANT_QUERY_PATTERN,
+      // The web half's qualifier: a variant and/or scene written after the id.
+      qualifier: PROTOTYPE_QUALIFIER_PATTERN,
       resolve: readPrototypeTitle,
     }),
   ],

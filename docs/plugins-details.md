@@ -481,7 +481,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/icons.Icon`
       - Cross-plugin:
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
-    - **`prototype`** — Renders raw `proto-<id>` strings inline as clickable chips (the generic id chip: the mock's title) that open the mock in the prototype-detail pane — on one variant when the id is followed by its picks (`proto-…?pane=floating&accent=#10b981`, frame A showing it through the pane's ;variant= key, the user's shared picks untouched), and presents the prototype id kind to the id registry. Models emit the bare id, no tag wrapping needed. The first chip the user meets carries a one-time “Click to open the prototype” tip. The prototype id chip's server half (idChipServer): resolves a `proto-<id>` to its prototype's title for the id registry and for model-read text (so a task description holding the id is titled after the mock), and registers the page-editor inline token so a page block holding the chip stays agent-readable.
+    - **`prototype`** — Renders raw `proto-<id>` strings inline as clickable chips (the generic id chip: the mock's title) that open the mock in the prototype-detail pane — on one variant when the id is followed by its picks (`proto-…?pane=floating&accent=#10b981`, frame A showing it through the pane's ;variant= key, the user's shared picks untouched) and/or on one declared scene when followed by `#<scene>` (`proto-…?scheme=light#bcc-warning`, frame A opened at that scene's fragment through the ;scene= key), and presents the prototype id kind to the id registry. Models emit the bare id, no tag wrapping needed. The first chip the user meets carries a one-time “Click to open the prototype” tip. The prototype id chip's server half (idChipServer): resolves a `proto-<id>` to its prototype's title for the id registry and for model-read text (so a task description holding the id is titled after the mock), and registers the page-editor inline token so a page block holding the chip stays agent-readable.
       - Web:
         - Contributes:
           - `Hints.Hint` "prototype.open-chip"
@@ -497,8 +497,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Contributes:
           - `ids.referent` "proto"
-          - `primitives.text-editor.inline-chip.referent` "(?<!\/)(?:(?<![A-Za-z0-9_-])(?:proto-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{9,13}-[a-z0-9]{4,8})))(?:\?[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*)(?:&[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*))*)?(?!\/)(?!\.[0-9A-Za-z])\b"
-          - `page.inline-token` "(?<!\/)(?:(?<![A-Za-z0-9_-])(?:proto-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{9,13}-[a-z0-9]{4,8})))(?:\?[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*)(?:&[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*))*)?(?!\/)(?!\.[0-9A-Za-z])\b"
+          - `primitives.text-editor.inline-chip.referent` "(?<!\/)(?:(?<![A-Za-z0-9_-])(?:proto-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{9,13}-[a-z0-9]{4,8})))(?:(?:\?[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*)(?:&[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*))*(?:#[a-z][a-z0-9-]*(?![=&/?#\w-]))?|#[a-z][a-z0-9-]*(?![=&/?#\w-])))?(?!\/)(?!\.[0-9A-Za-z])\b"
+          - `page.inline-token` "(?<!\/)(?:(?<![A-Za-z0-9_-])(?:proto-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{9,13}-[a-z0-9]{4,8})))(?:(?:\?[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*)(?:&[a-z][a-z0-9-]*=(?:#[0-9a-fA-F]{6}|[a-z0-9][a-z0-9-]*))*(?:#[a-z][a-z0-9-]*(?![=&/?#\w-]))?|#[a-z][a-z0-9-]*(?![=&/?#\w-])))?(?!\/)(?!\.[0-9A-Za-z])\b"
         - Uses:
           - `active-data/id-chip.idChipServer`
           - `apps/prototypes/files.readPrototypeTitle`
@@ -11236,8 +11236,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeFrameActions` "close" → `CloseFrameAction`
               - `PrototypeVersionActions` "compare" → `CompareVersionAction`
               - `PrototypeVersionActions` "open-conversation" → `OpenVersionConversation`
-            - Uses: 98 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md)
-              - `primitives/css/ui-kit` ×9
+            - Uses: 103 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md)
+              - `primitives/css/ui-kit` ×14
               - `primitives/data-view` ×6
               - `infra/endpoints` ×5
               - `primitives/collapsible` ×5
@@ -11519,8 +11519,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `settlePrototypesWatcher`
             - Register: `defineWarmup('prototypes.adopt-histories')`
             - Resources:
-              - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
-              - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+              - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+              - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
               - `prototypes.picks` (push, notified)
               - `prototypes.versionCounts` (push, notified, whole: one count per prototype — bounded by the prototype list it annotates, which the gallery holds whole)
             - Routes:
@@ -11570,10 +11570,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeMeta`
               - `PrototypeOption`
               - `PrototypeProblem`
+              - `PrototypeQualifier`
               - `PrototypeScan`
+              - `PrototypeScene`
               - `PrototypeVersion`
               - `PrototypeVersionKind`
               - `PrototypeViewport`
+              - `SceneSourceTag`
               - `StoredPicks`
             - Exports (values):
               - `applyPicksChange`
@@ -11582,6 +11585,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DEFAULT_PROTOTYPE_VIEWPORT`
               - `describeOptionValues`
               - `foldOptions`
+              - `foldScenes`
               - `foundPrototype`
               - `getPrototypeEntry`
               - `getPrototypeFile`
@@ -11593,6 +11597,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `isOptionName`
               - `isOptionValue`
               - `isScannableFile`
+              - `isSceneName`
               - `listPrototypes`
               - `MocksDeclarationSchema`
               - `mocksProblemDetail`
@@ -11602,6 +11607,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `parseMocks`
               - `parseOptionColor`
               - `parseOptionDeclaration`
+              - `parsePrototypeQualifier`
               - `parseVariantQuery`
               - `parseViewport`
               - `pickedColor`
@@ -11613,6 +11619,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `problemsOf`
               - `protoIdKind`
               - `PROTOTYPE_ENTRY_FILE`
+              - `PROTOTYPE_QUALIFIER_PATTERN`
               - `PROTOTYPE_VERSION_KINDS`
               - `PROTOTYPE_VIEWPORT_WORDS`
               - `prototypeAnswerSchema`
@@ -11625,17 +11632,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeOptionSchema`
               - `prototypePicks`
               - `PrototypeProblemSchema`
+              - `PrototypeSceneSchema`
               - `prototypesList`
               - `prototypeVersionCounts`
               - `prototypeVersionDocument`
               - `PrototypeVersionSchema`
               - `PrototypeViewportSchema`
+              - `readDocumentDeclarations`
               - `readOptionSource`
               - `readPrototypeEntry`
               - `readPrototypeOptions`
               - `resolvePicks`
               - `restorePrototypeVersion`
               - `scanPrototypeFolder`
+              - `sceneLabel`
               - `setPrototypePicks`
               - `stampPicks`
               - `StoredPicksSchema`

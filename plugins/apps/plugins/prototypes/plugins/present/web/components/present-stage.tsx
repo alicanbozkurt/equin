@@ -203,7 +203,10 @@ function PresentedFrame({
               onExtend={onExtend}
               leading={
                 onExit === undefined ? (
-                  <LeaveToCanvasButton name={meta.name} />
+                  <LeaveToCanvasButton
+                    name={meta.name}
+                    scene={frame.kind === "prototype" ? frame.scene : null}
+                  />
                 ) : undefined
               }
             />
@@ -337,16 +340,26 @@ const nextIcon = symbol("chevron-right");
 /**
  * The new-tab page's Exit: back to the prototype's canvas in the full app — a
  * document load, not an in-app navigation, because this document was opened
- * chromeless and stays so for its lifetime (`embedMode` is read once).
+ * chromeless and stays so for its lifetime (`embedMode` is read once). The
+ * canvas's frame A opens on the scene this page shows (`;scene=`).
  */
-function LeaveToCanvasButton({ name }: { name: string }): ReactElement {
+function LeaveToCanvasButton({
+  name,
+  scene,
+}: {
+  name: string;
+  scene: string | null;
+}): ReactElement {
   return (
     <IconButton
       icon={exitIcon}
       label="Exit to the prototype's canvas"
       onClick={() =>
         window.location.assign(
-          prototypeDetailRoute.link(prototypesApp, { name }),
+          prototypeDetailRoute.link(
+            prototypesApp,
+            scene === null ? { name } : { name, scene },
+          ),
         )
       }
     />

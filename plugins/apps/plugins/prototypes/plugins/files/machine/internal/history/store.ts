@@ -17,9 +17,13 @@ import {
 import {
   PROTOTYPE_ENTRY_FILE,
   protoIdKind,
-  readPrototypeOptions,
+  readDocumentDeclarations,
 } from "../../../core";
-import type { PrototypeOption, PrototypeVersion } from "../../../core";
+import type {
+  PrototypeOption,
+  PrototypeScene,
+  PrototypeVersion,
+} from "../../../core";
 import { listPrototypeDirNames } from "../../../shared/read-folder";
 import {
   checkpointMessage,
@@ -398,7 +402,7 @@ async function readEntries(git: HistoryGit): Promise<VersionEntry[]> {
       const [sha, at, raw] = record.split("\x1f");
       return { n, sha: sha!, at: at!, message: parseVersionMessage(raw ?? "") };
     });
-  const options = await readVersionOptions(
+  const declarations = await readVersionDeclarations(
     git,
     commits.map((c) => c.sha),
   );
@@ -410,28 +414,34 @@ async function readEntries(git: HistoryGit): Promise<VersionEntry[]> {
     subject: message.subject,
     conversationId: message.conversationId,
     messageId: message.messageId,
-    options: options.get(sha)!,
+    ...declarations.get(sha)!,
     body: message.body,
   }));
 }
 
-/**
- * Each version's declared options, by commit sha. A commit never changes, so a
- * version's options are read once per process and remembered; this grows with
- * the number of versions recorded on the host, a few hundred bytes each.
- */
-const versionOptionsMemo = new Map<string, PrototypeOption[]>();
+/** What one version's page declares (see `readDocumentDeclarations`). */
+interface VersionDeclarations {
+  options: PrototypeOption[];
+  scenes: PrototypeScene[];
+}
 
 /**
- * The options of each of `shas`, reading every version not yet remembered in
+ * Each version's declared options and scenes, by commit sha. A commit never
+ * changes, so a version's are read once per process and remembered; this grows
+ * with the number of versions recorded on the host, a few hundred bytes each.
+ */
+const versionDeclarationsMemo = new Map<string, VersionDeclarations>();
+
+/**
+ * The options and scenes of each of `shas`, reading every version not yet remembered in
  * ONE `git cat-file --batch` — a history is re-read on every edit of its
  * folder (the dirty flag), so it must not cost a spawn per version.
  */
-async function readVersionOptions(
+async function readVersionDeclarations(
   git: HistoryGit,
   shas: readonly string[],
-): Promise<Map<string, PrototypeOption[]>> {
-  const unread = shas.filter((sha) => !versionOptionsMemo.has(sha));
+): Promise<Map<string, VersionDeclarations>> {
+  const unread = shas.filter((sha) => !versionDeclarationsMemo.has(sha));
   if (unread.length > 0) {
     const pages = await readBatch(
       git,
@@ -441,11 +451,15 @@ async function readVersionOptions(
       const html = pages[i]!;
       // No `index.html` in a version is a version that declares nothing — an
       // empty folder's baseline — not a failed read.
-      const options = html === null ? [] : readPrototypeOptions(html).options;
-      versionOptionsMemo.set(sha, options);
+      versionDeclarationsMemo.set(
+        sha,
+        html === null
+          ? { options: [], scenes: [] }
+          : readDocumentDeclarations(html),
+      );
     }
   }
-  return new Map(shas.map((sha) => [sha, versionOptionsMemo.get(sha)!]));
+  return new Map(shas.map((sha) => [sha, versionDeclarationsMemo.get(sha)!]));
 }
 
 /**
@@ -506,6 +520,7 @@ function toVersion(entry: VersionEntry): PrototypeVersion {
     conversationId: entry.conversationId,
     messageId: entry.messageId,
     options: entry.options,
+    scenes: entry.scenes,
   };
 }
 

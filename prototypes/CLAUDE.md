@@ -22,7 +22,9 @@ the folder: they are per-instance DB state, set in the app.
   the prototype. To point at one variant, follow the id with its picks, as the
   document URL's query: `proto-…?pane=floating&accent=#10b981`. That chip
   opens the prototype on exactly that variant, and leaves the user's own
-  picks as they are.
+  picks as they are. To point at one state, follow it with a declared scene:
+  `proto-…#bcc-warning` or `proto-…?pane=floating#bcc-warning` (§ Scenes).
+  Never write a raw fragment (`proto-…#m=q6&reply=all`): it is not a link.
 
 ## History
 
@@ -128,3 +130,29 @@ and load it, e.g. with `e2e-harness/e2e/screenshot.ts --url …`. Never load
 `/api/prototypes/…` on an app origin: it serves untrusted content, so it
 answers 403 `content-only` there. **Never change the user's picks**:
 clicking the picker in a browser script changes them for everyone.
+
+## Scenes
+
+A **scene** is a named state of the design — which screen, message, composer
+or popover is open — so a link, a frame or a screenshot can open it directly.
+An option is a design alternative to compare; a scene is a place in one
+design. States worth comparing side by side stay options.
+
+```html
+<meta name="prototype-scene" content="#m=q6&reply=all&bcc=1"
+      data-name="bcc-warning" data-title="Reply all, Bcc row open" />
+```
+
+- `content` is the URL fragment that opens it, **with** its `#`. Its grammar is
+  yours (`#k=v&…`, `#/page`, …): the page reads `location.hash` **once at
+  load** and builds that state. Opening another scene reloads the frame.
+- `data-name` is the stable name (lowercase, digits, dashes) links use:
+  `proto-…#bcc-warning`. `data-title` is an optional label.
+- A scene spells out **every** key it depends on, so a value remembered in
+  `localStorage` from an earlier session cannot leak into it.
+- A fragment the page cannot restore (an unknown mock id) must render a
+  **visible error**, never quietly fall back to the default screen.
+- Navigating may rewrite the hash; the scene is only where the frame opens.
+- The canvas draws a Scene pill per frame; `./equin prototype options <id>`
+  lists every scene with its link and document URL (screenshot it with
+  `screenshot.ts --url`). An invalid tag is reported on the card.

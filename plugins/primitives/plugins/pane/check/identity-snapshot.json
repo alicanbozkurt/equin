@@ -638,7 +638,7 @@
     },
     {
       "paneId": "prototypes-detail",
-      "segment": "proto/:name;variant",
+      "segment": "proto/:name;variant;scene",
       "appIndex": false,
       "parent": "prototypes-gallery"
     },
@@ -656,7 +656,7 @@
     },
     {
       "paneId": "prototypes-present",
-      "segment": "present/:name/:version/:size/:picks?",
+      "segment": "present/:name/:version/:size/:picks?;scene",
       "appIndex": false,
       "parent": null
     },

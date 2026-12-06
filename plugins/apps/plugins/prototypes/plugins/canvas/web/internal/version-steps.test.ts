@@ -24,6 +24,7 @@ function version(n: number): PrototypeVersion {
     conversationId: null,
     messageId: null,
     options: [],
+    scenes: [],
   };
 }
 

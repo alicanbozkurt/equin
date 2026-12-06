@@ -50,6 +50,7 @@ import {
   type PicksChange,
   type PrototypeMeta,
   type PrototypeOption,
+  type PrototypeScene,
   type PrototypeVersion,
   type PrototypeViewport,
   type StoredPicks,
@@ -59,6 +60,7 @@ import {
   frameA,
   initialCanvasState,
   withLinkVariant,
+  withUrlScene,
   isTransientAction,
   picksOf,
   previewedValue,
@@ -135,17 +137,20 @@ export function openCanvasInApp(name: string, state: CanvasState): void {
   }
   // A canvas whose frame A shows a variant of its own (`linkVariant`) opens
   // on that variant through the URL's `;variant=` — the pane follows the key,
-  // and without it would put A back on the shared record.
+  // and without it would put A back on the shared record. Likewise A's scene
+  // (`;scene=`): without the key the pane would put A back on the start.
   const a = frameA(state.frames);
   const variant =
     state.linkVariant && a !== null && a.picks !== "shared"
       ? variantParam(a.picks)
       : undefined;
+  const scene = a?.scene ?? undefined;
   window.location.assign(
-    prototypeDetailRoute.link(
-      prototypesApp,
-      variant === undefined ? { name } : { name, variant },
-    ),
+    prototypeDetailRoute.link(prototypesApp, {
+      name,
+      ...(variant === undefined ? {} : { variant }),
+      ...(scene === undefined ? {} : { scene }),
+    }),
   );
 }
 
@@ -231,19 +236,32 @@ interface Held {
   /** Where it is saved (`<pane instance>:<prototype>`), or `null` when it is not. */
   slot: string | null;
   state: CanvasState;
-  /** The URL's `;variant=` this state follows (see `urlVariant`). */
-  urlParam: string | undefined;
+  /** The URL keys this state follows (see `url`). */
+  keys: CanvasUrlKeys;
 }
 
 /**
- * The pane URL's `;variant=` key, read and written: the variant frame A shows
- * when present (as its own picks, `linkVariant`), the shared record when absent.
+ * The pane URL's keys about frame A (`undefined`: the key is absent):
+ *
+ * - `variant` (`;variant=`) — the variant A shows, as its own picks
+ *   (`linkVariant`); absent, A shows the shared record;
+ * - `scene` (`;scene=`) — the scene A opens on; absent, the page as it loads.
  */
-export interface UrlVariant {
-  param: string | undefined;
-  /** Rewrite the key (`undefined` removes it) — the URL entry replaced, not pushed. */
-  onChange: (param: string | undefined) => void;
+export interface CanvasUrlKeys {
+  variant: string | undefined;
+  scene: string | undefined;
 }
+
+/**
+ * The pane URL's frame-A keys, read and written. One `onChange` for both, so
+ * a dispatch that moves both (another frame becoming A) rewrites the URL once.
+ */
+export interface CanvasUrl extends CanvasUrlKeys {
+  /** Rewrite the keys (`undefined` removes one) — the URL entry replaced, not pushed. */
+  onChange: (next: CanvasUrlKeys) => void;
+}
+
+const NO_URL_KEYS: CanvasUrlKeys = { variant: undefined, scene: undefined };
 
 /**
  * The `;variant=` key `state` puts in the URL: frame A's picks that differ
@@ -263,6 +281,12 @@ function variantParamOf(
       : resolvePicks(documentOptions(meta, a.version), a.picks),
   );
 }
+
+/** The `;scene=` key `state` puts in the URL: frame A's scene, if any. */
+function sceneParamOf(state: CanvasState): string | undefined {
+  return frameA(state.frames)?.scene ?? undefined;
+}
+
 const PrototypeDetailContext =
   createContext<PrototypeDetailContextValue | null>(null);
 
@@ -301,18 +325,24 @@ interface PrototypeDetailProviderProps {
    */
   initialPicks?: StoredPicks;
   /**
+   * The scene frame A opens on — for a surface that shows one frame someone
+   * had on a scene (Present's new-tab page). Not with `remember`.
+   */
+  initialScene?: string | null;
+  /**
    * The size the canvas opens at, instead of the one the prototype declares —
    * for a surface asked to show the frame at a given size (Present's
    * "Responsive, in a new browser tab"). Not with `remember`.
    */
   initialSize?: PrototypeViewport;
   /**
-   * The pane URL's `;variant=` key (only the detail pane passes it): present,
-   * frame A opens on that variant without touching the shared record, and the
-   * key follows A's picks from then on; the Options popover's "In URL" switch
-   * puts it in or takes it out.
+   * The pane URL's frame-A keys (only the detail pane passes them).
+   * `;variant=`: present, frame A opens on that variant without touching the
+   * shared record, and the key follows A's picks from then on; the Options
+   * popover's "In URL" switch puts it in or takes it out. `;scene=`: frame A
+   * opens on that scene, and the key follows A's scene from then on.
    */
-  urlVariant?: UrlVariant;
+  url?: CanvasUrl;
   children: ReactNode;
 }
 
@@ -423,8 +453,9 @@ function DetailProvider({
   remember,
   initialVersion = null,
   initialPicks,
+  initialScene = null,
   initialSize,
-  urlVariant,
+  url,
   meta,
   children,
 }: PrototypeDetailProviderProps & {
@@ -458,20 +489,28 @@ function DetailProvider({
     remember !== undefined && !isEmbeddedDocument()
       ? `${remember}:${name}`
       : null;
-  const urlParam = urlVariant?.param;
+  const urlParam = url?.variant;
+  const urlScene = url?.scene;
+  const keys: CanvasUrlKeys =
+    url === undefined ? NO_URL_KEYS : { variant: urlParam, scene: urlScene };
   // The canvas on the variant the URL names — or back on the shared record
   // when it names none. Never a write of the record.
-  const followUrl = (state: CanvasState): CanvasState => {
-    if (urlVariant === undefined) return state;
+  const followVariant = (state: CanvasState): CanvasState => {
+    if (url === undefined) return state;
     if (urlParam === undefined) {
       return state.linkVariant ? withLinkVariant(state, null, shared) : state;
     }
     return withLinkVariant(state, picksOfVariantParam(urlParam), shared);
   };
+  // Frame A on the scene the URL names — or on the start when it names none.
+  const followScene = (state: CanvasState): CanvasState =>
+    url === undefined ? state : withUrlScene(state, urlScene ?? null);
+  const followUrl = (state: CanvasState): CanvasState =>
+    followScene(followVariant(state));
   const open = (): Held => ({
     name,
     slot,
-    urlParam,
+    keys,
     state: followUrl(
       slot !== null
         ? openCanvas(canvases, slot, name, size)
@@ -479,6 +518,7 @@ function DetailProvider({
             size: initialSize ?? size,
             version: initialVersion,
             picks: initialPicks ?? "shared",
+            scene: initialScene,
           }),
     ),
   });
@@ -490,10 +530,17 @@ function DetailProvider({
     // effect after paint.
     current = open();
     setHeld(current);
-  } else if (urlVariant !== undefined && held.urlParam !== urlParam) {
-    // The URL's variant changed under the pane (a chip naming another variant
-    // of this prototype, Back): frame A follows it.
-    current = { ...held, urlParam, state: followUrl(held.state) };
+  } else if (
+    url !== undefined &&
+    (held.keys.variant !== urlParam || held.keys.scene !== urlScene)
+  ) {
+    // The URL's variant or scene changed under the pane (a chip naming another
+    // variant or scene of this prototype, Back): frame A follows it — each key
+    // only when it is the one that moved.
+    let state = held.state;
+    if (held.keys.variant !== urlParam) state = followVariant(state);
+    if (held.keys.scene !== urlScene) state = followScene(state);
+    current = { ...held, keys, state };
     setHeld(current);
   }
   const canvas = current.state;
@@ -536,10 +583,16 @@ function DetailProvider({
     const { state, effects } = canvasReducer(before, action, sharedSnapshot());
     if (state === before && effects.length === 0) return;
     latest.current = { from: current, state };
-    const param = variantParamOf(state, meta);
-    setHeld({ name, slot, state, urlParam: param });
-    if (urlVariant !== undefined && param !== urlParam) {
-      urlVariant.onChange(param);
+    const next: CanvasUrlKeys =
+      url === undefined
+        ? NO_URL_KEYS
+        : { variant: variantParamOf(state, meta), scene: sceneParamOf(state) };
+    setHeld({ name, slot, state, keys: next });
+    if (
+      url !== undefined &&
+      (next.variant !== urlParam || next.scene !== urlScene)
+    ) {
+      url.onChange(next);
     }
     // A drag's preview changes every move and is never saved.
     if (slot !== null && !isTransientAction(action)) {
@@ -604,6 +657,39 @@ export function documentOptions(
   return version?.options ?? meta.options;
 }
 
+/** The scenes `version` declares — the live page's (`meta`) for `null`. */
+export function documentScenes(
+  meta: PrototypeMeta,
+  version: PrototypeVersion | null,
+): readonly PrototypeScene[] {
+  return version?.scenes ?? meta.scenes;
+}
+
+/**
+ * What a prototype frame's scene is against ITS document's declaration (a
+ * recorded version's own scenes, or the live page's): the `start` (no scene),
+ * a declared `scene`, or a name the document does not declare — a stale link,
+ * or a version from before the scene existed — which the frame shows as its
+ * start, with a notice saying so.
+ */
+export type FrameScene =
+  | { kind: "start" }
+  | { kind: "scene"; scene: PrototypeScene }
+  | { kind: "undeclared"; name: string };
+
+export function frameSceneOf(
+  frame: PrototypeFrame,
+  meta: PrototypeMeta,
+): FrameScene {
+  if (frame.scene === null) return { kind: "start" };
+  const scene = documentScenes(meta, frame.version).find(
+    (s) => s.name === frame.scene,
+  );
+  return scene === undefined
+    ? { kind: "undeclared", name: frame.scene }
+    : { kind: "scene", scene };
+}
+
 /**
  * The picks a prototype frame shows, as STORED: frame A's are the shared
  * record, every other frame's its own.
@@ -647,6 +733,11 @@ export function useStoredPicksOf(): (frame: PrototypeFrame) => StoredPicks {
  * url carries the color picks as of its last change for another reason — a
  * choice pick, a version step or an edit — so the document it loads comes
  * back server-stamped with them, with no flash of the default colors.
+ *
+ * A declared scene's fragment (`#…`) ends the url, so the document opens on
+ * that scene (a prototype reads its hash once, at load): a scene change is a
+ * new document, loaded behind the one on screen like any other. An undeclared
+ * scene adds nothing — the frame shows its start (and says so).
  */
 export function useFrameSrc(
   frame: PrototypeFrame,
@@ -664,10 +755,15 @@ export function useFrameSrc(
       withoutColorPicks(options, stored),
     ),
   );
-  const key = keyed.kind === "ready" ? keyed.url : null;
-  const src = contentUrlOver(
-    transport,
-    prototypeDocumentAsset(meta, frame.version, stored),
+  const scene = frameSceneOf(frame, meta);
+  const fragment = scene.kind === "scene" ? scene.scene.fragment : "";
+  const key = keyed.kind === "ready" ? keyed.url + fragment : null;
+  const src = withFragment(
+    contentUrlOver(
+      transport,
+      prototypeDocumentAsset(meta, frame.version, stored),
+    ),
+    fragment,
   );
   const [held, setHeld] = useState({ key, src });
   if (held.key === key) return held.src;
@@ -675,6 +771,17 @@ export function useFrameSrc(
   // the new document starts loading in this very commit.
   setHeld({ key, src });
   return src;
+}
+
+/**
+ * `src` ending in `fragment` (`#…`, or `""` for none). Only the fragment is
+ * added: the document — and so the origin the content host serves it on — is
+ * the one `contentUrlOver` minted.
+ */
+function withFragment(src: ContentUrl, fragment: string): ContentUrl {
+  return src.kind === "ready" && fragment !== ""
+    ? { ...src, url: src.url + fragment }
+    : src;
 }
 
 /** `stored` without the picks of `options`' color options. */

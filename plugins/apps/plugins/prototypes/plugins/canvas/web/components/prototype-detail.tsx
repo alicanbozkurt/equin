@@ -47,23 +47,31 @@ const deleteIcon = symbol("delete");
  * they share lives in {@link PrototypeDetailProvider}, which wraps `PaneChrome`
  * so the header renders inside it. The canvas is remembered for this pane
  * instance, so a reload reopens it as it was. The URL's `;variant=` key, when
- * present, is the variant frame A shows (a link to one variant).
+ * present, is the variant frame A shows (a link to one variant), and its
+ * `;scene=` key the scene frame A opens on.
  */
 export function PrototypeDetail(): ReactElement {
-  const { name, variant } = prototypeDetailPane.useParams();
+  const { name, variant, scene } = prototypeDetailPane.useParams();
   const instance = prototypeDetailPane.useRouteEntry()?.uuid;
   const setParams = prototypeDetailPane.useSetParams();
   return (
     <PrototypeDetailProvider
       name={name}
       remember={instance}
-      urlVariant={{
-        param: variant,
-        // A pick is not a navigation: the entry is rewritten, not pushed.
+      url={{
+        variant,
+        scene,
+        // A pick or a scene is not a navigation: the entry is rewritten, not
+        // pushed.
         onChange: (next) =>
-          setParams(next === undefined ? { name } : { name, variant: next }, {
-            replace: true,
-          }),
+          setParams(
+            {
+              name,
+              ...(next.variant === undefined ? {} : { variant: next.variant }),
+              ...(next.scene === undefined ? {} : { scene: next.scene }),
+            },
+            { replace: true },
+          ),
       }}
     >
       <PaneChrome pane={prototypeDetailPane} header="card">

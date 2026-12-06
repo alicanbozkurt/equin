@@ -262,7 +262,8 @@ names `state` or its table.
   everything is listed and stderr says why.
 - `prototype options <id>` — each option with the value on screen (picked /
   default; a color as its `#rrggbb`, plus its suggestion's name) and its values, the document URL of exactly that variant, and the
-  `screenshot.ts --path …` line that renders it. Read-only.
+  `screenshot.ts --url …` line that renders it, then each declared scene's
+  chip spelling and document URL. Read-only.
 - `prototype log <id> [-p]` — versions newest first, with each request and
   agent summary; `-p` adds each version's diff.
 - `prototype checkpoint <id> [-m <msg>]` — record a `manual` version now.
@@ -335,6 +336,13 @@ Metadata is therefore read out of the HTML, not a sidecar file:
   choice, its default read off `<html data-<name>>`) or `content="<name>: color
   <s>=<color> | …"` (a color, its default read off the `--<name>` custom
   property in `<html style>`) → `options` (default: `[]`)
+- every `<meta name="prototype-scene" content="#<fragment>" data-name="<name>"
+  data-title="<label>">` → `scenes` (default: `[]`; `core/scenes.ts`,
+  `foldScenes`) — named states of the page, opened by their fragment. The app
+  never interprets a fragment: the page reads its own `location.hash`. A tag
+  that cannot be a scene is a `problems[]` entry. Each recorded version
+  carries its own `scenes`, read with its `options` in one scan
+  (`readDocumentDeclarations`).
 
 `mocks` is the real app thing this prototype is a mockup OF — the pairing the
 canvas's Real app frame reads: `exhibit:task-draft/composer` (one real component
@@ -623,8 +631,8 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `settlePrototypesWatcher`
   - Register: `defineWarmup('prototypes.adopt-histories')`
   - Resources:
-    - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
-    - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+    - `prototypes.history` (push, notified, whole: one prototype's recorded versions — one per agent turn that changed it, read whole by the version stepper, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
+    - `prototypes.list` (push, notified, whole: every prototype folder on disk — each made by hand, and the gallery lists, filters and groups them all, whole: the options one prototype's index.html declares — a handful of hand-written lines, whole: the scenes one prototype's index.html declares — a handful of hand-written lines, whole: the ways one prototype folder breaks the contract — a handful of checks, whole: the values one hand-written <meta name="prototype-option"> line declares — a handful)
     - `prototypes.picks` (push, notified)
     - `prototypes.versionCounts` (push, notified, whole: one count per prototype — bounded by the prototype list it annotates, which the gallery holds whole)
   - Routes:
@@ -674,10 +682,13 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `PrototypeMeta`
     - `PrototypeOption`
     - `PrototypeProblem`
+    - `PrototypeQualifier`
     - `PrototypeScan`
+    - `PrototypeScene`
     - `PrototypeVersion`
     - `PrototypeVersionKind`
     - `PrototypeViewport`
+    - `SceneSourceTag`
     - `StoredPicks`
   - Exports (values):
     - `applyPicksChange`
@@ -686,6 +697,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `DEFAULT_PROTOTYPE_VIEWPORT`
     - `describeOptionValues`
     - `foldOptions`
+    - `foldScenes`
     - `foundPrototype`
     - `getPrototypeEntry`
     - `getPrototypeFile`
@@ -697,6 +709,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `isOptionName`
     - `isOptionValue`
     - `isScannableFile`
+    - `isSceneName`
     - `listPrototypes`
     - `MocksDeclarationSchema`
     - `mocksProblemDetail`
@@ -706,6 +719,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `parseMocks`
     - `parseOptionColor`
     - `parseOptionDeclaration`
+    - `parsePrototypeQualifier`
     - `parseVariantQuery`
     - `parseViewport`
     - `pickedColor`
@@ -717,6 +731,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `problemsOf`
     - `protoIdKind`
     - `PROTOTYPE_ENTRY_FILE`
+    - `PROTOTYPE_QUALIFIER_PATTERN`
     - `PROTOTYPE_VERSION_KINDS`
     - `PROTOTYPE_VIEWPORT_WORDS`
     - `prototypeAnswerSchema`
@@ -729,17 +744,20 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `PrototypeOptionSchema`
     - `prototypePicks`
     - `PrototypeProblemSchema`
+    - `PrototypeSceneSchema`
     - `prototypesList`
     - `prototypeVersionCounts`
     - `prototypeVersionDocument`
     - `PrototypeVersionSchema`
     - `PrototypeViewportSchema`
+    - `readDocumentDeclarations`
     - `readOptionSource`
     - `readPrototypeEntry`
     - `readPrototypeOptions`
     - `resolvePicks`
     - `restorePrototypeVersion`
     - `scanPrototypeFolder`
+    - `sceneLabel`
     - `setPrototypePicks`
     - `stampPicks`
     - `StoredPicksSchema`

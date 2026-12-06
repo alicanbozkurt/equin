@@ -85,8 +85,11 @@ export {
   setPrototypePicks,
 } from "./picks";
 export type { StoredPicks, PicksChange } from "./picks";
+export type { PrototypeQualifier } from "./variant";
 export {
   VARIANT_QUERY_PATTERN,
+  PROTOTYPE_QUALIFIER_PATTERN,
+  parsePrototypeQualifier,
   parseVariantQuery,
   variantParam,
   picksOfVariantParam,
@@ -102,6 +105,14 @@ export type {
   OptionGroup,
 } from "./options";
 export {
+  PrototypeSceneSchema,
+  foldScenes,
+  isSceneName,
+  sceneLabel,
+} from "./scenes";
+export type { PrototypeScene, SceneSourceTag } from "./scenes";
+export {
+  readDocumentDeclarations,
   readOptionSource,
   readPrototypeEntry,
   readPrototypeOptions,

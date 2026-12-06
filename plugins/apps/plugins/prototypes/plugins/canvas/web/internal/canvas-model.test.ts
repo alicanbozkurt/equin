@@ -18,6 +18,7 @@ import {
   type CanvasState,
   type PrototypeFrame,
   withLinkVariant,
+  withUrlScene,
 } from "./canvas-model";
 
 /** A canvas opened at the default size (the size is not what these pin). */
@@ -44,6 +45,7 @@ const v3: PrototypeVersion = {
   conversationId: null,
   messageId: null,
   options: [],
+  scenes: [],
 };
 
 function run(
@@ -64,7 +66,7 @@ describe("initialCanvasState", () => {
   it("opens on frame A alone, holding the shared picks", () => {
     const s = initialCanvasState();
     expect(s.frames).toEqual([
-      { id: 1, kind: "prototype", version: null, picks: "shared" },
+      { id: 1, kind: "prototype", version: null, picks: "shared", scene: null },
     ]);
     expect(s.selected).toBe(1);
   });
@@ -670,5 +672,74 @@ describe("variant in the URL", () => {
       shared: {},
     });
     expect(effects).toEqual([]);
+  });
+});
+
+describe("scenes", () => {
+  it("a frame opens on the start unless asked for a scene", () => {
+    expect(proto(initialCanvasState(), 0).scene).toBeNull();
+    expect(proto(initialCanvasState({ scene: "compose" }), 0).scene).toBe(
+      "compose",
+    );
+  });
+
+  it("setScene moves only its own frame, and selects it", () => {
+    let state = run(initialCanvasState(), { type: "addPrototype" }).state;
+    state = run(state, { type: "select", id: 1 }).state;
+    const { state: next, effects } = run(state, {
+      type: "setScene",
+      id: 2,
+      scene: "compose",
+    });
+    expect(effects).toEqual([]);
+    expect(proto(next, 0).scene).toBeNull();
+    expect(proto(next, 1).scene).toBe("compose");
+    expect(next.selected).toBe(2);
+    expect(
+      run(next, { type: "setScene", id: 2, scene: null }).state.frames[1],
+    ).toMatchObject({ scene: null });
+  });
+
+  it("a source frame has no scene to set", () => {
+    const state = initialCanvasState({ source: "real-app" });
+    expect(run(state, { type: "setScene", id: 2, scene: "x" }).state).toBe(
+      state,
+    );
+  });
+
+  it("a copy carries the scene of the frame it copies", () => {
+    let state = initialCanvasState({ scene: "compose" });
+    state = run(state, { type: "addPrototype" }).state;
+    expect(proto(state, 1).scene).toBe("compose");
+    state = run(state, { type: "addPrototype", from: 1, version: v3 }).state;
+    expect(proto(state, 2)).toMatchObject({ version: v3, scene: "compose" });
+  });
+
+  it("spread copies carry the base frame's scene; keep only keeps it", () => {
+    let state = initialCanvasState({ scene: "compose" });
+    state = run(state, { type: "toggleSpread", id: 1, option: design }).state;
+    expect(prototypeFrames(state.frames).map((f) => f.scene)).toEqual([
+      "compose",
+      "compose",
+      "compose",
+    ]);
+    state = run(state, { type: "keepOnly", id: proto(state, 2).id }).state;
+    expect(proto(state, 0).scene).toBe("compose");
+  });
+
+  it("a frame turned back from a source copies the last prototype frame's scene", () => {
+    let state = initialCanvasState({ scene: "compose", source: "real-app" });
+    state = run(state, { type: "showPrototype", id: 2, version: null }).state;
+    expect(proto(state, 1).scene).toBe("compose");
+  });
+
+  it("the URL's scene is frame A's, and following it changes nothing else", () => {
+    let state = run(initialCanvasState(), { type: "addPrototype" }).state;
+    state = run(state, { type: "setScene", id: 2, scene: "inbox" }).state;
+    const followed = withUrlScene(state, "compose");
+    expect(proto(followed, 0).scene).toBe("compose");
+    expect(proto(followed, 1).scene).toBe("inbox");
+    expect(withUrlScene(followed, "compose")).toBe(followed);
+    expect(proto(withUrlScene(followed, null), 0).scene).toBeNull();
   });
 });

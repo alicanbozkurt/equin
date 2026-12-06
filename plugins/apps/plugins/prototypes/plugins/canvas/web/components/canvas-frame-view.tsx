@@ -24,7 +24,17 @@ import type {
 import type { FrameLayout } from "../internal/layout";
 import type { PageExtent } from "../internal/page-extent";
 import { FrameSource, type FrameResolution } from "../slots";
-import { useFrameColorVars, useFrameSrc, usePrototypeDetail } from "../context";
+import { Pin } from "@plugins/primitives/plugins/css/plugins/pin/web";
+import { Surface } from "@plugins/primitives/plugins/css/plugins/surface/web";
+import { Badge } from "@plugins/primitives/plugins/css/plugins/badge/web";
+import { symbol } from "@plugins/ui/plugins/icons/core";
+import { Icon } from "@plugins/ui/plugins/icons/web";
+import {
+  frameSceneOf,
+  useFrameColorVars,
+  useFrameSrc,
+  usePrototypeDetail,
+} from "../context";
 import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import type { CanvasSize } from "../internal/canvas-model";
 import { GEOMETRY_MOTION, PAGE_MOTION } from "../internal/geometry-motion";
@@ -87,6 +97,7 @@ function PrototypeFrameView({
   const src = useFrameSrc(frame, meta);
   const { restarts } = usePrototypeDetail();
   const colorVars = useFrameColorVars(frame, meta);
+  const scene = frameSceneOf(frame, meta);
   const screen = (
     <Screen
       layout={layout}
@@ -116,9 +127,34 @@ function PrototypeFrameView({
           </Text>
         </Inset>
       )}
+      {scene.kind === "undeclared" ? (
+        <UndeclaredSceneNotice name={scene.name} />
+      ) : null}
     </Screen>
   );
   return <>{children(screen, null)}</>;
+}
+
+const warningIcon = symbol("warning");
+
+/**
+ * Over a frame whose scene its document does not declare (a stale link, a
+ * version from before the scene existed): the frame shows its start, and says
+ * so — the client-side twin of the server's refusal of an undeclared pick (the
+ * server never sees a fragment). App DOM over the screen, never in the page.
+ */
+function UndeclaredSceneNotice({ name }: { name: string }): ReactElement {
+  return (
+    <Pin to="bottom" offset="md">
+      <Surface level="float">
+        <Inset pad="sm">
+          <Badge variant="attention" icon={<Icon icon={warningIcon} />}>
+            No scene “{name}” in this version
+          </Badge>
+        </Inset>
+      </Surface>
+    </Pin>
+  );
 }
 
 function SourceFrameView({

@@ -4,6 +4,7 @@ import {
   type OptionSource,
   type PrototypeOption,
 } from "./options";
+import { foldScenes, type PrototypeScene, type SceneSourceTag } from "./scenes";
 
 /** A page's valid options and the problem detail of every line that is not one. */
 export function readPrototypeOptions(html: string): {
@@ -11,6 +12,21 @@ export function readPrototypeOptions(html: string): {
   problems: string[];
 } {
   return foldOptions(readOptionSource(html));
+}
+
+/**
+ * What one version of a page declares: its valid options and scenes, from ONE
+ * scan — the version readers (git and snapshot stores) remember it per sha.
+ */
+export function readDocumentDeclarations(html: string): {
+  options: PrototypeOption[];
+  scenes: PrototypeScene[];
+} {
+  const entry = readPrototypeEntry(html);
+  return {
+    options: foldOptions(entry.optionSource).options,
+    scenes: foldScenes(entry.sceneSource).scenes,
+  };
 }
 
 /**
@@ -43,6 +59,8 @@ export interface PrototypeEntry {
   loadsExternalBabelScript: boolean;
   /** The option declarations, for `foldOptions`. */
   optionSource: OptionSource;
+  /** Every `<meta name="prototype-scene">`'s attributes, in order, for `foldScenes`. */
+  sceneSource: SceneSourceTag[];
 }
 
 export function readPrototypeEntry(html: string): PrototypeEntry {
@@ -52,6 +70,7 @@ export function readPrototypeEntry(html: string): PrototypeEntry {
   let mocks: string | undefined;
   let loadsExternalBabelScript = false;
   const declarations: string[] = [];
+  const sceneSource: SceneSourceTag[] = [];
   const groups: { at: number; label: string }[] = [];
   const htmlData: Record<string, string> = {};
   let htmlVars: Record<string, string> = {};
@@ -81,6 +100,12 @@ export function readPrototypeEntry(html: string): PrototypeEntry {
           });
         } else if (name === "prototype-option") {
           declarations.push(el.attr("content") ?? "");
+        } else if (name === "prototype-scene") {
+          sceneSource.push({
+            name: el.attr("data-name"),
+            content: el.attr("content"),
+            title: el.attr("data-title"),
+          });
         } else if (name === "description") {
           description ??= el.attr("content");
         } else if (name === "prototype-viewport") {
@@ -107,6 +132,7 @@ export function readPrototypeEntry(html: string): PrototypeEntry {
     mocks,
     loadsExternalBabelScript,
     optionSource: { declarations, groups, htmlData, htmlVars },
+    sceneSource,
   };
 }
 

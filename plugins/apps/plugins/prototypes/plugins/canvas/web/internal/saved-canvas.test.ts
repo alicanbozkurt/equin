@@ -29,6 +29,7 @@ const v3: PrototypeVersion = {
   conversationId: null,
   messageId: null,
   options: [design],
+  scenes: [],
 };
 
 /** Through storage and back: JSON, as localStorage holds it. */
@@ -57,6 +58,7 @@ describe("saved canvas", () => {
       { type: "setSize", size: { kind: "preset", preset: "Phone" } },
       { type: "setZoom", zoom: 0.5 },
       { type: "setWholePage", on: true },
+      { type: "setScene", id: 3, scene: "compose" },
     );
     const back = roundTrip(state);
     expect(back).toEqual({ kind: "restored", state });
@@ -178,5 +180,23 @@ describe("saved canvas", () => {
     expect(restoreCanvas({ ...saved, linkVariant: true }).kind).toBe(
       "rejected",
     );
+  });
+
+  it("reads a frame saved before scenes as on the start", () => {
+    const saved = serializeCanvas(
+      initialCanvasState({ size: DEFAULT_PROTOTYPE_VIEWPORT }),
+    );
+    const older = {
+      ...saved,
+      frames: saved.frames.map((f) => {
+        if (f.kind !== "prototype") return f;
+        const { scene: _drop, ...rest } = f;
+        return rest;
+      }),
+    };
+    const back = restoreCanvas(older);
+    expect(back.kind === "restored" && back.state.frames[0]).toMatchObject({
+      scene: null,
+    });
   });
 });

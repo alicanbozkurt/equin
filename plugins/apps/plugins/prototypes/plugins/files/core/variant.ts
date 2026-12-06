@@ -49,6 +49,50 @@ export function parseVariantQuery(query: string): StoredPicks {
   return picks;
 }
 
+/**
+ * A written SCENE after an id (and after its variant, if any): `#<name>`, a
+ * declared scene's `data-name` (`scenes.ts`). The lookahead keeps an
+ * undeclared raw fragment (`proto-…#m=q6&reply=all`) from reading as a scene
+ * named `m`: a scene name ends the token.
+ */
+const SCENE_SUFFIX = "#[a-z][a-z0-9-]*(?![=&/?#\\w-])";
+
+/**
+ * Everything a prototype chip may write after its id — a variant, a scene, or
+ * both in that order (`?scheme=light#bcc-warning`), never empty. Unanchored
+ * and without flags, composed into the chip's pattern (`idChipPattern`).
+ */
+export const PROTOTYPE_QUALIFIER_PATTERN = new RegExp(
+  `(?:${VARIANT_QUERY_PATTERN.source}(?:${SCENE_SUFFIX})?|${SCENE_SUFFIX})`,
+);
+
+/** A written qualifier, read: the picks it names and the scene, if any. */
+export interface PrototypeQualifier {
+  picks: StoredPicks;
+  scene: string | undefined;
+}
+
+/**
+ * Read a qualifier {@link PROTOTYPE_QUALIFIER_PATTERN} matched (`""` → no
+ * picks, no scene). Throws on text that is not one.
+ */
+export function parsePrototypeQualifier(written: string): PrototypeQualifier {
+  if (written === "") return { picks: {}, scene: undefined };
+  if (!new RegExp(`^${PROTOTYPE_QUALIFIER_PATTERN.source}$`).test(written)) {
+    throw new Error(`not a prototype qualifier: ${JSON.stringify(written)}`);
+  }
+  // The scene is the LAST `#` followed by a name — a colour pick's `#rrggbb`
+  // always follows a `=`.
+  const scene = /#([a-z][a-z0-9-]*)$/.exec(written);
+  const sceneAt =
+    scene !== null && written[scene.index - 1] !== "=" ? scene.index : -1;
+  const query = sceneAt < 0 ? written : written.slice(0, sceneAt);
+  return {
+    picks: query === "" ? {} : parseVariantQuery(query),
+    scene: sceneAt < 0 ? undefined : scene![1],
+  };
+}
+
 /** The `;variant=` value of a frame on its default for every option. */
 const ON_DEFAULTS = "defaults";
 

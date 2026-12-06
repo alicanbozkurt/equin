@@ -13,7 +13,9 @@ import { settleLayout, type CanvasState } from "./canvas-model";
  *
  * Frame A's picks are NOT in here: A holds `"shared"`, a pointer to the
  * prototype's one shared record on the server, which stays the only truth for
- * them. Everything else is this browser's own view of the prototype.
+ * them. Everything else is this browser's own view of the prototype —
+ * each frame's scene included (a scene has no shared record: it is this
+ * pane's, like a frame's version).
  */
 
 const PRESET_NAMES = DEVICE_SIZES.map((p) => p.name) as [
@@ -32,6 +34,8 @@ export const SavedCanvasSchema = z.object({
           kind: z.literal("prototype"),
           version: PrototypeVersionSchema.nullable(),
           picks: z.union([z.literal("shared"), StoredPicksSchema]),
+          /** Absent in a canvas saved before frames had scenes: the start. */
+          scene: z.string().nullable().optional(),
         }),
         z.object({
           id: FrameIdSchema,
@@ -141,6 +145,9 @@ export function restoreCanvas(raw: unknown): RestoredCanvas {
     // settled the layout: it reopens side by side, as it was drawn.
     state: settleLayout({
       ...saved,
+      frames: saved.frames.map((f) =>
+        f.kind === "prototype" ? { ...f, scene: f.scene ?? null } : f,
+      ),
       linked: new Set(saved.linked),
       linkVariant,
       preview: null,

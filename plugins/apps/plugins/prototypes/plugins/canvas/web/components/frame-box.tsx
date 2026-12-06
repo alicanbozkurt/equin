@@ -19,11 +19,13 @@ import { frameName, type NamedFrame } from "../internal/frame-name";
 import type { FrameResolution } from "../slots";
 import {
   documentOptions,
+  documentScenes,
   useFramePicks,
   usePrototypeDetail,
   useStoredPicksOf,
 } from "../context";
 import { OptionsChip } from "./options-pill";
+import { ScenePill } from "./scene-pill";
 import { VersionStepper } from "./version-stepper";
 import { SourceChoices, SourceShows } from "./frame-shows-picker";
 
@@ -109,8 +111,9 @@ function Divider(): ReactElement {
 }
 
 /**
- * A prototype frame's part of the box (`.fbox`): its options chip | its
- * version stepper. It gives up room late, after a header's actions, since it
+ * A prototype frame's part of the box (`.fbox`): its options chip | its scene
+ * pill | its version stepper (the chip and the pill only when the document
+ * declares options, scenes). It gives up room late, after a header's actions, since it
  * is what a frame's header is for — and then only its secondary labels (the
  * narrow form).
  */
@@ -131,6 +134,7 @@ function PrototypeShows({
   const named = useNamedCount(frame, meta);
   const picks = useFramePicks(frame, meta);
   const hasOptions = documentOptions(meta, frame.version).length > 0;
+  const hasScenes = documentScenes(meta, frame.version).length > 0;
   // The box's ladder is its item's: the chip and the stepper are parts of it,
   // not occupants that each declare a form of their own.
   return (
@@ -145,6 +149,12 @@ function PrototypeShows({
               named={named}
               narrow={narrow}
             />
+            <Divider />
+          </>
+        ) : null}
+        {hasScenes ? (
+          <>
+            <ScenePill frame={frame} meta={meta} narrow={narrow} />
             <Divider />
           </>
         ) : null}

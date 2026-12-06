@@ -396,6 +396,22 @@ rejected. The route lives in `shell/core/routes.ts`,
 so the gallery can open this pane without either plugin depending on the
 other.
 
+**Scenes.** Every prototype frame holds its own `scene` (a scene name its
+document declares, `<meta name="prototype-scene">`, `files/core/scenes.ts`; or
+`null`, the page as it loads — "Start"). There is no shared record: a copy of a
+frame (`+`, spread, Compare) carries its scene, and the saved canvas keeps it.
+Frame A's scene is the URL's `;scene=`, followed and rewritten (replace) like
+`;variant=` — both keys go through the provider's one `url` prop, so a
+dispatch that moves both rewrites the URL once. `useFrameSrc` resolves the
+scene against the frame's OWN document (`documentScenes`: a recorded
+version's declaration, or the live page's) and ends the url with its fragment
+— a scene change is a new document, loaded behind the one on screen. A name
+the document does not declare (a stale link, an older version) adds no
+fragment, and the frame shows "No scene “x” in this version" over its start
+(`frameSceneOf`). The frame box's **scene pill** (`scene-pill.tsx`, between the
+options chip and the stepper, absent when the document declares none) is a
+menu of Start and every scene. Present's page carries it as `;scene=` too.
+
 ## Extension points
 
 - **`prototypeDetailPane.Actions`** — the pane header (the floating card:
@@ -501,8 +517,8 @@ navigation, so it starts from nothing remembered.
     - `PrototypeFrameActions` "close" → `CloseFrameAction`
     - `PrototypeVersionActions` "compare" → `CompareVersionAction`
     - `PrototypeVersionActions` "open-conversation" → `OpenVersionConversation`
-  - Uses: 98 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×9
+  - Uses: 103 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×14
     - `primitives/data-view` ×6
     - `infra/endpoints` ×5
     - `primitives/collapsible` ×5

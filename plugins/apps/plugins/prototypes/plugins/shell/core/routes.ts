@@ -28,11 +28,12 @@ export const prototypesGalleryColumnRoute = defineRoute({
 /**
  * One prototype's canvas. The URL names the prototype and, optionally, the
  * variant frame A shows (`;variant=`, `files/core`'s `variantParam`) — a link
- * to one variant, which leaves the user's shared picks alone. The rest of the
+ * to one variant, which leaves the user's shared picks alone — and the scene it
+ * opens on (`;scene=`, a declared scene's name, `files/core/scenes.ts`). The rest of the
  * canvas (frames, size, zoom) is remembered by the browser, per pane.
  */
 export const prototypeDetailRoute = defineRoute({
   id: "prototypes-detail",
-  segment: "proto/:name;variant",
+  segment: "proto/:name;variant;scene",
   parent: prototypesGalleryRoute,
 });

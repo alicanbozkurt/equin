@@ -23,6 +23,7 @@ import {
   nonTokenNamesOf,
   problemsOf,
   foldOptions,
+  foldScenes,
   readPrototypeEntry,
   scanPrototypeFolder,
   type MocksDeclaration,
@@ -235,6 +236,7 @@ export async function scanPrototype(
     viewport: DEFAULT_PROTOTYPE_VIEWPORT,
     mocks: { kind: "none" } as const,
     options: [],
+    scenes: [],
   };
 
   // The listing is the folder as the caller last listed it — every file and
@@ -274,6 +276,7 @@ export async function scanPrototype(
       // Valid options only; each broken line is already in the scan's
       // problems, folded from the same read.
       options: foldOptions(scan.entry.optionSource).options,
+      scenes: foldScenes(scan.entry.sceneSource).scenes,
     },
     scan,
   };

@@ -14,6 +14,7 @@ import { PROTOTYPE_ENTRY_FILE, PrototypeProblemSchema } from "./validate";
 import type { MocksDeclaration } from "./mocks";
 import { PrototypeViewportSchema } from "./viewport";
 import type { OptionPicks, PrototypeOption } from "./options";
+import { PROTOTYPE_SCENES_REASON, PrototypeSceneSchema } from "./scenes";
 
 /**
  * The wire shape of a parsed `mocks` declaration. Mirrors `MocksDeclaration`
@@ -119,6 +120,12 @@ export const PrototypeMetaSchema = z.object({
   options: wholeList(PrototypeOptionSchema, {
     reason: PROTOTYPE_OPTIONS_REASON,
   }),
+  /**
+   * Every valid `<meta name="prototype-scene">`, in document order (see
+   * `scenes.ts`). A tag that cannot be a scene is left out here and reported
+   * in `problems`. Empty for most prototypes.
+   */
+  scenes: wholeList(PrototypeSceneSchema, { reason: PROTOTYPE_SCENES_REASON }),
   problems: wholeList(PrototypeProblemSchema, {
     reason:
       "the ways one prototype folder breaks the contract — a handful of checks",

@@ -22,6 +22,7 @@ const META: PrototypeMeta = {
   viewport: { kind: "responsive" },
   mocks: { kind: "none" },
   options: [],
+  scenes: [],
   problems: [],
 };
 

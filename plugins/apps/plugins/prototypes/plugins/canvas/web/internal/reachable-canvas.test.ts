@@ -34,6 +34,7 @@ const v3: PrototypeVersion = {
   conversationId: null,
   messageId: null,
   options: [design],
+  scenes: [],
 };
 
 // A fixed-seed LCG: the same sequences on every run, so a failure reproduces.

@@ -35,6 +35,16 @@ export interface PrototypeFrame {
   kind: "prototype";
   version: PrototypeVersion | null;
   picks: "shared" | StoredPicks;
+  /**
+   * The scene the frame opens on — a scene name its document declares
+   * (`<meta name="prototype-scene">`, `files/core/scenes.ts`) — or `null` for
+   * the page as it loads ("Start"). Every frame holds its own: unlike picks
+   * there is no shared record, and a copy of a frame carries its scene. Frame
+   * A's is the pane URL's `;scene=` (see {@link withUrlScene}). A name the
+   * frame's document does not declare is kept (the frame says so), never
+   * dropped: stepping to a version that declares it shows it again.
+   */
+  scene: string | null;
 }
 
 /** A frame showing something else: one `FrameSource` contribution, by its id. */
@@ -142,6 +152,8 @@ export type CanvasAction =
   | { type: "select"; id: FrameId }
   | { type: "setVersion"; id: FrameId; version: PrototypeVersion | null }
   | { type: "setPick"; id: FrameId; option: string; value: string }
+  /** Open prototype frame `id` on `scene` (`null`: the page as it loads). */
+  | { type: "setScene"; id: FrameId; scene: string | null }
   /**
    * Show `value` for a color option on frame `id` (and its linked frames)
    * without picking it — every move of a drag. Local: no effect, never saved.
@@ -178,6 +190,7 @@ export function initialCanvasState({
   size,
   version = null,
   picks = "shared",
+  scene = null,
   source,
 }: {
   size: PrototypeViewport;
@@ -187,9 +200,13 @@ export function initialCanvasState({
    * opens in `linkVariant` mode: A's own picks never reach the shared record.
    */
   picks?: "shared" | StoredPicks;
+  /** Frame A's scene — `null` (the default) for the page as it loads. */
+  scene?: string | null;
   source?: string;
 }): CanvasState {
-  const frames: CanvasFrame[] = [{ id: 1, kind: "prototype", version, picks }];
+  const frames: CanvasFrame[] = [
+    { id: 1, kind: "prototype", version, picks, scene },
+  ];
   if (source !== undefined) frames.push({ id: 2, kind: "source", source });
   return {
     frames,
@@ -225,6 +242,22 @@ export function withLinkVariant(
     return f.picks === "shared" ? { ...f, picks: { ...shared } } : f;
   });
   return { ...state, frames, linkVariant: picks !== null };
+}
+
+/**
+ * `state` with frame A on the scene a URL names (`null`: none — the page as
+ * it loads). The same state when A already shows it, or when there is no A.
+ */
+export function withUrlScene(
+  state: CanvasState,
+  scene: string | null,
+): CanvasState {
+  const a = frameA(state.frames);
+  if (a === null || a.scene === scene) return state;
+  return {
+    ...state,
+    frames: state.frames.map((f) => (f.id === a.id ? { ...a, scene } : f)),
+  };
 }
 
 /**
@@ -339,6 +372,7 @@ function transition(
             version:
               action.version === undefined ? src.version : action.version,
             picks: { ...picksOf(src, shared) },
+            scene: src.scene,
           }
         : // No prototype frame left to copy: the new one IS frame A.
           {
@@ -346,6 +380,7 @@ function transition(
             kind: "prototype",
             version: action.version ?? null,
             picks: state.linkVariant ? { ...shared } : "shared",
+            scene: null,
           };
       return promoteA(
         {
@@ -430,6 +465,7 @@ function transition(
           : state.linkVariant
             ? { ...shared }
             : "shared",
+        scene: copied ? copied.scene : null,
       };
       return promoteA(
         {
@@ -508,6 +544,21 @@ function transition(
         ),
         selected: action.id,
       });
+
+    case "setScene": {
+      const frame = state.frames.find((f) => f.id === action.id);
+      if (!frame || frame.kind !== "prototype") return unchanged(state);
+      return unchanged({
+        ...state,
+        frames:
+          frame.scene === action.scene
+            ? state.frames
+            : state.frames.map((f) =>
+                f.id === action.id ? { ...frame, scene: action.scene } : f,
+              ),
+        selected: action.id,
+      });
+    }
 
     case "setPick": {
       if (!has(state, action.id)) return unchanged(state);
@@ -648,6 +699,7 @@ function transition(
           kind: "prototype",
           version: base.version,
           picks: { ...basePicks, [name]: v },
+          scene: base.scene,
         };
       });
       const linked = new Set(state.linked);
