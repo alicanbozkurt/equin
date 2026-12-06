@@ -740,3 +740,182 @@ describe("a tool call's answer", () => {
     expect(res.headers.get("content-type")).toStartWith("application/json");
   });
 });
+
+// Claude Code speaks 2026-07-28: each request carries its version and the
+// client's capabilities, no initialize. Served before as a 400 the client
+// could not read, then a probe GET answered 404, then a fallback initialize
+// — two refusals per session, ~180 a day (report D34).
+describe("a 2026-07-28 client", () => {
+  const VERSION = "2026-07-28";
+
+  function postModern(
+    message: { id?: number; method: string; params?: Record<string, unknown> },
+    conversation = CONVERSATION,
+  ): Promise<Response> {
+    const name = (message.params as { name?: unknown } | undefined)?.name;
+    return handleMcpRequest(
+      new Request(`http://localhost/api/mcp/${conversation}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": VERSION,
+          "mcp-method": message.method,
+          ...(typeof name === "string" && { "mcp-name": name }),
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          ...message,
+          params: {
+            ...message.params,
+            _meta: {
+              ...(message.params?._meta as object | undefined),
+              "io.modelcontextprotocol/protocolVersion": VERSION,
+              "io.modelcontextprotocol/clientCapabilities": {},
+              "io.modelcontextprotocol/clientInfo": {
+                name: "test",
+                version: "0.0.0",
+              },
+            },
+          },
+        }),
+      }),
+      { conversationId: conversation },
+    );
+  }
+
+  test("server/discover answers with this version among those supported", async () => {
+    const res = await postModern({ id: 1, method: "server/discover" });
+    expect(res.status).toBe(200);
+    const reply = (await replyOf(res)) as {
+      result: { supportedVersions: string[]; capabilities: { tools?: object } };
+    };
+    expect(reply.result.supportedVersions).toContain(VERSION);
+    expect(reply.result.capabilities.tools).toBeDefined();
+  });
+
+  test("server/discover from a conversation never listed carries no notice", async () => {
+    const res = await postModern({ id: 6, method: "server/discover" });
+    expect(res.headers.get("content-type")).toStartWith("application/json");
+  });
+
+  test("tools/list is answered at once, as one JSON reply", async () => {
+    const res = await postModern({ id: 2, method: "tools/list" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toStartWith("application/json");
+    const reply = (await replyOf(res)) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(reply.result.tools.map((t) => t.name)).toEqual(["echo"]);
+    expect(latestListing(CONVERSATION)?.tools).toEqual(["echo"]);
+  });
+
+  test("tools/call runs the tool with the client's tool-use id", async () => {
+    let seen: { conversationId: string; toolUseId: string | null } | undefined;
+    void Mcp.tool({
+      name: "ctx",
+      description: "ctx",
+      inputSchema: {},
+      handler: (_args, ctx) => {
+        seen = { conversationId: ctx.conversationId, toolUseId: ctx.toolUseId };
+        return { content: [{ type: "text", text: "ok" }] };
+      },
+    }).register();
+    const res = await postModern({
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "ctx",
+        arguments: {},
+        _meta: { "claudecode/toolUseId": "toolu_1" },
+      },
+    });
+    expect(res.status).toBe(200);
+    const reply = (await replyOf(res)) as {
+      result: { content: { text: string }[] };
+    };
+    expect(reply.result.content[0]?.text).toBe("ok");
+    expect(seen).toEqual({
+      conversationId: CONVERSATION,
+      toolUseId: "toolu_1",
+    });
+  });
+
+  test("a tool call's stream opens before the tool finishes", async () => {
+    let finish: () => void = () => {};
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    void Mcp.tool({
+      name: "slow",
+      description: "slow",
+      inputSchema: {},
+      handler: async () => {
+        await done;
+        return { content: [{ type: "text", text: "late" }] };
+      },
+    }).register();
+    const res = await postModern({
+      id: 4,
+      method: "tools/call",
+      params: { name: "slow", arguments: {} },
+    });
+    expect(res.headers.get("content-type")).toStartWith("text/event-stream");
+    const body = res.body;
+    if (body === null) throw new Error("no body");
+    const reader = body.getReader();
+    const first = await reader.read();
+    expect(new TextDecoder().decode(first.value)).toStartWith(": ");
+    finish();
+    let rest = "";
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      rest += new TextDecoder().decode(value);
+    }
+    expect(rest).toContain('"text":"late"');
+  });
+
+  test("a version the server does not speak is refused naming those it does", async () => {
+    const res = await handleMcpRequest(
+      new Request(`http://localhost/api/mcp/${CONVERSATION}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2099-01-01",
+          "mcp-method": "tools/list",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/list",
+          params: {
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2099-01-01",
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      }),
+      { conversationId: CONVERSATION },
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as {
+      error: { code: number; data: { supported: string[] } };
+    };
+    expect(body.error.code).toBe(-32022);
+    expect(body.error.data.supported).toContain(VERSION);
+  });
+
+  test("a GET is refused 405, never a 404 a client reads as an older server", async () => {
+    const res = await handleMcpRequest(
+      new Request(`http://localhost/api/mcp/${CONVERSATION}`, {
+        method: "GET",
+        headers: { accept: "text/event-stream" },
+      }),
+      { conversationId: CONVERSATION },
+    );
+    expect(res.status).toBe(405);
+  });
+});

@@ -45066,7 +45066,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses:
           - `infra/endpoints.machineHandler`
           - `network/live.serveValue`
-        - Routes: `POST /api/mcp/:conversationId`
+        - Routes:
+          - `POST /api/mcp/:conversationId`
+          - `GET /api/mcp/:conversationId`
       - Core:
         - Uses:
           - `config_v2.defineConfig`
@@ -45094,6 +45096,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `McpHealthSchema`
           - `mcpPromptsConfig`
           - `mcpRequest`
+          - `mcpStream`
       - Cross-plugin:
         - Imported by: 33 plugins — full list in [`plugins/infra/plugins/mcp/REFERENCE.md`](../plugins/infra/plugins/mcp/REFERENCE.md)
           - `conversations` ×9

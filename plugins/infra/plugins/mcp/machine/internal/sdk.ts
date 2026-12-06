@@ -15,24 +15,26 @@
 let loaded: Promise<McpSdk> | null = null;
 
 export interface McpSdk {
-  McpServer: typeof import("@modelcontextprotocol/sdk/server/mcp.js").McpServer;
-  WebStandardStreamableHTTPServerTransport: typeof import("@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js").WebStandardStreamableHTTPServerTransport;
-  Client: typeof import("@modelcontextprotocol/sdk/client/index.js").Client;
-  InMemoryTransport: typeof import("@modelcontextprotocol/sdk/inMemory.js").InMemoryTransport;
+  McpServer: typeof import("@modelcontextprotocol/server").McpServer;
+  createMcpHandler: typeof import("@modelcontextprotocol/server").createMcpHandler;
+  isLegacyRequest: typeof import("@modelcontextprotocol/server").isLegacyRequest;
+  WebStandardStreamableHTTPServerTransport: typeof import("@modelcontextprotocol/server").WebStandardStreamableHTTPServerTransport;
+  Client: typeof import("@modelcontextprotocol/client").Client;
+  InMemoryTransport: typeof import("@modelcontextprotocol/server").InMemoryTransport;
 }
 
 export function mcpSdk(): Promise<McpSdk> {
   loaded ??= Promise.all([
-    import("@modelcontextprotocol/sdk/server/mcp.js"),
-    import("@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js"),
-    import("@modelcontextprotocol/sdk/client/index.js"),
-    import("@modelcontextprotocol/sdk/inMemory.js"),
-  ]).then(([mcp, http, client, inMemory]) => ({
-    McpServer: mcp.McpServer,
+    import("@modelcontextprotocol/server"),
+    import("@modelcontextprotocol/client"),
+  ]).then(([server, client]) => ({
+    McpServer: server.McpServer,
+    createMcpHandler: server.createMcpHandler,
+    isLegacyRequest: server.isLegacyRequest,
     WebStandardStreamableHTTPServerTransport:
-      http.WebStandardStreamableHTTPServerTransport,
+      server.WebStandardStreamableHTTPServerTransport,
     Client: client.Client,
-    InMemoryTransport: inMemory.InMemoryTransport,
+    InMemoryTransport: server.InMemoryTransport,
   }));
   return loaded;
 }

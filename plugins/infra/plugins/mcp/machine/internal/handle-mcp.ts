@@ -1,8 +1,9 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer, ServerContext } from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { answerThrowWith } from "@plugins/framework/plugins/http-router/core";
 import {
   bodyMessages,
-  hasInitialize,
+  hasHandshake,
   hasRequest,
   hasToolCall,
   hasToolsList,
@@ -132,40 +133,115 @@ async function answerMcpRequest(
       ? { kind: "unattached" }
       : { kind: "conversation", conversationId };
 
-  const sdk = await mcpSdk();
-  const server = newMcpServer(sdk);
+  // No standing stream: a GET (the 2025 eras' server-to-client stream, or a
+  // 2024 client probing for its SSE transport) is refused as the spec says,
+  // 405, so a client never takes the server for an older one.
+  if (req.method !== "POST") return methodNotAllowed();
 
+  const sdk = await mcpSdk();
   const { mounted, stale } =
     caller.kind === "unattached"
       ? { mounted: unattachedTools(), stale: false }
       : await conversationTools(caller.conversationId, messages, ports);
-  for (const { tool, description } of mounted) {
-    mountTool(server, tool, description, caller);
-  }
+  const serverForRequest = () => {
+    const server = newMcpServer(sdk);
+    for (const { tool, description } of mounted) {
+      mountTool(server, tool, description, caller);
+    }
+    return server;
+  };
 
   // A tool call is answered as a stream opened at once (see `openedStream`);
-  // everything else — initialize, a listing, a ping — as one JSON reply.
+  // everything else — initialize, a discover, a listing — as one JSON reply.
+  const toolCall = hasToolCall(messages);
+  const prelude = stale ? [TOOLS_LIST_CHANGED] : [];
+  const answer = (await sdk.isLegacyRequest(req))
+    ? await answerLegacy(req, serverForRequest(), sdk, toolCall)
+    : await answerModern(req, serverForRequest, sdk, toolCall);
+  if (isEventStream(answer.res)) {
+    // The tool is still running: the server lives until its stream ends.
+    return openedStream(answer.res, prelude, answer.end);
+  }
+  answer.end();
+  return stale ? await withToolsListChanged(answer.res) : answer.res;
+}
+
+/** An answer, and what releases the request's server once it is sent. */
+interface McpAnswer {
+  res: Response;
+  end: () => void;
+}
+
+/**
+ * A 2025-era request (an `initialize`, or a request after one — no version in
+ * its `_meta`): served statelessly by a transport of its own, as those
+ * clients expect.
+ */
+async function answerLegacy(
+  req: Request,
+  server: McpServer,
+  sdk: McpSdk,
+  toolCall: boolean,
+): Promise<McpAnswer> {
   const transport = new sdk.WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
-    enableJsonResponse: !hasToolCall(messages),
+    enableJsonResponse: !toolCall,
   });
-
   await server.connect(transport);
-  let res: Response;
+  const end = () => void server.close();
   try {
-    res = await transport.handleRequest(req);
+    return { res: await transport.handleRequest(req), end };
   } catch (err) {
-    void server.close();
+    end();
     throw err;
   }
-  if (isEventStream(res)) {
-    // The tool is still running: the server lives until its stream ends.
-    return openedStream(res, stale ? [TOOLS_LIST_CHANGED] : [], () => {
-      void server.close();
-    });
-  }
-  void server.close();
-  return stale ? await withToolsListChanged(res) : res;
+}
+
+/**
+ * A 2026-07-28 request — its version and the client's capabilities in its
+ * own `_meta`, no handshake: served by the SDK's per-request handler, which
+ * validates the request's headers against it, answers `server/discover`, and
+ * refuses a version it does not speak naming those it does (so a client
+ * retries with one instead of falling back blind).
+ *
+ * The handler answers its own failure as a bare 500 and hands the cause to
+ * `onerror`, beside the refusals it answers 4xx (a client's error, never the
+ * server's). A 5xx is the server failing: thrown, so it is reported and
+ * answered naming its cause like every other.
+ */
+async function answerModern(
+  req: Request,
+  serverForRequest: () => McpServer,
+  sdk: McpSdk,
+  toolCall: boolean,
+): Promise<McpAnswer> {
+  const failures: Error[] = [];
+  const handler = sdk.createMcpHandler(serverForRequest, {
+    legacy: "reject",
+    // `auto` answers one JSON reply unless the handler sends a message before
+    // its result — none of ours does but a tool call, which streams anyway.
+    // (`json` would warn on every request it is built for.)
+    responseMode: toolCall ? "sse" : "auto",
+    onerror: (err) => failures.push(err),
+  });
+  const res = await handler.fetch(req);
+  const failure = failures[0];
+  if (res.status >= 500 && failure !== undefined) throw failure;
+  return { res, end: () => void handler.close() };
+}
+
+/** JSON-RPC's code for a server error, the SDK's for a refused method. */
+const SERVER_ERROR = -32000;
+
+function methodNotAllowed(): Response {
+  return Response.json(
+    {
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: SERVER_ERROR, message: "Method not allowed." },
+    },
+    { status: 405, headers: { allow: "POST" } },
+  );
 }
 
 function isEventStream(res: Response): boolean {
@@ -377,7 +453,8 @@ async function conversationTools(
 /**
  * The listing this request's answer may have to correct, read when it should
  * be: the messages hold a request that is neither a listing (its answer IS the
- * fresh list) nor an `initialize` (the client lists right after). `skip` then
+ * fresh list) nor a handshake — `initialize` or `server/discover` (the
+ * client lists right after). `skip` then
  * otherwise; a failed read is reported and is `skip` too — the answer is still
  * served, without a notice. `null` is no recorded listing (a session that
  * connected before the record existed — re-listing records it).
@@ -388,7 +465,7 @@ async function askHeldListing(
   ports: McpPorts,
 ): Promise<ToolsListing | null | "skip"> {
   if (!hasRequest(messages) || hasToolsList(messages)) return "skip";
-  if (hasInitialize(messages)) return "skip";
+  if (hasHandshake(messages)) return "skip";
   const outcome = await runContribution("listed-tools read", () =>
     ports.readListing(conversationId),
   );
@@ -433,9 +510,9 @@ export function mountTool(
   }
   server.registerTool(
     tool.name,
-    { description, inputSchema: tool.inputSchema },
-    (args: Record<string, unknown>, extra: { _meta?: unknown }) =>
-      callTool(tool, args, caller, toolUseIdOf(extra._meta)),
+    { description, inputSchema: z.object(tool.inputSchema) },
+    (args: Record<string, unknown>, ctx: ServerContext) =>
+      callTool(tool, args, caller, toolUseIdOf(ctx.mcpReq._meta)),
   );
 }
 

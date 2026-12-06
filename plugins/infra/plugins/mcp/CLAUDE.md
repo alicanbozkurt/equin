@@ -13,7 +13,13 @@ fresh, stateless `McpServer`; the conversation id from the URL is the context
   portable (a browser host registers its
   contributions into a registry nothing serves).
 - `machine/` — everything that answers agents: the `POST /api/mcp/:conversationId`
-  route (`@modelcontextprotocol/sdk`), the `mcp.catalog` and `mcp.health` values.
+  route (`@modelcontextprotocol/server`), the `mcp.catalog` and `mcp.health` values.
+  The route serves both protocol eras statelessly: 2026-07-28 (each request
+  carries its version and the client's capabilities in `_meta`, no handshake;
+  `server/discover`) through the SDK's `createMcpHandler`, and the 2025 ones
+  (`initialize`, then plain requests) through a transport of its own. Its GET
+  is answered 405 — no standing stream — never a 404, which a client takes
+  for an older server and probes.
   All three are declared `needsMachine` — agents run on the computer — so the
   SDK (and ajv) never reach a browser host's bundle, and a host without the
   computer shows Debug → MCP tools and the health row as not available here.
@@ -71,7 +77,11 @@ request converts every schema, later ones pay one hash over the digests). When a
 differs — a tool added, hidden, reworded or reshaped — or none is recorded, its
 JSON answer is re-sent as an SSE stream with `notifications/tools/list_changed`
 before the reply — still stateless, the stream closes with the reply. Claude
-Code re-lists at once. A live description section is not in the fingerprint:
+Code re-lists at once. Under 2026-07-28 the spec's channel for this is a
+`subscriptions/listen` stream, and a request's stream should carry only
+notifications about that request; Claude Code (2.1.332, 2026-07-28 era) still
+re-lists on the inline notice (verified on a real session, 2026-12-06), and a
+stateless server has no standing stream to push on, so the inline notice stays. A live description section is not in the fingerprint:
 it is the data as of the listing by definition. A failed read is reported and
 sends no notice.
 
@@ -203,7 +213,9 @@ and without it no tool set can be computed.
   - Uses:
     - `infra/endpoints.machineHandler`
     - `network/live.serveValue`
-  - Routes: `POST /api/mcp/:conversationId`
+  - Routes:
+    - `POST /api/mcp/:conversationId`
+    - `GET /api/mcp/:conversationId`
 - Core:
   - Uses:
     - `config_v2.defineConfig`
@@ -231,6 +243,7 @@ and without it no tool set can be computed.
     - `McpHealthSchema`
     - `mcpPromptsConfig`
     - `mcpRequest`
+    - `mcpStream`
 - Cross-plugin:
   - Imported by: 33 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations` ×9

@@ -19,9 +19,16 @@ export function hasToolsList(messages: readonly unknown[]): boolean {
   return messages.some((m) => methodOf(m) === "tools/list");
 }
 
-/** Whether the messages are (or contain) an `initialize` request. */
-export function hasInitialize(messages: readonly unknown[]): boolean {
-  return messages.some((m) => methodOf(m) === "initialize");
+/**
+ * Whether the messages are (or contain) a session's opening request: a 2025
+ * `initialize`, or a 2026-07-28 `server/discover` — after either, the client
+ * lists its tools.
+ */
+export function hasHandshake(messages: readonly unknown[]): boolean {
+  return messages.some((m) => {
+    const method = methodOf(m);
+    return method === "initialize" || method === "server/discover";
+  });
 }
 
 /**
