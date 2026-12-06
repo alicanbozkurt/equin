@@ -297,7 +297,10 @@ interface ListRowConfig {
   detailOnActivate: boolean;
   /** What each row's detail is handed: `openNext` from the row's key
    *  (`ListDetailControls`). Stable identity. */
-  openNextDetail: (key: string) => string | null;
+  openNextDetail: (
+    key: string,
+    rank: ((row: unknown) => number | null) | undefined,
+  ) => string | null;
   /** Opens or closes one row's detail — closing every other open one first
    *  under `ListViewOptions.detailExclusive`. Stable identity. */
   toggleDetail: (key: string, open: boolean) => void;
@@ -733,28 +736,32 @@ export function ListView(props: DataViewRenderProps<unknown>): ReactNode {
   // the same write), and reveal it — a windowed section through its
   // `revealKey`, a mounted row once the fold has laid it out.
   const [detailRevealKey, setDetailRevealKey] = useState<string | null>(null);
-  const openNextDetail = useEventCallback((key: string): string | null => {
-    const order = stepOrder(sections, props.collapsedSections, foldOpen);
-    const at = order.findIndex((r) => r.key === key);
-    const next = at === -1 ? undefined : order[at + 1];
-    if (next === undefined) return null;
-    if (detailExclusive) setOpenDetail(next.key);
-    else
-      setExpanded([
-        { id: key, expanded: false },
-        { id: next.key, expanded: true },
-      ]);
-    setDetailRevealKey(next.key);
-    requestAnimationFrame(() => {
-      revealElement(
-        listRoot.current?.querySelector(
-          `[data-row-key="${CSS.escape(next.key)}"]`,
-        ),
-        { block: "nearest", scope: "nearest" },
-      );
-    });
-    return next.key;
-  });
+  const openNextDetail = useEventCallback(
+    (
+      key: string,
+      rank: ((row: unknown) => number | null) | undefined,
+    ): string | null => {
+      const order = stepOrder(sections, props.collapsedSections, foldOpen);
+      const next = nextDetailEntry(order, key, rank);
+      if (next === undefined) return null;
+      if (detailExclusive) setOpenDetail(next.key);
+      else
+        setExpanded([
+          { id: key, expanded: false },
+          { id: next.key, expanded: true },
+        ]);
+      setDetailRevealKey(next.key);
+      requestAnimationFrame(() => {
+        revealElement(
+          listRoot.current?.querySelector(
+            `[data-row-key="${CSS.escape(next.key)}"]`,
+          ),
+          { block: "nearest", scope: "nearest" },
+        );
+      });
+      return next.key;
+    },
+  );
   const stepRevealKey = useStepKeys({
     root: listRoot,
     enabled: options.stepKeys !== undefined && options.stepKeys !== false,
@@ -2301,7 +2308,32 @@ function detailControls(
   config: ListRowConfig,
   key: string,
 ): ListDetailControls {
-  return { openNext: () => config.openNextDetail(key) };
+  return { openNext: (rank) => config.openNextDetail(key, rank) };
+}
+
+/**
+ * The row `openNext` opens from `key` (`ListDetailControls.openNext`):
+ * without `rank` the one drawn right after it; with `rank` the lowest-tier
+ * row it does not skip, the first after `key` within that tier, wrapping
+ * round to the rows above. Never `key` itself.
+ */
+function nextDetailEntry<E extends { key: string; row: unknown }>(
+  order: readonly E[],
+  key: string,
+  rank: ((row: unknown) => number | null) | undefined,
+): E | undefined {
+  const at = order.findIndex((r) => r.key === key);
+  if (at === -1) return undefined;
+  if (rank === undefined) return order[at + 1];
+  let best: { entry: E; tier: number } | undefined;
+  // After this row first, then wrapping round: the first of a tier wins it.
+  for (let i = 1; i < order.length; i++) {
+    const entry = order[(at + i) % order.length]!;
+    const tier = rank(entry.row);
+    if (tier === null) continue;
+    if (best === undefined || tier < best.tier) best = { entry, tier };
+  }
+  return best?.entry;
 }
 
 /**

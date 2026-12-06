@@ -22,13 +22,20 @@ export interface ListStepper {
 export type ListStepResult = "stepped" | "loading" | "end";
 
 /** What a row's `detail` is handed (`ListViewOptions.detail`). */
-export interface ListDetailControls {
+export interface ListDetailControls<TRow = unknown> {
   /**
    * Close this row's detail and open the next drawn row's, revealing it.
-   * Returns the key of the row opened, or `null` when this row is the last
-   * drawn one (nothing changes then).
+   * Returns the key of the row opened, or `null` when there is none (nothing
+   * changes then).
+   *
+   * Without `rank`: the row drawn right after this one (`null` on the last).
+   * With `rank`: the row still waiting to be read — `rank(row)` is `null` for
+   * a row to skip, else its tier; the lowest tier wins, and within a tier the
+   * first row after this one, wrapping round to the rows above it. A list
+   * read one answer at a time (a task's decisions) moves on to the next row
+   * that needs the reader, not to the next row drawn.
    */
-  openNext: () => string | null;
+  openNext: (rank?: (row: TRow) => number | null) => string | null;
 }
 
 /** A stepping list's step, as `useListStepper` hands it out. */
@@ -128,7 +135,7 @@ export interface ListViewOptions<TRow> {
    * revealing it — a list read one opened row at a time (a task's decisions,
    * moving on once one is answered).
    */
-  detail?: (row: TRow, controls: ListDetailControls) => ReactNode;
+  detail?: (row: TRow, controls: ListDetailControls<TRow>) => ReactNode;
   /**
    * The whole row is its detail's disclosure: activating the row (a click,
    * Enter) opens or closes `detail(row)`, the row carries `aria-expanded`,

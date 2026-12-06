@@ -322,8 +322,11 @@ conditional hook.
   expand map); every row then leads with the tree's disclosure.
   `controls.openNext()` (`ListDetailControls`) closes it and opens the next
   drawn row's detail (exclusive: every other one closed in the same write),
-  revealing it; it returns the key opened, `null` on the last row. The
-  decisions panel moves on once a decision is answered. **An open
+  revealing it; it returns the key opened, `null` when there is none.
+  `openNext(rank)` skips the rows `rank` returns `null` for and opens the
+  lowest tier's first row after this one, wrapping round: the decisions
+  panel moves on, once a decision is answered, to the next one that still
+  needs the user. **An open
   row stays pinned** while its detail scrolls under it — below its section's
   sticky header (the section body's `--dv-section-offset`,
   `DATA_VIEW_SECTION_OFFSET_VAR`, published by `GroupedSections`), else below

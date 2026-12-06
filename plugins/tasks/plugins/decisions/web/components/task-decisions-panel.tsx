@@ -40,7 +40,11 @@ import { navIcons } from "@plugins/ui/plugins/icons/core";
 import type { LinkTarget } from "@plugins/primitives/plugins/link-gesture/core";
 import type { TaskId } from "@plugins/tasks/plugins/task-ids/core";
 import { decisionsList, type DecisionRow } from "../../core";
-import { useDecisionDrafts } from "../internal/drafts";
+import {
+  isDraftEmpty,
+  useDecisionDrafts,
+  type DecisionDraft,
+} from "../internal/drafts";
 import { useMarkDecisionSeen } from "../internal/use-mark-seen";
 import { decisionDraftField, decisionPillField } from "../internal/row-fields";
 import { DecisionCard, type AnsweredVia } from "./decision-card";
@@ -402,6 +406,23 @@ const CLOSED_LIST_OPTIONS = {
   },
 } as const;
 
+/**
+ * Where an open decision stands in the queue of what the user still has to
+ * answer (`ListDetailControls.openNext`'s rank): an undrafted Needs you first,
+ * then an undrafted FYI (it waits for its Got it); a drafted one or a Sent one
+ * is skipped — nothing is asked of the user there.
+ */
+function awaitingRank(
+  row: DecisionRow,
+  drafts: Readonly<Record<string, DecisionDraft>>,
+): number | null {
+  const draft = drafts[row.id];
+  if (draft !== undefined && !isDraftEmpty(draft)) return null;
+  if (row.tab === "needs") return 0;
+  if (row.tab === "fyi") return 1;
+  return null;
+}
+
 /** The task's open decisions — Needs you first, then Sent and FYI. */
 function OpenDecisions({ taskId }: { taskId: TaskId }): ReactElement {
   const { drafts } = useDecisionDrafts();
@@ -420,15 +441,21 @@ function OpenDecisions({ taskId }: { taskId: TaskId }): ReactElement {
     () =>
       ({
         list: {
-          detail: (r: DecisionRow, controls: ListDetailControls) => (
+          detail: (
+            r: DecisionRow,
+            controls: ListDetailControls<DecisionRow>,
+          ) => (
             <ShownDecision
               key={r.id}
               decision={r}
               under="question"
               autoFocusNote={r.id === movedTo}
-              // Answered: on to the next decision of the panel.
+              // Answered: on to the next decision that still needs the user
+              // — a pick, Enter and Got it alike.
               onAnswered={(via) => {
-                const next = controls.openNext();
+                const next = controls.openNext((row) =>
+                  awaitingRank(row, drafts),
+                );
                 setMovedTo(via === "note" ? next : null);
               }}
             />
@@ -440,7 +467,7 @@ function OpenDecisions({ taskId }: { taskId: TaskId }): ReactElement {
           lines: 1,
         },
       }) as const,
-    [movedTo],
+    [movedTo, drafts],
   );
   return (
     <DataView<DecisionRow>

@@ -36,10 +36,23 @@ const FIELDS: FieldDef<Row>[] = [
   },
 ];
 
-const ROWS: Row[] = [1, 2, 3].map((i) => ({ id: `r${i}`, name: `row ${i}` }));
+const ROWS: Row[] = [1, 2, 3, 4].map((i) => ({
+  id: `r${i}`,
+  name: `row ${i}`,
+}));
+
+/** r2 is skipped, r4 is a lower tier than r1 and r3 (r1 and r3 tier 0). */
+const RANK = (r: Row): number | null =>
+  r.id === "r2" ? null : r.id === "r4" ? 1 : 0;
 
 /** A list whose expand map is held here, each detail a Next button. */
-function DetailList({ exclusive }: { exclusive: boolean }) {
+function DetailList({
+  exclusive,
+  ranked = false,
+}: {
+  exclusive: boolean;
+  ranked?: boolean;
+}) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [last, setLast] = useState<string>("");
   const props: DataViewRenderProps<Row> = {
@@ -69,10 +82,12 @@ function DetailList({ exclusive }: { exclusive: boolean }) {
     options: {
       detailOnActivate: true,
       detailExclusive: exclusive,
-      detail: (r: Row, controls: ListDetailControls) => (
+      detail: (r: Row, controls: ListDetailControls<Row>) => (
         <button
           type="button"
-          onClick={() => setLast(controls.openNext() ?? "none")}
+          onClick={() =>
+            setLast(controls.openNext(ranked ? RANK : undefined) ?? "none")
+          }
         >
           {`next from ${r.id}`}
         </button>
@@ -114,8 +129,28 @@ describe("list detail openNext", () => {
     expect(screen.getByTestId("list").getAttribute("data-last")).toBe("r2");
     fireEvent.click(screen.getByRole("button", { name: "next from r2" }));
     fireEvent.click(screen.getByRole("button", { name: "next from r3" }));
+    fireEvent.click(screen.getByRole("button", { name: "next from r4" }));
     // The last row: nothing to open, its detail stays.
-    expect(openDetails()).toEqual(["next from r3"]);
+    expect(openDetails()).toEqual(["next from r4"]);
     expect(screen.getByTestId("list").getAttribute("data-last")).toBe("none");
+  });
+
+  it("with a rank, skips rows and prefers the lowest tier, wrapping round", () => {
+    render(
+      <PluginProvider plugins={[plugin]}>
+        <WithShortcuts>
+          <DetailList exclusive ranked />
+        </WithShortcuts>
+      </PluginProvider>,
+    );
+    const last = () => screen.getByTestId("list").getAttribute("data-last");
+    fireEvent.click(screen.getByRole("button", { name: /row 1/ }));
+    // r2 skipped; r3 (tier 0) before r4 (tier 1).
+    fireEvent.click(screen.getByRole("button", { name: "next from r1" }));
+    expect(openDetails()).toEqual(["next from r3"]);
+    // From r3: r4 is tier 1, r1 (wrapping round) is tier 0 — r1 wins.
+    fireEvent.click(screen.getByRole("button", { name: "next from r3" }));
+    expect(openDetails()).toEqual(["next from r1"]);
+    expect(last()).toBe("r1");
   });
 });
