@@ -4,26 +4,69 @@ import {
   declined,
   type CodeClaim,
 } from "@plugins/active-data/web";
-import { computerFileStat } from "@plugins/infra/plugins/paths/plugins/file-systems/core";
+import {
+  computerDirPeek,
+  computerFileStat,
+} from "@plugins/infra/plugins/paths/plugins/file-systems/core";
 import { useLive } from "@plugins/network/plugins/live/web";
 import { useFileLinksWorkspace } from "@plugins/primitives/plugins/file-links/web";
+import { folderCandidate, holdsName } from "./candidate";
 
 /**
- * The semantic gate for `` `~/Downloads/showcase/` ``: stat the path on the
- * computer's disk — a path an agent writes names a folder of the computer it
- * runs on — and claim it only when it is a folder, with its resolved absolute
- * path (`~` expanded, no trailing slash) as the value.
+ * The semantic gate for `` `~/Downloads/showcase/` ``: is the path a folder of
+ * the computer's disk? A path an agent writes names a folder of the computer
+ * it runs on; claimed only when it is one, with its resolved absolute path
+ * (`~` expanded, no trailing slash) as the value.
  *
- * A relative path is relative to the checkout the content's host declared
- * (`FileLinksWorkspaceProvider`'s `root`); with none, there is nothing it is
- * relative to and it declines. Every refusal and an unavailable machine are
- * SETTLED declines, never pending: pending stops the chain (see `CodeClaim`).
+ * Asked in two steps, so text that only looks like a path is never stat'ed:
+ *
+ * 1. **The folder it starts from** (`/`, `~`, or for a relative path the
+ *    checkout the content's host declared — `FileLinksWorkspaceProvider`'s
+ *    `root`; with none it declines) is peeked: one read of its child names,
+ *    shared by every chip starting there. A first segment that folder does not
+ *    hold settles the claim — `/about/tips` (a website route), `/compact` (a
+ *    slash command), `origin/main` (a git ref), `@equin/pg-client` (a package)
+ *    are not on this disk, and asking a stat of each answered a `missing`
+ *    refusal per chip per mount (~150 a day, task-1796593519-e7mn6c).
+ * 2. Only a path whose first segment is there is stat'ed.
+ *
+ * Every refusal and an unavailable machine are SETTLED declines, never
+ * pending: pending stops the chain (see `CodeClaim`).
  */
 export function useFolderClaim(text: string): CodeClaim<string> {
   const root = useFileLinksWorkspace()?.root;
-  const path = absolutePath(text, root);
-  const stat = useLive(computerFileStat, path === null ? null : { path });
-  if (path === null) return declined("a relative path with no checkout");
+  const candidate = folderCandidate(text, root);
+  const peek = useLive(
+    computerDirPeek,
+    candidate?.head == null ? null : { path: candidate.base },
+  );
+  const firstStepThere =
+    candidate === null
+      ? false
+      : candidate.head === null
+        ? true
+        : peek.status === "ready" &&
+          (peek.data.kind !== "ok" ||
+            holdsName(peek.data.children, candidate.head));
+  const stat = useLive(
+    computerFileStat,
+    firstStepThere && candidate !== null ? { path: candidate.path } : null,
+  );
+  if (candidate === null) return declined("a relative path with no checkout");
+  if (candidate.head !== null) {
+    switch (peek.status) {
+      case "loading":
+        return claimPending();
+      case "unavailable":
+        return declined(peek.message);
+      case "error":
+        return declined(`path lookup unavailable: ${peek.error.message}`);
+      case "ready":
+        if (!firstStepThere) {
+          return declined(`no "${candidate.head}" in ${candidate.base}`);
+        }
+    }
+  }
   switch (stat.status) {
     case "loading":
       return claimPending();
@@ -36,10 +79,4 @@ export function useFolderClaim(text: string): CodeClaim<string> {
         ? claimed(stat.data.path)
         : declined(`not a folder: ${stat.data.entry.kind}`);
   }
-}
-
-function absolutePath(text: string, root: string | undefined): string | null {
-  if (text.startsWith("/") || text.startsWith("~/")) return text;
-  if (root === undefined) return null;
-  return `${root}/${text}`;
 }
