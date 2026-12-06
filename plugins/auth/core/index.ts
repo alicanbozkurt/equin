@@ -11,6 +11,10 @@ export {
   getToken,
   scopesGranted,
   ScopesGrantedBodySchema,
+  serviceState,
+  ServiceStateBodySchema,
+  serviceEnabled,
+  ServiceEnabledBodySchema,
   DisconnectBodySchema,
   SetApiKeyBodySchema,
   SignInBodySchema,
@@ -22,6 +26,8 @@ export type {
   SignInBody,
   GetTokenBody,
   ScopesGrantedBody,
+  ServiceStateBody,
+  ServiceEnabledBody,
 } from "./endpoints";
 export type {
   AuthProviderDescriptor,
@@ -32,6 +38,7 @@ export type {
   PasswordConfig,
   AuthIdentity,
   AuthAccountState,
+  DisabledService,
   RefreshError,
   AuthStateValue,
   AuthEnvAccessor,

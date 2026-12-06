@@ -30,24 +30,12 @@ export class AuthCentralOfflineError extends Error {
  * user's real accounts. A process that declared no namespace names none, and is
  * answered as not main.
  */
-export async function getTokenFromCentral(
-  args: Omit<GetAccessTokenArgs, "caller">,
-): Promise<TokenResponse> {
-  const body: GetAccessTokenArgs = {
-    ...args,
-    caller: hasRuntimeNamespace() ? runtimeNamespace() : undefined,
-  };
-  const send = () =>
-    callEndpoint(
-      getToken,
-      {},
-      {
-        // Central's routes are served by the gateway on every host name; this
-        // backend's own gateway is the one to ask.
-        origin: gatewayOriginFor(servedGatewayPort()),
-        body,
-      },
-    );
+/**
+ * One call to central's auth routes, from this backend: through its own
+ * gateway, a dropped connection tried once more, central's absence thrown as
+ * {@link AuthCentralOfflineError}.
+ */
+export async function callAuthCentral<R>(send: () => Promise<R>): Promise<R> {
   try {
     try {
       return await send();
@@ -66,4 +54,30 @@ export async function getTokenFromCentral(
     }
     throw err;
   }
+}
+
+/** The origin central's routes are reached at from this backend: its own gateway. */
+export function centralOrigin(): string {
+  return gatewayOriginFor(servedGatewayPort());
+}
+
+export async function getTokenFromCentral(
+  args: Omit<GetAccessTokenArgs, "caller">,
+): Promise<TokenResponse> {
+  const body: GetAccessTokenArgs = {
+    ...args,
+    caller: hasRuntimeNamespace() ? runtimeNamespace() : undefined,
+  };
+  return callAuthCentral(() =>
+    callEndpoint(
+      getToken,
+      {},
+      {
+        // Central's routes are served by the gateway on every host name; this
+        // backend's own gateway is the one to ask.
+        origin: centralOrigin(),
+        body,
+      },
+    ),
+  );
 }

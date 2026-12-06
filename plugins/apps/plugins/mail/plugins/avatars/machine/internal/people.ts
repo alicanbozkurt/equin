@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
+import {
+  GoogleServiceDisabledError,
+  readGoogleApiError,
+} from "@plugins/integrations/plugins/google-api/core";
 import { mailAvatarKey } from "../../core";
 
 /**
@@ -8,6 +12,8 @@ import { mailAvatarKey } from "../../core";
  * of address → photo URL. Every body is zod-parsed at the fetch boundary.
  */
 const PEOPLE_API = "https://people.googleapis.com/v1";
+/** The People API's service id, as Google names it when it is turned off. */
+export const PEOPLE_SERVICE = "people.googleapis.com";
 /** The API's largest page for both lists. */
 const PAGE_SIZE = 1000;
 /**
@@ -121,14 +127,23 @@ export function peoplePageUrl(
   return `${PEOPLE_API}/${path}?${query}`;
 }
 
-/** The whole People index: contacts first, then other contacts. */
+/** How a page is fetched; tests answer through it. */
+export type FetchPage = (url: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * The whole People index: contacts first, then other contacts. The API
+ * turned off in the OAuth client's project throws
+ * `GoogleServiceDisabledError` — a setup, never retried.
+ */
 export async function readContactsIndex(
   token: string,
+  fetchPage: FetchPage = fetch,
 ): Promise<Map<string, string>> {
   const index = new Map<string, string>();
   addContactPhotos(
     index,
     await readAllPages(
+      fetchPage,
       token,
       "people/me/connections",
       { personFields: "emailAddresses,photos" },
@@ -141,6 +156,7 @@ export async function readContactsIndex(
   addContactPhotos(
     index,
     await readAllPages(
+      fetchPage,
       token,
       "otherContacts",
       OTHER_CONTACTS_PARAMS,
@@ -154,6 +170,7 @@ export async function readContactsIndex(
 }
 
 async function readAllPages(
+  fetchPage: FetchPage,
   token: string,
   path: string,
   params: PeopleParams,
@@ -162,15 +179,22 @@ async function readAllPages(
   const people: Person[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const res = await fetch(peoplePageUrl(path, params, pageToken), {
+    const res = await fetchPage(peoplePageUrl(path, params, pageToken), {
       headers: { authorization: `Bearer ${token}` },
       signal: awakeTimeoutSignal(30_000),
     });
     if (res.status === 401) throw new PeopleUnauthorizedError(token);
-    if (!res.ok)
+    if (!res.ok) {
+      const refusal = readGoogleApiError(res.status, await res.text());
+      if (refusal.serviceDisabled !== null)
+        throw new GoogleServiceDisabledError(
+          `People API ${path}`,
+          refusal.serviceDisabled,
+        );
       throw new Error(
-        `People API ${path} answered ${res.status}: ${(await res.text()).slice(0, 300)}`,
+        `People API ${path} answered ${res.status}${refusal.reason ? ` (${refusal.reason})` : ""}: ${refusal.message}`,
       );
+    }
     const { people: more, next } = parse(await res.json());
     people.push(...more);
     if (next === undefined) return people;

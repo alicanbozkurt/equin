@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-integrations-google-api",
+  "description": "How every Google API refuses, read one way: readGoogleApiError(status, body) turns Google's JSON error envelope (or a body that is not one) into a GoogleApiRefusal — status, reason (the legacy errors[0].reason first, then the ErrorInfo reason, then the status), message — and, when the API is turned off in the OAuth client's Google Cloud project (SERVICE_DISABLED / accessNotConfigured), the disabled service: its id, title, project and the console link that turns it on. GoogleServiceDisabledError is the typed outcome a client throws for it: a setup state only the user can fix, never a transient failure to retry.",
+  "private": true,
+  "version": "0.0.1"
+}

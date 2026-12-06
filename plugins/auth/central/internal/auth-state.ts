@@ -76,6 +76,7 @@ export function computeAuthState(): AuthStateValue {
               checkouts: ungrantedCheckoutScopes(provider, account.scopes),
             }
           : undefined,
+      servicesDisabled: account.servicesDisabled,
     };
     out.providers[provider.id] = state;
   }

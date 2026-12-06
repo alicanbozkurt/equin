@@ -7,6 +7,7 @@ import {
   missingScopes,
   scopeLabel,
   type AuthStateValue,
+  type DisabledService,
 } from "@plugins/auth/core";
 import type {
   AuthScopeRequirement,
@@ -19,7 +20,7 @@ export type DeclaredRequirement = Pick<
   "providerId" | "scopes" | "reason"
 >;
 
-/** One account that needs the user: what it lacks. */
+/** One account that needs the user: what it lacks, or what is off where its credentials live. */
 export interface AccountGap {
   providerId: string;
   name: string;
@@ -37,6 +38,17 @@ export interface AccountGap {
   askedOnly: string[];
   /** Read-only scopes agent worktrees are narrowed to that the grant lacks. */
   checkouts: string[];
+  /**
+   * Provider APIs a consumer found turned off where the account's credentials
+   * live (Google: the OAuth client's Cloud project) — a setup, not a grant:
+   * no reconnect turns one on.
+   */
+  servicesDisabled: DisabledService[];
+}
+
+/** Whether the account needs a reconnect (rather than, or besides, a setup). */
+export function needsReconnect(gap: AccountGap): boolean {
+  return gap.needsReconsent || gap.main.length > 0 || gap.checkouts.length > 0;
 }
 
 /** Every account that needs reconnecting, in provider order. */
@@ -68,7 +80,13 @@ export function accountGaps(
     );
     const main = [...new Set([...declaredMissing, ...askedOnly])];
     const checkouts = account.ungranted?.checkouts ?? [];
-    if (!needsReconsent && main.length === 0 && checkouts.length === 0)
+    const servicesDisabled = account.servicesDisabled ?? [];
+    if (
+      !needsReconsent &&
+      main.length === 0 &&
+      checkouts.length === 0 &&
+      servicesDisabled.length === 0
+    )
       continue;
     gaps.push({
       providerId,
@@ -78,6 +96,7 @@ export function accountGaps(
       features,
       askedOnly: [...new Set(askedOnly)],
       checkouts,
+      servicesDisabled,
     });
   }
   return gaps;
@@ -90,8 +109,10 @@ function labels(scopes: readonly string[]): string {
 /**
  * What one account's gap means, in a sentence — naming each feature by its
  * declared `reason`, and by scope only what was asked without being declared.
+ * Null when it needs no reconnect (only a setup: {@link serviceSentence}).
  */
-export function gapSentence(gap: AccountGap): string {
+export function gapSentence(gap: AccountGap): string | null {
+  if (!needsReconnect(gap)) return null;
   if (gap.needsReconsent)
     return `${gap.name} refused its last refresh: reconnect it.`;
   const parts: string[] = [];
@@ -104,10 +125,29 @@ export function gapSentence(gap: AccountGap): string {
   return `${gap.name} ${parts.join("; ")}. Reconnect to grant it.`;
 }
 
+/** What one API found off means, and what the user does about it. */
+export function serviceSentence(
+  gap: Pick<AccountGap, "name">,
+  service: DisabledService,
+): string {
+  return `${service.title} is turned off in the project ${gap.name}'s credentials belong to, so ${service.what} stopped. Turn it on, then check again.`;
+}
+
+/** The row's title for one account: what it needs. */
+function gapTitle(gap: AccountGap): string {
+  const reconnect = needsReconnect(gap);
+  const setup = gap.servicesDisabled.length > 0;
+  if (reconnect && setup) return `${gap.name} needs reconnecting and setup`;
+  if (reconnect) return `${gap.name} needs reconnecting`;
+  const titles = gap.servicesDisabled.map((s) => s.title).join(", ");
+  return `${gap.name} needs setup: turn on ${titles}`;
+}
+
 /**
- * The Accounts row: `attention` while any account needs reconnecting (one
- * named, or how many), `ok` when every connected account grants what main's
- * features declare and ask; `unknown` until both the accounts and the
+ * The Accounts row: `attention` while any account needs reconnecting or has
+ * an API found off (one named, or how many), `ok` when every connected
+ * account grants what main's features declare and ask and none has an API
+ * found off; `unknown` until both the accounts and the
  * declared set are known; absent where there are no accounts (no computer).
  */
 export function accountsHealth(
@@ -134,15 +174,22 @@ export function accountsHealth(
       state: "ok",
       summary: "Every connected account grants what is asked of it",
     };
-  if (gaps.length === 1)
+  if (gaps.length === 1) {
+    const gap = gaps[0]!;
     return {
       state: "attention",
-      title: `${gaps[0]!.name} needs reconnecting`,
-      summary: gapSentence(gaps[0]!),
+      title: gapTitle(gap),
+      summary: [
+        gapSentence(gap),
+        ...gap.servicesDisabled.map((s) => serviceSentence(gap, s)),
+      ]
+        .filter((line) => line !== null)
+        .join(" "),
     };
+  }
   return {
     state: "attention",
-    title: `${gaps.length} accounts need reconnecting`,
+    title: `${gaps.length} accounts need attention`,
     summary: gaps.map((g) => g.name).join(", "),
   };
 }

@@ -1,8 +1,17 @@
 import { z } from "zod";
-import { getTokenFromCentral } from "@plugins/auth/server";
+import {
+  getTokenFromCentral,
+  reportServiceAnswered,
+  reportServiceDisabled,
+} from "@plugins/auth/server";
+import { GoogleServiceDisabledError } from "@plugins/integrations/plugins/google-api/core";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { CONTACTS_SCOPES } from "../../core";
-import { PeopleUnauthorizedError, readContactsIndex } from "./people";
+import {
+  PEOPLE_SERVICE,
+  PeopleUnauthorizedError,
+  readContactsIndex,
+} from "./people";
 import {
   mailAvatarsResolveJob,
   recordSync,
@@ -11,6 +20,11 @@ import {
 
 /** No People index here, and why: no consent for the scopes, or a checkout central hands no contacts token. */
 type NoToken = "needs-consent" | "checkout-refused";
+/** No People index, and why: no token, or the People API turned off in the OAuth client's project. */
+type NoIndex = NoToken | "api-disabled";
+
+/** What found the People API off, as the Accounts row names it. */
+const WHAT = "Mail's contact photos (sender pictures)";
 
 /**
  * A contacts-scoped Google token, or why there is none as a normal state;
@@ -33,7 +47,7 @@ async function contactsToken(
 }
 
 /** The People index, asking for a fresh token once when the API refuses one. */
-async function readIndex(
+async function readIndexOnce(
   token: string,
 ): Promise<Map<string, string> | NoToken> {
   try {
@@ -47,10 +61,30 @@ async function readIndex(
 }
 
 /**
+ * The People index, or why there is none. The API turned off in the OAuth
+ * client's project is a setup only the user does: told to central (the
+ * Accounts health row shows it with its console link) and returned as a
+ * state, never thrown — retrying it would fail the same way.
+ */
+async function readIndex(
+  token: string,
+): Promise<Map<string, string> | NoIndex> {
+  let index: Map<string, string> | NoToken;
+  try {
+    index = await readIndexOnce(token);
+  } catch (err) {
+    if (!(err instanceof GoogleServiceDisabledError)) throw err;
+    await reportServiceDisabled("google", { ...err.disabled, what: WHAT });
+    return "api-disabled";
+  }
+  return index;
+}
+
+/**
  * One contacts sync: the People index replaced (no token — no consent for
- * the contacts scopes, or a worktree central refuses — recorded so, the
- * index left as it was: a normal state, the BIMI half still runs), then the
- * wanted addresses resolved.
+ * the contacts scopes, or a worktree central refuses — or the People API
+ * turned off in the project: recorded so, the index left as it was, a normal
+ * state; the BIMI half still runs), then the wanted addresses resolved.
  */
 async function syncContacts(): Promise<void> {
   const token = await contactsToken();
@@ -61,6 +95,9 @@ async function syncContacts(): Promise<void> {
   } else {
     await replaceContactsIndex(index);
     await recordSync("synced");
+    // People answered: clear a record of it off — after the index is
+    // stored, so a central that cannot be told costs no sync.
+    await reportServiceAnswered("google", PEOPLE_SERVICE);
   }
   await mailAvatarsResolveJob.enqueue({});
 }
@@ -75,7 +112,8 @@ export const mailAvatarsSyncContactsJob = defineJob({
   event: z.never(),
   dedup: "singleton",
   // Daily on main (contacts have no change signal Mail can hear); a worktree
-  // syncs when its Mail first wants a picture.
+  // syncs when its Mail first wants a picture. Also on a Google grant and on
+  // the user's Check again for the People API (machine/index.ts).
   schedule: { cron: "23 4 * * *" },
   run: syncContacts,
 });

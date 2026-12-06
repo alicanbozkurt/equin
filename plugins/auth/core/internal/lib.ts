@@ -193,6 +193,29 @@ export interface AuthAccountState {
    * asks for both. Computed by central for every provider — no consumer names one.
    */
   ungranted?: { main: string[]; checkouts: string[] };
+  /**
+   * Provider APIs turned off where this account's credentials live (Google:
+   * the OAuth client's Cloud project), as a consumer last found them — a
+   * setup only the user does. Reported by the server that was refused
+   * (auth/server `reportServiceDisabled`), cleared when one is answered again
+   * (`reportServiceAnswered`); kept across restarts and reconnects. Absent
+   * when none is known off.
+   */
+  servicesDisabled?: DisabledService[];
+}
+
+/** A provider API turned off where the account's credentials live. */
+export interface DisabledService {
+  /** The provider's id for it: `people.googleapis.com`. */
+  service: string;
+  /** Its name: "People API". */
+  title: string;
+  /** The page that turns it on, when the provider gives one. */
+  activationUrl: string | null;
+  /** The call that found it off, in words: "Mail's contact photos (People API people/me/connections)". */
+  what: string;
+  /** When it was found off (epoch ms). */
+  at: number;
 }
 
 /** The last refused refresh of an account, and the provider's diagnosis of it. */

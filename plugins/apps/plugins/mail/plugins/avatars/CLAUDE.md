@@ -52,7 +52,15 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
   worktree tab reaches main only on its next want or daily run (auth
   CLAUDE.md, "A grant is an event"). The otherContacts read asks for both
   the contact and profile sources (`sources` repeated), so a person the user
-  only wrote to still brings their profile photo.
+  only wrote to still brings their profile photo. **The People API turned
+  off** in the OAuth client's Cloud project (`403 SERVICE_DISABLED`, read by
+  `integrations/google-api` as `GoogleServiceDisabledError`) is a setup, not
+  a failure: told to auth central (`reportServiceDisabled`), so the Accounts
+  health row shows "Google needs setup: turn on People API" with the console
+  link, recorded as `api-disabled`, BIMI still runs, no retry. The job is
+  bound to `auth.serviceEnabled` (`people.googleapis.com`): the row's Check
+  again re-syncs, and a sync People answers clears the record
+  (`reportServiceAnswered`).
 - **The drain** (`mail.avatars.resolve`, one pending run, serial, 4
   addresses a run): an address in the People index gets its photo (fetched
   at 96 px through Google's `=s<n>` suffix, only when its URL moved — the
@@ -69,7 +77,8 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
 - **Failures**: a photo or logo the remote would not serve (a status, a
   type, a size, an unsafe SVG, an unreachable or private host) is logged
   and recorded as none — the next sync retries a contact's photo. A DNS
-  error, a People API error or a token failure other than consent throws
+  error, a People API error (other than the API turned off) or a token
+  failure other than consent throws
   (the job's retries, then reported).
 - **Pictures are attachments** (`createAttachment`), each linked to the
   addresses drawing it (`mail_avatars_attachments`, `Attachments.defineLink`)
@@ -100,6 +109,7 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
     - `resource.declare` "mail.avatar-attachment-links:rows"
     - `resource.declare` "mail.avatars:rows"
     - `attachments.link` "mail_avatars"
+    - `trigger` "mail.avatars.sync-contacts"
     - `trigger` "mail.avatars.sync-contacts"
   - Uses:
     - `database/sql-column.parsedText`

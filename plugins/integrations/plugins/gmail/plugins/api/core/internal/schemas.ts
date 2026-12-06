@@ -240,26 +240,6 @@ export const WatchResponseSchema = z.object({
 });
 export type GmailWatch = z.infer<typeof WatchResponseSchema>;
 
-/** Gmail's error envelope (Google's JSON error format). */
-export const ErrorEnvelopeSchema = z.object({
-  error: z.object({
-    code: z.number().int(),
-    message: z.string(),
-    status: z.string().optional(),
-    errors: z
-      .array(
-        z.object({
-          reason: z.string().optional(),
-          message: z.string().optional(),
-          domain: z.string().optional(),
-        }),
-      )
-      .optional(),
-    /** Newer Google answers carry the reason here (`ErrorInfo`), `errors` absent. */
-    details: z.array(z.object({ reason: z.string().optional() })).optional(),
-  }),
-});
-
 /** Every answer that is just `{}` (delete, stop): nothing to read back. */
 export const EmptySchema = z.object({}).strict();
 

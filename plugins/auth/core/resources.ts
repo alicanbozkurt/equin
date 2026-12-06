@@ -9,6 +9,7 @@ import {
   type AuthIdentity,
   type AuthStateValue,
   type AuthAccountState,
+  type DisabledService,
 } from "./internal/lib";
 
 export const AuthIdentitySchema = z.object({
@@ -17,6 +18,14 @@ export const AuthIdentitySchema = z.object({
   displayName: z.string().optional(),
   avatarUrl: z.string().optional(),
 }) satisfies z.ZodType<AuthIdentity>;
+
+export const DisabledServiceSchema = z.object({
+  service: z.string().min(1),
+  title: z.string().min(1),
+  activationUrl: z.string().nullable(),
+  what: z.string().min(1),
+  at: z.number(),
+}) satisfies z.ZodType<DisabledService>;
 
 const AuthAccountStateSchema = z.object({
   connected: z.boolean(),
@@ -46,6 +55,10 @@ const AuthAccountStateSchema = z.object({
       }),
     })
     .optional(),
+  servicesDisabled: wholeList(DisabledServiceSchema, {
+    reason:
+      "provider APIs one account's project has turned off — a handful at most",
+  }).optional(),
 }) satisfies z.ZodType<AuthAccountState>;
 
 export const AuthStateValueSchema = z.object({

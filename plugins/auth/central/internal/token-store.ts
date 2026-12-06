@@ -1,6 +1,7 @@
 import type {
   AuthIdentity,
   AuthProviderKind,
+  DisabledService,
   RefreshError,
 } from "@plugins/auth/core";
 import { AuthKeychainLockedError } from "@plugins/auth/core";
@@ -25,6 +26,8 @@ export interface StoredAccount {
   lastRefreshedAt?: number;
   needsReconsent?: boolean;
   lastRefreshError?: RefreshError;
+  /** Provider APIs found turned off (`AuthAccountState.servicesDisabled`); absent when none. */
+  servicesDisabled?: DisabledService[];
 }
 
 export interface TokenStoreBlob {
@@ -141,6 +144,28 @@ export async function patchAccount(
     blob.providers[providerId]![accountId] = updated;
     await persist();
     return updated;
+  });
+}
+
+/**
+ * Read-modify-write one account under the store's write lock: `fn` answers
+ * the next account, or null to leave it as it is (nothing written). Answers
+ * whether it changed; an account that does not exist is left alone (false).
+ */
+export async function updateAccount(
+  providerId: string,
+  accountId: string,
+  fn: (account: StoredAccount) => StoredAccount | null,
+): Promise<boolean> {
+  return enqueueWrite(async () => {
+    const blob = ensureLoaded();
+    const existing = blob.providers[providerId]?.[accountId];
+    if (!existing) return false;
+    const next = fn(existing);
+    if (next === null) return false;
+    blob.providers[providerId]![accountId] = next;
+    await persist();
+    return true;
   });
 }
 

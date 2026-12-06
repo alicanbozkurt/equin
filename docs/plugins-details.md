@@ -7621,6 +7621,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "mail.avatars:rows"
               - `attachments.link` "mail_avatars"
               - `trigger` "mail.avatars.sync-contacts"
+              - `trigger` "mail.avatars.sync-contacts"
             - Uses:
               - `database/sql-column.parsedText`
               - `infra/attachments.Attachments`
@@ -17557,7 +17558,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/action-bar.ActionBar`
           - `ui/icons.Icon`
 
-- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
+- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Provider APIs turned off where an account's credentials live (Google: SERVICE_DISABLED): reportServiceDisabled / reportServiceAnswered tell central, which records them on the account for the Accounts health row; the auth.serviceEnabled trigger event (filterable by providerId and service), emitted by POST /api/auth/service-enabled when the user says they turned one on, re-runs the consumer that found it off. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
   - Web:
     - Slots:
       - `Auth.Provider`
@@ -17641,6 +17642,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - DB schema: `plugins/auth/server/internal/tables-events.ts`
     - Exports (types):
       - `AuthScopesGrantedPayload`
+      - `AuthServiceEnabledPayload`
+      - `DisabledService`
       - `GetAccessTokenArgs`
       - `TokenFailure`
       - `TokenNeedsConsent`
@@ -17648,11 +17651,19 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `TokenSuccess`
     - Exports (values):
       - `_authScopesGrantedTriggers`
+      - `_authServiceEnabledTriggers`
       - `AuthCentralOfflineError`
       - `authScopesGranted`
+      - `authServiceEnabled`
       - `getTokenFromCentral`
-    - Register: `defineTriggerEvent('auth.scopesGranted')`
-    - Routes: `POST /api/auth/scopes-granted`
+      - `reportServiceAnswered`
+      - `reportServiceDisabled`
+    - Register:
+      - `defineTriggerEvent('auth.scopesGranted')`
+      - `defineTriggerEvent('auth.serviceEnabled')`
+    - Routes:
+      - `POST /api/auth/scopes-granted`
+      - `POST /api/auth/service-enabled`
   - Central:
     - Uses:
       - `infra/background/timer.defineTimer`
@@ -17692,7 +17703,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `listProviders`
       - `registerAuthProvider`
     - Register: `defineTimer('auth.refresh')`
-    - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider, whole: scopes main asked one account for — a handful per provider, whole: read-only scopes of one account's grant — a handful per provider)
+    - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider, whole: scopes main asked one account for — a handful per provider, whole: read-only scopes of one account's grant — a handful per provider, whole: provider APIs one account's project has turned off — a handful at most)
     - Routes:
       - `GET /api/auth/start/:provider`
       - `GET /api/auth/callback/:provider`
@@ -17701,6 +17712,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `POST /api/auth/sign-in/:provider`
       - `GET /api/auth/state`
       - `POST /api/auth/token`
+      - `POST /api/auth/service-state`
   - Core:
     - Uses:
       - `infra/endpoints.defineEndpoint`
@@ -17719,6 +17731,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `AuthScopesLostPayload`
       - `AuthStateValue`
       - `CheckoutAccess`
+      - `DisabledService`
       - `DisconnectBody`
       - `GetAccessTokenArgs`
       - `GetTokenBody`
@@ -17730,6 +17743,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ResolvedCredentials`
       - `ScopesGrantedBody`
       - `ScopesLostDuring`
+      - `ServiceEnabledBody`
+      - `ServiceStateBody`
       - `SetApiKeyBody`
       - `SignInBody`
       - `TokenFailure`
@@ -17763,6 +17778,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `scopesGranted`
       - `ScopesGrantedBodySchema`
       - `ScopesLostDuringSchema`
+      - `serviceEnabled`
+      - `ServiceEnabledBodySchema`
+      - `serviceState`
+      - `ServiceStateBodySchema`
       - `setApiKey`
       - `SetApiKeyBodySchema`
       - `signIn`
@@ -18016,8 +18035,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth.ConnectButton`
           - `auth.useAuthState`
           - `auth.useDeclaredScopeRequirements`
+          - `infra/endpoints.useFetchEndpoint`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
+          - `primitives/css/ui-kit.Button`
+          - `primitives/link-gesture/new-tab.NewTabButton`
           - `shell/health-report.HealthReport`
     - **`privileged-access`** — Settings → Privileged access: main's write-gate watch list (phase 1, watch mode) — a live DataView of every owner-only write main would refuse once the gate enforces (route, caller, user agent, count, last seen, last path). Main's write gate, watch mode (phase 1): records every owner-only write main's backend would refuse once the gate enforces — no browser behind it, on a route declaring no agentWrite — into main_write_watch, one counted row per method, route, caller and user agent, served as the privileged-access.main-write-watch live collection.
       - Web:
@@ -42133,7 +42155,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 306 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+        - Imported by: 307 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
           - `apps` ×99
           - `conversations` ×37
           - `infra` ×24
@@ -42141,8 +42163,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug` ×22
           - `page` ×18
           - `primitives` ×15
+          - `auth` ×8
           - `ui` ×8
-          - `auth` ×7
           - `reports` ×6
           - `framework` ×5
           - `integrations` ×4
@@ -47330,7 +47352,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `encodeBase64Url`
               - `encodeBatch`
               - `encodeRelatedUpload`
-              - `ErrorEnvelopeSchema`
               - `GMAIL_BATCH_MAX`
               - `GMAIL_QUOTA`
               - `GMAIL_USER_UNITS_PER_MINUTE`
@@ -47361,6 +47382,18 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ThreadRefSchema`
               - `ThreadSchema`
               - `WatchResponseSchema`
+    - **`google-api`** — How every Google API refuses, read one way: readGoogleApiError(status, body) turns Google's JSON error envelope (or a body that is not one) into a GoogleApiRefusal — status, reason (the legacy errors[0].reason first, then the ErrorInfo reason, then the status), message — and, when the API is turned off in the OAuth client's Google Cloud project (SERVICE_DISABLED / accessNotConfigured), the disabled service: its id, title, project and the console link that turns it on. GoogleServiceDisabledError is the typed outcome a client throws for it: a setup state only the user can fix, never a transient failure to retry.
+      - Cross-plugin:
+        - Imported by:
+          - `apps/mail/avatars`
+          - `integrations/gmail/api`
+      - Core:
+        - Exports (types):
+          - `GoogleApiRefusal`
+          - `GoogleDisabledService`
+        - Exports (values):
+          - `GoogleServiceDisabledError`
+          - `readGoogleApiError`
     - **`google-calendar`** — Google Calendar's prefilled new-event page as a link: googleCalendarEventUrl({ title, span, zone, location, details, recurrence }) builds the calendar.google.com/calendar/render?action=TEMPLATE URL — a span of whole days (end exclusive), of instants (UTC) or of floating wall times. Nothing is written until the user saves the event there, so no calendar scope is needed on the Google connection.
       - Cross-plugin:
         - Imported by:
@@ -58758,7 +58791,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 507 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+            - Imported by: 508 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
               - `apps` ×126
               - `primitives` ×117
               - `conversations` ×54
@@ -58770,8 +58803,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps-core` ×12
               - `plugin-meta` ×10
               - `infra` ×8
+              - `auth` ×6
               - `shell` ×6
-              - `auth` ×5
               - `build` ×5
               - `config_v2` ×5
               - `reorder` ×5
@@ -62453,11 +62486,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `NewTabLink`
               - `NewTabMenuItem`
           - Cross-plugin:
-            - Imported by: 26 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
+            - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md`](../plugins/primitives/plugins/link-gesture/plugins/new-tab/REFERENCE.md)
               - `apps` ×15
               - `conversations` ×3
               - `primitives` ×3
               - `page` ×2
+              - `auth/permissions-health`
               - `hints/help-menu`
               - `integrations/youtube`
               - `tasks/task-events`

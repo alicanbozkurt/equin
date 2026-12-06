@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import type { AuthAccountState, AuthStateValue } from "@plugins/auth/core";
-import { accountGaps, accountsHealth, gapSentence } from "./gaps";
+import {
+  accountGaps,
+  accountsHealth,
+  gapSentence,
+  needsReconnect,
+  serviceSentence,
+} from "./gaps";
 
 const nameOf = (id: string) => (id === "google" ? "Google" : id);
 const connected: AuthAccountState = {
@@ -190,5 +196,64 @@ test("a requirement whose switch failed to read is unknown, named — not left c
   ).toEqual({
     state: "unknown",
     summary: 'Couldn\'t read whether "Back up to Google Drive" is on',
+  });
+});
+
+const peopleOff = {
+  service: "people.googleapis.com",
+  title: "People API",
+  activationUrl:
+    "https://console.developers.google.com/apis/api/people.googleapis.com/overview?project=557239862955",
+  what: "Mail's contact photos (People API people/me/connections)",
+  at: 1,
+};
+
+test("an API found off is a setup, not a reconnect: named, with no reconnect sentence", () => {
+  const state = {
+    providers: {
+      google: {
+        ...connected,
+        scopes: [CONTACTS, OTHER],
+        ungranted: { main: [], checkouts: [] },
+        servicesDisabled: [peopleOff],
+      },
+    },
+  };
+  const gaps = accountGaps(state, [contactPhotos], nameOf);
+  expect(gaps).toHaveLength(1);
+  expect(needsReconnect(gaps[0]!)).toBe(false);
+  expect(gapSentence(gaps[0]!)).toBeNull();
+  const status = accountsHealth(
+    ready(state.providers),
+    { state: "known", requirements: [contactPhotos] },
+    nameOf,
+  );
+  expect(status).toMatchObject({
+    state: "attention",
+    title: "Google needs setup: turn on People API",
+  });
+  expect("summary" in status && status.summary).toBe(
+    serviceSentence(gaps[0]!, peopleOff),
+  );
+  expect(serviceSentence(gaps[0]!, peopleOff)).toContain(
+    "Mail's contact photos",
+  );
+});
+
+test("an API found off beside a missing scope needs both", () => {
+  const status = accountsHealth(
+    ready({
+      google: {
+        ...connected,
+        ungranted: { main: [], checkouts: [] },
+        servicesDisabled: [peopleOff],
+      },
+    }),
+    { state: "known", requirements: [contactPhotos] },
+    nameOf,
+  );
+  expect(status).toMatchObject({
+    state: "attention",
+    title: "Google needs reconnecting and setup",
   });
 });

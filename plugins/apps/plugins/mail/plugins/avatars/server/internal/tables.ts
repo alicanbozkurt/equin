@@ -56,14 +56,17 @@ export const MailAvatarSyncOutcomeSchema = z.enum([
   "synced",
   "needs-consent",
   "checkout-refused",
+  "api-disabled",
 ]);
 export type MailAvatarSyncOutcome = z.infer<typeof MailAvatarSyncOutcomeSchema>;
 
 /**
  * The contacts sync's last outcome (one row, `sync` = `contacts`): `synced`,
  * `needs-consent` (the Google connection lacks the contacts scopes — the
- * Accounts pane offers the grant) or `checkout-refused` (an agent worktree
- * that central hands no contacts token: auth's checkout access).
+ * Accounts pane offers the grant), `checkout-refused` (an agent worktree
+ * that central hands no contacts token: auth's checkout access) or
+ * `api-disabled` (the People API is turned off in the OAuth client's Google
+ * Cloud project — the Accounts health row offers its console link).
  */
 export const _mailAvatarSync = pgTable("mail_avatar_sync", {
   sync: text("sync").primaryKey(),

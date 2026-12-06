@@ -4,6 +4,7 @@ import {
   AUTH_NEEDS_MACHINE,
   AuthIdentitySchema,
   AuthStateValueSchema,
+  DisabledServiceSchema,
 } from "./resources";
 
 export const DisconnectBodySchema = z.object({
@@ -134,4 +135,43 @@ export type ScopesGrantedBody = z.infer<typeof ScopesGrantedBodySchema>;
 export const scopesGranted = defineEndpoint({
   route: "POST /api/auth/scopes-granted",
   body: ScopesGrantedBodySchema,
+});
+
+export const ServiceStateBodySchema = z.object({
+  providerId: z.string().min(1),
+  service: z.string().min(1),
+  /** Found off (what and where to turn it on), or answered again (null). */
+  disabled: DisabledServiceSchema.omit({ service: true, at: true }).nullable(),
+});
+export type ServiceStateBody = z.infer<typeof ServiceStateBodySchema>;
+
+/**
+ * A server found one of a provider's APIs turned off (or answering again):
+ * central records it on the account, so the Accounts health row shows the
+ * setup with its link. Answers whether the record changed.
+ */
+export const serviceState = defineEndpoint({
+  route: "POST /api/auth/service-state",
+  internal: {
+    why: "server to central report of a provider API found off or answering, never called from the browser",
+  },
+  body: ServiceStateBodySchema,
+  response: z.object({ changed: z.boolean() }),
+});
+
+export const ServiceEnabledBodySchema = z.object({
+  providerId: z.string().min(1),
+  service: z.string().min(1),
+});
+export type ServiceEnabledBody = z.infer<typeof ServiceEnabledBodySchema>;
+
+/**
+ * The user says they turned a disabled API on (the Accounts row's Check
+ * again): the tab's OWN server emits `auth.serviceEnabled`, so the consumers
+ * that found it off run now instead of on their schedule. Their next answer
+ * clears the record — or finds it still off.
+ */
+export const serviceEnabled = defineEndpoint({
+  route: "POST /api/auth/service-enabled",
+  body: ServiceEnabledBodySchema,
 });

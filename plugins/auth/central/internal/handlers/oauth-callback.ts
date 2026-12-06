@@ -108,6 +108,9 @@ export const handleOAuthCallback: HttpHandler = async (req, params) => {
       connectedAt: Date.now(),
       lastRefreshedAt: Date.now(),
       needsReconsent: false,
+      // A reconnect turns no API on: what was found off stays until a
+      // consumer is answered again.
+      servicesDisabled: getAccount(providerId, "primary")?.servicesDisabled,
     });
     await emitAuthChanged();
     // What was asked for and not granted (a permission unticked on Google's

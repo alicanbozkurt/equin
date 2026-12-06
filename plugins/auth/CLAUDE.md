@@ -49,6 +49,15 @@ Central writes the account and notifies browser tabs, but no server or machine c
 
 **Limitation — the event fires on the granting tab's server.** A grant made from a worktree's tab reaches that worktree, not main; main's consumers catch up on their next run. No flaw in the event: central cannot write a worktree's database. The real fix is a server-side subscriber to central's live values (`authState`), a network primitive that does not exist yet. Other consumers (the Drive backup, Gmail push) can bind the same event.
 
+## An API turned off is a setup: `servicesDisabled`
+
+A grant is not enough: a provider API can be turned off where the account's credentials live (Google: the OAuth client's Cloud project answers `403 SERVICE_DISABLED` / `accessNotConfigured`). That is a setup only the user does — no reconnect fixes it, and no retry. Shape (report-1796590065-w66h7m, the People API off for Mail's contact photos):
+
+- **The provider's client types it.** Google: `integrations/google-api`'s `readGoogleApiError(status, body)` reads every Google refusal one way; `serviceDisabled` names the service, its title, project and console link. A client throws `GoogleServiceDisabledError` for it (People in `apps/mail/avatars`; Gmail's `GmailApiError` carries `serviceDisabled`).
+- **The consumer stops and tells central**: `reportServiceDisabled(providerId, { service, title, activationUrl, what })` from `auth/server`, then records its own "off" state and returns — never thrown into the job's retries. On an answer it calls `reportServiceAnswered(providerId, service)` once per run (never memoized: the record is central's, shared by every process), which clears the record.
+- **Central records it on the account** (`POST /api/auth/service-state`, internal; `StoredAccount.servicesDisabled`, kept across restarts and reconnects) and publishes it as `AuthAccountState.servicesDisabled`.
+- **The Accounts health row shows it** (`auth/permissions-health`): "Google needs setup: turn on People API", the feature that stopped, a **Turn on …** link to the console and **Check again** — `POST /api/auth/service-enabled` on the tab's own server, which emits the `auth.serviceEnabled` trigger event (`{ providerId, service }`, both filterable). The consumer binds the job that found it off, so it runs now and clears the record or finds it still off. Same limitation as the grant event: it fires on the tab's server.
+
 ## The Accounts pane
 
 Settings → Accounts is a DataView (`auth.accounts`, grouped by service) over two slots, presented alike:
@@ -141,7 +150,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
 
 ## Plugin reference
 
-- Description: Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
+- Description: Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Provider APIs turned off where an account's credentials live (Google: SERVICE_DISABLED): reportServiceDisabled / reportServiceAnswered tell central, which records them on the account for the Accounts health row; the auth.serviceEnabled trigger event (filterable by providerId and service), emitted by POST /api/auth/service-enabled when the user says they turned one on, re-runs the consumer that found it off. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
 - Load-bearing: yes
 - Web:
   - Slots:
@@ -226,6 +235,8 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
   - DB schema: `plugins/auth/server/internal/tables-events.ts`
   - Exports (types):
     - `AuthScopesGrantedPayload`
+    - `AuthServiceEnabledPayload`
+    - `DisabledService`
     - `GetAccessTokenArgs`
     - `TokenFailure`
     - `TokenNeedsConsent`
@@ -233,11 +244,19 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `TokenSuccess`
   - Exports (values):
     - `_authScopesGrantedTriggers`
+    - `_authServiceEnabledTriggers`
     - `AuthCentralOfflineError`
     - `authScopesGranted`
+    - `authServiceEnabled`
     - `getTokenFromCentral`
-  - Register: `defineTriggerEvent('auth.scopesGranted')`
-  - Routes: `POST /api/auth/scopes-granted`
+    - `reportServiceAnswered`
+    - `reportServiceDisabled`
+  - Register:
+    - `defineTriggerEvent('auth.scopesGranted')`
+    - `defineTriggerEvent('auth.serviceEnabled')`
+  - Routes:
+    - `POST /api/auth/scopes-granted`
+    - `POST /api/auth/service-enabled`
 - Central:
   - Uses:
     - `infra/background/timer.defineTimer`
@@ -277,7 +296,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `listProviders`
     - `registerAuthProvider`
   - Register: `defineTimer('auth.refresh')`
-  - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider, whole: scopes main asked one account for — a handful per provider, whole: read-only scopes of one account's grant — a handful per provider)
+  - Resources: `auth-state` (push, notified, whole: one entry per registered auth provider — tens at most, whole: the OAuth scopes one account granted — a handful per provider, whole: scopes main asked one account for — a handful per provider, whole: read-only scopes of one account's grant — a handful per provider, whole: provider APIs one account's project has turned off — a handful at most)
   - Routes:
     - `GET /api/auth/start/:provider`
     - `GET /api/auth/callback/:provider`
@@ -286,6 +305,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `POST /api/auth/sign-in/:provider`
     - `GET /api/auth/state`
     - `POST /api/auth/token`
+    - `POST /api/auth/service-state`
 - Core:
   - Uses:
     - `infra/endpoints.defineEndpoint`
@@ -304,6 +324,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `AuthScopesLostPayload`
     - `AuthStateValue`
     - `CheckoutAccess`
+    - `DisabledService`
     - `DisconnectBody`
     - `GetAccessTokenArgs`
     - `GetTokenBody`
@@ -315,6 +336,8 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ResolvedCredentials`
     - `ScopesGrantedBody`
     - `ScopesLostDuring`
+    - `ServiceEnabledBody`
+    - `ServiceStateBody`
     - `SetApiKeyBody`
     - `SignInBody`
     - `TokenFailure`
@@ -348,6 +371,10 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `scopesGranted`
     - `ScopesGrantedBodySchema`
     - `ScopesLostDuringSchema`
+    - `serviceEnabled`
+    - `ServiceEnabledBodySchema`
+    - `serviceState`
+    - `ServiceStateBodySchema`
     - `setApiKey`
     - `SetApiKeyBodySchema`
     - `signIn`

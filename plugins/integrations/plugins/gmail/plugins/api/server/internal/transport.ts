@@ -16,7 +16,6 @@ import {
 import {
   decodeBatch,
   encodeBatch,
-  ErrorEnvelopeSchema,
   GMAIL_BATCH_MAX,
   GmailApiError,
   GmailOutcomeUnknownError,
@@ -29,6 +28,7 @@ import {
   type PacerWaitReason,
   type QuotaPacer,
 } from "../../core";
+import { readGoogleApiError } from "@plugins/integrations/plugins/google-api/core";
 
 /**
  * The waits a Gmail call is metered as, each named by its layer in the trace
@@ -185,30 +185,15 @@ export function queryString(
   return s === "" ? "" : `?${s}`;
 }
 
-/** Google's refusal as a typed error, from its JSON error envelope. */
+/** Google's refusal as a typed error, read by the one Google error reader. */
 function apiError(what: string, status: number, text: string): GmailApiError {
-  let json: unknown = null;
-  try {
-    json = JSON.parse(text);
-  } catch (err) {
-    if (!(err instanceof SyntaxError)) throw err;
-  }
-  const env = ErrorEnvelopeSchema.safeParse(json);
-  if (!env.success)
-    return new GmailApiError(
-      what,
-      status,
-      null,
-      text.slice(0, 300) || "no body",
-    );
+  const refusal = readGoogleApiError(status, text);
   return new GmailApiError(
     what,
     status,
-    env.data.error.errors?.[0]?.reason ??
-      env.data.error.details?.find((d) => d.reason)?.reason ??
-      env.data.error.status ??
-      null,
-    env.data.error.message,
+    refusal.reason,
+    refusal.message,
+    refusal.serviceDisabled,
   );
 }
 

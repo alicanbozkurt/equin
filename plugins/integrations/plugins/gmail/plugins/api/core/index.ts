@@ -41,7 +41,6 @@ export {
   DraftRefSchema,
   DraftSchema,
   EmptySchema,
-  ErrorEnvelopeSchema,
   HeaderSchema,
   HistoryIdSchema,
   HistoryListSchema,

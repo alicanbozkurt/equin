@@ -6,6 +6,7 @@ import { handleSetApiKey } from "./internal/handlers/api-key";
 import { handleSignIn } from "./internal/handlers/sign-in";
 import { handleGetState } from "./internal/handlers/state";
 import { handleGetToken } from "./internal/handlers/token";
+import { handleServiceState } from "./internal/handlers/service-state";
 import { authStateServed } from "./internal/auth-resource";
 import { onReady } from "./internal/boot";
 import { rawEndpointHandler } from "@plugins/infra/plugins/endpoints/core";
@@ -18,6 +19,7 @@ import {
   signIn,
   getAuthState,
   getToken,
+  serviceState,
 } from "@plugins/auth/core";
 
 export {
@@ -70,6 +72,7 @@ export default {
     [signIn.route]: handleSignIn,
     [getAuthState.route]: handleGetState,
     [getToken.route]: handleGetToken,
+    [serviceState.route]: handleServiceState,
   },
   resources: [authStateServed],
   register: [authRefreshTimer],

@@ -21,3 +21,24 @@ export const { event: authScopesGranted, table: _authScopesGrantedTriggers } =
       providerId: text("provider_id"),
     },
   });
+
+export interface AuthServiceEnabledPayload {
+  providerId: string;
+  /** The provider's id for the API the user says they turned on: `people.googleapis.com`. */
+  service: string;
+  [key: string]: unknown;
+}
+
+// Emitted on THIS server when the user, from a tab it serves, says they turned
+// on a provider API found off (the Accounts row's Check again → POST
+// /api/auth/service-enabled). A consumer that stopped on the API off binds the
+// job that calls it, filtered by providerId and service, so it runs now — and
+// its answer clears the record or finds the API still off.
+export const { event: authServiceEnabled, table: _authServiceEnabledTriggers } =
+  defineTriggerEvent<AuthServiceEnabledPayload>({
+    name: "auth.serviceEnabled",
+    filters: {
+      providerId: text("provider_id"),
+      service: text("service"),
+    },
+  });

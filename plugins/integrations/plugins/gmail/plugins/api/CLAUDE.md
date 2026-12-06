@@ -224,7 +224,6 @@ that account. Two pacers over one account would each spend the whole budget.
     - `encodeBase64Url`
     - `encodeBatch`
     - `encodeRelatedUpload`
-    - `ErrorEnvelopeSchema`
     - `GMAIL_BATCH_MAX`
     - `GMAIL_QUOTA`
     - `GMAIL_USER_UNITS_PER_MINUTE`

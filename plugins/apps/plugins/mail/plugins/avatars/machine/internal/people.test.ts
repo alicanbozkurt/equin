@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { GoogleServiceDisabledError } from "@plugins/integrations/plugins/google-api/core";
 import {
   addContactPhotos,
   OTHER_CONTACTS_PARAMS,
   peoplePageUrl,
   personPhoto,
   photoUrlAtSize,
+  readContactsIndex,
 } from "./people";
 
 describe("personPhoto", () => {
@@ -90,5 +92,77 @@ describe("peoplePageUrl", () => {
   test("no page token on the first page", () => {
     const url = new URL(peoplePageUrl("people/me/connections", {}, undefined));
     expect(url.searchParams.has("pageToken")).toBe(false);
+  });
+});
+
+describe("readContactsIndex", () => {
+  const MESSAGE =
+    "People API has not been used in project 557239862955 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/people.googleapis.com/overview?project=557239862955 then retry.";
+  /** People's answer on main from 12-06 20:47 UTC (report-1796590065-w66h7m). */
+  const serviceDisabled = () =>
+    new Response(
+      JSON.stringify({
+        error: {
+          code: 403,
+          message: MESSAGE,
+          status: "PERMISSION_DENIED",
+          details: [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              reason: "SERVICE_DISABLED",
+              domain: "googleapis.com",
+              metadata: {
+                service: "people.googleapis.com",
+                serviceTitle: "People API",
+                consumer: "projects/557239862955",
+                containerInfo: "557239862955",
+                activationUrl:
+                  "https://console.developers.google.com/apis/api/people.googleapis.com/overview?project=557239862955",
+              },
+            },
+          ],
+          errors: [{ reason: "accessNotConfigured", domain: "usageLimits" }],
+        },
+      }),
+      { status: 403 },
+    );
+
+  test("the People API turned off is the typed setup outcome, naming the API and its link", async () => {
+    let calls = 0;
+    const err = await readContactsIndex("t", async () => {
+      calls++;
+      return serviceDisabled();
+    }).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(GoogleServiceDisabledError);
+    expect((err as GoogleServiceDisabledError).disabled).toEqual({
+      service: "people.googleapis.com",
+      title: "People API",
+      project: "557239862955",
+      activationUrl:
+        "https://console.developers.google.com/apis/api/people.googleapis.com/overview?project=557239862955",
+    });
+    // Stopped at the first page: nothing past it is asked.
+    expect(calls).toBe(1);
+  });
+
+  test("any other refusal throws a plain error with Google's reason", async () => {
+    const err = await readContactsIndex(
+      "t",
+      async () =>
+        new Response(
+          JSON.stringify({ error: { message: "boom", status: "INTERNAL" } }),
+          { status: 500 },
+        ),
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeInstanceOf(GoogleServiceDisabledError);
+    expect((err as Error).message).toBe(
+      "People API people/me/connections answered 500 (INTERNAL): boom",
+    );
   });
 });

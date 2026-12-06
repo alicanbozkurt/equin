@@ -1,3 +1,5 @@
+import type { GoogleDisabledService } from "@plugins/integrations/plugins/google-api/core";
+
 /** Reasons Google gives for a rate refusal (403 or 429 alike). */
 const RATE_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
 
@@ -13,6 +15,11 @@ export class GmailApiError extends Error {
     readonly status: number,
     readonly reason: string | null,
     readonly detail: string,
+    /**
+     * The Gmail API is turned off in the OAuth client's Cloud project: a
+     * setup only the user does (its console link here), never transient.
+     */
+    readonly serviceDisabled: GoogleDisabledService | null = null,
   ) {
     super(
       `Gmail refused ${what} (HTTP ${status}${reason ? `, ${reason}` : ""}): ${detail}`,
