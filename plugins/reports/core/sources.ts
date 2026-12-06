@@ -33,6 +33,10 @@ export const SERVER_REPORT_SOURCES = [
   // or sat idle inside a transaction, past its bound. A scheduled observation
   // of the database, not an error anyone caught.
   "server-db-lock-watch",
+  // The unusual-refusals watch (debug/http-refusals): an endpoint began
+  // answering a 4xx it had not given in 7 days, or far above its normal rate.
+  // An observation of the backend's answers, not an error anyone caught.
+  "server-refusal-watch",
   // Main's daily upstream check: the repo this checkout was cloned from has
   // commits local `main` does not. Its own source because nothing failed — it
   // is a scheduled observation of another repository, not an error anyone

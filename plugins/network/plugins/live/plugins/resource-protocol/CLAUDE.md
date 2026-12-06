@@ -201,6 +201,7 @@ live-state asks it when a sub goes unanswered. An HTTP body, not a frame:
     - `config_v2`
     - `conversations/conversation-view/code`
     - `conversations/conversation-view/jsonl-viewer`
+    - `debug/http-refusals`
     - `framework/server-core`
     - `framework/tooling/codegen`
     - `network/live`

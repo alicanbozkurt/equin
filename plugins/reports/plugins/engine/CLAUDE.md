@@ -409,8 +409,8 @@ so out-of-date code does not file reports. See that plugin's CLAUDE.md.
 - Machine:
   - Uses: `infra/endpoints.implementMachine`
 - Cross-plugin:
-  - Imported by: 40 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `debug` ×15
+  - Imported by: 41 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug` ×16
     - `conversations` ×5
     - `apps` ×4
     - `infra` ×4

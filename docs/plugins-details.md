@@ -28362,13 +28362,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 207 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 208 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×60
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
+      - `debug` ×14
       - `page` ×14
-      - `debug` ×13
       - `database` ×9
       - `active-data` ×8
       - `primitives` ×4
@@ -28478,8 +28478,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `relocaleBackupName`
           - `revertLocaleMove`
       - Cross-plugin:
-        - Imported by: 59 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
-          - `debug` ×13
+        - Imported by: 60 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+          - `debug` ×14
           - `apps` ×8
           - `infra` ×7
           - `database` ×6
@@ -30652,11 +30652,81 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `boundaries/no-platform-api` — `server/internal/handle-capture-snapshot.ts`, `server/internal/heap-stats.ts` (debt)
           - `process-memory/no-rss-memory` — `server/internal/heap-stats.ts` (sanctioned)
-    - **`http-refusals`** — Records every 4xx the serving backend answers into the http-refusals log channel (route key, method, path, status, body excerpt), so refusals can be counted per route and status — stage 0 of declared refusals.
+    - **`http-refusals`** — Records every 4xx the serving backend answers into the http-refusals log channel (route key, method, path, status, body excerpt, caller) and hands each to refusalObservations, which the unusual-refusals watch (plugins/unusual) subscribes to.
       - Server:
         - Uses: `primitives/log-channels.defineLogSink`
-        - Exports (types): `RefusalLine`
-        - Exports (values): `recordRefusal`
+        - Exports (types): `RefusalObservation`
+        - Exports (values):
+          - `recordRefusal`
+          - `refusalObservations`
+      - Core:
+        - Uses: `network/live/resource-protocol.RESOURCE_HTTP_ROUTE`
+        - Exports (types):
+          - `JudgeInput`
+          - `JudgeResult`
+          - `Observation`
+          - `RefusalCaller`
+          - `RefusalFinding`
+          - `RefusalKey`
+          - `RefusalLine`
+          - `RefusalSample`
+          - `UnusualRefusalPayload`
+          - `WatchChanges`
+          - `WatchedHour`
+          - `WatchedKey`
+        - Exports (values):
+          - `baselineSpan`
+          - `BUSY_HOUR_QUANTILE`
+          - `coveredHours`
+          - `EPISODE_QUIET_MS`
+          - `hourOf`
+          - `judgeRefusal`
+          - `LOOKBACK_MS`
+          - `normalBusyHour`
+          - `RecentWindow`
+          - `RefusalCallerSchema`
+          - `refusalKeyOf`
+          - `refusalKindKey`
+          - `refusalKindOf`
+          - `RefusalLineSchema`
+          - `refusalRouteOf`
+          - `RefusalWatch`
+          - `SAMPLE_LINES`
+          - `UNUSUAL_FLOOR`
+          - `UNUSUAL_RATIO`
+          - `UNUSUAL_REFUSAL_KIND`
+          - `UNUSUAL_REFUSAL_RULE`
+          - `unusualRefusalMessage`
+          - `UnusualRefusalPayloadSchema`
+          - `unusualThreshold`
+          - `WARMUP_MS`
+          - `WINDOW_MS`
+      - Cross-plugin:
+        - Imported by: `debug/http-refusals/unusual`
+      - Plugins:
+        - **`unusual`** — The unusual-refusals watch: judges every refusal http-refusals records against this database's last 7 days and files an unusual-refusal report when a key (route, status and the kind its body names) is new or far above its normal busy hour — one report per key per episode, after a 24 h warm-up.
+          - Server:
+            - Contributes:
+              - `report-kind` "unusual-refusal"
+              - `fork-data-exclusion` "http_refusal_hours"
+              - `fork-data-exclusion` "http_refusal_keys"
+              - `change-feed-exclusion` "http_refusal_hours"
+              - `change-feed-exclusion` "http_refusal_keys"
+            - Uses:
+              - `database.db`
+              - `database.writeAtomically`
+              - `database/admin.ExcludeFromFork`
+              - `debug/http-refusals.RefusalObservation`
+              - `debug/http-refusals.refusalObservations`
+              - `infra/retention.defineRetention`
+              - `network/live/change-feed.ExcludeFromChangeFeed`
+              - `reports.ReportKind`
+              - `reports.ReportRow`
+              - `reports/engine.recordReport`
+            - DB schema: `plugins/debug/plugins/http-refusals/plugins/unusual/server/internal/tables.ts`
+            - Register:
+              - `defineJob('retention.http_refusal_hours')`
+              - `defineJob('retention.http_refusal_keys')`
     - **`icons`** — Debug → Icons: every icon name the app draws (the build's icon manifest), plus every inline family's app-only glyphs (family.icon names no Material name maps), as each icon family draws it — Material plus every contributed family — side by side (Matrix) or as one tile grid per family (By set), each cell a real <Icon> under an IconFamilyPreview, badged when it falls back (L / M: the initial of the family drawing it) and dashed when a strict family has a gap. The left list holds every app set (an app whose theme draws in an app-drawn family: own/total over the manifest, +N own glyphs, how far from strict) and every library; a click shows or hides its column. Search, size, Fallbacks only; the body is an icon motion region.
       - Web:
         - Slots:
@@ -37552,6 +37622,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/deploy/deploy-secrets/approvals`
           - `debug/backend-liveness`
+          - `debug/http-refusals`
           - `framework/server-core`
           - `infra/endpoints`
           - `infra/launcher`
@@ -46015,9 +46086,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 33 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+        - Imported by: 34 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
           - `apps` ×10
-          - `debug` ×8
+          - `debug` ×9
           - `infra` ×4
           - `page` ×3
           - `conversations` ×2
@@ -49155,9 +49226,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `relationBases`
               - `routeChange`
           - Cross-plugin:
-            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/change-feed/REFERENCE.md`](../plugins/network/plugins/live/plugins/change-feed/REFERENCE.md)
+            - Imported by: 23 plugins — full list in [`plugins/network/plugins/live/plugins/change-feed/REFERENCE.md`](../plugins/network/plugins/live/plugins/change-feed/REFERENCE.md)
               - `apps` ×8
-              - `debug` ×6
+              - `debug` ×7
               - `conversations` ×2
               - `database` ×2
               - `infra` ×2
@@ -49775,6 +49846,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `config_v2`
               - `conversations/conversation-view/code`
               - `conversations/conversation-view/jsonl-viewer`
+              - `debug/http-refusals`
               - `framework/server-core`
               - `framework/tooling/codegen`
               - `network/live`
@@ -49999,11 +50071,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `createCoalescer`
           - `createKeyedCoalescer`
       - Cross-plugin:
-        - Imported by: 31 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
+        - Imported by: 32 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
           - `infra` ×11
           - `apps` ×5
+          - `debug` ×5
           - `conversations` ×4
-          - `debug` ×4
           - `database/migrations/schema-question`
           - `framework/tooling/web-artifacts`
           - `integrations/github-events`
@@ -50013,10 +50085,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 98 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 99 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
           - `apps` ×17
-          - `debug` ×14
+          - `debug` ×15
           - `framework` ×13
           - `conversations` ×6
           - `database` ×4
@@ -64742,16 +64814,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `useNow`
     - **`report-sink`** — Web presence for the report-sink primitive; the runtime-agnostic factories live in ./core so both web and server can import them. defineReportSink() is fire-and-forget and holds reports emitted before a handler registers (bounded), replaying them on register; defineRequestSink() returns the handler's answer and never holds. emit() never throws — it is called on error paths. drain(sink, handler) is how a browser collector of another plugin's sink is spelled (a reports.collectors Collector contribution), attached ref-counted per sink.
       - Cross-plugin:
-        - Imported by: 49 plugins — full list in [`plugins/primitives/plugins/report-sink/REFERENCE.md`](../plugins/primitives/plugins/report-sink/REFERENCE.md)
+        - Imported by: 50 plugins — full list in [`plugins/primitives/plugins/report-sink/REFERENCE.md`](../plugins/primitives/plugins/report-sink/REFERENCE.md)
           - `reports` ×23
           - `primitives` ×10
           - `infra` ×4
           - `network` ×3
+          - `debug` ×2
           - `framework` ×2
           - `ui` ×2
           - `conversations/conversation-view/jsonl-viewer/tool-call`
           - `database/connection`
-          - `debug/slow-ops/sink`
           - `page/editor`
           - `tasks/tasks-core`
       - Exemptions:
@@ -67271,9 +67343,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewExplains`
       - `withoutFitNote`
   - Cross-plugin:
-    - Imported by: 104 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 105 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×35
-      - `debug` ×24
+      - `debug` ×25
       - `apps` ×7
       - `conversations` ×7
       - `infra` ×7
@@ -67545,8 +67617,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
       - Cross-plugin:
-        - Imported by: 40 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
-          - `debug` ×15
+        - Imported by: 41 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
+          - `debug` ×16
           - `conversations` ×5
           - `apps` ×4
           - `infra` ×4

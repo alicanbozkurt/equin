@@ -60,16 +60,16 @@ drained sink).
 
 - Description: Web presence for the report-sink primitive; the runtime-agnostic factories live in ./core so both web and server can import them. defineReportSink() is fire-and-forget and holds reports emitted before a handler registers (bounded), replaying them on register; defineRequestSink() returns the handler's answer and never holds. emit() never throws — it is called on error paths. drain(sink, handler) is how a browser collector of another plugin's sink is spelled (a reports.collectors Collector contribution), attached ref-counted per sink.
 - Cross-plugin:
-  - Imported by: 49 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 50 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `reports` ×23
     - `primitives` ×10
     - `infra` ×4
     - `network` ×3
+    - `debug` ×2
     - `framework` ×2
     - `ui` ×2
     - `conversations/conversation-view/jsonl-viewer/tool-call`
     - `database/connection`
-    - `debug/slow-ops/sink`
     - `page/editor`
     - `tasks/tasks-core`
 - Exemptions:

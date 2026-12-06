@@ -1,6 +1,12 @@
 import type { Refusal } from "@plugins/framework/plugins/http-router/core";
 import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { runTracked } from "@plugins/infra/plugins/runtime-profiler/core";
+import {
+  principalOf,
+  writeCallerOf,
+} from "@plugins/framework/plugins/principal/core";
+import type { RefusalCaller, RefusalLine } from "../../core";
+import { refusalObservations } from "./sink";
 
 // Stage 0 of research/2026-11-26-infra-declared-refusals.md: measure every 4xx
 // this backend answers before deciding which refusals are deliberate. One line
@@ -16,28 +22,18 @@ const channel = defineLogSink({
 /** The longest body excerpt a line keeps. */
 const MESSAGE_CHARS = 300;
 
-/** What one `http-refusals` line holds (its `line`, JSON). */
-export interface RefusalLine {
-  route: string | null;
-  method: string;
-  path: string;
-  status: number;
-  /** The body's first characters; `null` for an empty body. */
-  message: string | null;
-  /** Why the body could not be read, when it could not. */
-  bodyError?: string;
-}
-
 /**
  * The router's `onRefused` (wired by server-core's `bin/serve.ts`): records
  * one line for a 4xx answer. It reads at most `MESSAGE_CHARS` of a clone's
  * body in the background, then cancels the clone, so the answer is never
  * delayed or changed. It never throws on the request path: an answer whose
  * body was already used is recorded as such, and a body that fails to read
- * is recorded with the read's error.
+ * is recorded with the read's error. The line then goes to `refusalObservations`.
  */
 export function recordRefusal(refusal: Refusal): void {
-  const { route, method, pathname, res } = refusal;
+  const { route, method, pathname, req, res } = refusal;
+  const t = Date.now();
+  const caller = callerOf(req);
   const clone = res.bodyUsed ? null : res.clone();
   void runTracked("http-refusals.record", async () => {
     const line: RefusalLine = {
@@ -48,9 +44,20 @@ export function recordRefusal(refusal: Refusal): void {
       ...(clone === null
         ? { message: null, bodyError: "body already used" }
         : await excerpt(clone)),
+      caller,
     };
-    channel.publish(JSON.stringify(line));
+    channel.publish(JSON.stringify(line), "stdout", t);
+    refusalObservations.emit({ line, t });
   });
+}
+
+/** Who sent the request: the gateway's principal, and for an owner whether a
+ *  browser page or a tool (CLI, MCP, an agent's shell) asked. */
+function callerOf(req: Request): RefusalCaller {
+  const principal = principalOf(req).kind;
+  return principal === "owner"
+    ? { principal, via: writeCallerOf(req) }
+    : { principal };
 }
 
 /** The body's first `MESSAGE_CHARS`, read no further than needed. */

@@ -30,6 +30,8 @@ export interface Refusal {
   route: string | null;
   method: string;
   pathname: string;
+  /** The refused request, for who sent it (its headers); its body may be consumed. */
+  req: Request;
   res: Response;
 }
 
@@ -151,7 +153,7 @@ export function createRequestHandler(
     pathname: string,
   ): Response {
     if (onRefused && res.status >= 400 && res.status < 500)
-      onRefused({ route, method: req.method, pathname, res });
+      onRefused({ route, method: req.method, pathname, req, res });
     return res;
   }
 
