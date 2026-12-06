@@ -820,3 +820,43 @@ describe("decisions: the dry run the tool checks with", () => {
     });
   });
 });
+
+describe("decision.closed", () => {
+  // The emissions of OUR decision, read off the emission log on the
+  // transaction the close wrote them to.
+  const closedEmits = async (tx: DbExecutor, decisionId: string) =>
+    (
+      await tx.execute<{ payload: { decisionId: string; taskId: string } }>(sql`
+        SELECT payload FROM event_emissions
+         WHERE event_name = 'decision.closed'
+           AND payload->>'decisionId' = ${decisionId}
+      `)
+    ).rows.map((r) => r.payload);
+
+  test("a close emits it once, with its task; a note, a dry run and a reopen do not", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      const d = await open(tx, c);
+      await updateDecision(tx, c, { decision: d.label, update: "a note" });
+      await updateDecision(
+        tx,
+        c,
+        { decision: d.label, state: "closed", outcome: "A" },
+        { dryRun: true },
+      );
+      expect(await closedEmits(tx, d.id)).toEqual([]);
+      await updateDecision(tx, c, {
+        decision: d.label,
+        state: "closed",
+        outcome: "A",
+      });
+      expect(await closedEmits(tx, d.id)).toEqual([
+        { decisionId: d.id, taskId: c.taskId },
+      ]);
+      // A note on the closed decision, then a reopen: still the one close.
+      await updateDecision(tx, c, { decision: d.label, update: "later" });
+      await updateDecision(tx, c, { decision: d.label, state: "decision" });
+      expect(await closedEmits(tx, d.id)).toHaveLength(1);
+    });
+  });
+});

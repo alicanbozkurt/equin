@@ -7,7 +7,9 @@ import {
   DecisionSnapshotSchema,
   type DecisionSnapshot,
 } from "../../core";
+import type { EmitTx } from "@plugins/infra/plugins/events/server";
 import { _decisions } from "./tables";
+import { decisionClosed } from "./tables-events";
 
 /**
  * Every edit of a decision is a version (`history/engine`), so a decision has
@@ -45,7 +47,7 @@ export const decisionHistorySource = defineHistorySource({
     const s = DecisionSnapshotSchema.parse(raw);
     const id = decisionIdKind.key(entityId);
     const [row] = await db
-      .select({ taskId: _decisions.taskId })
+      .select({ taskId: _decisions.taskId, state: _decisions.state })
       .from(_decisions)
       .where(eq(_decisions.id, id));
     if (row === undefined)
@@ -59,9 +61,13 @@ export const decisionHistorySource = defineHistorySource({
         and(eq(_decisions.taskId, row.taskId), eq(_decisions.label, s.label)),
       );
     const labelFree = holder === undefined || holder.id === id;
-    await db
-      .update(_decisions)
-      .set({
+    // A restore that closes the decision is a close like any other: its
+    // `decision.closed` commits with it (the side chat ends on it).
+    const closing = row.state !== "closed" && s.state === "closed";
+    await db.transaction(async (tx) => {
+      await tx
+        .update(_decisions)
+        .set({
         ...(labelFree ? { label: s.label } : {}),
         state: s.state,
         stateLabel: s.stateLabel,
@@ -69,8 +75,15 @@ export const decisionHistorySource = defineHistorySource({
         body: s.body,
         options: s.options,
         outcome: s.outcome,
-        closedAt: s.closedAt === null ? null : new Date(s.closedAt),
-      })
-      .where(eq(_decisions.id, id));
+          closedAt: s.closedAt === null ? null : new Date(s.closedAt),
+        })
+        .where(eq(_decisions.id, id));
+      // Same PgTransaction ⇄ EmitTx cast as repo.ts's emit.
+      if (closing)
+        await decisionClosed.emit(
+          { decisionId: id, taskId: row.taskId },
+          { tx: tx as EmitTx },
+        );
+    });
   },
 });

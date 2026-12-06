@@ -237,6 +237,7 @@ export const browserHost = {
     "config_v2.settings",
     "conversations",
     "conversations.agent-thread",
+    "conversations.agent-thread.thread-host",
     "conversations.agents",
     "conversations.all-conversations",
     "conversations.before-after",

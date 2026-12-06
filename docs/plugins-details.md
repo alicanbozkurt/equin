@@ -21033,6 +21033,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `primitives/launch`
       - `upstream`
     - Endpoint callers:
+      - `agent-thread`
       - `close`
       - `compaction-context`
       - `rename`
@@ -21058,7 +21059,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `agentSessionLaunch`
           - `LAUNCH_CLI_SETTINGS`
           - `mergeLaunchSettings`
-    - **`agent-thread`** — Agent thread: the embedded conversation view apps host for the background agents they start — <AgentThread> (user bubbles, the agent's tool calls as a live step list labelled through the AgentThreadSlots.StepLabel dispatch, its answer, the host's own result cards, a composer that resumes an ended conversation), EndThreadButton (Close ×: close the conversation and drop its task — always there, so an ended thread still closes), the hooks a host's other surfaces read (useThreadTurns, useThreadProgress, useLatestResult), generic step labels for the common built-in tools, and useThreadRuns (a host's recent runs under its scratch profile). Serves `agent-thread.runs` — the recent conversations launched in a scratch workspace, newest first, filterable by profile — over `_conversations` with the attempt joined (routed: a conversation write refills its own row).
+    - **`agent-thread`** — Agent thread: the embedded conversation view apps host for the background agents they start — <AgentThread> (user bubbles, the agent's tool calls as a live step list labelled through the AgentThreadSlots.StepLabel dispatch, its answer, the host's own result cards, a composer that resumes an ended conversation), EndThreadButton (End ×: close the conversation and settle its task done as exit_clean does — a reply resumes it; always there, so an ended thread still closes), an optional header fold (fold: { keep }), the hooks a host's other surfaces read (useThreadTurns, useThreadProgress, useLatestResult), generic step labels for the common built-in tools, and useThreadRuns (a host's recent runs under its scratch profile). Serves `agent-thread.runs` — the recent conversations launched in a scratch workspace, newest first, filterable by profile — over `_conversations` with the attempt joined (routed: a conversation write refills its own row).
       - Web:
         - Slots: `AgentThreadSlots.StepLabel`
         - Slot contributors:
@@ -21077,13 +21078,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `AgentThreadSlots.StepLabel` "TodoWrite" → `TodoWriteStepLabel`
           - `AgentThreadSlots.StepLabel` "AskUserQuestion" → `AskUserQuestionStepLabel`
           - `AgentThreadSlots.StepLabel` "^(Agent|Task)$" → `AgentStepLabel`
-        - Uses: 71 symbols — full list in [`plugins/conversations/plugins/agent-thread/REFERENCE.md`](../plugins/conversations/plugins/agent-thread/REFERENCE.md)
+        - Uses: 78 symbols — full list in [`plugins/conversations/plugins/agent-thread/REFERENCE.md`](../plugins/conversations/plugins/agent-thread/REFERENCE.md)
           - `conversations/conversation-view/pending-turn` ×10
           - `network/live/live-state` ×7
           - `conversations/conversation-view/jsonl-viewer` ×4
           - `conversations/conversation-view` ×4
+          - `infra/endpoints` ×4
+          - `primitives/collapsible` ×4
           - `conversations/conversation-view/user-message` ×2
-          - `infra/endpoints` ×2
+          - `primitives/css/fill` ×2
           - `primitives/css/status-dot` ×2
           - `primitives/css/ui-kit` ×2
           - `primitives/dom/auto-scroll` ×2
@@ -21092,18 +21095,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/slot-render` ×2
           - `primitives/text-editor` ×2
           - `shell/notifications` ×2
-          - `conversations/conversation-view/drop-and-exit.useDropAndExit`
+          - `tasks/tasks-core` ×2
           - `conversations/conversation-view/jsonl-viewer/assistant-text.AgentProse`
           - `conversations/conversation-view/jsonl-viewer/event-turn.EventTurnCard`
           - `conversations/conversation-view/jsonl-viewer/tool-call.ToolNameLabel`
           - `conversations/hibernation.useMarkConversationViewed`
           - `conversations.useConversation`
           - `network/live.useLive`
-          - `primitives/collapsible.FoldMotion`
           - `primitives/css/bouncing-dots.BouncingDots`
           - `primitives/css/center.Center`
           - `primitives/css/column.Column`
-          - `primitives/css/fill.Fill`
           - `primitives/css/grow.growClass`
           - `primitives/css/line.Line`
           - `primitives/css/rigid.rigidClass`
@@ -21131,6 +21132,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `StartThreadResult`
           - `StepLabelContribution`
           - `StepLabelProps`
+          - `ThreadFold`
           - `ThreadHeaderContext`
           - `ThreadHeaderOptions`
           - `ThreadSnapshot`
@@ -21161,6 +21163,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `agent-thread.runs` (keyed, window)
           - `agent-thread.runs:groups` (push)
           - `agent-thread.runs:rows` (keyed, point)
+      - Machine:
+        - Uses: `infra/endpoints.implementMachine`
+        - Exports (values): `endThread`
       - Core:
         - Uses:
           - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallEvent`
@@ -21213,6 +21218,37 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/ask`
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/agent-thread.tsx`, `web/internal/use-thread.ts` (debt)
+      - Shared:
+        - Exports (values): `endThread`
+      - Plugins:
+        - **`thread-host`** — The exposed `sideChatOf` field ("Side chat of") of every list whose rows reach a task: the plugin hosting a side chat's thread, empty for an ordinary agent. The sidebar Queue opens filtered to `is empty`. Owns the tasks_ext_thread_host side-table: the app (its plugin id) whose side chat a task is, written at launch by the host-set thread-host launch option and exposed as the `sideChatOf` field (Side chat of) to every list whose rows reach a task (LiveColumns.Expose) — empty for an ordinary agent, so the Queue's default `is empty` filter keeps side chats out of it.
+          - Web:
+            - Contributes: `FieldPresentation.Register` "exposure:tasks_ext_thread_host"
+            - Uses: `network/live.FieldPresentation`
+          - Server:
+            - Contributes:
+              - `taskLaunchServer` "thread-host"
+              - `live.columns.expose` "tasks ← tasks_ext_thread_host"
+            - Uses:
+              - `infra/entity-extensions.defineExtension`
+              - `network/live.LiveColumns`
+              - `tasks/launch-options.TaskLaunchServer`
+              - `tasks/tasks-core._tasks`
+            - DB schema: `plugins/conversations/plugins/agent-thread/plugins/thread-host/server/internal/tables.ts`
+            - Entity extension of: `tasks/tasks-core` (table `tasks_ext_thread_host`)
+            - Exports (values): `getTaskThreadHost`
+          - Core:
+            - Uses:
+              - `fields/text/config.textField`
+              - `infra/entity-extensions.defineExtensionShape`
+              - `tasks/launch-options.defineLaunchOption`
+              - `tasks/tasks-core.tasksEntityRef`
+            - Exports (types): `ThreadHostRow`
+            - Exports (values):
+              - `threadHostLaunchOption`
+              - `threadHostShape`
+          - Cross-plugin:
+            - Imported by: `conversations/agent-thread`
     - **`agents`** — Named agent definitions that launch conversations. Named agent definitions that launch conversations: the agents roster and launches (tables, live collections, CRUD and move routes), portable; the launch route itself is the desktop-only machine half.
       - Web:
         - Slots:
@@ -36112,9 +36148,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 129 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+            - Imported by: 130 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
               - `apps` ×40
-              - `conversations` ×22
+              - `conversations` ×23
               - `tasks` ×18
               - `infra` ×8
               - `page` ×8
@@ -42183,10 +42219,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineExtensionShape`
           - `EXTENSION_TIMESTAMPS`
       - Cross-plugin:
-        - Imported by: 50 plugins — full list in [`plugins/infra/plugins/entity-extensions/REFERENCE.md`](../plugins/infra/plugins/entity-extensions/REFERENCE.md)
+        - Imported by: 51 plugins — full list in [`plugins/infra/plugins/entity-extensions/REFERENCE.md`](../plugins/infra/plugins/entity-extensions/REFERENCE.md)
           - `apps` ×19
           - `tasks` ×15
-          - `conversations` ×13
+          - `conversations` ×14
           - `page` ×3
       - Exemptions:
         - Exempts itself from:
@@ -42299,9 +42335,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 49 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+        - Imported by: 51 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
           - `conversations` ×15
-          - `tasks` ×12
+          - `tasks` ×14
           - `apps` ×9
           - `infra` ×5
           - `page` ×4
@@ -44109,12 +44145,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 109 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 110 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×32
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
-          - `tasks` ×12
+          - `tasks` ×13
           - `database` ×5
           - `page` ×3
           - `backup`
@@ -48364,8 +48400,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `FieldPresentation.Register`
           - `ClientFields.Resolve`
-        - Slot contributors: 47 contributors — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `FieldPresentation.Register` ×43
+        - Slot contributors: 48 contributors — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `FieldPresentation.Register` ×44
           - `ClientFields.Resolve` ×4
         - Uses:
           - `network/live/live-state.assertRowCount`
@@ -48768,9 +48804,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 388 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 389 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×105
-          - `conversations` ×75
+          - `conversations` ×76
           - `debug` ×36
           - `tasks` ×36
           - `infra` ×25
@@ -70487,7 +70523,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra/deps/updates`
           - `tasks/supervisor-roles/spend`
           - `upstream`
-    - **`decisions`** — Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one.
+    - **`decisions`** — Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one; the decision.closed trigger event, emitted in the transaction of every close (update_decision's, and an answer's).
       - Web:
         - Slots:
           - `DecisionCardSlots.AboveAnswer`
@@ -70577,39 +70613,37 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `attachments.link` "decisions"
           - `conversations.stop-gate` "decisions.owed"
           - `exitCleanPrecondition` "decisions.unsettled"
-        - Uses:
-          - `database.db`
-          - `database.DbExecutor`
+        - Uses: 21 symbols — full list in [`plugins/tasks/plugins/decisions/REFERENCE.md`](../plugins/tasks/plugins/decisions/REFERENCE.md)
+          - `database` ×2
+          - `history/engine` ×2
+          - `infra/endpoints` ×2
+          - `infra/entities` ×2
+          - `network/live` ×2
+          - `tasks/orchestration/mandate` ×2
+          - `tasks/tasks-core` ×2
           - `database/derived-tables.DerivedTable`
           - `database/sql-projection.parsed`
-          - `history/engine.defineHistorySource`
-          - `history/engine.recordVersion`
           - `ids.IdKinds`
           - `infra/attachments.Attachments`
-          - `infra/endpoints.HttpError`
-          - `infra/endpoints.implement`
-          - `infra/entities.defaultNow`
-          - `infra/entities.defineEntity`
+          - `infra/events.defineTriggerEvent`
           - `infra/mcp.Mcp`
-          - `network/live.serveCollection`
-          - `network/live.ServeCollectionOptions`
           - `network/live/query-resource.materializeJoin`
-          - `tasks/orchestration/mandate.granted`
-          - `tasks/orchestration/mandate.Mandate`
-          - `tasks/tasks-core._tasks`
-          - `tasks/tasks-core.getConversation`
         - DB schema:
           - `plugins/tasks/plugins/decisions/server/internal/rollup-table.ts`
           - `plugins/tasks/plugins/decisions/server/internal/schema-attachments.ts`
+          - `plugins/tasks/plugins/decisions/server/internal/tables-events.ts`
           - `plugins/tasks/plugins/decisions/server/internal/tables.ts`
         - Exports (types):
+          - `DecisionClosedPayload`
           - `FullDecision`
           - `FullExchange`
           - `TaskDecisionsRead`
         - Exports (values):
+          - `_decisionClosedTriggers`
           - `_decisionExchanges`
           - `_decisions`
           - `decisionAttrs`
+          - `decisionClosed`
           - `decisionLines`
           - `existingTaskIds`
           - `handOverDecisions`
@@ -70618,6 +70652,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `readDecisionInFull`
           - `readTaskDecisionsInFull`
         - Register:
+          - `defineTriggerEvent('decision.closed')`
           - `defineHistorySource('decision')`
           - `mcpTool('open_decision')`
           - `mcpTool('update_decision')`
@@ -70727,6 +70762,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/decisions/tray`
           - `tasks/orchestration/handoff/decisions`
         - Extended by: `tasks/decisions/notes` (table `decisions_ext_notes`)
+      - Exemptions:
+        - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - Plugins:
         - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer box — the first question's box, then the agent's thread (AgentThread, its own reply box last, the answer field still below it) — on every surface a decision is answered in (the inbox, the conversation tray, the page block). One thread per decision: its task is filed about the decision (tasks/task-subject) under Decision questions, so it is found again after a reload. Nothing in it reaches the agent that asked. Registers the decision chat config with its model picker. A decision's side chat, server half: the decision chat config (the answering model, the agent's whole prompt as an editable template) and the Decision questions task category every side chat's task is filed under — its own, so a chat never lands in the asking agent's tree.
           - Web:
@@ -70735,8 +70772,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `DecisionCardSlots.AnswerAction` → `DecisionAskToggle`
               - `ConfigV2.WebRegister` "config"
               - `DynamicEnum.Options` "Model"
-            - Uses: 29 symbols — full list in [`plugins/tasks/plugins/decisions/plugins/ask/REFERENCE.md`](../plugins/tasks/plugins/decisions/plugins/ask/REFERENCE.md)
-              - `conversations/agent-thread` ×3
+            - Uses: 30 symbols — full list in [`plugins/tasks/plugins/decisions/plugins/ask/REFERENCE.md`](../plugins/tasks/plugins/decisions/plugins/ask/REFERENCE.md)
+              - `conversations/agent-thread` ×4
               - `primitives/kept-state` ×3
               - `config_v2` ×2
               - `network/live/live-state` ×2
@@ -70762,9 +70799,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `ConfigV2.Register` "config"
               - `taskCategory` "decision-questions"
+              - `trigger` "tasks.decisions.ask.end-chat-on-close"
             - Uses:
               - `config_v2.ConfigV2`
               - `tasks/task-category.TaskCategory`
+          - Machine:
+            - Uses: `conversations/agent-thread.endThread`
+            - Register: `defineJob('tasks.decisions.ask.end-chat-on-close')`
           - Core:
             - Uses:
               - `config_v2.defineConfig`
@@ -71031,6 +71072,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/agent-manager/welcome`
           - `apps/home/new-app`
+          - `conversations/agent-thread`
+          - `conversations/agent-thread/thread-host`
           - `conversations/workspace/launch-option`
           - `primitives/launch`
           - `tasks`
@@ -71045,8 +71088,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `react-compiler:no-silent-skips` — `web/internal/values.ts` (sanctioned)
       - Core:
-        - Exports (types): `LaunchOptionDef`
-        - Exports (values): `defineLaunchOption`
+        - Exports (types):
+          - `LaunchOptionDef`
+          - `LaunchOptionSetting`
+        - Exports (values):
+          - `defineLaunchOption`
+          - `launchOptionSetting`
     - **`mandate-presets`** — Defines the named presets: what the interactive and supervisor mandates grant (MandateDefinitions.Definition), computed at every resolution — so a capability added here reaches every tree under them, running ones included. Exports supervisorPolicy(extra) for a mandate that inherits the supervisor preset (a supervisor role's).
       - Server:
         - Contributes:
@@ -73939,8 +73986,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TrackFilingGrantSchema`
           - `TRAILER_LOG_FORMAT`
       - Cross-plugin:
-        - Imported by: 135 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
-          - `conversations` ×53
+        - Imported by: 136 plugins — full list in [`plugins/tasks/plugins/tasks-core/REFERENCE.md`](../plugins/tasks/plugins/tasks-core/REFERENCE.md)
+          - `conversations` ×54
           - `tasks` ×47
           - `debug` ×6
           - `active-data` ×5
@@ -73983,6 +74030,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `tasks/task-source-url` (table `tasks_ext_source_url`)
           - `tasks/task-subject` (table `tasks_ext_subject`)
           - `tasks/supervisor-roles` (table `tasks_ext_supervisor`)
+          - `conversations/agent-thread/thread-host` (table `tasks_ext_thread_host`)
           - `tasks/task-track` (table `tasks_ext_track`)
           - `tasks/task-triage` (table `tasks_ext_triage`)
           - `tasks/task-triage` (table `tasks_ext_triage_note`)

@@ -3,6 +3,8 @@ import { useTaskLaunch } from "@plugins/primitives/plugins/launch/web";
 import type { MachineResult } from "@plugins/infra/plugins/endpoints/core";
 import { workspaceLaunchOption } from "@plugins/conversations/plugins/workspace/plugins/launch-option/core";
 import { autoStartLaunchOption } from "@plugins/tasks/plugins/auto-start/plugins/launch-option/core";
+import { launchOptionSetting } from "@plugins/tasks/plugins/launch-options/core";
+import { threadHostLaunchOption } from "@plugins/conversations/plugins/agent-thread/plugins/thread-host/core";
 import type { ModelChoice } from "@plugins/conversations/plugins/model-provider/core";
 import type { TaskSubject } from "@plugins/tasks/plugins/task-subject/core";
 
@@ -69,6 +71,9 @@ export function useStartThread({
         [autoStartLaunchOption.id]: model,
       },
       { title, categoryId, filedFrom, subject },
+      // The task is this host's side chat ("Side chat of", which the Queue
+      // filters out by default) — the host's own fact, with no control.
+      [launchOptionSetting(threadHostLaunchOption, filedFrom)],
     );
     if (result.kind !== "ok") return result;
     if (!result.value.started)

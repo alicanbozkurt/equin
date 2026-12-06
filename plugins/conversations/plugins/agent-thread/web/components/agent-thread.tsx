@@ -49,6 +49,7 @@ import {
   ThreadPromptView,
   type RenderThreadResult,
   type ResultWords,
+  type ThreadFold,
   type ThreadHeaderOptions,
   type ThreadHeight,
 } from "./agent-thread-view";
@@ -78,6 +79,12 @@ interface AgentThreadBaseProps<D extends ThreadResultDef> {
    * sent: returns the text that goes to the agent (see `PrepareTurn`).
    */
   prepareTurn?: PrepareTurn;
+  /**
+   * Fold the thread from its default header (title and status are the
+   * trigger; folded, only the header with its live status). See
+   * `AgentThreadView`'s `fold`.
+   */
+  fold?: ThreadFold;
 }
 
 /**
@@ -142,6 +149,7 @@ function LiveThread<D extends ThreadResultDef>({
   header,
   height,
   prepareTurn,
+  fold,
 }: {
   conversation: ConversationEntry;
   /** The transcript as drawn (`useVisibleTranscript`). */
@@ -157,6 +165,7 @@ function LiveThread<D extends ThreadResultDef>({
   header: ThreadHeaderOptions;
   height: ThreadHeight;
   prepareTurn: PrepareTurn | undefined;
+  fold: ThreadFold | undefined;
 }) {
   const status = useOptimisticConversationStatus(conversation);
   const turnRunning = useTurnRunning(conversation);
@@ -221,6 +230,7 @@ function LiveThread<D extends ThreadResultDef>({
       renderResult={renderResult}
         {...(resultWords === undefined ? {} : { resultWords })}
         {...viewHeader}
+        {...(fold === undefined ? {} : { fold })}
         followKey={followKey}
       trailing={
         <>
@@ -312,6 +322,7 @@ export function AgentThread<D extends ThreadResultDef>(
     resultWords,
     height = "fill",
     prepareTurn,
+    fold,
   } = props;
   const raw = useThreadTranscript(conversationId);
   const events = useVisibleTranscript(raw);
@@ -358,6 +369,7 @@ export function AgentThread<D extends ThreadResultDef>(
             header={props}
             height={height}
             prepareTurn={prepareTurn}
+            fold={fold}
           />
         )
       }

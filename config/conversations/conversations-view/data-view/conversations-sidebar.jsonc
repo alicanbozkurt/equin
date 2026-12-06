@@ -9,6 +9,19 @@
       "view": {
         "type": "list",
         "groupBy": "section",
+        "filter": {
+          "kind": "group",
+          "id": "queue-filter",
+          "conjunction": "and",
+          "children": [
+            {
+              "kind": "rule",
+              "id": "no-side-chats",
+              "fieldId": "sideChatOf",
+              "operatorId": "is-empty"
+            }
+          ]
+        },
         "fold": {
           "keep": {
             "kind": "group",

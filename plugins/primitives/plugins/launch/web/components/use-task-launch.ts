@@ -15,7 +15,10 @@ import {
   useLaunchOptionDefaults,
   type LaunchOptionValues,
 } from "@plugins/tasks/plugins/launch-options/web";
-import type { LaunchOptionDef } from "@plugins/tasks/plugins/launch-options/core";
+import type {
+  LaunchOptionDef,
+  LaunchOptionSetting,
+} from "@plugins/tasks/plugins/launch-options/core";
 import { launchTask, type LaunchTaskResponse } from "@plugins/tasks/core";
 import type { TaskSubject } from "@plugins/tasks/plugins/task-subject/core";
 
@@ -66,7 +69,10 @@ export interface UseTaskLaunchOptions {
  * defaults, so an option registered after mount is still sent with its seed and
  * a host stores only what the user changed. `launch` files the task carrying
  * those options and starts it now (`POST /api/tasks/launch`), then opens the
- * conversation it started when the host asked for that. `started: false` comes
+ * conversation it started when the host asked for that. `hostSet` carries the
+ * options the HOST decides that have no control (`launchOptionSetting`) — not
+ * in the composer's registry, so they skip its known-option filter and are sent
+ * as set. `started: false` comes
  * back as an outcome, not a failure: the user picked Off on the run pill.
  *
  * Launching needs the computer (`launchTask` is `needsMachine`): `availability`
@@ -97,6 +103,7 @@ export function useTaskLaunch({
     prompt: string,
     picked: LaunchOptionValues,
     task: TaskLaunchTarget,
+    hostSet: readonly LaunchOptionSetting[] = [],
   ): Promise<MachineResult<LaunchTaskResponse>> => {
     const result = await fetchEndpoint(
       launchTask,
@@ -104,7 +111,10 @@ export function useTaskLaunch({
       {
         body: {
           prompt,
-          options: pickKnownOptions(resolveOptions(picked), registered),
+          options: {
+            ...pickKnownOptions(resolveOptions(picked), registered),
+            ...Object.fromEntries(hostSet.map((o) => [o.id, o.value])),
+          },
           task:
             "id" in task
               ? { id: task.id }

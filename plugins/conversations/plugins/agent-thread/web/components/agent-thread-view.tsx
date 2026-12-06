@@ -7,7 +7,17 @@ import { Column } from "@plugins/primitives/plugins/css/plugins/column/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
-import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import {
+  Fill,
+  fillClasses,
+} from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
+import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
+import {
+  CollapsibleChevron,
+  useCollapsible,
+  type UseCollapsibleReturn,
+} from "@plugins/primitives/plugins/collapsible/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
 import { growClass } from "@plugins/primitives/plugins/css/plugins/grow/web";
@@ -94,25 +104,33 @@ function stateWords(
   }
 }
 
+/** A thread that folds (`fold`): it remembers whether it is open under `keep`. */
+export interface ThreadFold {
+  /** The kept-state key the open state is remembered under (per thread). */
+  keep: string;
+}
+
 function ThreadHeader({
   state,
   resultCount,
   resultWords,
   title,
   action,
+  fold,
 }: {
   state: ThreadState;
   resultCount: number;
   resultWords: ResultWords;
   title?: ReactNode;
   action?: ReactNode;
+  /** The fold's state, when the thread folds: title and status are its trigger. */
+  fold: Pick<UseCollapsibleReturn, "open" | "triggerProps"> | null;
 }) {
-  return (
-    // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
-    <Line className="gap-sm border-b border-border px-md py-xs">
+  const status = (
+    <>
       {title}
       <StatusDot {...STATE_DOT[state]} />
-      <Fill>
+      <Fill as="span">
         <Text
           variant="label"
           tone={state === "failed" ? "destructive" : "default"}
@@ -120,6 +138,28 @@ function ThreadHeader({
           {stateWords(state, resultCount, resultWords)}
         </Text>
       </Fill>
+    </>
+  );
+  return (
+    // eslint-disable-next-line rail/no-adhoc-band -- debt (task-1794239361-kagy27): a hand-rolled rule strip; move it onto its surface's header/footer or a Band
+    <Line className="gap-sm border-b border-border px-md py-xs">
+      {fold === null ? (
+        status
+      ) : (
+        // The trigger is title and status only: the actions after it are
+        // buttons of their own, never nested in it.
+        <Line
+          as="button"
+          {...fold.triggerProps}
+          className={cn(fillClasses("x"), "gap-sm text-left")}
+        >
+          <CollapsibleChevron
+            open={fold.open}
+            className={cn("size-4 text-muted-foreground", rigidClass())}
+          />
+          {status}
+        </Line>
+      )}
       {action}
     </Line>
   );
@@ -229,6 +269,13 @@ interface AgentThreadViewBaseProps<D extends ThreadResultDef> {
   /** Changing it re-follows the bottom — the user just sent a turn. */
   followKey?: string;
   /**
+   * Fold the thread from its header: the title and status become the
+   * trigger (open by default, remembered under `keep`); folded, the thread is
+   * its one-line header with its live status, the turns and the composer not
+   * drawn. A host header (`header`) is not folded: it owns its own row.
+   */
+  fold?: ThreadFold;
+  /**
    * How tall the thread is: `fill` (default) fills its container; `hug` sizes
    * to its content up to its PARENT element's max-height (inherited — the
    * host's frame sets a `max-h-*`), past which the turns scroll between the
@@ -259,8 +306,16 @@ export function AgentThreadView<D extends ThreadResultDef>(
     composer,
     followKey,
     height = "fill",
+    fold,
   } = props;
   const headerOptions: ThreadHeaderOptions = props;
+  // Always called (a hook); without `fold` it is never toggled, so it reads open.
+  const collapsible = useCollapsible({
+    defaultOpen: true,
+    ...(fold === undefined ? {} : { keep: fold.keep }),
+  });
+  const folds = fold !== undefined && headerOptions.header === undefined;
+  const open = !folds || collapsible.open;
   const { scrollRef, bottomSentinel, isFollowing, jumpToBottom } =
     useStickyScroll({ followKey });
   const attachScroll = useCallback(
@@ -287,6 +342,7 @@ export function AgentThreadView<D extends ThreadResultDef>(
               resultWords={resultWords}
               title={headerOptions.title}
               action={headerOptions.headerAction}
+              fold={folds ? collapsible : null}
             />
           ) : (
             headerOptions.header({ conversationId, state, resultCount })
@@ -294,8 +350,15 @@ export function AgentThreadView<D extends ThreadResultDef>(
         }
         scrollBody={false}
         body={
-          // The positioning host for the jump-to-bottom pin.
-          <div className="relative h-full min-h-0">
+          !open ? null : (
+            // The positioning host for the jump-to-bottom pin — and, when the
+            // thread folds, the region its header's trigger controls.
+            <div
+              className="relative h-full min-h-0"
+              {...(folds
+                ? { id: collapsible.contentProps.id, role: "region" }
+                : {})}
+            >
             <Scroll axis="y" ref={attachScroll} className="h-full">
               <Stack gap="lg" className="min-h-full p-md">
                 {turns.length === 0 && trailing == null ? (
@@ -337,8 +400,9 @@ export function AgentThreadView<D extends ThreadResultDef>(
               className="absolute bottom-2 right-2 z-nav"
             />
           </div>
+          )
         }
-        footer={composer}
+        footer={open ? composer : null}
       />
     </PromptComposerProvider>
   );

@@ -2145,6 +2145,10 @@
       "name": "@equin/plugin-conversations-agent-thread",
       "version": "0.0.1",
     },
+    "plugins/conversations/plugins/agent-thread/plugins/thread-host": {
+      "name": "@equin/plugin-conversations-agent-thread-thread-host",
+      "version": "0.0.1",
+    },
     "plugins/conversations/plugins/agents": {
       "name": "@equin/plugin-conversations-agents",
       "version": "0.0.1",
@@ -9892,6 +9896,8 @@
     "@equin/plugin-conversations-agent-launch": ["@equin/plugin-conversations-agent-launch@workspace:plugins/conversations/plugins/agent-launch"],
 
     "@equin/plugin-conversations-agent-thread": ["@equin/plugin-conversations-agent-thread@workspace:plugins/conversations/plugins/agent-thread"],
+
+    "@equin/plugin-conversations-agent-thread-thread-host": ["@equin/plugin-conversations-agent-thread-thread-host@workspace:plugins/conversations/plugins/agent-thread/plugins/thread-host"],
 
     "@equin/plugin-conversations-agents": ["@equin/plugin-conversations-agents@workspace:plugins/conversations/plugins/agents"],
 

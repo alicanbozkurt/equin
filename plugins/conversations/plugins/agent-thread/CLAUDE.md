@@ -106,17 +106,31 @@ newest turn's finished steps, its running step, its accepted results, and
   (`useRegisterPromptComposer`): a `<go>`'s ▶ sends the choice down the
   composer's own send path (resume-then-send for an ended conversation), its
   text inserts at the editor's caret, and `canSend` is the composer's own gate.
-- `<EndThreadButton conversationId onEnded? />` — **Close** (×), the UI's
+- `<EndThreadButton conversationId onEnded? />` — **End** (×), the UI's
   `exit_clean` and the host's one way to put the thread away: an icon button
-  that calls the conversation view's Drop & Close (drop-and-exit's
-  `useDropAndExit` — drops the task unless work landed, which a scratch run
-  never has, then closes the conversation), then `onEnded` once the server
+  that sends this plugin's `POST /api/conversations/:id/end-thread`
+  (`useEndThread`, through tasks-core's `conversationCloser`). The machine
+  half's `endThread(conversation)` settles the task as `exit_clean` does
+  (drop-and-exit's `settleTaskOnExit(conv, "exit-clean")`: a scratch run has
+  nothing to land, so the attempt records a finished run and the task reads
+  `done` — never dropped, the host's link to it kept), then closes the
+  conversation and stops its agent. A reply resumes it: the finished run's
+  `nothing-to-land` row goes on resume, so the task reads `in_progress` again.
+  `endThread` is also what a host's backend calls to end a thread on its own
+  (decisions/ask, when its decision closes). `onEnded` runs once the server
   holds it. The thread reads closed at click (the close is predicted on every
-  read). Always shown: pending until the row is in, and once the
-  conversation is `done` / `gone` / deleted a click only calls `onEnded`.
-  A failure is a toast, and the thread is back as it was. The host places it (the
-  thread's `headerAction`, typically) and clears its own selection in
-  `onEnded`.
+  read). Always shown: pending until the row is in; once the conversation is
+  `done` / `gone` / deleted a click only calls `onEnded` — or, for a host
+  without `onEnded` (one that keeps the ended thread drawn, "Done"), it is
+  disabled ("Ended — reply to resume"). A failure is a toast, and the thread
+  is back as it was. The host places it (the thread's `headerAction`,
+  typically) and clears its own selection in `onEnded`.
+- `fold: { keep }` (`AgentThread`, `AgentThreadView`) — the default header
+  folds the thread: its title and status are the trigger
+  (`useCollapsible({ defaultOpen: true, keep })`, a chevron before them;
+  `headerAction` stays a button of its own beside it, never nested); folded,
+  the thread is that one line with its live status — the turns and the
+  composer are not drawn. A host `header` is never folded.
 - `AgentThreadView` — the same look over given turns, every live part handed
   in. The exhibits render it.
 - `AgentThreadSlots.StepLabel` — dispatch on the tool's own name; the host
@@ -156,7 +170,7 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
 
 ## Plugin reference
 
-- Description: Agent thread: the embedded conversation view apps host for the background agents they start — <AgentThread> (user bubbles, the agent's tool calls as a live step list labelled through the AgentThreadSlots.StepLabel dispatch, its answer, the host's own result cards, a composer that resumes an ended conversation), EndThreadButton (Close ×: close the conversation and drop its task — always there, so an ended thread still closes), the hooks a host's other surfaces read (useThreadTurns, useThreadProgress, useLatestResult), generic step labels for the common built-in tools, and useThreadRuns (a host's recent runs under its scratch profile). Serves `agent-thread.runs` — the recent conversations launched in a scratch workspace, newest first, filterable by profile — over `_conversations` with the attempt joined (routed: a conversation write refills its own row).
+- Description: Agent thread: the embedded conversation view apps host for the background agents they start — <AgentThread> (user bubbles, the agent's tool calls as a live step list labelled through the AgentThreadSlots.StepLabel dispatch, its answer, the host's own result cards, a composer that resumes an ended conversation), EndThreadButton (End ×: close the conversation and settle its task done as exit_clean does — a reply resumes it; always there, so an ended thread still closes), an optional header fold (fold: { keep }), the hooks a host's other surfaces read (useThreadTurns, useThreadProgress, useLatestResult), generic step labels for the common built-in tools, and useThreadRuns (a host's recent runs under its scratch profile). Serves `agent-thread.runs` — the recent conversations launched in a scratch workspace, newest first, filterable by profile — over `_conversations` with the attempt joined (routed: a conversation write refills its own row).
 - Web:
   - Slots: `AgentThreadSlots.StepLabel`
   - Slot contributors:
@@ -175,13 +189,15 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `AgentThreadSlots.StepLabel` "TodoWrite" → `TodoWriteStepLabel`
     - `AgentThreadSlots.StepLabel` "AskUserQuestion" → `AskUserQuestionStepLabel`
     - `AgentThreadSlots.StepLabel` "^(Agent|Task)$" → `AgentStepLabel`
-  - Uses: 71 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 78 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `conversations/conversation-view/pending-turn` ×10
     - `network/live/live-state` ×7
     - `conversations/conversation-view/jsonl-viewer` ×4
     - `conversations/conversation-view` ×4
+    - `infra/endpoints` ×4
+    - `primitives/collapsible` ×4
     - `conversations/conversation-view/user-message` ×2
-    - `infra/endpoints` ×2
+    - `primitives/css/fill` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/dom/auto-scroll` ×2
@@ -190,18 +206,16 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `primitives/slot-render` ×2
     - `primitives/text-editor` ×2
     - `shell/notifications` ×2
-    - `conversations/conversation-view/drop-and-exit.useDropAndExit`
+    - `tasks/tasks-core` ×2
     - `conversations/conversation-view/jsonl-viewer/assistant-text.AgentProse`
     - `conversations/conversation-view/jsonl-viewer/event-turn.EventTurnCard`
     - `conversations/conversation-view/jsonl-viewer/tool-call.ToolNameLabel`
     - `conversations/hibernation.useMarkConversationViewed`
     - `conversations.useConversation`
     - `network/live.useLive`
-    - `primitives/collapsible.FoldMotion`
     - `primitives/css/bouncing-dots.BouncingDots`
     - `primitives/css/center.Center`
     - `primitives/css/column.Column`
-    - `primitives/css/fill.Fill`
     - `primitives/css/grow.growClass`
     - `primitives/css/line.Line`
     - `primitives/css/rigid.rigidClass`
@@ -229,6 +243,7 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `StartThreadResult`
     - `StepLabelContribution`
     - `StepLabelProps`
+    - `ThreadFold`
     - `ThreadHeaderContext`
     - `ThreadHeaderOptions`
     - `ThreadSnapshot`
@@ -259,6 +274,9 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `agent-thread.runs` (keyed, window)
     - `agent-thread.runs:groups` (push)
     - `agent-thread.runs:rows` (keyed, point)
+- Machine:
+  - Uses: `infra/endpoints.implementMachine`
+  - Exports (values): `endThread`
 - Core:
   - Uses:
     - `conversations/conversation-view/jsonl-viewer/tool-call.ToolCallEvent`
@@ -311,5 +329,9 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `tasks/decisions/ask`
 - Exemptions:
   - Exempts itself from: `react-compiler:no-silent-skips` — `web/components/agent-thread.tsx`, `web/internal/use-thread.ts` (debt)
+- Shared:
+  - Exports (values): `endThread`
+- Sub-plugins:
+  - **`thread-host`** — The exposed `sideChatOf` field ("Side chat of") of every list whose rows reach a task: the plugin hosting a side chat's thread, empty for an ordinary agent. The sidebar Queue opens filtered to `is…
 
 <!-- AUTOGENERATED:END -->

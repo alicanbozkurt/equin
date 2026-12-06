@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { DbExecutor } from "@plugins/database/server";
+import type { EmitTx } from "@plugins/infra/plugins/events/server";
 import type {
   ConversationId,
   TaskId,
@@ -22,6 +23,7 @@ import {
 import { decisionTabSql } from "./facts";
 import { _decisionExchangeFacts } from "./rollup-table";
 import { _decisionExchanges, _decisions } from "./tables";
+import { decisionClosed } from "./tables-events";
 
 // The decisions record's writes and reads, over an executor: the MCP tools
 // (`./tools.ts`) run them in a transaction, the tests inside a rolled-back
@@ -550,6 +552,13 @@ export async function updateDecision(
         ...(reopening ? { outcome: null, closedAt: null } : {}),
       })
       .where(eq(_decisions.id, row.id));
+    // On the closing executor, so the event commits (or rolls back) with
+    // the close. Same PgTransaction ⇄ EmitTx cast as tasks-core's emits.
+    if (closing)
+      await decisionClosed.emit(
+        { decisionId: row.id, taskId: row.taskId },
+        { tx: exec as EmitTx },
+      );
   }
   for (const q of answered)
     await exec

@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "@plugins/database/server";
+import type { EmitTx } from "@plugins/infra/plugins/events/server";
 import { sha256Hex } from "@plugins/packages/plugins/string-hash/core";
 import {
   turnIdKind,
@@ -24,6 +25,7 @@ import {
   type SubmitAnswersResponse,
 } from "../../core";
 import { _decisionExchanges, _decisions } from "../../server/internal/tables";
+import { decisionClosed } from "../../server/internal/tables-events";
 
 // The user's batch of answers (`POST /api/decisions/answers`), as a function
 // over an executor and ports — the endpoint runs it on the app's db, delivering
@@ -374,6 +376,11 @@ async function recordAnswers(
             sql`${_decisions.state} <> 'closed'`,
           ),
         );
+      // In the close's transaction: the event commits (or rolls back) with it.
+      await decisionClosed.emit(
+        { decisionId: a.target.id, taskId: a.target.taskId },
+        { tx: exec as EmitTx },
+      );
       closed.push(a.target.id);
     }
   }

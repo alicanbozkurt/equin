@@ -224,7 +224,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
 
 ## Plugin reference
 
-- Description: Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one.
+- Description: Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one; the decision.closed trigger event, emitted in the transaction of every close (update_decision's, and an answer's).
 - Web:
   - Slots:
     - `DecisionCardSlots.AboveAnswer`
@@ -314,39 +314,37 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `attachments.link` "decisions"
     - `conversations.stop-gate` "decisions.owed"
     - `exitCleanPrecondition` "decisions.unsettled"
-  - Uses:
-    - `database.db`
-    - `database.DbExecutor`
+  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `database` ×2
+    - `history/engine` ×2
+    - `infra/endpoints` ×2
+    - `infra/entities` ×2
+    - `network/live` ×2
+    - `tasks/orchestration/mandate` ×2
+    - `tasks/tasks-core` ×2
     - `database/derived-tables.DerivedTable`
     - `database/sql-projection.parsed`
-    - `history/engine.defineHistorySource`
-    - `history/engine.recordVersion`
     - `ids.IdKinds`
     - `infra/attachments.Attachments`
-    - `infra/endpoints.HttpError`
-    - `infra/endpoints.implement`
-    - `infra/entities.defaultNow`
-    - `infra/entities.defineEntity`
+    - `infra/events.defineTriggerEvent`
     - `infra/mcp.Mcp`
-    - `network/live.serveCollection`
-    - `network/live.ServeCollectionOptions`
     - `network/live/query-resource.materializeJoin`
-    - `tasks/orchestration/mandate.granted`
-    - `tasks/orchestration/mandate.Mandate`
-    - `tasks/tasks-core._tasks`
-    - `tasks/tasks-core.getConversation`
   - DB schema:
     - `plugins/tasks/plugins/decisions/server/internal/rollup-table.ts`
     - `plugins/tasks/plugins/decisions/server/internal/schema-attachments.ts`
+    - `plugins/tasks/plugins/decisions/server/internal/tables-events.ts`
     - `plugins/tasks/plugins/decisions/server/internal/tables.ts`
   - Exports (types):
+    - `DecisionClosedPayload`
     - `FullDecision`
     - `FullExchange`
     - `TaskDecisionsRead`
   - Exports (values):
+    - `_decisionClosedTriggers`
     - `_decisionExchanges`
     - `_decisions`
     - `decisionAttrs`
+    - `decisionClosed`
     - `decisionLines`
     - `existingTaskIds`
     - `handOverDecisions`
@@ -355,6 +353,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `readDecisionInFull`
     - `readTaskDecisionsInFull`
   - Register:
+    - `defineTriggerEvent('decision.closed')`
     - `defineHistorySource('decision')`
     - `mcpTool('open_decision')`
     - `mcpTool('update_decision')`
@@ -464,6 +463,8 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `tasks/decisions/tray`
     - `tasks/orchestration/handoff/decisions`
   - Extended by: `tasks/decisions/notes` (table `decisions_ext_notes`)
+- Exemptions:
+  - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
 - Sub-plugins:
   - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer…
   - **`capability`** — The decisions.open mandate capability as plain data. A leaf, so a mandate author (mandate-presets, reached from conversations) can grant it without a cycle through decisions, which imports…

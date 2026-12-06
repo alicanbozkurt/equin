@@ -24,6 +24,7 @@ import { useToast } from "@plugins/shell/plugins/notifications/web";
 import { FileLinksWorkspaceProvider } from "@plugins/primitives/plugins/file-links/web";
 import {
   AgentThread,
+  EndThreadButton,
   type StartThreadResult,
 } from "@plugins/conversations/plugins/agent-thread/web";
 import { useTaskConversations } from "@plugins/tasks/plugins/tasks-core/web";
@@ -148,16 +149,23 @@ function TaskChat({
   }
 }
 
+/** Hides the first question's box (nothing runs yet, so nothing to end). */
 const close = (decisionId: string) => (
   <IconButton
     icon={closeIcon}
     glyph="small"
-    label="Close — the thread stays"
+    label="Hide"
     onClick={() => setChatOpen(decisionId, false)}
   />
 );
 
-/** The running chat: the agent's thread with its own reply box, last. */
+/**
+ * The running chat: the agent's thread with its own reply box, last. Its ×
+ * ends the chat (the agent stops, its task is done — never dropped); the
+ * ended thread stays drawn, "Done", and a reply resumes it. The 💬 toggle
+ * shows and hides the area; the header folds it to one line (kept per
+ * decision).
+ */
 function Thread({
   decision,
   conversationId,
@@ -179,7 +187,8 @@ function Thread({
               {`About ${decision.label} · never sent`}
             </Text>
           }
-          headerAction={close(decision.id)}
+          headerAction={<EndThreadButton conversationId={conversationId} />}
+          fold={{ keep: `decision-chat:${decision.id}` }}
           placeholder={`Ask about ${decision.label}…`}
         />
       </div>
