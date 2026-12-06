@@ -148,6 +148,9 @@ design. States worth comparing side by side stay options.
   load** and builds that state. Opening another scene reloads the frame.
 - `data-name` is the stable name (lowercase, digits, dashes) links use:
   `proto-…#bcc-warning`. `data-title` is an optional label.
+- **Group:** past a handful of scenes, group them — a
+  `<meta name="prototype-scene-group" content="Reply" />` line starts a group
+  that runs to the next one; the Scene menu shows each group as a submenu.
 - A scene spells out **every** key it depends on, so a value remembered in
   `localStorage` from an earlier session cannot leak into it.
 - A fragment the page cannot restore (an unknown mock id) must render a

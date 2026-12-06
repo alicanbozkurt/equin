@@ -107,10 +107,17 @@ export type {
 export {
   PrototypeSceneSchema,
   foldScenes,
+  groupScenes,
   isSceneName,
   sceneLabel,
 } from "./scenes";
-export type { PrototypeScene, SceneSourceTag } from "./scenes";
+export type {
+  PrototypeScene,
+  SceneGroup,
+  SceneSourceGroup,
+  SceneSourceLine,
+  SceneSourceTag,
+} from "./scenes";
 export {
   readDocumentDeclarations,
   readOptionSource,

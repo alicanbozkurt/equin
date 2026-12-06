@@ -113,7 +113,12 @@ export const prototypeOptionsAction: CliAction<[string], object> = async (
     "Scenes — show the user one: write the id followed by #<scene> (after any ?query):",
   );
   const sceneWidth = Math.max(...meta.scenes.map((s) => s.name.length));
+  let group: string | undefined;
   for (const scene of meta.scenes) {
+    if (scene.group !== group) {
+      group = scene.group;
+      console.log(`  ${group ?? "(no group)"}:`);
+    }
     console.log(
       `  ${id}#${scene.name.padEnd(sceneWidth)}  ${sceneLabel(scene)}`,
     );

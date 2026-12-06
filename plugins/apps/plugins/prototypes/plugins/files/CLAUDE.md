@@ -688,6 +688,9 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `PrototypeVersion`
     - `PrototypeVersionKind`
     - `PrototypeViewport`
+    - `SceneGroup`
+    - `SceneSourceGroup`
+    - `SceneSourceLine`
     - `SceneSourceTag`
     - `StoredPicks`
   - Exports (values):
@@ -703,6 +706,7 @@ for the `checkpoints` plugin's end-of-turn job, and the history contract
     - `getPrototypeFile`
     - `getPrototypeVersionFile`
     - `groupOptions`
+    - `groupScenes`
     - `HEADLESS_PRESET`
     - `humanizeToken`
     - `isHexColor`

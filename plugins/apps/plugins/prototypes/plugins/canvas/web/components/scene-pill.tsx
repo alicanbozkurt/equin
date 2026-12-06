@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
   Button,
   ControlSizeProvider,
@@ -6,15 +6,21 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   WithTooltip,
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { subThemeScope } from "@plugins/primitives/plugins/css/plugins/ui-kit/core";
 import { Theme } from "@plugins/primitives/plugins/css/plugins/theme-boundary/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
+import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import {
+  groupScenes,
   sceneLabel,
   type PrototypeMeta,
+  type PrototypeScene,
 } from "@plugins/apps/plugins/prototypes/plugins/files/core";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -31,9 +37,11 @@ const START = "";
 /**
  * A frame header's scene pill: the scene the frame opens on ("Start" — the
  * page as it loads — or the scene's label), opening a menu of "Start" and
- * every scene the frame's document declares (its label, its name). Picking
- * one opens the frame on it (`setScene`) — for frame A, that is the URL's
- * `;scene=`. Narrow, it drops the chevron.
+ * every scene the frame's document declares (its label, its name). Scenes
+ * declared under a `prototype-scene-group` sit in one submenu per group, its
+ * entry naming the scene shown when it is one of them, so a long list stays a
+ * short menu. Picking one opens the frame on it (`setScene`) — for frame A,
+ * that is the URL's `;scene=`. Narrow, it drops the chevron.
  *
  * Renders nothing for a document that declares no scene. A scene its document
  * does not declare (a stale link, an older version) reads as its bare name,
@@ -49,7 +57,6 @@ export function ScenePill({
   meta: PrototypeMeta;
   narrow: boolean;
 }): ReactElement | null {
-  const { dispatch } = usePrototypeDetail();
   const scenes = documentScenes(meta, frame.version);
   if (scenes.length === 0) return null;
   const current = frameSceneOf(frame, meta);
@@ -84,35 +91,88 @@ export function ScenePill({
             </DropdownMenuTrigger>
           </WithTooltip>
           <DropdownMenuContent align="center">
-            <DropdownMenuRadioGroup
-              value={frame.scene ?? START}
-              onValueChange={(value: string) =>
-                dispatch({
-                  type: "setScene",
-                  id: frame.id,
-                  scene: value === START ? null : value,
-                })
-              }
-            >
+            <SceneRadioGroup frame={frame}>
               <DropdownMenuRadioItem value={START} closeOnClick>
                 Start
               </DropdownMenuRadioItem>
-              {scenes.map((scene) => (
-                <DropdownMenuRadioItem
-                  key={scene.name}
-                  value={scene.name}
-                  closeOnClick
-                >
-                  {sceneLabel(scene)}{" "}
-                  <Text variant="code" tone="muted">
-                    {scene.name}
-                  </Text>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
+            </SceneRadioGroup>
+            {groupScenes(scenes).map((group, i) => {
+              // A run is keyed by its place: two runs may share a label.
+              const key = `${String(i)}:${group.label ?? ""}`;
+              if (group.label === null) {
+                return (
+                  <SceneRadioGroup key={key} frame={frame}>
+                    <SceneItems scenes={group.scenes} />
+                  </SceneRadioGroup>
+                );
+              }
+              const shown = group.scenes.find((s) => s.name === frame.scene);
+              return (
+                <DropdownMenuSub key={key}>
+                  <DropdownMenuSubTrigger>
+                    <Fill>{group.label}</Fill>
+                    {shown === undefined ? null : (
+                      <Text variant="caption" tone="faint">
+                        {sceneLabel(shown)}
+                      </Text>
+                    )}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <SceneRadioGroup frame={frame}>
+                      <SceneItems scenes={group.scenes} />
+                    </SceneRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              );
+            })}
           </DropdownMenuContent>
         </DropdownMenu>
       </ControlSizeProvider>
     </Theme>
+  );
+}
+
+/** A run of scene items, checked on the frame's scene; a pick opens the frame on it. */
+function SceneRadioGroup({
+  frame,
+  children,
+}: {
+  frame: PrototypeFrame;
+  children: ReactNode;
+}): ReactElement {
+  const { dispatch } = usePrototypeDetail();
+  return (
+    <DropdownMenuRadioGroup
+      value={frame.scene ?? START}
+      onValueChange={(value: string) =>
+        dispatch({
+          type: "setScene",
+          id: frame.id,
+          scene: value === START ? null : value,
+        })
+      }
+    >
+      {children}
+    </DropdownMenuRadioGroup>
+  );
+}
+
+/** One radio item per scene: its label, then its name in mono. */
+function SceneItems({
+  scenes,
+}: {
+  scenes: readonly PrototypeScene[];
+}): ReactElement {
+  return (
+    <>
+      {scenes.map((scene) => (
+        <DropdownMenuRadioItem key={scene.name} value={scene.name} closeOnClick>
+          {sceneLabel(scene)}{" "}
+          <Text variant="code" tone="muted">
+            {scene.name}
+          </Text>
+        </DropdownMenuRadioItem>
+      ))}
+    </>
   );
 }

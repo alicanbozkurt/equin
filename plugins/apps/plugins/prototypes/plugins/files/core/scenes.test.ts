@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readPrototypeEntry } from "./option-source";
-import { foldScenes, sceneLabel } from "./scenes";
+import { foldScenes, groupScenes, sceneLabel } from "./scenes";
 
 const page = (head: string) =>
   `<!doctype html><html><head><title>T</title>${head}</head><body></body></html>`;
@@ -28,17 +28,53 @@ describe("scenes", () => {
 
   test("a tag that cannot be a scene is a problem, never a scene", () => {
     const { scenes, problems } = foldScenes([
-      { name: undefined, content: "#a", title: undefined },
-      { name: "Bad", content: "#a", title: undefined },
-      { name: "no-hash", content: "m=q6", title: undefined },
-      { name: "empty", content: "#", title: undefined },
-      { name: "ok", content: "#a", title: undefined },
-      { name: "ok", content: "#b", title: undefined },
+      {
+        kind: "scene" as const,
+        name: undefined,
+        content: "#a",
+        title: undefined,
+      },
+      { kind: "scene" as const, name: "Bad", content: "#a", title: undefined },
+      {
+        kind: "scene" as const,
+        name: "no-hash",
+        content: "m=q6",
+        title: undefined,
+      },
+      { kind: "scene" as const, name: "empty", content: "#", title: undefined },
+      { kind: "scene" as const, name: "ok", content: "#a", title: undefined },
+      { kind: "scene" as const, name: "ok", content: "#b", title: undefined },
     ]);
     expect(scenes).toEqual([{ name: "ok", fragment: "#a" }]);
     expect(problems).toHaveLength(5);
     expect(problems[2]).toContain("with its #");
     expect(problems[4]).toContain("declared twice");
+  });
+
+  test("a group line groups the scenes after it, up to the next one", () => {
+    const { sceneSource } = readPrototypeEntry(
+      page(
+        `<meta name="prototype-scene" content="#a" data-name="inbox" />` +
+          `<meta name="prototype-scene-group" content="Reply" />` +
+          `<meta name="prototype-scene" content="#b" data-name="reply" />` +
+          `<meta name="prototype-scene" content="#c" data-name="reply-all" />` +
+          `<meta name="prototype-scene-group" content="" />` +
+          `<meta name="prototype-scene" content="#d" data-name="reply-quote" />` +
+          `<meta name="prototype-scene-group" content="Compose" />` +
+          `<meta name="prototype-scene" content="#e" data-name="compose" />`,
+      ),
+    );
+    const { scenes, problems } = foldScenes(sceneSource);
+    expect(problems).toEqual([
+      expect.stringContaining('prototype-scene-group"> has no label'),
+    ]);
+    expect(
+      groupScenes(scenes).map((g) => [g.label, g.scenes.map((s) => s.name)]),
+    ).toEqual([
+      [null, ["inbox"]],
+      ["Reply", ["reply", "reply-all", "reply-quote"]],
+      ["Compose", ["compose"]],
+    ]);
   });
 
   test("the label is the title, else the name humanized", () => {

@@ -4,7 +4,11 @@ import {
   type OptionSource,
   type PrototypeOption,
 } from "./options";
-import { foldScenes, type PrototypeScene, type SceneSourceTag } from "./scenes";
+import {
+  foldScenes,
+  type PrototypeScene,
+  type SceneSourceLine,
+} from "./scenes";
 
 /** A page's valid options and the problem detail of every line that is not one. */
 export function readPrototypeOptions(html: string): {
@@ -59,8 +63,11 @@ export interface PrototypeEntry {
   loadsExternalBabelScript: boolean;
   /** The option declarations, for `foldOptions`. */
   optionSource: OptionSource;
-  /** Every `<meta name="prototype-scene">`'s attributes, in order, for `foldScenes`. */
-  sceneSource: SceneSourceTag[];
+  /**
+   * Every `<meta name="prototype-scene">`'s attributes and every
+   * `<meta name="prototype-scene-group">`, in order, for `foldScenes`.
+   */
+  sceneSource: SceneSourceLine[];
 }
 
 export function readPrototypeEntry(html: string): PrototypeEntry {
@@ -70,7 +77,7 @@ export function readPrototypeEntry(html: string): PrototypeEntry {
   let mocks: string | undefined;
   let loadsExternalBabelScript = false;
   const declarations: string[] = [];
-  const sceneSource: SceneSourceTag[] = [];
+  const sceneSource: SceneSourceLine[] = [];
   const groups: { at: number; label: string }[] = [];
   const htmlData: Record<string, string> = {};
   let htmlVars: Record<string, string> = {};
@@ -102,10 +109,13 @@ export function readPrototypeEntry(html: string): PrototypeEntry {
           declarations.push(el.attr("content") ?? "");
         } else if (name === "prototype-scene") {
           sceneSource.push({
+            kind: "scene",
             name: el.attr("data-name"),
             content: el.attr("content"),
             title: el.attr("data-title"),
           });
+        } else if (name === "prototype-scene-group") {
+          sceneSource.push({ kind: "group", label: el.attr("content") });
         } else if (name === "description") {
           description ??= el.attr("content");
         } else if (name === "prototype-viewport") {

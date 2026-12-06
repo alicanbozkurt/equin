@@ -37,7 +37,9 @@
      open dialog). One tag per scene: content is the URL fragment, with its #,
      that your script reads from location.hash ONCE at load to build that state
      (and shows a visible error for one it cannot); data-name is what links use
-     (proto-…#compose); data-title an optional label.
+     (proto-…#compose); data-title an optional label. Past a handful, group them:
+     a prototype-scene-group line starts a group that runs to the next one.
+<meta name="prototype-scene-group" content="Compose" />
 <meta name="prototype-scene" content="#compose=1" data-name="compose" data-title="New message" />
 -->
 

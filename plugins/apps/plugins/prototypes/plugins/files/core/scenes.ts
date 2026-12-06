@@ -19,6 +19,10 @@ import { humanizeToken } from "./options";
  *   fragment targets.
  * - `data-title` — an optional human label (any text).
  *
+ * Scenes may be grouped, as options are: `<meta name="prototype-scene-group"
+ * content="Reply">` starts a group that runs to the next group line, and the
+ * Scene menu draws each group as one entry opening its scenes.
+ *
  * Separate attributes, no grammar inside one string: a scene's fields are an
  * identifier, a URL fragment and prose, and HTML already escapes each.
  *
@@ -39,6 +43,8 @@ export const PrototypeSceneSchema = z.object({
   fragment: z.string(),
   /** `data-title`, absent when the tag carries none. */
   title: z.string().optional(),
+  /** The `prototype-scene-group` it is declared under, absent when none. */
+  group: z.string().optional(),
 });
 export type PrototypeScene = z.infer<typeof PrototypeSceneSchema>;
 
@@ -48,10 +54,20 @@ export const PROTOTYPE_SCENES_REASON =
 
 /** One `<meta name="prototype-scene">` tag's attributes, as written (`undefined` ⇔ absent). */
 export interface SceneSourceTag {
+  kind: "scene";
   name: string | undefined;
   content: string | undefined;
   title: string | undefined;
 }
+
+/** One `<meta name="prototype-scene-group">` line: the scenes after it, up to the next one, are its. */
+export interface SceneSourceGroup {
+  kind: "group";
+  label: string | undefined;
+}
+
+/** The scene lines of a page, in document order. */
+export type SceneSourceLine = SceneSourceTag | SceneSourceGroup;
 
 const SCENE_NAME_RE = /^[a-z][a-z0-9-]*$/;
 
@@ -70,16 +86,27 @@ const SCENE_SYNTAX =
 
 /**
  * Every valid scene, in document order, and the problem detail of every tag
- * that is not one. A name declared twice keeps its first declaration.
+ * that is not one. A name declared twice keeps its first declaration. A group
+ * line without a label is a problem, and leaves the group before it running.
  */
-export function foldScenes(source: readonly SceneSourceTag[]): {
+export function foldScenes(source: readonly SceneSourceLine[]): {
   scenes: PrototypeScene[];
   problems: string[];
 } {
   const scenes: PrototypeScene[] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
+  let group: string | undefined;
   for (const tag of source) {
+    if (tag.kind === "group") {
+      const label = tag.label?.trim();
+      if (label === undefined || label === "") {
+        problems.push(
+          `<meta name="prototype-scene-group"> has no label — write it as content="<label>", e.g. content="Reply"`,
+        );
+      } else group = label;
+      continue;
+    }
     const name = tag.name?.trim();
     const content = tag.content?.trim();
     if (name === undefined || name === "") {
@@ -108,13 +135,35 @@ export function foldScenes(source: readonly SceneSourceTag[]): {
     }
     seen.add(name);
     const title = tag.title?.trim();
-    scenes.push(
-      title === undefined || title === ""
-        ? { name, fragment: content }
-        : { name, fragment: content, title },
-    );
+    scenes.push({
+      name,
+      fragment: content,
+      ...(title === undefined || title === "" ? {} : { title }),
+      ...(group === undefined ? {} : { group }),
+    });
   }
   return { scenes, problems };
+}
+
+/** A run of consecutive scenes declared under one group (`null`: none). */
+export interface SceneGroup {
+  label: string | null;
+  scenes: readonly PrototypeScene[];
+}
+
+/**
+ * Scenes in menu order, cut into runs of one group each: the entries the
+ * Scene menu draws. A group's run ends at the next group line.
+ */
+export function groupScenes(scenes: readonly PrototypeScene[]): SceneGroup[] {
+  const groups: { label: string | null; scenes: PrototypeScene[] }[] = [];
+  for (const scene of scenes) {
+    const label = scene.group ?? null;
+    const last = groups.at(-1);
+    if (last !== undefined && last.label === label) last.scenes.push(scene);
+    else groups.push({ label, scenes: [scene] });
+  }
+  return groups;
 }
 
 /** A scene's label: its `data-title`, else its name humanized. */

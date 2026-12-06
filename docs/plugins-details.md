@@ -11236,8 +11236,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeFrameActions` "close" → `CloseFrameAction`
               - `PrototypeVersionActions` "compare" → `CompareVersionAction`
               - `PrototypeVersionActions` "open-conversation" → `OpenVersionConversation`
-            - Uses: 103 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md)
-              - `primitives/css/ui-kit` ×14
+            - Uses: 106 symbols — full list in [`plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md`](../plugins/apps/plugins/prototypes/plugins/canvas/REFERENCE.md)
+              - `primitives/css/ui-kit` ×17
               - `primitives/data-view` ×6
               - `infra/endpoints` ×5
               - `primitives/collapsible` ×5
@@ -11576,6 +11576,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PrototypeVersion`
               - `PrototypeVersionKind`
               - `PrototypeViewport`
+              - `SceneGroup`
+              - `SceneSourceGroup`
+              - `SceneSourceLine`
               - `SceneSourceTag`
               - `StoredPicks`
             - Exports (values):
@@ -11591,6 +11594,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `getPrototypeFile`
               - `getPrototypeVersionFile`
               - `groupOptions`
+              - `groupScenes`
               - `HEADLESS_PRESET`
               - `humanizeToken`
               - `isHexColor`
