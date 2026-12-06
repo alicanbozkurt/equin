@@ -1,3 +1,4 @@
+import type { DatabaseRef } from "@plugins/database/core";
 import { FORK_TABLE_BUDGET_BYTES, type ForkExclusions } from "./fork-exclusion";
 import {
   APP_SCHEMA,
@@ -404,7 +405,7 @@ export function describeLeftOutForLink(link: KeptLinkToLeftOut): string {
 
 /** {@link readSchemaCatalog} then {@link planForkExclusions}. */
 export async function resolveForkPlan(
-  source: string,
+  source: DatabaseRef,
   exclusions: ForkExclusions,
 ): Promise<ForkPlan> {
   return planForkExclusions(await readSchemaCatalog(source), exclusions);

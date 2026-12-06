@@ -70,7 +70,7 @@ so the pane never imports this component directly.
 - Server:
   - Contributes: `resource.declare` "debug.slow-ops.cluster.scan"
   - Uses:
-    - `database/admin.listDatabases`
+    - `database/admin.listDatabasesByCluster`
     - `database/admin.openShortLivedClient`
     - `network/live.serveValue`
     - `tasks/tasks-core.listAttempts`

@@ -1,3 +1,5 @@
+import { namespaceCluster } from "@plugins/database/core";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
 import { openShortLivedClient } from "@plugins/database/plugins/admin/server";
 import { listLiveForkDatabases } from "@plugins/debug/plugins/slow-ops/plugins/cluster/server";
@@ -126,7 +128,10 @@ async function emitDbChunks(
     fromMs,
     toMs,
   };
-  const pool = await openShortLivedClient(dbName);
+  const pool = await openShortLivedClient(
+    await namespaceCluster(asNamespace(dbName)),
+    dbName,
+  );
   try {
     let client: Awaited<ReturnType<typeof openSession>>;
     try {

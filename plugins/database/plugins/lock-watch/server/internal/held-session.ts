@@ -1,3 +1,4 @@
+import { namespaceCluster } from "@plugins/database/core";
 import type { Pool } from "pg";
 import { openHeldClient } from "@plugins/database/plugins/admin/server";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
@@ -13,7 +14,12 @@ let held: Pool | null = null;
 
 export async function heldSession(): Promise<Pool> {
   if (!held) {
-    const pool = await openHeldClient("lock-watch", runtimeNamespace());
+    const ns = runtimeNamespace();
+    const pool = await openHeldClient(
+      "lock-watch",
+      await namespaceCluster(ns),
+      ns,
+    );
     // Another look may have opened it while the connection config was read.
     if (held) await pool.end();
     else held = pool;

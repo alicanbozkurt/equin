@@ -52,6 +52,7 @@ describe("withDirectDb", () => {
   test("no-database: a database that was never created (3D000)", async () => {
     let ran = false;
     const result = await withDirectDb(
+      "scratch",
       `direct_db_test_missing_${randomUUID().replaceAll("-", "")}`,
       async () => {
         ran = true;
@@ -63,7 +64,7 @@ describe("withDirectDb", () => {
   });
 
   test("ok: fn's value comes back", async () => {
-    const result = await withDirectDb(MAIN_WORKTREE_NAME, (pool) =>
+    const result = await withDirectDb("durable", MAIN_WORKTREE_NAME, (pool) =>
       queryRows(pool, {
         sql: "SELECT 1::int AS one",
         row: z.object({ one: z.number() }),
@@ -73,7 +74,7 @@ describe("withDirectDb", () => {
   });
 
   test("an error thrown inside fn propagates unclassified", async () => {
-    const run = withDirectDb(MAIN_WORKTREE_NAME, async () => {
+    const run = withDirectDb("durable", MAIN_WORKTREE_NAME, async () => {
       throw new Error("boom from fn");
     });
     expect(run).rejects.toBeInstanceOf(Error);
@@ -86,13 +87,13 @@ describe("withDirectDb", () => {
     // reinterpreted when fn throws it.
     const coded = Object.assign(new Error("coded from fn"), { code: "3D000" });
     expect(
-      withDirectDb(MAIN_WORKTREE_NAME, async () => {
+      withDirectDb("durable", MAIN_WORKTREE_NAME, async () => {
         throw coded;
       }),
     ).rejects.toBe(coded);
 
     expect(
-      withDirectDb(MAIN_WORKTREE_NAME, (pool) =>
+      withDirectDb("durable", MAIN_WORKTREE_NAME, (pool) =>
         queryRows(pool, {
           sql: "SELECT 1 FROM direct_db_test_no_such_table",
           row: z.object({}),

@@ -1,11 +1,9 @@
-import {
-  PGBOUNCER_PORT,
-  PGBOUNCER_SOCKET_DIR,
-} from "@plugins/database/plugins/pgbouncer/server";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
+import { clusterPgbouncer } from "./pool";
 import { createDbClient } from "@plugins/database/plugins/connection/server";
 
 /**
- * Run `work` while PgBouncer holds every login to database `name`.
+ * Run `work` while `cluster`'s PgBouncer holds every login to database `name`.
  *
  * Why this exists: the pooler dials a database on its own (`min_pool_size`
  * refills a pool whose server connections a `DROP … WITH (FORCE)` just
@@ -27,13 +25,19 @@ import { createDbClient } from "@plugins/database/plugins/connection/server";
  * name was validated by the caller and is quoted as an identifier.
  */
 export async function withPoolerHeld<T>(
+  cluster: DatabaseCluster,
   name: string,
   work: () => Promise<T>,
 ): Promise<T> {
   const ident = `"${name.replaceAll('"', '""')}"`;
+  // The PgBouncer in front of the cluster as this host's config routes it —
+  // never a layout's path: before the split, a scratch-kind database is still
+  // served by the one cluster's PgBouncer.
+  const pgbouncer = await clusterPgbouncer(cluster);
+  if (pgbouncer === undefined) return work(); // no pooler: nothing caches a login
   const admin = createDbClient({
     name: "pgbouncer-admin",
-    connectionString: `postgres://pgbouncer@/pgbouncer?host=${encodeURIComponent(PGBOUNCER_SOCKET_DIR)}&port=${PGBOUNCER_PORT}`,
+    connectionString: `postgres://pgbouncer@/pgbouncer?host=${encodeURIComponent(pgbouncer.host)}&port=${pgbouncer.port}`,
   });
   await admin.connect();
   try {

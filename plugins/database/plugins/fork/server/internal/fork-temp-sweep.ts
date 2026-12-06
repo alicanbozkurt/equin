@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import {
+  distinctClusters,
   listDatabases,
   isForkTempName,
   reclaimForkTemp,
@@ -23,13 +24,16 @@ export const forkTempSweepJob = defineJob({
   dedup: "singleton",
   schedule: { cron: "*/15 * * * *" },
   async run() {
-    const temps = (await listDatabases()).filter(isForkTempName);
-    for (const temp of temps) {
-      // A live fork holds its temp's lease from before CREATE to after the
-      // rename; a temp whose lease is free is an orphan. (Not "zero
-      // connections": a live fork has none while it queues for its slot and
-      // dumps the source.)
-      await reclaimForkTemp(temp);
+    // A temp lives in its fork target's cluster: every cluster is swept.
+    for (const cluster of await distinctClusters()) {
+      const temps = (await listDatabases(cluster)).filter(isForkTempName);
+      for (const temp of temps) {
+        // A live fork holds its temp's lease from before CREATE to after the
+        // rename; a temp whose lease is free is an orphan. (Not "zero
+        // connections": a live fork has none while it queues for its slot and
+        // dumps the source.)
+        await reclaimForkTemp(cluster, temp);
+      }
     }
   },
 });

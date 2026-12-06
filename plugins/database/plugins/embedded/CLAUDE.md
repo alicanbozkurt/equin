@@ -82,6 +82,7 @@ Worktree backends read connection params from `~/.equin/state/db-config/database
 - Cross-plugin:
   - Imported by:
     - `database`
+    - `database/admin`
     - `database/embedded/major-upgrade`
     - `database/pgbouncer`
     - `database/query-deadline`

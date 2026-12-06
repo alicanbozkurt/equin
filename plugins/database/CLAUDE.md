@@ -58,6 +58,67 @@ every database made before D40, which need no conversion; `./equin db
 relocale <namespace>` moves one if wanted). Main warns instead until its
 database is moved (D40).
 
+## Which cluster a database is in (decision D46)
+
+A dev host has two Postgres clusters (`database/embedded`, "Two clusters"):
+the crash-safe **durable** one and the crash-unsafe **scratch** one. Every
+database operation names its cluster — the admin API takes it
+(`getAdminPool(cluster)`, `databaseExists(cluster, name)`,
+`forkDatabase(sourceRef, targetRef, …)`, `{ cluster, unserved, reason }` to
+drop), and nothing derives it from a database's name:
+
+- a **namespace's** database is in `namespaceCluster(ns)` (`core`; async,
+  `namespaceClusterSync` for the CLI): main's and a composition on main's →
+  durable; any checkout's own app (`att-…`, a hand-made checkout) and a
+  composition on a checkout → scratch. A single label is told apart by
+  provenance, not by its name: a composition's namespace carries the marker
+  its first build stamps (`worktreeArtifacts.compositionMarker`), a
+  checkout's never does. `namespaceDatabase(ns)` is the `{ cluster, name }`
+  ref.
+- anything else states it where it is made: the test pool (scratch by
+  default, `createTestDb({ cluster })`), migration shadows
+  (`MIGRATION_SHADOW_CLUSTER`), a fork's temp (its target's), backups
+  (durable: only an app's own databases).
+- the app's own pool is its runtime namespace's cluster, resolved once by
+  the driver's `ready()` (`loadRuntimeCluster`, like the config) and read from
+  memory after; `createLanePools({ cluster, name })` for a test that pins one.
+
+`database.json` says where each cluster is (`clusters`), and its presence is
+the split switch (`DatabaseConfig.split`): without it both clusters name the
+one cluster, so every call is right on a host not split yet (a release, a
+system Postgres). The legacy `connection` / `pgbouncer` keys keep naming the
+durable cluster, so code from before the split still reaches every database
+where it was made. A dev install with the scratch cluster is born split
+(`splitDatabaseConfig`); an existing host splits with `./equin db
+split-clusters --apply`. A worktree database made before the split moves to
+scratch at its worktree's first build on split-aware code (`moveDatabase`,
+backend held down; rows and database settings — the fork point included —
+carried; a composition on a worktree moves at its next deploy the same way).
+Until then "does this namespace have a database" is asked of every cluster
+(`findNamespaceDatabase`: the fork job and a resume skip a database not moved
+yet, rather than fork a fresh one beside it). The reaper drops a namespace's
+database in whichever cluster it is (`dropNamespaceDatabase`), the sweeps
+visit each cluster (`distinctClusters`). After an OS crash the scratch cluster
+comes back empty; a worktree's next build re-forks its database from main.
+
+What is not done for you:
+
+- `database.json` is read **once per process**. A backend started before the
+  split (main's included) keeps the unsplit view until it restarts: its fork
+  jobs still create forks in the durable cluster (the build moves each one,
+  and waits for a fork in flight in any cluster), and its sweeps see only the
+  durable one. Main's next deploy picks the split up.
+- A worktree rebased onto split-aware code but not built yet cannot boot on a
+  split host: its backend looks in scratch, where its database is not yet.
+  `./equin build` moves it.
+- The move holds the backend down until the build's restart, like the
+  supersession re-fork: a build that fails after the move leaves it held until
+  the next build (its old backend no longer has a database to serve).
+
+An ambient `PGHOST` / `PGPORT` / `PGUSER` overrides the config only on an
+unsplit host (`clusterConnection`): one set of variables cannot name two
+clusters.
+
 ## `db` over the host's driver: `DatabaseDriver`
 
 `db` (`server/internal/driver.ts`) is a forwarding Proxy over the booted host's
@@ -604,14 +665,26 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
   - Exports (values): `claimSchemaOwnerBoot`
 - Core:
   - Uses:
+    - `infra/namespace.MAIN_WORKTREE_NAME`
+    - `infra/namespace.Namespace`
+    - `infra/namespace.namespaceParts`
+    - `infra/paths.isCompositionNamespace`
+    - `infra/paths.isCompositionNamespaceSync`
+    - `infra/runtime-identity.runtimeNamespace`
     - `packages/timed-fs.readFile`
     - `packages/timed-fs.readFileSync`
   - Exports (types):
+    - `ClusterEndpoints`
     - `DatabaseCollation`
     - `DatabaseConfig`
+    - `DatabaseConfigFile`
     - `DatabaseProvider`
+    - `DatabaseRef`
+    - `DatabaseService`
   - Exports (values):
     - `buildConnectionString`
+    - `clusterConnection`
+    - `clusterOf`
     - `createDatabaseSql`
     - `CURRENT_DATABASE_COLLATION_SQL`
     - `DATABASE_CONFIG_PATH`
@@ -621,25 +694,32 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - `libpqEnvSync`
     - `loadDatabaseConfig`
     - `loadedDatabaseConfig`
+    - `loadedRuntimeCluster`
+    - `loadRuntimeCluster`
+    - `namespaceCluster`
+    - `namespaceClusterSync`
+    - `namespaceDatabase`
+    - `namespaceDatabaseSync`
+    - `parsedDatabaseConfig`
     - `readDatabaseConfigSync`
     - `sortsByCodePoint`
 - Cross-plugin:
-  - Imported by: 209 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 219 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×61
     - `tasks` ×26
     - `conversations` ×22
     - `infra` ×19
-    - `debug` ×14
+    - `debug` ×16
     - `page` ×14
-    - `database` ×9
+    - `database` ×11
     - `active-data` ×8
+    - `framework` ×6
+    - `build` ×5
     - `primitives` ×4
-    - `build` ×3
     - `network` ×3
     - `stats` ×3
     - `apps-core` ×2
     - `backup` ×2
-    - `framework` ×2
     - `integrations` ×2
     - `reports` ×2
     - `auth/privileged-access`

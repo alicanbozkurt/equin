@@ -10,6 +10,8 @@ export {
   pgbouncerService,
   pgbouncerConnection,
   ensureDatabaseConfig,
+  clusterEndpoints,
+  splitDatabaseConfig,
   writeReleaseDatabaseConfig,
   bundledGateway,
   spawnGatewayDaemon,

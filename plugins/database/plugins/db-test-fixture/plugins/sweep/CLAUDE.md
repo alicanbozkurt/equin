@@ -65,6 +65,7 @@ would close an import cycle. Same split, same reason, as its sibling
   - Uses:
     - `database/admin.countActiveConnections`
     - `database/admin.DatabaseState`
+    - `database/admin.distinctClusters`
     - `database/admin.dropDatabase`
     - `database/admin.getAdminPool`
     - `database/admin.inspectDatabase`

@@ -34,8 +34,7 @@ import {
   type Namespace,
 } from "@plugins/infra/plugins/namespace/core";
 import { worktreesDir } from "@plugins/infra/plugins/paths/server";
-
-export const COMPOSITION_MARKER_FILE = "composition.json";
+import { COMPOSITION_MARKER_FILE } from "@plugins/infra/plugins/paths/core";
 
 export interface CompositionMarker {
   composition: string;

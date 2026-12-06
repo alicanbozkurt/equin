@@ -1,3 +1,5 @@
+import { namespaceCluster } from "@plugins/database/core";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import { z } from "zod";
 import { openShortLivedClient } from "@plugins/database/plugins/admin/server";
 import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
@@ -46,7 +48,10 @@ const SELECT_SLOW_OPS = `
 const COUNT_SLOW_OPS = `SELECT count(*)::int AS n FROM slow_ops`;
 
 async function fetchWorktree(name: string): Promise<ClusterWorktree> {
-  const pool = await openShortLivedClient(name);
+  const pool = await openShortLivedClient(
+    await namespaceCluster(asNamespace(name)),
+    name,
+  );
   try {
     const [ops, { n }] = await Promise.all([
       queryRows(pool, {

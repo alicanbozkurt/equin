@@ -1,3 +1,4 @@
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import {
   databaseExists,
   dropDatabaseIfIdle,
@@ -41,6 +42,13 @@ import {
 // the dry run takes (`applySchemaLayerFrom`); concurrent mints are arbitrated
 // by `forkDatabase`'s own atomic publish (the loser drops its temp).
 
+/**
+ * Where every migration shadow lives: a copy of main's database that only a
+ * rolled-back dry run reads, so the crash-unsafe cluster's (decision D46).
+ * Main's own database — the source of the fork — is the durable one's.
+ */
+export const MIGRATION_SHADOW_CLUSTER = "scratch" satisfies DatabaseCluster;
+
 /** Today in UTC, as the shadow key's day: `YYYY-MM-DD`. */
 function utcDay(now: Date): string {
   return now.toISOString().slice(0, 10);
@@ -62,8 +70,12 @@ export async function ensureMigrationShadow(opts: {
     `${opts.migrationsTree}@${utcDay(opts.now ?? new Date())}`,
   );
   const target = dryRunTarget(name);
-  if (!(await databaseExists(name))) {
-    await forkDatabase(opts.mainDatabase, name, opts.exclusions);
+  if (!(await databaseExists(MIGRATION_SHADOW_CLUSTER, name))) {
+    await forkDatabase(
+      { cluster: "durable", name: opts.mainDatabase },
+      { cluster: MIGRATION_SHADOW_CLUSTER, name },
+      opts.exclusions,
+    );
   }
   await reapOtherShadows(opts.mainDatabase, name);
   return target;
@@ -81,7 +93,7 @@ export async function reapOtherShadows(
   mainDatabase: string,
   current: string,
 ): Promise<void> {
-  const databases = await listDatabases();
+  const databases = await listDatabases(MIGRATION_SHADOW_CLUSTER);
   const owners = new Set(databases.map(migrationShadowOwnerHash));
   for (const db of databases) {
     const shadow = parseMigrationShadowName(db);
@@ -89,6 +101,7 @@ export async function reapOtherShadows(
     if (!isMigrationShadowOf(db, mainDatabase) && owners.has(shadow.mainHash))
       continue;
     const outcome = await dropDatabaseIfIdle({
+      cluster: MIGRATION_SHADOW_CLUSTER,
       unserved: db,
       reason:
         "a superseded or orphaned migration shadow: only migration-applies-clean dry runs connect to one",

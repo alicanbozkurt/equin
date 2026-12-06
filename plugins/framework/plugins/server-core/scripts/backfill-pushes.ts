@@ -24,7 +24,10 @@ import {
   index,
 } from "drizzle-orm/pg-core";
 import { spawnExpectOk } from "@plugins/infra/plugins/spawn/core";
-import { resolveNamespaceAlias } from "@plugins/infra/plugins/namespace/core";
+import {
+  asNamespace,
+  resolveNamespaceAlias,
+} from "@plugins/infra/plugins/namespace/core";
 import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
   ensureMainWorktreeRoot,
@@ -179,9 +182,13 @@ function argNamespace(): string {
 
 const worktree = argNamespace();
 
-import { readFileSync } from "@plugins/packages/plugins/timed-fs/core";
 import { GIT } from "@plugins/infra/plugins/paths/server";
-import { DATABASE_CONFIG_PATH } from "@plugins/database/core";
+import {
+  buildConnectionString,
+  clusterConnection,
+  namespaceClusterSync,
+  readDatabaseConfigSync,
+} from "@plugins/database/core";
 import {
   CONVERSATION_TRAILER,
   PUSH_TRAILER,
@@ -194,23 +201,15 @@ import {
 // milliseconds, and a minute is only ever reached by a wedge.
 const GIT_TIMEOUT_MS = 60_000;
 
-const dbConfigPath = DATABASE_CONFIG_PATH;
-let host = "localhost",
-  port = "5432",
-  user = process.env.USER ?? "postgres";
-try {
-  const cfg = JSON.parse(readFileSync(dbConfigPath, "utf-8"));
-  host = cfg.connection?.host ?? host;
-  port = String(cfg.connection?.port ?? port);
-  user = cfg.connection?.user ?? user;
-  // eslint-disable-next-line promise-safety/no-bare-catch
-} catch {}
-host = process.env.PGHOST ?? host;
-port = process.env.PGPORT ?? port;
-user = process.env.PGUSER ?? user;
-const connectionString = host.startsWith("/")
-  ? `postgres://${user}@/${worktree}?host=${encodeURIComponent(host)}&port=${port}`
-  : `postgres://${user}@${host}:${port}/${worktree}`;
+// The namespace's own cluster (decision D46: main's durable, a worktree's
+// scratch), direct — never through PgBouncer.
+const connectionString = buildConnectionString(
+  clusterConnection(
+    readDatabaseConfigSync(),
+    namespaceClusterSync(asNamespace(worktree)),
+  ),
+  worktree,
+);
 
 console.log(`DB:   ${connectionString}`);
 console.log(`Mode: ${DRY_RUN ? "DRY RUN (pass --write to apply)" : "WRITE"}\n`);

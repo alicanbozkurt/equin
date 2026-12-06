@@ -1,3 +1,4 @@
+import { namespaceClusterSync } from "@plugins/database/core";
 import {
   gatewayOriginSync,
   gatewayPortSync,
@@ -22,6 +23,7 @@ import {
 } from "@plugins/build/plugins/restart-skip/core";
 import { realpath } from "@plugins/packages/plugins/timed-fs/core";
 import { ensureDatabase } from "@plugins/database/plugins/admin/server";
+import { moveToOwnCluster } from "@plugins/framework/plugins/cli/plugins/db/plugins/refork/cli";
 import { settleFailedServe, switchSpec } from "./spec-switch";
 import {
   type WorktreeSpec,
@@ -736,8 +738,17 @@ export async function deployNamespace(
     // Every other composition gets an EMPTY database, created race-safely; the
     // backend's boot migrator fills in the schema on its first spawn.
     if (!target.isMainComposition) {
-      await span("ensureDatabase", "build:database", "ensure database", () =>
-        ensureDatabase(ns),
+      await span(
+        "ensureDatabase",
+        "build:database",
+        "ensure database",
+        async () => {
+          // One made before the host's databases were split (decision D46) is
+          // still in the durable cluster: moved, not created afresh beside it
+          // (its backend held down until this deploy restarts it).
+          if ((await moveToOwnCluster(ns)) === null)
+            await ensureDatabase(namespaceClusterSync(ns), ns);
+        },
       );
     }
 

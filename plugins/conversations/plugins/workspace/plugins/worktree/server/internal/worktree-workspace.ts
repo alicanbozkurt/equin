@@ -2,10 +2,13 @@ import { cp } from "node:fs/promises";
 import { access, stat } from "@plugins/packages/plugins/timed-fs/core";
 import type { WorkspaceImpl } from "@plugins/conversations/plugins/workspace/server";
 import { databaseForkJob } from "@plugins/database/plugins/fork/server";
-import { databaseExists } from "@plugins/database/plugins/admin/server";
+import { findNamespaceDatabase } from "@plugins/database/plugins/admin/server";
 import { configDir } from "@plugins/config_v2/data-dirs";
 import { servedConfigDir } from "@plugins/config_v2/plugins/disk-read/core";
-import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
+import {
+  asNamespace,
+  MAIN_WORKTREE_NAME,
+} from "@plugins/infra/plugins/namespace/core";
 import { attemptBranchName } from "@plugins/infra/plugins/worktree/core";
 import { latestSupervisedRun } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import {
@@ -85,7 +88,10 @@ export const worktreeWorkspace: WorkspaceImpl<"worktree"> = {
   // from main, the same durable job a launch enqueues — not awaited, as at
   // launch: the agent's first worktree-DB op comes later (MCP / build).
   async onResume({ attemptId }) {
-    if (await databaseExists(attemptId)) return;
+    const ns = asNamespace(attemptId);
+    // In any cluster: one forked before the split (decision D46) is still in
+    // the durable cluster, and moves at the worktree's next build.
+    if ((await findNamespaceDatabase(ns)) !== null) return;
     await databaseForkJob.enqueue({
       source: MAIN_WORKTREE_NAME,
       target: attemptId,

@@ -55,6 +55,8 @@ dropped out from under it.
     - `database/admin.describeLeftOutForLink`
     - `database/admin.describeUndeclaredCopy`
     - `database/admin.describeUndeclaredSchema`
+    - `database/admin.distinctClusters`
+    - `database/admin.findNamespaceDatabase`
     - `database/admin.forkDatabase`
     - `database/admin.forkExclusions`
     - `database/admin.ForkPlanError`

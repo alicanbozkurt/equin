@@ -101,7 +101,7 @@ export async function runOnBox(opts: {
 }): Promise<InspectResult> {
   const deployment = await resolveSite(opts.site);
 
-  const pool = await openShortLivedClient(MAIN_WORKTREE_NAME);
+  const pool = await openShortLivedClient("durable", MAIN_WORKTREE_NAME);
   const { server, health } = await (async () => {
     try {
       const db = drizzle(pool);

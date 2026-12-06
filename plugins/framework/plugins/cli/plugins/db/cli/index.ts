@@ -130,5 +130,21 @@ export default defineCliCommand({
       ],
       run: () => import("./upgrade"),
     }),
+    defineCliCommand<[], { apply?: boolean }>({
+      name: "split-clusters",
+      description:
+        "Split this host's databases between the durable cluster (main's and " +
+        "each composition's) and the crash-unsafe scratch cluster (worktree " +
+        "forks, the test pool), decision D46. Writes `clusters` to " +
+        "database.json once the scratch cluster answers; moves nothing (a " +
+        "worktree's database moves at its next build) and restarts nothing.",
+      options: [
+        {
+          flags: "--apply",
+          description: "Write it (without: a dry run printing the plan).",
+        },
+      ],
+      run: () => import("./split-clusters"),
+    }),
   ],
 });

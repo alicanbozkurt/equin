@@ -73,7 +73,7 @@ describe("backupDatabase with ExcludeFromBackup", () => {
     const archive = join(dir, `${name}.dump`);
 
     const plan = await backupDatabase(
-      name,
+      { cluster: source.cluster, name },
       archive,
       { tables: ["traces"] },
       { strict: true },
@@ -98,7 +98,11 @@ describe("backupDatabase with ExcludeFromBackup", () => {
     expect(await countRows(restored.db, "traces")).toBe(0);
     expect(await countRows(restored.db, "tasks")).toBe(1);
 
-    const info = await inspectBackup(archive, name, plan.excludedTables);
+    const info = await inspectBackup(
+      archive,
+      { cluster: source.cluster, name },
+      plan.excludedTables,
+    );
     const byName = new Map(info.tables.map((t) => [t.name, t]));
     expect(byName.get("traces")?.rowsExcluded).toBe(true);
     expect(byName.get("tasks")?.rowsExcluded).toBe(false);
@@ -116,7 +120,7 @@ describe("backupDatabase with ExcludeFromBackup", () => {
     const out = join(dir, "kept-link.dump");
 
     const err = await backupDatabase(
-      name,
+      { cluster: source.cluster, name },
       out,
       { tables: ["chord_rounds"] },
       { strict: true },
@@ -149,7 +153,7 @@ describe("backupDatabase with ExcludeFromBackup", () => {
     const out = join(dir, "kept-for-link.dump");
 
     const plan = await backupDatabase(
-      name,
+      { cluster: source.cluster, name },
       out,
       { tables: ["chord_rounds", "traces"] },
       { strict: false },
@@ -168,7 +172,7 @@ describe("backupDatabase with ExcludeFromBackup", () => {
   test("a declared table the database lacks is reported, not fatal", async () => {
     const name = await databaseName(source.db);
     const plan = await backupDatabase(
-      name,
+      { cluster: source.cluster, name },
       join(dir, "unmatched.dump"),
       { tables: ["no_such_table"] },
       { strict: true },

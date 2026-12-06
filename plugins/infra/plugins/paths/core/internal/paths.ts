@@ -374,6 +374,9 @@ export const RUN_ERROR_SUFFIX = ".error";
  */
 export const WORKTREE_SPEC_FILE = "spec.json";
 
+/** A composition namespace's provenance marker: see `worktreeArtifacts.compositionMarker`. */
+export const COMPOSITION_MARKER_FILE = "composition.json";
+
 /**
  * Canonical on-disk paths for the per-worktree files: the namespace's
  * registration record and its build/release artifacts.
@@ -421,6 +424,16 @@ export const worktreeArtifacts = {
    * cold backend never delays the page. Like `spec`, the gateway spells the
    * name again in Go. No `<id>` variant: one live answer per namespace.
    */
+  /**
+   * The provenance marker of a namespace a composition is served under
+   * (`composition` + `checkout`, the pair the elision rule cannot give back),
+   * stamped by the build before anything else of the namespace is written
+   * (`stampCompositionMarker`, infra/worktree). Its presence on a single-label
+   * namespace is what says "a composition served from main" rather than "a
+   * checkout's own app" (`database/core`'s `namespaceCluster` reads it so).
+   */
+  compositionMarker: (name: Namespace): AppPath =>
+    joinAppPath(worktreeDataDir(name), COMPOSITION_MARKER_FILE),
   documentHead: (name: Namespace): AppPath =>
     joinAppPath(worktreeDataDir(name), "document-head.json"),
   /**

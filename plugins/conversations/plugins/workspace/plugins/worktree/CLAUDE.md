@@ -109,7 +109,7 @@ Design: [`research/2026-10-28-global-supervised-worktree-checkout.md`](../../../
     - `infra/git/checkout-watch` ×2
     - `config_v2.getConfig`
     - `conversations/workspace.Workspace`
-    - `database/admin.databaseExists`
+    - `database/admin.findNamespaceDatabase`
     - `database/fork.databaseForkJob`
     - `infra/deps.requestDep`
     - `infra/warmup.defineWarmup`

@@ -29,7 +29,7 @@ export async function readKnownTestReports(
   const byFingerprint = new Map(
     paths.map((path) => [testFailingFingerprint({ path }), path]),
   );
-  const pool = await openShortLivedClient(MAIN_WORKTREE_NAME);
+  const pool = await openShortLivedClient("durable", MAIN_WORKTREE_NAME);
   try {
     const rows = await queryRows(pool, {
       sql: "SELECT id, fingerprint, task_id, fix_state FROM reports WHERE kind = $1 AND fingerprint = ANY($2::text[]) ORDER BY last_seen_at DESC",

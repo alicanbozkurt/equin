@@ -1,3 +1,7 @@
+import {
+  clusterConnection,
+  namespaceClusterSync,
+} from "@plugins/database/core";
 import { Pool } from "pg";
 import {
   buildConnectionString,
@@ -37,11 +41,7 @@ export function openDeployDb(): DeployDb {
   const config = readDatabaseConfigSync();
   const pool = new Pool({
     connectionString: buildConnectionString(
-      {
-        host: process.env.PGHOST ?? config.connection.host,
-        port: Number(process.env.PGPORT ?? config.connection.port),
-        user: process.env.PGUSER ?? config.connection.user,
-      },
+      clusterConnection(config, namespaceClusterSync(targetNamespace())),
       namespace,
     ),
     max: 2,

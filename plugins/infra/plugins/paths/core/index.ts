@@ -11,6 +11,7 @@ export {
   checkoutBuildLock,
   RUN_TERMINAL_SUFFIX,
   WORKTREE_SPEC_FILE,
+  COMPOSITION_MARKER_FILE,
   CLAUDE_DIR,
   CLAUDE_PROJECTS_DIR,
   CLAUDE_USER_CONFIG,
@@ -62,6 +63,8 @@ export {
 } from "./internal/checkout-admin-dir";
 // Who acts as a namespace: stamped by the CLI, read by the reaper.
 export {
+  isCompositionNamespace,
+  isCompositionNamespaceSync,
   readCheckoutOwner,
   readCheckoutOwnerSync,
 } from "./internal/checkout-owner";

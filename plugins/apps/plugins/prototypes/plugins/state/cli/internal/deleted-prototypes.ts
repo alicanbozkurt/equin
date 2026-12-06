@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { libpqEnvSync } from "@plugins/database/core";
+import { libpqEnvSync, namespaceClusterSync } from "@plugins/database/core";
 import {
   queryRows,
   SqlRowError,
@@ -49,7 +49,7 @@ const NO_TABLE = "42P01";
 export async function readDeletedPrototypes(
   namespace: Namespace,
 ): Promise<DeletedPrototypes> {
-  const env = libpqEnvSync();
+  const env = libpqEnvSync(namespaceClusterSync(namespace));
   const { Client } = await import("pg");
   const client = new Client({
     host: env.PGHOST,

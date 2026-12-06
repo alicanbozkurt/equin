@@ -2,18 +2,27 @@ import { createReadStream } from "node:fs";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDatabaseSql } from "@plugins/database/core";
+import {
+  createDatabaseSql,
+  namespaceDatabase,
+  type DatabaseRef,
+} from "@plugins/database/core";
+import { queryRows } from "@plugins/database/plugins/sql-rows/core";
+import type { HeldBackend } from "@plugins/infra/plugins/worktree/plugins/backend-hold/core";
+import { z } from "zod";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { pgClientBin } from "@plugins/database/plugins/client-tools/server";
 import { FORKED_AT_SETTING } from "@plugins/database/plugins/fork-point/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
-import { libpqSubprocessEnv } from "./pool";
+import { getAdminPool, libpqSubprocessEnv } from "./pool";
 import { runDatabaseDdl } from "./database-ddl";
 import { databaseExists, dropDatabase } from "./databases";
 import { FreezeCopies } from "./freeze-copies";
 
 // A fork's temp is never served: no namespace names it, so no backend boots on
 // it before the rename publishes it under the target's name.
-const UNSERVED_TEMP = (temp: string) => ({
+const UNSERVED_TEMP = (cluster: DatabaseCluster, temp: string) => ({
+  cluster,
   unserved: temp,
   reason: "a fork's temp, never published: no backend boots on it",
 });
@@ -86,17 +95,25 @@ function assertSafeName(name: string): void {
 // `signal.reason`. That ordering is the point — the temp is reclaimed BEFORE the
 // abort is reported, so cancelling a fork never trades a released gate slot for
 // a leaked `f_*__forking` database.
+//
+// Source and target may live in different clusters (decision D46: main's
+// database is durable, a worktree's copy is scratch): the dump reads the
+// source's cluster, and everything the fork writes — the temp, its lease, the
+// restore, the stamp and the rename — happens in the target's.
 export async function forkDatabase(
-  source: string,
-  target: string,
+  sourceRef: DatabaseRef,
+  targetRef: DatabaseRef,
   exclusions: ForkExclusions,
   signal?: AbortSignal,
 ): Promise<ForkOutcome> {
   signal?.throwIfAborted();
+  const source = sourceRef.name;
+  const target = targetRef.name;
+  const cluster = targetRef.cluster;
   assertSafeName(source);
   assertSafeName(target);
   // Canonical name only exists on full completion → already done, no-op.
-  if (await databaseExists(target)) return { kind: "already-present" };
+  if (await databaseExists(cluster, target)) return { kind: "already-present" };
   // Turn the DECLARED set into flags by matching it against the SOURCE
   // database's own catalog (./fork-plan), which is also where the declarations
   // get checked against what is actually there — a pattern claimed by two
@@ -104,7 +121,7 @@ export async function forkDatabase(
   //
   // Before `CREATE DATABASE temp`, deliberately: the two states ./fork-plan
   // refuses outright must leave no temp behind to sweep.
-  const plan = await resolveForkPlan(source, exclusions);
+  const plan = await resolveForkPlan(sourceRef, exclusions);
   // All of these are findings, not failures — see ForkPlan for why neither may
   // stop a fork. They are logged here so EVERY path says them once, and handed
   // back so the caller that has a human (the CLI) or a bell (the fork job) can
@@ -121,11 +138,43 @@ export async function forkDatabase(
   for (const copy of plan.undeclaredCopies) {
     console.warn(`[db-fork] ${describeUndeclaredCopy(copy)}`);
   }
+  const published = await copyDatabase(
+    sourceRef,
+    targetRef,
+    {
+      excludeTableData: plan.excludeTableData,
+      // Every row is in by now, so each copied row is older than the fork
+      // point and each row the fork's own backend writes is newer.
+      settle: (temp) => stampForkPoint(cluster, temp),
+    },
+    signal,
+  );
+  return published ? { kind: "forked", plan } : { kind: "already-present" };
+}
+
+/**
+ * The copy behind `forkDatabase` and `moveDatabase`: `source` dumped into a
+ * temp in the target's cluster, `settle` run on the temp once every row is
+ * in, then the temp published under the target's name. `true` when this
+ * call published it, `false` when a concurrent copy did first.
+ */
+async function copyDatabase(
+  sourceRef: DatabaseRef,
+  targetRef: DatabaseRef,
+  how: {
+    readonly excludeTableData: readonly string[];
+    readonly settle: (temp: string) => Promise<void>;
+  },
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const source = sourceRef.name;
+  const target = targetRef.name;
+  const cluster = targetRef.cluster;
   const temp = forkTempName(target);
   // Everything from CREATE to RENAME runs under the temp's lease
   // (./fork-lease): it is what tells `database.fork-temp-sweep` this temp is
   // live, at every step — not only while pg_restore happens to be connected.
-  return withForkTempLease(temp, async (): Promise<ForkOutcome> => {
+  return withForkTempLease(cluster, temp, async (): Promise<boolean> => {
     // No stale-temp reap: forkTempName is per-invocation unique, so there is never
     // a stale temp of *our own* name to drop. Orphan reclamation is solely the
     // fork-temp-sweep's job now. Accepted trade-off: a failing target's
@@ -135,19 +184,22 @@ export async function forkDatabase(
     // Whole-database DDL (copies the template): the database-DDL bound, not the
     // 60 s default — see ./database-ddl.
     await runDatabaseDdl(
+      cluster,
       `fork ${source} → ${target}: CREATE DATABASE ${temp} copies the template database`,
       createDatabaseSql(temp),
     );
-    const subprocessEnv = {
+    const sourceEnv = await libpqSubprocessEnv(sourceRef.cluster);
+    const targetEnv = await libpqSubprocessEnv(cluster);
+    const subprocessEnv = (libpq: Record<string, string>) => ({
       ...process.env,
-      ...(await libpqSubprocessEnv()),
+      ...libpq,
       // The dump/restore CLIENTS are darwinbg-demoted below, but the server-side
       // restore runs in a Postgres backend we cannot demote. Disabling parallel
       // maintenance workers keeps each restore's index builds to one backend, so
       // a fork costs at most one un-demotable core (bounded further by the
       // db-fork gate).
       PGOPTIONS: "-c max_parallel_maintenance_workers=0",
-    };
+    });
     // What NOT to copy comes from the caller, assembled from the `ExcludeFromFork`
     // / `ExcludeSchemaDataFromFork` contributions each owning plugin declares (see
     // ./fork-exclusion) and resolved against the source catalog above. This file
@@ -185,7 +237,18 @@ export async function forkDatabase(
               unbounded:
                 "detached fork job / CLI terminal: nothing shorter than the dump bounds it",
             };
-        const opts = { env: subprocessEnv, background: true, ...bound };
+        // The dump reads the source's cluster; every restore step writes the
+        // target's.
+        const dumpOpts = {
+          env: subprocessEnv(sourceEnv),
+          background: true,
+          ...bound,
+        };
+        const opts = {
+          env: subprocessEnv(targetEnv),
+          background: true,
+          ...bound,
+        };
         let failure: string | undefined;
         // An abort makes spawnCaptured kill the child and throw `signal.reason`.
         // Reclaim first, report second: the temp is dropped BEFORE that throw
@@ -197,10 +260,10 @@ export async function forkDatabase(
               "-Fc",
               "-f",
               archive,
-              ...plan.excludeTableData.map((t) => `--exclude-table-data=${t}`),
+              ...how.excludeTableData.map((t) => `--exclude-table-data=${t}`),
               source,
             ],
-            opts,
+            dumpOpts,
           );
           if (dump.exitCode !== 0) {
             failure = `pg_dump exited ${dump.exitCode ?? dump.signalCode}: ${dump.stderr}`;
@@ -208,11 +271,11 @@ export async function forkDatabase(
             failure = await restoreFrozen(archive, temp, dir, opts);
           }
         } catch (err) {
-          await dropDatabase(UNSERVED_TEMP(temp));
+          await dropDatabase(UNSERVED_TEMP(cluster, temp));
           throw err;
         }
         if (failure !== undefined) {
-          await dropDatabase(UNSERVED_TEMP(temp));
+          await dropDatabase(UNSERVED_TEMP(cluster, temp));
           throw new Error(
             `forkDatabase(${source} → ${target}) failed: ${failure}`,
           );
@@ -229,14 +292,13 @@ export async function forkDatabase(
     // its rows (pending jobs, crontab watermarks) stay behind. The forked
     // database is born queue-capable instead of being repaired at first boot.
 
-    // Stamp the fork point: every row is in by now, so each copied row is older
-    // than it and each row the fork's own backend writes is newer. Before the
-    // rename, so the canonical name never exists unstamped; a failure here
-    // reclaims the temp like any other.
+    // Settle the temp (a fork stamps its fork point; a move carries the
+    // source's settings). Before the rename, so the canonical name never
+    // exists unsettled; a failure here reclaims the temp like any other.
     try {
-      await stampForkPoint(temp);
+      await how.settle(temp);
     } catch (err) {
-      await dropDatabase(UNSERVED_TEMP(temp));
+      await dropDatabase(UNSERVED_TEMP(cluster, temp));
       throw err;
     }
 
@@ -255,6 +317,7 @@ export async function forkDatabase(
       // Waits on the database-object lock (behind another database's create,
       // drop or rename): the database-DDL bound — see ./database-ddl.
       await runDatabaseDdl(
+        cluster,
         `fork ${source} → ${target}: ALTER DATABASE ${temp} RENAME waits on the database lock`,
         `ALTER DATABASE "${temp}" RENAME TO "${target}"`,
       );
@@ -263,15 +326,120 @@ export async function forkDatabase(
         err instanceof Error &&
         "code" in err &&
         (err as { code?: string }).code === "42P04"; // duplicate_database
-      if (dup || (await databaseExists(target))) {
-        await dropDatabase(UNSERVED_TEMP(temp)); // drop our loser temp; target already published
-        return { kind: "already-present" };
+      if (dup || (await databaseExists(cluster, target))) {
+        await dropDatabase(UNSERVED_TEMP(cluster, temp)); // drop our loser temp; target already published
+        return false;
       }
       throw err;
     }
 
-    return { kind: "forked", plan };
+    return true;
   });
+}
+
+/**
+ * Move a held namespace's database into its own cluster (`namespaceCluster`,
+ * decision D46) from `from`, where it was made before the host's databases
+ * were split: every row and every database-level setting (its fork point
+ * included, so the rows it wrote stay its own) copied, published under its
+ * name, then the old copy dropped. Its backend must be held down: a write
+ * landing after the dump would be lost.
+ *
+ * Refused when the database is already in both clusters: which copy holds
+ * the namespace's data is not this function's to guess.
+ */
+export async function moveDatabase(
+  held: HeldBackend,
+  from: DatabaseCluster,
+): Promise<void> {
+  const target = await namespaceDatabase(held.namespace);
+  const source: DatabaseRef = { cluster: from, name: target.name };
+  assertSafeName(target.name);
+  if (from === target.cluster)
+    throw new Error(
+      `moveDatabase(${target.name}): it already belongs in the ${from} cluster`,
+    );
+  if (await databaseExists(target.cluster, target.name))
+    throw new Error(
+      `moveDatabase(${target.name}): it exists in both the ${from} and the ${target.cluster} cluster; ` +
+        `keep one by hand (\`./equin db fork --replace\` re-forks it from main).`,
+    );
+  const settings = await readDatabaseSettings(source);
+  const published = await copyDatabase(source, target, {
+    excludeTableData: [],
+    settle: (temp) => applyDatabaseSettings(target.cluster, temp, settings),
+  });
+  // Another copy (a fork job queued for a database it did not see in the
+  // other cluster) published the target first: that one is not this data,
+  // so the source is the only copy of it and stays.
+  if (!published)
+    throw new Error(
+      `moveDatabase(${target.name}): a concurrent copy created it in the ${target.cluster} cluster ` +
+        `while it was being moved from the ${from} one; both are kept — keep one by hand ` +
+        `(\`./equin db fork --replace\` re-forks it from main).`,
+    );
+  await dropDatabase({
+    cluster: from,
+    unserved: target.name,
+    reason: `moved to the ${target.cluster} cluster; its backend is held down`,
+  });
+}
+
+const DatabaseSettingRow = z.object({
+  role: z.string().nullable(),
+  setting: z.string(),
+});
+type DatabaseSetting = z.infer<typeof DatabaseSettingRow>;
+
+/** A database's own settings (`ALTER DATABASE … SET`, `ALTER ROLE … IN DATABASE … SET`): a dump without --create does not carry them. */
+async function readDatabaseSettings(
+  db: DatabaseRef,
+): Promise<DatabaseSetting[]> {
+  return queryRows(await getAdminPool(db.cluster), {
+    sql: `SELECT r.rolname::text AS role, unnest(s.setconfig) AS setting
+            FROM pg_db_role_setting s
+            JOIN pg_database d ON d.oid = s.setdatabase
+            LEFT JOIN pg_roles r ON r.oid = s.setrole
+           WHERE d.datname = $1`,
+    params: [db.name],
+    row: DatabaseSettingRow,
+  });
+}
+
+async function applyDatabaseSettings(
+  cluster: DatabaseCluster,
+  database: string,
+  settings: readonly DatabaseSetting[],
+): Promise<void> {
+  for (const { role, setting } of settings) {
+    const eq = setting.indexOf("=");
+    const name = setting.slice(0, eq);
+    const value = setting.slice(eq + 1);
+    // A list setting is stored as its printed list, which one quoted literal
+    // would turn into a single element: refused, loudly.
+    if (
+      eq < 1 ||
+      !/^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ||
+      value.includes(",")
+    )
+      throw new Error(
+        `moveDatabase: database setting "${setting}" of ${database} cannot be copied as one value; copy it by hand`,
+      );
+    const [stmt] = await queryRows(await getAdminPool(cluster), {
+      sql:
+        role === null
+          ? "SELECT format('ALTER DATABASE %I SET %s = %L', $1::text, $2::text, $3::text) AS stmt"
+          : "SELECT format('ALTER ROLE %I IN DATABASE %I SET %s = %L', $4::text, $1::text, $2::text, $3::text) AS stmt",
+      params:
+        role === null ? [database, name, value] : [database, name, value, role],
+      row: z.object({ stmt: z.string() }),
+    });
+    await runDatabaseDdl(
+      cluster,
+      `move ${database}: carry its setting ${name}`,
+      stmt!.stmt,
+    );
+  }
 }
 
 type RestoreOpts = Parameters<typeof spawnCaptured>[1];
@@ -376,11 +544,15 @@ async function restoreFrozen(
  * backend can tell the rows it inherited (the conversations main's backend
  * follows) from the ones it wrote. Seen by every session opened afterwards.
  */
-async function stampForkPoint(database: string): Promise<void> {
+async function stampForkPoint(
+  cluster: DatabaseCluster,
+  database: string,
+): Promise<void> {
   assertSafeName(database);
   // `ALTER DATABASE … SET` takes a literal only, so the clock is read and
   // spliced in server-side.
   await runDatabaseDdl(
+    cluster,
     `stamp ${database}'s fork point: ALTER DATABASE SET ${FORKED_AT_SETTING}`,
     `DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET ${FORKED_AT_SETTING} = %L', '${database}', clock_timestamp()::text); END $$`,
   );

@@ -1,3 +1,5 @@
+import { clusterConnection } from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { Pool } from "pg";
 // Connect via the database CORE barrel, not admin/server: the admin pool module
 // throws at import time if the retired worktree variable is unset, which is the norm in a
@@ -38,14 +40,18 @@ export type DirectDbResult<T> =
   | { kind: "unreachable"; cause: string }
   | { kind: "no-database" };
 
-// Run `fn` against a direct (non-pgbouncer) max:1 pool on `database` in the
-// configured cluster. See withDirectConnection for the classification contract.
+// Run `fn` against a direct (non-pgbouncer) max:1 pool on `database` in
+// `cluster`. See withDirectConnection for the classification contract.
 export async function withDirectDb<T>(
+  cluster: DatabaseCluster,
   database: string,
   fn: (pool: Pool) => Promise<T>,
 ): Promise<DirectDbResult<T>> {
   return withDirectConnection(
-    buildConnectionString(readDatabaseConfigSync().connection, database),
+    buildConnectionString(
+      clusterConnection(readDatabaseConfigSync(), cluster),
+      database,
+    ),
     fn,
   );
 }

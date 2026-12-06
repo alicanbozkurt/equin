@@ -4,3 +4,4 @@
 // the worktree's database applied a migration this branch rewrote.
 export { forkFromMain } from "./internal/fork-from-main";
 export type { ForkFromMain } from "./internal/fork-from-main";
+export { moveToOwnCluster } from "./internal/move-to-cluster";

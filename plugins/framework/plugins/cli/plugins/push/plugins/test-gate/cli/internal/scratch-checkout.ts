@@ -1,3 +1,4 @@
+import { namespaceClusterSync } from "@plugins/database/core";
 import { mkdtemp, rm } from "node:fs/promises";
 import { exists } from "@plugins/packages/plugins/timed-fs/core";
 import { tmpdir } from "node:os";
@@ -94,8 +95,10 @@ export async function withScratchCheckout<T>(
 async function dropScratchDatabase(dir: AppPath): Promise<void> {
   if (!(await exists(dir))) return;
   const name = await checkoutNamespace(dir);
-  if (await databaseExists(name))
+  const cluster = namespaceClusterSync(name);
+  if (await databaseExists(cluster, name))
     await dropDatabase({
+      cluster,
       unserved: name,
       reason:
         "the push test gate's merge-base checkout: only its test run used it, and that run has ended",

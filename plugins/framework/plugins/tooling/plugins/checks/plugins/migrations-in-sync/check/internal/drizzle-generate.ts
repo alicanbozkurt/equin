@@ -96,7 +96,9 @@ export async function runDrizzleGenerate(
         // is inherited by everything the child spawns in turn.
         env: {
           ...process.env,
-          ...libpqEnvSync(),
+          // drizzle-kit `generate` diffs files and dials nothing; the
+          // variables only keep a stray libpq lookup off a default socket.
+          ...libpqEnvSync("scratch"),
           NO_COLOR: "1",
         },
       },

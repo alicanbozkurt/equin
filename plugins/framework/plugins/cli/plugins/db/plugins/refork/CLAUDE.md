@@ -8,7 +8,9 @@
 - Cli:
   - Uses: `framework/server-core.installDeclaredListEntries`
   - Exports (types): `ForkFromMain`
-  - Exports (values): `forkFromMain`
+  - Exports (values):
+    - `forkFromMain`
+    - `moveToOwnCluster`
 - Cross-plugin:
   - Imported by:
     - `framework/cli/build`

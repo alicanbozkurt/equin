@@ -1,3 +1,5 @@
+import { namespaceDatabase } from "@plugins/database/core";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import { z } from "zod";
 import { NonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import { defineSupervisedJob } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
@@ -7,6 +9,7 @@ import {
   describeLeftOutForLink,
   describeUndeclaredCopy,
   describeUndeclaredSchema,
+  findNamespaceDatabase,
   forkDatabase,
   ForkPlanError,
   forkExclusions,
@@ -66,7 +69,19 @@ export const databaseForkJob = defineSupervisedJob({
       // The declared exclusion set, whole on every host (data lists).
       // `forkExclusions` throws rather than returning an empty set, so a
       // process that read nothing can never quietly fork everything.
-      outcome = await forkDatabase(source, target, forkExclusions());
+      // Each in its namespace's cluster (decision D46): main's in the durable
+      // one, a worktree's copy in the scratch one.
+      // A database the target already has in ANY cluster counts as there:
+      // one forked before the split still sits in the durable cluster until
+      // its build moves it, and a fresh copy beside it would strand its rows.
+      outcome =
+        (await findNamespaceDatabase(asNamespace(target))) !== null
+          ? { kind: "already-present" }
+          : await forkDatabase(
+              await namespaceDatabase(asNamespace(source)),
+              await namespaceDatabase(asNamespace(target)),
+              forkExclusions(),
+            );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log(`fork ${source} → ${target} failed: ${message}`, "stderr");

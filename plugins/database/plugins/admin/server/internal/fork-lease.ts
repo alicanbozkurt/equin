@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { queryOne } from "@plugins/database/plugins/sql-rows/core";
 import { dropDatabase } from "./databases";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { createAdminSession } from "./pool";
 
 // Is a fork temp still being worked on? Its LEASE says so: a session-held
@@ -28,9 +29,12 @@ const FORK_LEASE_CLASS = 1718579819;
 const TRY_LOCK = "SELECT pg_try_advisory_lock($1, hashtext($2)) AS ok";
 
 async function openLease(
+  cluster: DatabaseCluster,
   temp: string,
 ): Promise<{ ok: boolean; release: () => Promise<void> }> {
-  const session = await createAdminSession("fork-lease");
+  // On the temp's own cluster: the sweep that tests the lease lists that
+  // cluster's temps, and advisory locks are per database — per cluster.
+  const session = await createAdminSession("fork-lease", cluster);
   await session.connect();
   try {
     const { ok } = await queryOne(session, {
@@ -52,10 +56,11 @@ async function openLease(
  * assumption, thrown.
  */
 export async function withForkTempLease<T>(
+  cluster: DatabaseCluster,
   temp: string,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const lease = await openLease(temp);
+  const lease = await openLease(cluster, temp);
   try {
     if (!lease.ok) {
       throw new Error(
@@ -73,12 +78,14 @@ export async function withForkTempLease<T>(
  * stays held across the drop, so a fork cannot start on the name meanwhile.
  */
 export async function reclaimForkTemp(
+  cluster: DatabaseCluster,
   temp: string,
 ): Promise<"dropped" | "in-use"> {
-  const lease = await openLease(temp);
+  const lease = await openLease(cluster, temp);
   try {
     if (!lease.ok) return "in-use";
     await dropDatabase({
+      cluster,
       unserved: temp,
       reason:
         "an orphaned fork temp: never published, so no backend boots on it",

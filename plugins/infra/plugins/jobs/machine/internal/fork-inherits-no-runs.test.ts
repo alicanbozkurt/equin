@@ -90,7 +90,11 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await targetPool?.end();
-  await dropDatabase({ unserved: target, reason: "a test database" });
+  await dropDatabase({
+    cluster: "scratch",
+    unserved: target,
+    reason: "a test database",
+  });
   await source.drop();
 });
 
@@ -123,12 +127,12 @@ describe("a fork inherits no run of its source", () => {
     expect(await keysInFlightOn(source.db, [runId])).toEqual(new Set([runId]));
 
     const outcome = await forkDatabase(
-      source.name,
-      target,
+      { cluster: source.cluster, name: source.name },
+      { cluster: "scratch", name: target },
       forkExclusionsFrom([{ contributions: jobsForkExclusions }]),
     );
     expect(outcome.kind).toBe("forked");
-    targetPool = await openShortLivedClient(target);
+    targetPool = await openShortLivedClient("scratch", target);
     const fork = drizzle(targetPool);
 
     // Nothing to resume, nothing to replay, nothing queued to wake it.

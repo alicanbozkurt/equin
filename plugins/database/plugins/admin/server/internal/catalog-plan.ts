@@ -1,5 +1,6 @@
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { z } from "zod";
+import type { DatabaseRef } from "@plugins/database/core";
 import { openShortLivedClient } from "./pool";
 
 // The part of turning declared exclusions into `pg_dump` flags that forks and
@@ -278,9 +279,9 @@ const ForeignKeyRowSchema = z.object({
  * other policies.
  */
 export async function readSchemaCatalog(
-  source: string,
+  source: DatabaseRef,
 ): Promise<SchemaCatalog> {
-  const pool = await openShortLivedClient(source);
+  const pool = await openShortLivedClient(source.cluster, source.name);
   try {
     // Every `relname` is cast to `text`. `relname` is `name`, and `pg` cannot
     // decode `name[]` — see CatalogRowSchema for what that silently produced.

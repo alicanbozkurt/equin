@@ -40,6 +40,7 @@ import { withDirectDb } from "./internal/direct-db";
 import { declaredSchemaInputs } from "./internal/declared-schema-inputs";
 import {
   ensureMigrationShadow,
+  MIGRATION_SHADOW_CLUSTER,
   reapOtherShadows,
 } from "./internal/migration-shadow";
 
@@ -176,7 +177,8 @@ const check: Check = {
 
     // Does main's database exist? Asked of the maintenance database, so the
     // check opens no session on main at all.
-    const probe = await withDirectDb("postgres", (pool) =>
+    // Main's database is the durable cluster's (decision D46).
+    const probe = await withDirectDb("durable", "postgres", (pool) =>
       queryOne(pool, {
         sql: "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1) AS present",
         params: [database],
@@ -225,7 +227,11 @@ const check: Check = {
         hint: "The dry run runs in a fork of main, never in main itself. Fix what the fork reports (the same pg_dump | pg_restore every worktree fork runs) and re-run the check.",
       };
     }
-    const result = await withDirectDb(shadow.database, dryRun(shadow));
+    const result = await withDirectDb(
+      MIGRATION_SHADOW_CLUSTER,
+      shadow.database,
+      dryRun(shadow),
+    );
     switch (result.kind) {
       case "ok":
         return result.value;
@@ -262,8 +268,10 @@ async function schemaOnlyDryRun(
   // Over the maintenance database, directly, like every other connection this
   // check opens itself (./internal/direct-db.ts). The name comes from the
   // shadow grammar (hex and underscores), so it is safe to quote.
-  const created = await withDirectDb("postgres", (pool) =>
-    pool.query(createDatabaseSql(scratch)),
+  const created = await withDirectDb(
+    MIGRATION_SHADOW_CLUSTER,
+    "postgres",
+    (pool) => pool.query(createDatabaseSql(scratch)),
   );
   if (created.kind !== "ok")
     return cannotVerify(
@@ -275,8 +283,10 @@ async function schemaOnlyDryRun(
   try {
     return await verdictOnScratch(scratch, mainDatabase, dryRun(target));
   } finally {
-    const dropped = await withDirectDb("postgres", (pool) =>
-      pool.query(`DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`),
+    const dropped = await withDirectDb(
+      MIGRATION_SHADOW_CLUSTER,
+      "postgres",
+      (pool) => pool.query(`DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`),
     );
     // Loud: a scratch shadow left behind is the next reap's, not silence.
     if (dropped.kind !== "ok")
@@ -291,7 +301,7 @@ async function verdictOnScratch(
   mainDatabase: string,
   dryRun: (pool: Pool) => Promise<CheckResult>,
 ): Promise<CheckResult> {
-  const result = await withDirectDb(scratch, dryRun);
+  const result = await withDirectDb(MIGRATION_SHADOW_CLUSTER, scratch, dryRun);
   switch (result.kind) {
     case "ok":
       return result.value.ok

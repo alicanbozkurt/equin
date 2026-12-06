@@ -1,3 +1,4 @@
+import { namespaceCluster } from "@plugins/database/core";
 import { z } from "zod";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { recordReport } from "@plugins/reports/plugins/engine/server";
@@ -123,7 +124,11 @@ export const lockWatchJob = defineJob({
     await probeNewConnection({
       stallMs: CONNECT_STALL_MS,
       connect: async () => {
-        const probe = await openShortLivedClient(runtimeNamespace());
+        const ns = runtimeNamespace();
+        const probe = await openShortLivedClient(
+          await namespaceCluster(ns),
+          ns,
+        );
         try {
           await probe.query("SELECT 1");
         } finally {

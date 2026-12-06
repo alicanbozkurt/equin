@@ -1,3 +1,5 @@
+import { namespaceClusterSync } from "@plugins/database/core";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import {
   readdirSync,
   readFileSync,
@@ -127,7 +129,10 @@ const check: Check = {
     // never applied it → no real drift) by reading the ledger. Only now do we
     // open a direct (non-pgbouncer) connection to this worktree's own DB.
     const worktreeDb = basename(root);
-    const ledger = await withDirectDb(worktreeDb, async (pool) => {
+    const ledger = await withDirectDb(
+      namespaceClusterSync(asNamespace(worktreeDb)),
+      worktreeDb,
+      async (pool) => {
       try {
         const rows = await queryRows(pool, {
           sql: `SELECT hash FROM ${MIGRATIONS_TABLE_NAME}`,
@@ -140,7 +145,8 @@ const check: Check = {
         if ((e as { code?: string }).code === "42P01") return new Set<string>();
         throw e;
       }
-    });
+      },
+    );
 
     // No database (3D000): an unforked worktree applied nothing → no drift.
     if (ledger.kind === "no-database") return { ok: true };

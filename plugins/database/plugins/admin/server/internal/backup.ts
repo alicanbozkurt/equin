@@ -3,6 +3,7 @@ import { pgClientBin } from "@plugins/database/plugins/client-tools/server";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import { z } from "zod";
+import type { DatabaseRef } from "@plugins/database/core";
 import { libpqSubprocessEnv, openShortLivedClient } from "./pool";
 import {
   resolveBackupPlan,
@@ -42,12 +43,13 @@ export type BackupInfo = {
 // Returns the plan so the caller can say in the manifest what was left out, and
 // what was kept after all.
 export async function backupDatabase(
-  name: string,
+  database: DatabaseRef,
   outFile: string,
   exclusions: BackupExclusions,
   options: BackupPlanOptions,
 ): Promise<BackupPlan> {
-  const plan = await resolveBackupPlan(name, exclusions, options);
+  const { name } = database;
+  const plan = await resolveBackupPlan(database, exclusions, options);
   // Findings, not failures: a composition database may simply not have the
   // table, or be on an older schema that still links to it. Logged so they land
   // in the backup transcript.
@@ -75,7 +77,10 @@ export async function backupDatabase(
       name,
     ],
     {
-      env: { ...process.env, ...(await libpqSubprocessEnv()) },
+      env: {
+        ...process.env,
+        ...(await libpqSubprocessEnv(database.cluster)),
+      },
       tier: "background",
       unbounded:
         "supervised backup child: nothing shorter than the dump itself bounds it",
@@ -107,10 +112,10 @@ const TableStatRowSchema = z.object({
 // the previous approach ran `pg_restore --data-only` to re-decompress the whole
 // dump and count every row line-by-line in JS, roughly doubling the dump cost.
 async function readTableStats(
-  name: string,
+  database: DatabaseRef,
   excludedTables: readonly string[],
 ): Promise<TableStat[]> {
-  const pool = await openShortLivedClient(name);
+  const pool = await openShortLivedClient(database.cluster, database.name);
   try {
     const rows = await queryRows(pool, {
       // `relname` is a `name`, cast so the column decodes as the `text` the
@@ -134,12 +139,12 @@ async function readTableStats(
 // counted as backed up.
 export async function inspectBackup(
   file: string,
-  name: string,
+  database: DatabaseRef,
   excludedTables: readonly string[],
 ): Promise<BackupInfo> {
   const [fileStat, tables] = await Promise.all([
     stat(file),
-    readTableStats(name, excludedTables),
+    readTableStats(database, excludedTables),
   ]);
-  return { name, sizeBytes: fileStat.size, tables };
+  return { name: database.name, sizeBytes: fileStat.size, tables };
 }

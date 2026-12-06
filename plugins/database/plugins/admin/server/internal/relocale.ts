@@ -13,6 +13,9 @@ import { queryOne, queryRows } from "@plugins/database/plugins/sql-rows/core";
 import { spawnCaptured } from "@plugins/infra/plugins/spawn/core";
 import type { HeldBackend } from "@plugins/infra/plugins/worktree/plugins/backend-hold/core";
 import { hashHex } from "@plugins/packages/plugins/string-hash/core";
+import { namespaceCluster } from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
+import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { runDatabaseDdl } from "./database-ddl";
 import { databaseExists } from "./databases";
 import { getAdminPool, libpqSubprocessEnv, openShortLivedClient } from "./pool";
@@ -73,8 +76,13 @@ const CollationRow = z.object({
 });
 
 /** Throws `55006` (object in use) unless nothing else is connected to `db`. */
-async function renameDatabase(from: string, to: string, what: string) {
-  await runDatabaseDdl(what, `ALTER DATABASE "${from}" RENAME TO "${to}"`);
+async function renameDatabase(
+  c: DatabaseCluster,
+  from: string,
+  to: string,
+  what: string,
+) {
+  await runDatabaseDdl(c, what, `ALTER DATABASE "${from}" RENAME TO "${to}"`);
 }
 
 /**
@@ -82,15 +90,19 @@ async function renameDatabase(from: string, to: string, what: string) {
  * connect between the terminate and the rename (a direct dialer: PgBouncer is
  * held), so a rename refused for one is retried a few times, then fails loudly.
  */
-async function renameAwayFromStragglers(name: string, to: string) {
-  const pool = await getAdminPool();
+async function renameAwayFromStragglers(
+  c: DatabaseCluster,
+  name: string,
+  to: string,
+) {
+  const pool = await getAdminPool(c);
   for (let attempt = 1; ; attempt++) {
     await pool.query(
       "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
       [name],
     );
     try {
-      await renameDatabase(name, to, `relocale ${name}: rename it away`);
+      await renameDatabase(c, name, to, `relocale ${name}: rename it away`);
       return;
     } catch (err) {
       const inUse = (err as { code?: unknown }).code === "55006";
@@ -100,8 +112,13 @@ async function renameAwayFromStragglers(name: string, to: string) {
 }
 
 /** Database-level settings (`ALTER DATABASE … SET`, `ALTER ROLE … IN DATABASE … SET`): a dump without --create does not carry them. */
-async function copyDatabaseSettings(from: string, to: string) {
+async function copyDatabaseSettings(
+  c: DatabaseCluster,
+  from: string,
+  to: string,
+) {
   await runDatabaseDdl(
+    c,
     `relocale: copy ${from}'s database settings to ${to}`,
     `DO $$ DECLARE r record; k text; v text; BEGIN
   FOR r IN SELECT s.setrole, unnest(s.setconfig) AS kv FROM pg_db_role_setting s
@@ -136,8 +153,8 @@ const TableRow = z.object({
  * leaves'. Generated columns are left out — the restore recomputed
  * them under the new locale (full-text search's tsvector parses by it).
  */
-async function tableHashes(db: string) {
-  const pool = await openShortLivedClient(db);
+async function tableHashes(c: DatabaseCluster, db: string) {
+  const pool = await openShortLivedClient(c, db);
   // A full scan of a large table (traces: ~1 GB on main) outlasts the 60 s
   // default; this is a held move a person watches.
   return withQueryDeadline(
@@ -197,8 +214,8 @@ const DbFacts = z.object({
 });
 
 /** `name`'s catalog row, or null when no database has that name. */
-async function dbFacts(name: string) {
-  const rows = await queryRows(await getAdminPool(), {
+async function dbFacts(c: DatabaseCluster, name: string) {
+  const rows = await queryRows(await getAdminPool(c), {
     sql: "SELECT oid, datlocprovider AS provider, datlocale AS locale, datallowconn AS allowconn FROM pg_database WHERE datname = $1",
     params: [name],
     row: DbFacts,
@@ -206,8 +223,8 @@ async function dbFacts(name: string) {
   return rows[0] ?? null;
 }
 
-const dropDb = (db: string, what: string) =>
-  runDatabaseDdl(what, `DROP DATABASE "${db}" WITH (FORCE)`);
+const dropDb = (c: DatabaseCluster, db: string, what: string) =>
+  runDatabaseDdl(c, what, `DROP DATABASE "${db}" WITH (FORCE)`);
 
 /**
  * Hold `name` with an empty database that refuses every connection, while the
@@ -216,29 +233,38 @@ const dropDb = (db: string, what: string) =>
  * creates nothing; whatever dials it fails loudly. Answers its oid, so only
  * this placeholder is ever dropped.
  */
-async function holdNameWithPlaceholder(name: string): Promise<number> {
+async function holdNameWithPlaceholder(
+  c: DatabaseCluster,
+  name: string,
+): Promise<number> {
   await runDatabaseDdl(
+    c,
     `relocale ${name}: hold the name with a placeholder`,
     createDatabaseSql(name),
   );
   await runDatabaseDdl(
+    c,
     `relocale ${name}: the placeholder refuses connections`,
     `ALTER DATABASE "${name}" ALLOW_CONNECTIONS false`,
   );
-  const facts = await dbFacts(name);
+  const facts = await dbFacts(c, name);
   if (facts === null) throw new Error(`relocale ${name}: placeholder vanished`);
   return facts.oid;
 }
 
 /** Drop `name` only if it is still the placeholder this move made. */
-async function dropPlaceholder(name: string, oid: number): Promise<void> {
-  const facts = await dbFacts(name);
+async function dropPlaceholder(
+  c: DatabaseCluster,
+  name: string,
+  oid: number,
+): Promise<void> {
+  const facts = await dbFacts(c, name);
   if (facts === null) return;
   if (facts.oid !== oid || facts.allowconn)
     throw new Error(
       `relocale ${name}: "${name}" is no longer this move's placeholder (something replaced it); left alone.`,
     );
-  await dropDb(name, `relocale ${name}: drop the placeholder`);
+  await dropDb(c, name, `relocale ${name}: drop the placeholder`);
 }
 
 /** Runs every step, then throws the first failure (each step is independent). */
@@ -267,10 +293,11 @@ export async function moveDatabaseToDeclaredLocale(
   opts: { jobs: number; log: (line: string) => void },
 ): Promise<RelocaleOutcome> {
   const name = held.namespace;
+  const c = await namespaceCluster(name);
   const backup = relocaleBackupName(name);
   const copy = relocaleCopyName(name);
   const { log } = opts;
-  const pool = await getAdminPool();
+  const pool = await getAdminPool(c);
   const before = await queryOne(pool, {
     sql: `SELECT d.datlocprovider AS provider, d.datcollate AS collate, d.datlocale AS locale,
             d.datacl::text AS acl, shobj_description(d.oid, 'pg_database') AS comment,
@@ -291,13 +318,13 @@ export async function moveDatabaseToDeclaredLocale(
       `relocale ${name}: it has a database ACL, comment or another owner, which this move does not carry over; nothing was touched.`,
     );
   for (const leftover of [backup, copy])
-    if (await databaseExists(leftover))
+    if (await databaseExists(c, leftover))
       throw new Error(
         `relocale ${name}: "${leftover}" already exists (an earlier move's backup or copy); drop or restore it first. Nothing was touched.`,
       );
   const from = describeDatabaseCollation(before);
   const env = {
-    ...(await libpqSubprocessEnv()),
+    ...(await libpqSubprocessEnv(c)),
     PGOPTIONS: "-c maintenance_work_mem=512MB",
   };
   const timings: Partial<RelocaleTimings> = {};
@@ -313,12 +340,12 @@ export async function moveDatabaseToDeclaredLocale(
     return r;
   };
 
-  return withPoolerHeld(name, async () => {
-    await timed("rename-away", () => renameAwayFromStragglers(name, backup));
+  return withPoolerHeld(c, name, async () => {
+    await timed("rename-away", () => renameAwayFromStragglers(c, name, backup));
     let placeholder: number | null = null;
     let dir: string | null = null;
     try {
-      placeholder = await holdNameWithPlaceholder(name);
+      placeholder = await holdNameWithPlaceholder(c, name);
       dir = await mkdtemp(join(tmpdir(), "db-relocale-"));
       const dump = join(dir, "dump");
       await timed("dump", async () =>
@@ -337,6 +364,7 @@ export async function moveDatabaseToDeclaredLocale(
       );
       await timed("restore", async () => {
         await runDatabaseDdl(
+          c,
           `relocale ${name}: create its copy`,
           createDatabaseSql(copy),
         );
@@ -352,7 +380,7 @@ export async function moveDatabaseToDeclaredLocale(
           ],
           env,
         );
-        await copyDatabaseSettings(backup, copy);
+        await copyDatabaseSettings(c, backup, copy);
       });
       await timed("analyze", async () =>
         runTool(
@@ -369,8 +397,8 @@ export async function moveDatabaseToDeclaredLocale(
       );
       const { rows, tables, recomputed } = await timed("verify", async () => {
         const [a, b] = await Promise.all([
-          tableHashes(backup),
-          tableHashes(copy),
+          tableHashes(c, backup),
+          tableHashes(c, copy),
         ]);
         const differ = [
           ...new Set([...a.hashes.keys(), ...b.hashes.keys()]),
@@ -389,9 +417,14 @@ export async function moveDatabaseToDeclaredLocale(
       });
       const placeholderOid = placeholder;
       await timed("publish", async () => {
-        await dropPlaceholder(name, placeholderOid);
+        await dropPlaceholder(c, name, placeholderOid);
         placeholder = null;
-        await renameDatabase(copy, name, `relocale ${name}: publish the copy`);
+        await renameDatabase(
+          c,
+          copy,
+          name,
+          `relocale ${name}: publish the copy`,
+        );
       });
       return {
         kind: "moved",
@@ -409,11 +442,12 @@ export async function moveDatabaseToDeclaredLocale(
       try {
         await allSteps([
           async () => {
-            if (ph !== null) await dropPlaceholder(name, ph);
+            if (ph !== null) await dropPlaceholder(c, name, ph);
           },
           async () => {
-            if ((await dbFacts(name)) === null)
+            if ((await dbFacts(c, name)) === null)
               await renameDatabase(
+                c,
                 backup,
                 name,
                 `relocale ${name}: put it back`,
@@ -424,8 +458,8 @@ export async function moveDatabaseToDeclaredLocale(
               );
           },
           async () => {
-            if (await databaseExists(copy))
-              await dropDb(copy, `relocale ${name}: drop the failed copy`);
+            if (await databaseExists(c, copy))
+              await dropDb(c, copy, `relocale ${name}: drop the failed copy`);
           },
         ]);
       } catch (putBack) {
@@ -448,23 +482,24 @@ export async function moveDatabaseToDeclaredLocale(
  */
 export async function revertLocaleMove(held: HeldBackend): Promise<void> {
   const name = held.namespace;
+  const c = await namespaceCluster(name);
   const backup = relocaleBackupName(name);
-  if (!(await databaseExists(backup)))
+  if (!(await databaseExists(c, backup)))
     throw new Error(
       `relocale ${name}: no kept original ("${backup}") to go back to.`,
     );
   const rejected = relocaleCopyName(name);
-  await withPoolerHeld(name, async () => {
-    if (await databaseExists(name)) {
-      if (await databaseExists(rejected))
+  await withPoolerHeld(c, name, async () => {
+    if (await databaseExists(c, name)) {
+      if (await databaseExists(c, rejected))
         throw new Error(
           `relocale ${name}: both "${name}" and "${rejected}" exist; resolve by hand.`,
         );
-      await renameAwayFromStragglers(name, rejected);
+      await renameAwayFromStragglers(c, name, rejected);
     }
-    await renameDatabase(backup, name, `relocale ${name}: revert`);
-    if (await databaseExists(rejected))
-      await dropDb(rejected, `relocale ${name}: drop the reverted copy`);
+    await renameDatabase(c, backup, name, `relocale ${name}: revert`);
+    if (await databaseExists(c, rejected))
+      await dropDb(c, rejected, `relocale ${name}: drop the reverted copy`);
   });
 }
 
@@ -473,10 +508,11 @@ export async function revertLocaleMove(held: HeldBackend): Promise<void> {
  * on the declared locale, accepts connections, and holds as many tables as
  * the original. Anything else may mean the original is the only copy.
  */
-export async function dropLocaleMoveBackup(name: string): Promise<boolean> {
+export async function dropLocaleMoveBackup(name: Namespace): Promise<boolean> {
+  const c = await namespaceCluster(name);
   const backup = relocaleBackupName(name);
-  if (!(await databaseExists(backup))) return false;
-  const moved = await dbFacts(name);
+  if (!(await databaseExists(c, backup))) return false;
+  const moved = await dbFacts(c, name);
   if (
     moved === null ||
     moved.provider !== "b" ||
@@ -486,17 +522,20 @@ export async function dropLocaleMoveBackup(name: string): Promise<boolean> {
     throw new Error(
       `relocale ${name}: "${name}" is not a moved database on the declared locale; "${backup}" may be the only copy and is kept.`,
     );
-  const [a, b] = await Promise.all([tableCount(backup), tableCount(name)]);
+  const [a, b] = await Promise.all([
+    tableCount(c, backup),
+    tableCount(c, name),
+  ]);
   if (a !== b)
     throw new Error(
       `relocale ${name}: "${name}" has ${b} tables and the kept original ${a}; kept.`,
     );
-  await dropDb(backup, `relocale ${name}: drop the kept original`);
+  await dropDb(c, backup, `relocale ${name}: drop the kept original`);
   return true;
 }
 
-async function tableCount(db: string): Promise<number> {
-  const pool = await openShortLivedClient(db);
+async function tableCount(c: DatabaseCluster, db: string): Promise<number> {
+  const pool = await openShortLivedClient(c, db);
   try {
     const r = await queryOne(pool, {
       sql: "SELECT count(*) AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema')",

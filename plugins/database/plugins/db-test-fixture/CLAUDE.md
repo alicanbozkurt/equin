@@ -22,6 +22,12 @@ Never hand-write mirror `CREATE TABLE` DDL (it drifts; the
 tables keep their own DDL helpers (e.g. live-state-snapshot's
 `ensureSnapshotTable`).
 
+The pool lives in the **scratch** cluster by default (decision D46: a
+throwaway belongs in the crash-unsafe cluster); `createTestDb({ cluster:
+"durable" })` leases from the durable cluster's own pool, for a suite whose
+subject is that cluster (lane isolation). Each cluster has its own pool and
+its own leases; `TestDb.cluster` says which.
+
 ## A pool, never CREATE / DROP DATABASE per suite
 
 Members are `test_<n>__testpool` (`core/internal/pool-name.ts`), never dropped

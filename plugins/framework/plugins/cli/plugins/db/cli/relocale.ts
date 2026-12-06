@@ -32,7 +32,7 @@ const run: CliAction<
       `"${name}" is main's database: equin is offline while it moves. Pass --main to mean it.`,
     );
   if (opts.dropBackup === true) {
-    const dropped = await dropLocaleMoveBackup(name);
+    const dropped = await dropLocaleMoveBackup(asNamespace(name));
     console.log(
       dropped
         ? `Dropped "${relocaleBackupName(name)}" (the original of "${name}").`

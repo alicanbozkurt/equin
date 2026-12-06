@@ -6,7 +6,7 @@ import {
   listAttempts,
   listTasks,
 } from "@plugins/tasks/plugins/tasks-core/server";
-import { listDatabases } from "@plugins/database/plugins/admin/server";
+import { listDatabasesByCluster } from "@plugins/database/plugins/admin/server";
 import { ensureMainWorktreeRoot } from "@plugins/infra/plugins/worktree/server";
 import type { WorktreeEntry } from "../../shared/scan";
 import { dirExists } from "./reap";
@@ -159,6 +159,14 @@ export interface EntrySink {
 // Every worktree row: one per attempt, then one per canonical worktree dir no
 // attempt row names. Rows are reported as they complete — 1257 worktrees × a
 // git status each take far longer than a reader should wait for the first.
+// Every database name in either cluster: an attempt's is in its own (the
+// scratch one, decision D46), or still in the durable one when it was forked
+// before the split.
+async function listNamespaceDatabaseNames(): Promise<string[]> {
+  const { durable, scratch } = await listDatabasesByCluster();
+  return [...new Set([...durable, ...scratch])];
+}
+
 export async function produceWorktreeEntries(sink: EntrySink): Promise<void> {
   const root = await ensureMainWorktreeRoot();
 
@@ -169,7 +177,7 @@ export async function produceWorktreeEntries(sink: EntrySink): Promise<void> {
     listAttempts(),
     attemptClosings(),
     listTasks(),
-    listDatabases(),
+    listNamespaceDatabaseNames(),
   ]);
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const dbSet = new Set(databases);
@@ -205,7 +213,7 @@ export async function rebuildEntries(
   ids: readonly string[],
 ): Promise<Map<string, WorktreeEntry | null>> {
   const [databases, closings] = await Promise.all([
-    listDatabases(),
+    listNamespaceDatabaseNames(),
     attemptClosings(),
   ]);
   const dbSet = new Set(databases);
@@ -234,7 +242,7 @@ export async function movedEntryIds(
 ): Promise<string[]> {
   const live = entries.filter((e) => e.dirExists || e.dbExists);
   if (live.length === 0) return [];
-  const dbSet = new Set(await listDatabases());
+  const dbSet = new Set(await listNamespaceDatabaseNames());
   const moved = await pMap(live, CONCURRENCY, async (e) =>
     e.dbExists !== dbSet.has(e.attemptId) ||
     e.dirExists !== (await dirExists(e.worktreePath))

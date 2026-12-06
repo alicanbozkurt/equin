@@ -464,6 +464,7 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `CLAUDE_USER_CONFIG`
     - `claudeProjectDirName`
     - `claudeTranscriptPath`
+    - `COMPOSITION_MARKER_FILE`
     - `DATA_DIR_KINDS`
     - `dataRoot`
     - `dataRootWriteViolationSync`
@@ -471,6 +472,8 @@ reaped namespaces' gateway logs were each found by accident, months in.
     - `defineDataDir`
     - `deploysForCheckoutSync`
     - `getDataDirs`
+    - `isCompositionNamespace`
+    - `isCompositionNamespaceSync`
     - `isHostSingleton`
     - `isMainCheckoutOrSlot`
     - `isMainSlotCheckout`

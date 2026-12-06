@@ -28,6 +28,10 @@ import {
   loadDatabaseConfig,
   loadedDatabaseConfig,
   buildConnectionString,
+  clusterConnection,
+  loadedRuntimeCluster,
+  loadRuntimeCluster,
+  type DatabaseRef,
   CURRENT_DATABASE_COLLATION_SQL,
   describeDatabaseCollation,
   sortsByCodePoint,
@@ -54,7 +58,10 @@ import {
 } from "@plugins/database/plugins/pgbouncer/core";
 import { raiseSocketSendBuffer } from "@plugins/packages/plugins/socket-buffer/machine";
 import { convergePgbouncerConfig } from "@plugins/database/plugins/pgbouncer/machine";
-import { DATABASE_CLUSTERS } from "@plugins/database/plugins/embedded/core";
+import {
+  DATABASE_CLUSTERS,
+  type DatabaseCluster,
+} from "@plugins/database/plugins/embedded/core";
 import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { SchemaNotReadyError } from "@plugins/framework/plugins/server-core/core";
 import { isHostSingleton } from "@plugins/infra/plugins/paths/core";
@@ -88,13 +95,14 @@ import {
 // file or the environment as it loads (barrel-import's load guard). A headless
 // test process loads it in the `bun test` preload, its stand-in for a boot.
 const config = () => loadedDatabaseConfig();
+// This process's database lives in its namespace's cluster (decision D46:
+// main's and a composition's in the durable one, a worktree's in the scratch
+// one) — read from what the namespace is, never from the database's name.
+const ownCluster = () => loadedRuntimeCluster();
+const endpoints = () => config().clusters[ownCluster()];
 // The cluster's own socket. A session-bound LISTEN (`listen` below) must use it:
 // pgbouncer's transaction pooling breaks LISTEN.
-const direct = () => ({
-  host: process.env.PGHOST ?? config().connection.host,
-  port: Number(process.env.PGPORT ?? config().connection.port),
-  user: process.env.PGUSER ?? config().connection.user,
-});
+const direct = () => clusterConnection(config(), ownCluster());
 // The app's two connection LANES, each its own pool all the way down: an app
 // `pg.Pool` per lane, and behind it a PgBouncer server pool per lane — the lane
 // logs in as its own role (`laneUser`), and PgBouncer pools by (database, user).
@@ -103,17 +111,17 @@ const direct = () => ({
 // use, is never shared with it. Without PgBouncer (a plain system Postgres) both
 // lanes dial the cluster directly as its user: there is no shared server pool to
 // split. See research/2026-11-04-global-pgbouncer-pool-per-lane.md.
-const viaPgbouncer = () => config().pgbouncer !== undefined;
+const viaPgbouncer = () => endpoints().pgbouncer !== undefined;
 
-function laneConnection(lane: PgbouncerLane) {
-  const { pgbouncer, connection } = config();
+function laneConnection(cluster: DatabaseCluster, lane: PgbouncerLane) {
+  const { pgbouncer, connection } = config().clusters[cluster];
   return pgbouncer
     ? {
         host: pgbouncer.host,
         port: pgbouncer.port,
         user: laneUser(connection.user, lane),
       }
-    : direct();
+    : clusterConnection(config(), cluster);
 }
 
 // Each app pool is exactly its lane's PgBouncer `pool_size`: read from the one
@@ -756,12 +764,12 @@ function raiseStatementSendBuffer(client: ClientBase): void {
  * Build both lane pools for one database, the wrapper installed. Exported for
  * the lane-isolation test, which runs it against a throwaway database.
  */
-export function createLanePools(database: string): LanePools {
+export function createLanePools(database: DatabaseRef): LanePools {
   const front = createDbPool({
     name: "app",
     connectionString: buildConnectionString(
-      laneConnection("interactive"),
-      database,
+      laneConnection(database.cluster, "interactive"),
+      database.name,
     ),
     max: INTERACTIVE_POOL_SIZE,
     idleTimeoutMillis: 20_000,
@@ -770,8 +778,8 @@ export function createLanePools(database: string): LanePools {
   const background = createDbPool({
     name: "app-background",
     connectionString: buildConnectionString(
-      laneConnection("background"),
-      database,
+      laneConnection(database.cluster, "background"),
+      database.name,
     ),
     max: BACKGROUND_POOL_SIZE,
     idleTimeoutMillis: 20_000,
@@ -793,7 +801,10 @@ export function createLanePools(database: string): LanePools {
 let poolsSingleton: LanePools | null = null;
 
 function lanePools(): LanePools {
-  poolsSingleton ??= createLanePools(runtimeNamespace());
+  poolsSingleton ??= createLanePools({
+    cluster: ownCluster(),
+    name: runtimeNamespace(),
+  });
   return poolsSingleton;
 }
 
@@ -961,7 +972,7 @@ async function warmOne(p: Pool): Promise<void> {
 const LANE_ROLE_LOCK_KEY = "equin.database.lane-roles";
 
 async function ensureBackgroundRole(): Promise<void> {
-  const roleSql = backgroundLaneRoleSql(config().connection.user);
+  const roleSql = backgroundLaneRoleSql(endpoints().connection.user);
   await realDb().transaction(async (tx) => {
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${LANE_ROLE_LOCK_KEY}))`,
@@ -998,7 +1009,7 @@ function isPgbouncerUnknownUser(err: unknown): boolean {
 // its old config however often the files are compared.
 async function awaitBackgroundLane(mayReload: boolean): Promise<void> {
   const { background } = lanePools();
-  const user = laneUser(config().connection.user, "background");
+  const user = laneUser(endpoints().connection.user, "background");
   let lastErr: unknown = null;
   let reloadSent = false;
   await retryUntil(
@@ -1054,6 +1065,7 @@ export const pgDriver: DatabaseDriverImpl = {
   db: realDb,
   async ready({ serving }) {
     await loadDatabaseConfig();
+    await loadRuntimeCluster();
     try {
       assertCollation(await awaitDbReady(), serving);
     } catch (err) {
@@ -1111,6 +1123,7 @@ export const pgDriver: DatabaseDriverImpl = {
   // nothing of `ready()`, so the boot barrier takes it while `ready()` runs.
   holdSchemaGeneration: async (generation) => {
     await loadDatabaseConfig();
+    await loadRuntimeCluster();
     return generationLocks.hold(generation);
   },
   awaitGenerationsGone: (knowing) =>

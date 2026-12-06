@@ -1,7 +1,11 @@
+import { namespaceCluster } from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { z } from "zod";
 import { basename } from "path";
 import { Mcp } from "@plugins/infra/plugins/mcp/server";
 import {
+  asNamespace,
+  isNamespace,
   MAIN_WORKTREE_NAME,
   resolveNamespaceAlias,
 } from "@plugins/infra/plugins/namespace/core";
@@ -9,6 +13,7 @@ import { getConversation } from "@plugins/tasks/plugins/tasks-core/server";
 import {
   openShortLivedClient,
   databaseExists,
+  distinctClusters,
 } from "@plugins/database/plugins/admin/server";
 import {
   queryResult,
@@ -68,11 +73,23 @@ Pass \`database\` to target a different worktree (e.g. "att-1778089188-7uvf", or
     // before the name reaches a query or a connection string. That one check
     // is the authority: a second character class here drifted from it and
     // refused composition builds' databases.
-    if (!(await databaseExists(dbName))) {
+    // A namespace's database is in its namespace's cluster (decision D46);
+    // any other (a test-pool member, a fork temp) is looked for in each.
+    const candidates = isNamespace(dbName)
+      ? [await namespaceCluster(asNamespace(dbName))]
+      : await distinctClusters();
+    let cluster: DatabaseCluster | null = null;
+    for (const c of candidates) {
+      if (await databaseExists(c, dbName)) {
+        cluster = c;
+        break;
+      }
+    }
+    if (cluster === null) {
       throw new Error(`Database not found: "${dbName}"`);
     }
 
-    const pool = await openShortLivedClient(dbName);
+    const pool = await openShortLivedClient(cluster, dbName);
     try {
       const client = await pool.connect();
       try {

@@ -85,7 +85,7 @@ through `EQUIN_BUILD_DETACHED` instead.
 
 - Description: `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
 - Cli:
-  - Uses: 77 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 78 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `framework/cli/op-runtime` ×30
     - `installer` ×5
     - `framework/cli/bootstrap` ×4
@@ -97,13 +97,13 @@ through `EQUIN_BUILD_DETACHED` instead.
     - `installer/waits` ×3
     - `plugin-meta/plugin-records` ×3
     - `debug/profiling/op-log` ×2
+    - `framework/cli/db/refork` ×2
     - `infra/git/main-slots` ×2
     - `build/central-build-id.centralBuildOf`
     - `build/deployment.readServedDeployment`
     - `build/run-ledger.createBuildRunRecorder`
     - `build/step-baseline.judgeBuildSteps`
     - `framework/cli/build/build-steps.runBuildSteps`
-    - `framework/cli/db/refork.forkFromMain`
     - `framework/cli/doctor.assertPrerequisites`
     - `framework/cli/git-artifacts.registerMergeDrivers`
     - `framework/tooling/checks/type-check.readTypeCheckTree`

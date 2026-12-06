@@ -48,8 +48,11 @@ export async function assembleDatabases(
   // Read once, before any dump: it throws in a process that never collected
   // contributions, which must fail the source rather than dump everything.
   const exclusions = backupExclusions();
+  // The durable cluster holds every database an app owns (main's, each
+  // composition's — decision D46); the scratch one holds only copies, which
+  // are never backed up.
   const classified = await Promise.all(
-    (await listDatabases()).map(async (name) => ({
+    (await listDatabases("durable")).map(async (name) => ({
       name,
       kind: await classifyDatabase(name, hasCompositionMarker),
     })),
@@ -82,10 +85,11 @@ export async function assembleDatabases(
     targetDbs.map(async (db) => {
       const out = join(dir, `${db}.dump`);
       try {
-        const plan = await backupDatabase(db, out, exclusions, {
+        const ref = { cluster: "durable", name: db } as const;
+        const plan = await backupDatabase(ref, out, exclusions, {
           strict: db === ownDb,
         });
-        const info = await inspectBackup(out, db, plan.excludedTables);
+        const info = await inspectBackup(out, ref, plan.excludedTables);
         return {
           item: {
             label: db,

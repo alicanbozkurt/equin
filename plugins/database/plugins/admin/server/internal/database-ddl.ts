@@ -1,4 +1,5 @@
 import { withQueryDeadline } from "@plugins/database/plugins/connection/server";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { getAdminPool } from "./pool";
 
 /**
@@ -22,7 +23,7 @@ import { getAdminPool } from "./pool";
 export const DATABASE_DDL_QUERY_DEADLINE_MS = 10 * 60_000;
 
 /**
- * Run one whole-database DDL statement on the admin pool under the database-DDL
+ * Run one whole-database DDL statement on `cluster`'s admin pool under the database-DDL
  * bound, naming `what` on any deadline report.
  *
  * The statement runs on a client checked out with `await pool.connect()`, not
@@ -33,11 +34,15 @@ export const DATABASE_DDL_QUERY_DEADLINE_MS = 10 * 60_000;
  * would be lost and the 60 s default applied. An awaited checkout resumes in
  * this scope.
  */
-export async function runDatabaseDdl(what: string, sql: string): Promise<void> {
+export async function runDatabaseDdl(
+  cluster: DatabaseCluster,
+  what: string,
+  sql: string,
+): Promise<void> {
   await withQueryDeadline(
     { ms: DATABASE_DDL_QUERY_DEADLINE_MS, reason: what },
     async () => {
-      const client = await (await getAdminPool()).connect();
+      const client = await (await getAdminPool(cluster)).connect();
       try {
         await client.query(sql);
       } finally {

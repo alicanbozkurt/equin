@@ -17,10 +17,7 @@ import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/c
 
 import { rm } from "node:fs/promises";
 import { configDir } from "@plugins/config_v2/data-dirs";
-import {
-  databaseExists,
-  dropDatabase,
-} from "@plugins/database/plugins/admin/server";
+import { dropNamespaceDatabase } from "@plugins/database/plugins/admin/server";
 import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { holdBackendDown } from "@plugins/infra/plugins/worktree/plugins/backend-hold/server";
 import {
@@ -142,9 +139,7 @@ export async function reclaimNamespace(
   // The database may already be gone — an earlier reclaim dropped it, or a
   // legacy registry-only entry never had one — so the drop runs only when it
   // exists.
-  if (await databaseExists(ns)) {
-    await dropDatabase(held);
-  }
+  await dropNamespaceDatabase(held);
 
   onStep?.("config");
   // This namespace's subtree of config_v2's declared user-config directory — read

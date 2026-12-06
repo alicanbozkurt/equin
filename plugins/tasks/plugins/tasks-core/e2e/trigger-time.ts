@@ -1,3 +1,7 @@
+import {
+  clusterConnection,
+  namespaceClusterSync,
+} from "@plugins/database/core";
 /**
  * Trigger-time baseline for the task tree's tables (step 16·0, §4.3 of
  * research/2026-10-06-global-scoped-change-routing-p8-v3.md — Risk 4): what
@@ -73,11 +77,7 @@ if (namespace === MAIN_WORKTREE_NAME) {
 const config = readDatabaseConfigSync();
 const client = new Client({
   connectionString: buildConnectionString(
-    {
-      host: process.env.PGHOST ?? config.connection.host,
-      port: Number(process.env.PGPORT ?? config.connection.port),
-      user: process.env.PGUSER ?? config.connection.user,
-    },
+    clusterConnection(config, namespaceClusterSync(targetNamespace())),
     namespace,
   ),
 });

@@ -10,8 +10,10 @@ import {
 } from "@plugins/database/plugins/admin/server";
 import {
   buildConnectionString,
+  clusterConnection,
   loadDatabaseConfig,
 } from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { queryRows } from "@plugins/database/plugins/sql-rows/core";
 import {
   leaseOrder,
@@ -121,6 +123,8 @@ export async function extendBaseline(
 }
 
 export interface TestDb {
+  /** The cluster the leased database lives in. */
+  cluster: DatabaseCluster;
   /** The leased database's name, for a suite that builds its own pools on it. */
   name: string;
   db: NodePgDatabase;
@@ -146,6 +150,13 @@ export interface CreateTestDbOptions {
    * suite merely needs belongs in the baseline (`extendBaseline`).
    */
   changesSchema?: string;
+  /**
+   * The cluster to lease from (each has its own pool). Default `scratch`: a
+   * test database is a throwaway, and the crash-unsafe cluster is where
+   * throwaways live (decision D46). `durable` only for a suite whose subject is
+   * that cluster itself (lane isolation: main's PgBouncer and lane caps).
+   */
+  cluster?: DatabaseCluster;
 }
 
 /** Lease an isolated database on the running cluster: a drizzle handle, its connection string, and `drop()` for the suite's `afterAll`. */
@@ -154,9 +165,10 @@ export async function createTestDb(
 ): Promise<TestDb> {
   const prefix = options.prefix ?? "db_test";
   const baseline = options.baseline ?? null;
+  const cluster = options.cluster ?? "scratch";
   let lease: TestPoolLease;
   try {
-    lease = await leaseMember(baseline?.key ?? null);
+    lease = await leaseMember(cluster, baseline?.key ?? null);
   } catch (err) {
     // Loud, actionable failure — never a silent skip.
     const detail = err instanceof Error ? err.message : String(err);
@@ -170,16 +182,17 @@ export async function createTestDb(
   let connectionString: string;
   try {
     connectionString = buildConnectionString(
-      (await loadDatabaseConfig()).connection,
+      clusterConnection(await loadDatabaseConfig(), cluster),
       lease.name,
     );
     await prepareMember(
+      cluster,
       lease.name,
       connectionString,
       baseline,
       `${prefix} pid ${process.pid}`,
     );
-    pool = await openShortLivedClient(lease.name);
+    pool = await openShortLivedClient(cluster, lease.name);
   } catch (err) {
     try {
       if (pool) await pool.end();
@@ -191,6 +204,7 @@ export async function createTestDb(
 
   const open = pool;
   return {
+    cluster,
     name: lease.name,
     db: drizzle(open),
     connectionString,
@@ -200,11 +214,16 @@ export async function createTestDb(
         await open.end();
         // What `DROP DATABASE … WITH (FORCE)` did: no client the suite left
         // open (a LISTEN, a worker) outlives it into the next lease.
-        const member = await openShortLivedClient(lease.name);
+        const member = await openShortLivedClient(cluster, lease.name);
         try {
           await endOtherSessions(member);
           if (baseline !== null) {
-            changed = await schemaChangeOf(member, lease.name, baseline);
+            changed = await schemaChangeOf(
+              member,
+              cluster,
+              lease.name,
+              baseline,
+            );
             // A changed member no longer holds its baseline: recorded so, the
             // next lease of the baseline prefers a member that still does,
             // and rebuilds this one only when none is free.
@@ -244,8 +263,11 @@ export async function createTestDb(
  * wiped it, and its next lease replayed every migration (see
  * `TEST_POOL_FOREIGN_TAKEOVER_IDLE_MS`).
  */
-async function leaseMember(key: string | null): Promise<TestPoolLease> {
-  const rows = await queryRows(await getAdminPool(), {
+async function leaseMember(
+  cluster: DatabaseCluster,
+  key: string | null,
+): Promise<TestPoolLease> {
+  const rows = await queryRows(await getAdminPool(cluster), {
     sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment
           FROM pg_database WHERE right(datname, ${TEST_POOL_SUFFIX.length}) = $1`,
     params: [TEST_POOL_SUFFIX],
@@ -258,11 +280,11 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
   }));
   const members = leaseOrder(all, key, Date.now());
   for (const m of members) {
-    const lease = await tryLeaseTestPoolDb(m.name);
+    const lease = await tryLeaseTestPoolDb(cluster, m.name);
     if (lease === null) continue;
     // The sweep drops a member only under its lease, so it may have dropped
     // this one between the listing and the lock.
-    const state = await databaseState(m.name);
+    const state = await databaseState(cluster, m.name);
     if (state === "ready") return lease;
     if (state === "half-dropped") {
       // A run killed inside a recreate's drop left it invalid: it refuses
@@ -271,11 +293,12 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
       // now: the drop took its comment, and the reset builds the baseline).
       try {
         await dropDatabase({
+          cluster,
           unserved: m.name,
           reason:
             "a half-dropped test-pool member: finishing its interrupted drop",
         });
-        await ensureDatabase(m.name);
+        await ensureDatabase(cluster, m.name);
       } catch (err) {
         await lease.release();
         throw err;
@@ -289,13 +312,13 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
   for (let index = 0; ; index++) {
     if (taken.has(index)) continue;
     const name = testPoolDbName(index);
-    const lease = await tryLeaseTestPoolDb(name);
+    const lease = await tryLeaseTestPoolDb(cluster, name);
     if (lease === null) continue; // another process is creating it
     try {
-      await ensureDatabase(name);
+      await ensureDatabase(cluster, name);
       // Another process may have grown this index and released it since the
       // listing: the same rule as for a listed member applies.
-      const record = await readRecord(name);
+      const record = await readRecord(cluster, name);
       if (leaseOrder([{ name, index, record }], key, Date.now()).length === 0) {
         await lease.release();
         continue;
@@ -314,10 +337,11 @@ async function leaseMember(key: string | null): Promise<TestPoolLease> {
  */
 async function schemaChangeOf(
   member: Pool,
+  cluster: DatabaseCluster,
   name: string,
   baseline: TestDbBaseline,
 ): Promise<string | null> {
-  const record = await readRecord(name);
+  const record = await readRecord(cluster, name);
   if (record === null || record.key !== baseline.key) {
     return `the member no longer records baseline ${baseline.key}`;
   }
@@ -329,14 +353,15 @@ async function schemaChangeOf(
 
 /** Reset the leased member for this suite and record what it now holds. */
 async function prepareMember(
+  cluster: DatabaseCluster,
   name: string,
   connectionString: string,
   baseline: TestDbBaseline | null,
   leasedBy: string,
 ): Promise<void> {
-  const record = await readRecord(name);
+  const record = await readRecord(cluster, name);
   const kept = baseline?.keptTables ?? [];
-  let member: Pool | null = await openShortLivedClient(name);
+  let member: Pool | null = await openShortLivedClient(cluster, name);
   try {
     await endOtherSessions(member);
     let next: TestPoolRecord;
@@ -371,11 +396,12 @@ async function prepareMember(
         member = null;
         await ended.end();
         await dropDatabase({
+          cluster,
           unserved: name,
           reason: "a leased test-pool member its reset could not clean",
         });
-        await ensureDatabase(name);
-        member = await openShortLivedClient(name);
+        await ensureDatabase(cluster, name);
+        member = await openShortLivedClient(cluster, name);
       }
       if (baseline) {
         await baseline.build({ db: drizzle(member), connectionString });
@@ -414,8 +440,11 @@ function holdsNothing(leasedBy: string): TestPoolRecord {
   };
 }
 
-async function readRecord(name: string): Promise<TestPoolRecord | null> {
-  const rows = await queryRows(await getAdminPool(), {
+async function readRecord(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<TestPoolRecord | null> {
+  const rows = await queryRows(await getAdminPool(cluster), {
     sql: `SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = $1`,
     params: [name],
     row: z.object({ comment: z.string().nullable() }),

@@ -9,27 +9,32 @@ import { forkTempName } from "./temp-name";
 // say whether two sessions' advisory locks conflict.
 describe("fork temp lease", () => {
   const temp = forkTempName(`fork-lease-test-${process.pid}`);
+  const cluster = "scratch";
 
   afterAll(async () => {
-    await dropDatabase({ unserved: temp, reason: "a test database" });
+    await dropDatabase({ cluster, unserved: temp, reason: "a test database" });
     await closeAdminPool();
   });
 
   test("a sweep leaves a leased temp with no connection to it, and reclaims it once the lease is gone", async () => {
-    await withForkTempLease(temp, async () => {
+    await withForkTempLease(cluster, temp, async () => {
       // The window that used to lose the temp: it exists, nothing is connected
       // to it (a fork queued for its slot, or dumping the source).
-      await runDatabaseDdl(`test: create ${temp}`, `CREATE DATABASE "${temp}"`);
-      expect(await reclaimForkTemp(temp)).toBe("in-use");
-      expect(await databaseExists(temp)).toBe(true);
+      await runDatabaseDdl(
+        cluster,
+        `test: create ${temp}`,
+        `CREATE DATABASE "${temp}"`,
+      );
+      expect(await reclaimForkTemp(cluster, temp)).toBe("in-use");
+      expect(await databaseExists(cluster, temp)).toBe(true);
     });
-    expect(await reclaimForkTemp(temp)).toBe("dropped");
-    expect(await databaseExists(temp)).toBe(false);
+    expect(await reclaimForkTemp(cluster, temp)).toBe("dropped");
+    expect(await databaseExists(cluster, temp)).toBe(false);
   });
 
   test("a lease already held is refused loudly", async () => {
-    await withForkTempLease(temp, async () => {
-      expect(withForkTempLease(temp, async () => {})).rejects.toThrow(
+    await withForkTempLease(cluster, temp, async () => {
+      expect(withForkTempLease(cluster, temp, async () => {})).rejects.toThrow(
         /already held/,
       );
     });

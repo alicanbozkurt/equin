@@ -1,3 +1,4 @@
+import { namespaceClusterSync } from "@plugins/database/core";
 import type { Pool } from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { openShortLivedClient } from "@plugins/database/plugins/admin/server";
@@ -24,7 +25,10 @@ export function createBuildRunRecorder(namespace: Namespace): BuildRunRecorder {
   // Opened on first write: the pool's connection config is read async.
   let opened: Promise<{ pool: Pool; db: NodePgDatabase }> | null = null;
   const open = (): Promise<{ pool: Pool; db: NodePgDatabase }> =>
-    (opened ??= openShortLivedClient(namespace).then((pool) => ({
+    (opened ??= openShortLivedClient(
+      namespaceClusterSync(namespace),
+      namespace,
+    ).then((pool) => ({
       pool,
       db: drizzle(pool),
     })));

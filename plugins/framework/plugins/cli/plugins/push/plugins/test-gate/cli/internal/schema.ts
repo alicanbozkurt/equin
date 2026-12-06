@@ -1,3 +1,4 @@
+import { namespaceClusterSync } from "@plugins/database/core";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
@@ -46,12 +47,13 @@ export type SchemaState =
  */
 export async function schemaStateOf(checkout: AppPath): Promise<SchemaState> {
   const database = await checkoutNamespace(checkout);
-  if (!(await databaseExists(database)))
+  const cluster = namespaceClusterSync(database);
+  if (!(await databaseExists(cluster, database)))
     return { kind: "no-database", database };
   const migrations = await listMigrationFiles(
     asAppPath(join(checkout, MIGRATIONS_DATA_DIR)),
   );
-  const pool = await openShortLivedClient(database);
+  const pool = await openShortLivedClient(cluster, database);
   try {
     const pending = await pendingMigrationFiles(drizzle(pool), migrations);
     return pending.length === 0

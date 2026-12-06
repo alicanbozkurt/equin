@@ -6,8 +6,10 @@ import {
   dropDatabase,
   countActiveConnections,
   inspectDatabase,
+  distinctClusters,
   type DatabaseState,
 } from "@plugins/database/plugins/admin/server";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import type { LeakedTestDbPayload } from "../../core";
 import {
   parseTestDbName,
@@ -66,39 +68,51 @@ export const testDbSweepJob = defineJob({
   schedule: { cron: "23 * * * *" },
   async run() {
     const now = wallNow("retention");
-    await reclaimIdlePoolMembers(now);
-    for (const name of await listDatabases()) {
-      const minted = parseTestDbName(name);
-      if (minted === null) continue;
-      const ageMs = now - minted.mintedAt;
-      if (ageMs < TEST_DB_TTL_MS) continue;
-      if ((await countActiveConnections(name)) !== 0) continue;
-
-      // Measured BEFORE the drop — afterwards there is nothing left to measure,
-      // and "how much was this costing" is half of why anyone reads the report.
-      const found = await foundState(name);
-      // Dropped since the listing (its own run's late `afterAll`): nothing to
-      // reclaim, nothing to report.
-      if (found === "absent") continue;
-      await dropDatabase({
-        unserved: name,
-        reason:
-          found.state === "half-dropped"
-            ? "a killed test run's half-dropped database: finishing its interrupted drop"
-            : "a killed test run's throwaway database: no backend boots on it",
-      });
-      await recordReport({
-        kind: "test-database-leaked",
-        source: "server-caught",
-        message:
-          found.state === "half-dropped"
-            ? `A ${minted.prefix} run was killed while dropping database ${name}; the sweep finished the drop`
-            : `A killed ${minted.prefix} run left database ${name} on the cluster`,
-        data: { name, ...minted, ageMs, ...found },
-      });
+    // Each cluster has its own test pool (and may hold an older checkout's
+    // throwaways): one pass per cluster this host really has.
+    for (const cluster of await distinctClusters()) {
+      await sweepCluster(cluster, now);
     }
   },
 });
+
+async function sweepCluster(
+  cluster: DatabaseCluster,
+  now: number,
+): Promise<void> {
+  await reclaimIdlePoolMembers(cluster, now);
+  for (const name of await listDatabases(cluster)) {
+    const minted = parseTestDbName(name);
+    if (minted === null) continue;
+    const ageMs = now - minted.mintedAt;
+    if (ageMs < TEST_DB_TTL_MS) continue;
+    if ((await countActiveConnections(cluster, name)) !== 0) continue;
+
+    // Measured BEFORE the drop — afterwards there is nothing left to measure,
+    // and "how much was this costing" is half of why anyone reads the report.
+    const found = await foundState(cluster, name);
+    // Dropped since the listing (its own run's late `afterAll`): nothing to
+    // reclaim, nothing to report.
+    if (found === "absent") continue;
+    await dropDatabase({
+      cluster,
+      unserved: name,
+      reason:
+        found.state === "half-dropped"
+          ? "a killed test run's half-dropped database: finishing its interrupted drop"
+          : "a killed test run's throwaway database: no backend boots on it",
+    });
+    await recordReport({
+      kind: "test-database-leaked",
+      source: "server-caught",
+      message:
+        found.state === "half-dropped"
+          ? `A ${minted.prefix} run was killed while dropping database ${name}; the sweep finished the drop`
+          : `A killed ${minted.prefix} run left database ${name} on the cluster`,
+      data: { name, ...minted, ageMs, ...found },
+    });
+  }
+}
 
 type Found =
   | Pick<Extract<LeakedTestDbPayload, { state: "leaked" }>, "state" | "bytes">
@@ -117,9 +131,12 @@ type Found =
  * more (a drop may have started between the row and the size); still ready, it
  * is not a sweep case but a cluster that lost files, and it throws.
  */
-async function foundState(name: string): Promise<Found | "absent"> {
+async function foundState(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<Found | "absent"> {
   for (let read = 0; ; read++) {
-    const db = await inspectDatabase(name);
+    const db = await inspectDatabase(cluster, name);
     if (db.state === "absent") return "absent";
     if (db.state === "half-dropped") {
       return {
@@ -153,8 +170,11 @@ async function foundState(name: string): Promise<Found | "absent"> {
  * once, under its lease, however recently it was leased — the lease is what
  * tells it from a drop still running (that holder keeps the lease).
  */
-async function reclaimIdlePoolMembers(now: number): Promise<void> {
-  const members = await queryRows(await getAdminPool(), {
+async function reclaimIdlePoolMembers(
+  cluster: DatabaseCluster,
+  now: number,
+): Promise<void> {
+  const members = await queryRows(await getAdminPool(cluster), {
     sql: `SELECT datname::text AS name, shobj_description(oid, 'pg_database') AS comment, datconnlimit = -2 AS invalid FROM pg_database`,
     row: z.object({
       name: z.string(),
@@ -173,12 +193,12 @@ async function reclaimIdlePoolMembers(now: number): Promise<void> {
     if (!reclaimable(stateOf(invalid), comment)) continue;
     // A member with no record yet is being built by its first lease: the
     // lease below refuses it, or (a killed first lease) it is dropped.
-    const lease = await tryLeaseTestPoolDb(name);
+    const lease = await tryLeaseTestPoolDb(cluster, name);
     if (lease === null) continue;
     try {
       // Read under the lease: a suite may have leased and released it since
       // the listing, and an interrupted drop marks it half-dropped.
-      const [current] = await queryRows(await getAdminPool(), {
+      const [current] = await queryRows(await getAdminPool(cluster), {
         sql: `SELECT shobj_description(oid, 'pg_database') AS comment, datconnlimit = -2 AS invalid FROM pg_database WHERE datname = $1`,
         params: [name],
         row: z.object({ comment: z.string().nullable(), invalid: z.boolean() }),
@@ -187,6 +207,7 @@ async function reclaimIdlePoolMembers(now: number): Promise<void> {
       const state = stateOf(current.invalid);
       if (!reclaimable(state, current.comment)) continue;
       await dropDatabase({
+        cluster,
         unserved: name,
         reason:
           state === "half-dropped"

@@ -27,6 +27,7 @@ import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import {
   buildConnectionString,
+  clusterConnection,
   readDatabaseConfigSync,
 } from "@plugins/database/core";
 import {
@@ -59,13 +60,10 @@ function scratchName(): string {
 }
 
 function connString(database: string): string {
-  const config = readDatabaseConfigSync();
+  // Main's cluster: what the bench measures (a `forkbench_*` name is not a
+  // checkout's, so `namespaceCluster` puts its fork there too).
   return buildConnectionString(
-    {
-      host: process.env.PGHOST ?? config.connection.host,
-      port: Number(process.env.PGPORT ?? config.connection.port),
-      user: process.env.PGUSER ?? config.connection.user,
-    },
+    clusterConnection(readDatabaseConfigSync(), "durable"),
     database,
   );
 }

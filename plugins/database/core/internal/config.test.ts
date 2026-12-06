@@ -42,10 +42,14 @@ afterAll(() => {
 
 interface Probe {
   config: {
-    connection: { host: string; port: number; user: string };
+    clusters: {
+      durable: { connection: { host: string; port: number; user: string } };
+    };
+    split: boolean;
     services: unknown[];
   };
   env: Record<string, string>;
+  scratchEnv: Record<string, string>;
 }
 
 /**
@@ -61,7 +65,7 @@ async function probe(env: Record<string, string>): Promise<Probe> {
   writeFileSync(
     file,
     `import { readDatabaseConfigSync, libpqEnvSync } from ${JSON.stringify(CONFIG_MODULE)};\n` +
-      `console.log(JSON.stringify({ config: readDatabaseConfigSync(), env: libpqEnvSync() }));\n`,
+      `console.log(JSON.stringify({ config: readDatabaseConfigSync(), env: libpqEnvSync("durable"), scratchEnv: libpqEnvSync("scratch") }));\n`,
   );
   const result = await spawnCaptured([process.execPath, "run", file], {
     cwd: import.meta.dir,
@@ -107,7 +111,7 @@ describe("readDatabaseConfig / libpqEnv with no database.json", () => {
   test("falls back to the system-Postgres defaults instead of throwing", async () => {
     const { config } = await probe({ ...baseEnv, USER: "probe-user" });
 
-    expect(config.connection).toEqual({
+    expect(config.clusters.durable.connection).toEqual({
       host: "localhost",
       port: 5432,
       user: "probe-user",
@@ -119,7 +123,7 @@ describe("readDatabaseConfig / libpqEnv with no database.json", () => {
 
   test("USER-less environment still resolves a user rather than undefined", async () => {
     const { config, env } = await probe(baseEnv);
-    expect(config.connection.user).toBe("postgres");
+    expect(config.clusters.durable.connection.user).toBe("postgres");
     expect(env.PGUSER).toBe("postgres");
   });
 
@@ -169,7 +173,7 @@ describe("readDatabaseConfig with a real database.json", () => {
         ...baseEnv,
         ...envEntries({ DIR: dir }),
       });
-      expect(config.connection).toEqual({
+      expect(config.clusters.durable.connection).toEqual({
         host: "/var/run/pg",
         port: 5433,
         user: "pg-tester",
@@ -194,12 +198,50 @@ describe("readDatabaseConfig with a real database.json", () => {
         USER: "probe-user",
         ...envEntries({ DIR: dir }),
       });
-      expect(config.connection).toEqual({
+      expect(config.clusters.durable.connection).toEqual({
         host: "localhost",
         port: 5432,
         user: "probe-user",
       });
       expect(config.services).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a split database.json (decision D46)", () => {
+  test("each cluster has its own endpoints, and an ambient PG* is not honoured", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "equin-split-"));
+    const durable = {
+      connection: { host: "/d/pg", port: 5433, user: "u" },
+      pgbouncer: { host: "/d/pgb", port: 6432 },
+    };
+    const scratch = {
+      connection: { host: "/s/pg", port: 5433, user: "u" },
+      pgbouncer: { host: "/s/pgb", port: 6432 },
+    };
+    try {
+      writeDbConfig(
+        dir,
+        JSON.stringify({
+          ...durable,
+          clusters: { durable, scratch },
+          services: [],
+        }),
+      );
+      const { config, env, scratchEnv } = await probe({
+        ...baseEnv,
+        ...envEntries({ DIR: dir }),
+        PGHOST: "/elsewhere",
+      });
+      expect(config.split).toBe(true);
+      expect(env).toEqual({ PGHOST: "/d/pg", PGPORT: "5433", PGUSER: "u" });
+      expect(scratchEnv).toEqual({
+        PGHOST: "/s/pg",
+        PGPORT: "5433",
+        PGUSER: "u",
+      });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -3,14 +3,18 @@ import type { ServerPluginDefinition } from "@plugins/framework/plugins/server-c
 export {
   getAdminPool,
   closeAdminPool,
+  distinctClusters,
   openShortLivedClient,
   openHeldClient,
   connectionString,
 } from "./internal/pool";
 export {
   listDatabases,
+  listDatabasesByCluster,
   databaseExists,
+  findNamespaceDatabase,
   dropDatabase,
+  dropNamespaceDatabase,
   dropDatabaseIfIdle,
   ensureDatabase,
   recreateDatabase,
@@ -21,8 +25,9 @@ export type {
   DatabaseSize,
   DatabaseState,
   DatabaseToDrop,
+  UnservedDatabase,
 } from "./internal/databases";
-export { forkDatabase } from "./internal/fork";
+export { forkDatabase, moveDatabase } from "./internal/fork";
 export {
   moveDatabaseToDeclaredLocale,
   revertLocaleMove,

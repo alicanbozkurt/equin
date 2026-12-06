@@ -1,9 +1,13 @@
-import { createDatabaseSql } from "@plugins/database/core";
+import { createDatabaseSql, namespaceCluster } from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { queryOne, queryRows } from "@plugins/database/plugins/sql-rows/core";
-import { NAMESPACE_RE } from "@plugins/infra/plugins/namespace/core";
+import {
+  NAMESPACE_RE,
+  type Namespace,
+} from "@plugins/infra/plugins/namespace/core";
 import type { HeldBackend } from "@plugins/infra/plugins/worktree/plugins/backend-hold/core";
 import { z } from "zod";
-import { getAdminPool } from "./pool";
+import { distinctClusters, getAdminPool } from "./pool";
 import { runDatabaseDdl } from "./database-ddl";
 import { withPoolerHeld } from "./pooler-hold";
 
@@ -47,8 +51,11 @@ function assertSafeName(name: string): void {
   throw new Error(`Unsafe database name: ${name}`);
 }
 
-export async function listDatabases(): Promise<string[]> {
-  const rows = await queryRows(await getAdminPool(), {
+/** The app databases `cluster` holds (its own `postgres` and templates left out). */
+export async function listDatabases(
+  cluster: DatabaseCluster,
+): Promise<string[]> {
+  const rows = await queryRows(await getAdminPool(cluster), {
     // `datname` is a `name`, not `text`; the cast keeps the column's decoded
     // type the one the schema below declares.
     sql: `SELECT datname::text AS datname FROM pg_database
@@ -59,12 +66,52 @@ export async function listDatabases(): Promise<string[]> {
   return rows.map((r) => r.datname);
 }
 
-export async function databaseExists(name: string): Promise<boolean> {
+/**
+ * Every cluster's app databases, each listed once per physical cluster: on a
+ * host not split yet both keys hold the same set. For a scan asking of many
+ * namespaces whether each has its database —
+ * `byCluster[namespaceCluster(ns)].has(ns)` — in one catalog read per cluster.
+ */
+export async function listDatabasesByCluster(): Promise<
+  Readonly<Record<DatabaseCluster, ReadonlySet<string>>>
+> {
+  const clusters = await distinctClusters();
+  const sets = await Promise.all(
+    clusters.map(async (c) => new Set(await listDatabases(c))),
+  );
+  const durable = sets[0]!;
+  return { durable, scratch: sets[1] ?? durable };
+}
+
+export async function databaseExists(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<boolean> {
   assertSafeName(name);
   const result = await (
-    await getAdminPool()
+    await getAdminPool(cluster)
   ).query("SELECT 1 FROM pg_database WHERE datname = $1", [name]);
   return result.rowCount !== null && result.rowCount > 0;
+}
+
+/**
+ * The cluster `ns`'s database is in right now: its own (`namespaceCluster`)
+ * first, else any other — a worktree forked before the host's databases were
+ * split (decision D46) keeps its database in the durable cluster until its
+ * next build moves it. `null` when no cluster holds it.
+ *
+ * What a "does this namespace have a database" question asks: one asked of
+ * the own cluster alone reads a database not moved yet as missing, and a
+ * fresh fork queued on that answer strands the real one.
+ */
+export async function findNamespaceDatabase(
+  ns: Namespace,
+): Promise<DatabaseCluster | null> {
+  const own = await namespaceCluster(ns);
+  if (await databaseExists(own, ns)) return own;
+  for (const cluster of await distinctClusters())
+    if (cluster !== own && (await databaseExists(cluster, ns))) return cluster;
+  return null;
 }
 
 /**
@@ -78,25 +125,71 @@ export async function databaseExists(name: string): Promise<boolean> {
  *   errors on every request, for a namespace being torn down
  *   (report-1794167098-q99s8d). Holding first is the only way to get here, so
  *   that order has no other spelling.
- * - `{ unserved, reason }`: a database no backend ever boots on — a fork's
- *   temp, a test's throwaway, a CLI target whose backend was held elsewhere —
- *   with the reason written down where a reviewer reads it.
+ * - `{ cluster, unserved, reason }`: a database no backend ever boots on — a
+ *   fork's temp, a test's throwaway, a CLI target whose backend was held
+ *   elsewhere — with the cluster it lives in and the reason written down where
+ *   a reviewer reads it.
+ *
+ * A held namespace's cluster is the namespace's (`namespaceCluster`), never
+ * restated by the caller.
  */
-export type DatabaseToDrop =
-  HeldBackend | { readonly unserved: string; readonly reason: string };
+export type DatabaseToDrop = HeldBackend | UnservedDatabase;
 
-const nameToDrop = (target: DatabaseToDrop): string =>
-  "unserved" in target ? target.unserved : target.namespace;
+/** A database no backend boots on, where it lives and why it is not served. */
+export interface UnservedDatabase {
+  readonly cluster: DatabaseCluster;
+  readonly unserved: string;
+  readonly reason: string;
+}
+
+const placeToDrop = async (
+  target: DatabaseToDrop,
+): Promise<{ cluster: DatabaseCluster; name: string }> =>
+  "unserved" in target
+    ? { cluster: target.cluster, name: target.unserved }
+    : {
+        cluster: await namespaceCluster(target.namespace),
+        name: target.namespace,
+      };
 
 export async function dropDatabase(target: DatabaseToDrop): Promise<void> {
-  const name = nameToDrop(target);
+  const { cluster, name } = await placeToDrop(target);
   assertSafeName(name);
   // Terminates the database's sessions, waits for them to exit, then removes
   // all of its files: the database-DDL bound, not the 60 s default.
   await runDatabaseDdl(
+    cluster,
     `DROP DATABASE ${name} WITH (FORCE): terminates its sessions and removes its files`,
     `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`,
   );
+}
+
+/**
+ * Drop a held namespace's database wherever it is: in its own cluster
+ * (`namespaceCluster`) and in the other one, where a database made before the
+ * host's databases were split (decision D46) may still be. A namespace names
+ * one database, so a database of its name in either cluster is its. `false`
+ * when there was none.
+ */
+export async function dropNamespaceDatabase(
+  held: HeldBackend,
+): Promise<boolean> {
+  const own = await namespaceCluster(held.namespace);
+  let dropped = false;
+  for (const cluster of await distinctClusters()) {
+    if (!(await databaseExists(cluster, held.namespace))) continue;
+    await dropDatabase(
+      cluster === own
+        ? held
+        : {
+            cluster,
+            unserved: held.namespace,
+            reason: `its namespace's copy from before the split; its backend is held down`,
+          },
+    );
+    dropped = true;
+  }
+  return dropped;
 }
 
 /**
@@ -105,14 +198,14 @@ export async function dropDatabase(target: DatabaseToDrop): Promise<void> {
  * `"in-use"` (Postgres's 55006, object_in_use) is an answer, not a failure:
  * the caller leaves the database for a later drop. Any other error throws.
  */
-export async function dropDatabaseIfIdle(target: {
-  readonly unserved: string;
-  readonly reason: string;
-}): Promise<"dropped" | "in-use"> {
+export async function dropDatabaseIfIdle(
+  target: UnservedDatabase,
+): Promise<"dropped" | "in-use"> {
   const name = target.unserved;
   assertSafeName(name);
   try {
     await runDatabaseDdl(
+      target.cluster,
       `DROP DATABASE ${name} (only if idle): removes its files`,
       `DROP DATABASE IF EXISTS "${name}"`,
     );
@@ -128,13 +221,17 @@ export async function dropDatabaseIfIdle(target: {
 // `databaseExists` guard is the idempotency mechanism; the `42P04`
 // (duplicate_database) catch closes the TOCTOU window when a concurrent creator
 // wins the race. Any other error is re-thrown loudly.
-export async function ensureDatabase(name: string): Promise<void> {
+export async function ensureDatabase(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<void> {
   assertSafeName(name);
-  if (await databaseExists(name)) return;
+  if (await databaseExists(cluster, name)) return;
   try {
     // Copies the template database and waits on the database-object lock: the
     // database-DDL bound, not the 60 s default.
     await runDatabaseDdl(
+      cluster,
       `CREATE DATABASE ${name}: copies the template database`,
       createDatabaseSql(name),
     );
@@ -159,10 +256,11 @@ export async function ensureDatabase(name: string): Promise<void> {
  */
 export async function recreateDatabase(held: HeldBackend): Promise<void> {
   const name = held.namespace;
+  const cluster = await namespaceCluster(name);
   assertSafeName(name);
-  await withPoolerHeld(name, async () => {
+  await withPoolerHeld(cluster, name, async () => {
     await dropDatabase(held);
-    await ensureDatabase(name);
+    await ensureDatabase(cluster, name);
   });
 }
 
@@ -195,10 +293,11 @@ const stateOf = (invalid: boolean): DatabaseState =>
 
 /** `name`'s state, or `absent` when the catalog does not list it. */
 export async function databaseState(
+  cluster: DatabaseCluster,
   name: string,
 ): Promise<DatabaseState | "absent"> {
   assertSafeName(name);
-  const rows = await queryRows(await getAdminPool(), {
+  const rows = await queryRows(await getAdminPool(cluster), {
     sql: "SELECT datconnlimit = -2 AS invalid FROM pg_database WHERE datname = $1",
     params: [name],
     row: z.object({ invalid: z.boolean() }),
@@ -215,13 +314,14 @@ export async function databaseState(
  * report afterwards.
  */
 export async function inspectDatabase(
+  cluster: DatabaseCluster,
   name: string,
 ): Promise<
   | { readonly state: "absent" }
   | { readonly state: DatabaseState; readonly size: DatabaseSize }
 > {
   assertSafeName(name);
-  const rows = await queryRows(await getAdminPool(), {
+  const rows = await queryRows(await getAdminPool(cluster), {
     sql: `SELECT datconnlimit = -2 AS invalid,
             pg_database_size(oid)::bigint::double precision AS bytes
           FROM pg_database WHERE datname = $1`,
@@ -242,10 +342,13 @@ export async function inspectDatabase(
 // Number of active backend connections to `name` (via pg_stat_activity). Used
 // by the fork-temp sweep to avoid dropping a temp that an in-flight fork's
 // pg_restore still holds a connection to.
-export async function countActiveConnections(name: string): Promise<number> {
+export async function countActiveConnections(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<number> {
   // A bare aggregate always returns exactly one row, so an absent row is a
   // broken assumption rather than "no connections" — `queryOne` says so.
-  const { n } = await queryOne(await getAdminPool(), {
+  const { n } = await queryOne(await getAdminPool(cluster), {
     sql: "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1",
     params: [name],
     row: z.object({ n: z.number() }),

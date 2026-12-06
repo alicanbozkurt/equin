@@ -107,9 +107,9 @@ The pre-relay `postgres/pgbouncer.log` is moved into that rotation (as the newes
 - Cross-plugin:
   - Imported by:
     - `database`
-    - `database/admin`
     - `database/embedded/major-upgrade`
     - `database/query-deadline`
+    - `framework/cli/db`
     - `infra/launcher`
     - `infra/paths/root-migration`
 - Exemptions:

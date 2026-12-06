@@ -374,6 +374,7 @@ Design: [`research/2026-09-15-global-declared-runtime-environment.md`](../../../
     - `awaitPgReady`
     - `bootSelfContainedApp`
     - `bundledGateway`
+    - `clusterEndpoints`
     - `DEV_GATEWAY_LOG_LEVEL`
     - `devGatewayLaunchOptions`
     - `ensureDatabaseConfig`
@@ -397,6 +398,7 @@ Design: [`research/2026-09-15-global-declared-runtime-environment.md`](../../../
     - `resolveListenAddress`
     - `seedReleaseAssetMirror`
     - `spawnGatewayDaemon`
+    - `splitDatabaseConfig`
     - `swapReleaseBackend`
     - `teardownSelfContainedApp`
     - `writeHostGeneration`
@@ -427,6 +429,7 @@ Design: [`research/2026-09-15-global-declared-runtime-environment.md`](../../../
 - Cross-plugin:
   - Imported by:
     - `conversations/runtime-sdk`
+    - `framework/cli/db`
     - `framework/cli/serve-app`
     - `framework/cli/start`
     - `framework/cli/stop`

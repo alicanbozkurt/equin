@@ -1,14 +1,15 @@
+import { namespaceDatabaseSync } from "@plugins/database/core";
 import { gatewayPortSync } from "@plugins/infra/plugins/launcher/plugins/gateway-port/data-dirs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  databaseExists,
   describeLeftOutForLink,
   describeUndeclaredCopy,
   describeUndeclaredSchema,
-  dropDatabase,
+  dropNamespaceDatabase,
+  findNamespaceDatabase,
   forkDatabase,
 } from "@plugins/database/plugins/admin/server";
 import type {
@@ -118,21 +119,29 @@ export async function forkFromMain(opts: {
       `--replace drops the target first; "${name}" is main's database and is never replaced.`,
     );
   }
+  // Its database in ANY cluster counts (one forked before the split is still
+  // in the durable cluster until its build moves it): a fork beside it would
+  // strand its rows, and replaced means none is left behind.
+  const existing = (await findNamespaceDatabase(asNamespace(name))) !== null;
+  if (existing && !replace)
+    return { outcome: { kind: "already-present" }, held: null };
   const exclusions = await declaredForkExclusions(root);
-  const held =
-    replace && (await databaseExists(name))
-      ? await holdBackendDown(asNamespace(name), gatewayPortSync(), {
-          reason: "Re-forking this worktree's database from main",
-        })
-      : null;
+  // Main's database is the durable cluster's; the copy lands in its own
+  // namespace's cluster (decision D46).
+  const target = namespaceDatabaseSync(asNamespace(name));
+  const held = existing
+    ? await holdBackendDown(asNamespace(name), gatewayPortSync(), {
+        reason: "Re-forking this worktree's database from main",
+      })
+    : null;
   if (held !== null) {
     console.log(`Dropping "${name}": every row only it has is lost...`);
-    await dropDatabase(held);
+    await dropNamespaceDatabase(held);
   }
   console.log(`Forking "${LEGACY_IDS.pgBaseDatabase}" → "${name}"...`);
   const outcome = await forkDatabase(
-    LEGACY_IDS.pgBaseDatabase,
-    name,
+    { cluster: "durable", name: LEGACY_IDS.pgBaseDatabase },
+    target,
     exclusions,
   );
   // A human is watching this terminal, so it is the right place to say what the

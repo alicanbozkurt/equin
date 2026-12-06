@@ -1,6 +1,6 @@
 import {
   buildConnectionString,
-  type DatabaseConfig,
+  type ClusterEndpoints,
 } from "@plugins/database/core";
 import {
   createDbClient,
@@ -155,7 +155,7 @@ function tablesOf(rows: z.infer<typeof COLUMN_ROW>[]): Table[] {
 }
 
 async function withDatabase<T>(
-  conn: DatabaseConfig["connection"],
+  conn: ClusterEndpoints["connection"],
   database: string,
   fn: (client: ReturnType<typeof createDbClient>) => Promise<T>,
 ): Promise<T> {
@@ -173,7 +173,7 @@ async function withDatabase<T>(
 
 /** Every database a client can connect to, templates excluded. */
 export async function listDatabases(
-  conn: DatabaseConfig["connection"],
+  conn: ClusterEndpoints["connection"],
 ): Promise<string[]> {
   return withDatabase(conn, "postgres", async (client) => {
     const rows = await queryRows(client, {
@@ -193,7 +193,7 @@ export async function listDatabases(
  * the handoff, and the next backend's tabs load. Returns the rows rewritten.
  */
 export async function rewriteDatabase(
-  conn: DatabaseConfig["connection"],
+  conn: ClusterEndpoints["connection"],
   database: string,
   moves: readonly Move[],
 ): Promise<number> {
@@ -231,7 +231,7 @@ export async function rewriteDatabase(
 
 /** Every column of one database still holding a stored path under a moved prefix. */
 export async function scanDatabase(
-  conn: DatabaseConfig["connection"],
+  conn: ClusterEndpoints["connection"],
   database: string,
   moves: readonly Move[],
 ): Promise<DbLeftover[]> {

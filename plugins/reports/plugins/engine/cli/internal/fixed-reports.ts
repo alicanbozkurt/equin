@@ -195,7 +195,7 @@ export async function resolveFixedReports(input: {
     claims.push({ reportId: p.reportId, commit });
   }
 
-  const pool = await openShortLivedClient(MAIN_WORKTREE_NAME);
+  const pool = await openShortLivedClient("durable", MAIN_WORKTREE_NAME);
   let state: Map<string, string>;
   try {
     const rows = await queryRows(pool, {

@@ -8,6 +8,7 @@
 - Server:
   - Uses:
     - `database/admin.databaseExists`
+    - `database/admin.distinctClusters`
     - `database/admin.openShortLivedClient`
     - `infra/mcp.Mcp`
     - `tasks/tasks-core.getConversation`

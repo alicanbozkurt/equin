@@ -14,6 +14,7 @@ import { z } from "zod";
 import { queryOne } from "@plugins/database/plugins/sql-rows/core";
 import {
   buildConnectionString,
+  clusterConnection,
   loadDatabaseConfig,
 } from "@plugins/database/core";
 import { FOLD_COLLATION, foldRunsOf } from "../core/internal/case-fold";
@@ -22,7 +23,7 @@ import { readPgLowerMap } from "../server/internal/pg-lower";
 // The maintenance database: the read touches no table, only lower().
 const client = new Client({
   connectionString: buildConnectionString(
-    (await loadDatabaseConfig()).connection,
+    clusterConnection(await loadDatabaseConfig(), "durable"),
     "postgres",
   ),
 });

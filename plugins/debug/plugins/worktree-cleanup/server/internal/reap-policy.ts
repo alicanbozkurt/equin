@@ -7,7 +7,7 @@ import {
 } from "@plugins/tasks/plugins/tasks-core/server";
 import {
   countActiveConnections,
-  listDatabases,
+  listDatabasesByCluster,
 } from "@plugins/database/plugins/admin/server";
 import { heavyReadSlotCount } from "@plugins/infra/plugins/host/plugins/host-read-pool/server";
 import {
@@ -436,6 +436,18 @@ async function pMap<T, R>(
 // synchronous set lookups. `listAttempts()` stays — at ~2.7 ms it is the lookup
 // for policy (`retained`, `createdAt`, `taskId`; `closedAt` from
 // `attemptClosings`, one rollup-table read), not the driver.
+/** `name`'s live sessions summed over every cluster that holds it. */
+async function connectionsAnywhere(
+  databases: Awaited<ReturnType<typeof listDatabasesByCluster>>,
+  name: string,
+): Promise<number> {
+  let total = 0;
+  for (const cluster of ["durable", "scratch"] as const)
+    if (databases[cluster].has(name))
+      total += await countActiveConnections(cluster, name);
+  return total;
+}
+
 export async function collectReapable(now: number): Promise<ReapScan> {
   const root = await ensureMainWorktreeRoot();
   const [attemptRows, closings, tasks, databases, dirIndex] = await Promise.all(
@@ -443,7 +455,7 @@ export async function collectReapable(now: number): Promise<ReapScan> {
       listAttempts(),
       attemptClosings(),
       listTasks(),
-      listDatabases(),
+      listDatabasesByCluster(),
       readWorktreeDirIndex(root),
     ],
   );
@@ -453,12 +465,16 @@ export async function collectReapable(now: number): Promise<ReapScan> {
   }));
 
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
+  // A namespace's database, in either cluster: its own (`namespaceCluster`,
+  // decision D46), or the other, where one forked before the split stays
+  // until its next build moves it. The reap drops it wherever it is.
+  const anyCluster = new Set([...databases.durable, ...databases.scratch]);
   const dbSet = new Set(
-    databases.filter((name) => isCanonicalWorktreeName(name)),
+    [...anyCluster].filter((name) => isCanonicalWorktreeName(name)),
   );
-  // Every database, for the stamped-namespace branch: those names are, by
-  // definition, not canonical.
-  const allDatabases = new Set(databases);
+  // Whether a namespace has its database, for the stamped-namespace branch:
+  // those names are, by definition, not canonical.
+  const hasDatabase = (ns: Namespace) => anyCluster.has(ns);
   // A worktree's gateway spec file is an artifact to reclaim just like its fork
   // DB, so the on-disk registry set joins dbSet as a signal that an inactive
   // attempt whose dir is gone still has something to clean (its registry entry
@@ -733,10 +749,13 @@ export async function collectReapable(now: number): Promise<ReapScan> {
       // The checkout is still here (or was just used): its database may still
       // go once the namespace has been idle long enough.
       const idle = classifyIdleStampedDatabase(ns, owner, {
-        hasDB: allDatabases.has(name),
+        hasDB: hasDatabase(ns),
         now,
       });
-      if (idle !== null && (await countActiveConnections(idle)) === 0)
+      // Counted wherever the database is (one forked before the split is
+      // still in the durable cluster; a refused move leaves it in both),
+      // never assumed to be in its own.
+      if (idle !== null && (await connectionsAnywhere(databases, idle)) === 0)
         finishedDatabases.push(idle);
     }
   }

@@ -3,36 +3,72 @@ import {
   readFileSync,
 } from "@plugins/packages/plugins/timed-fs/core";
 
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { dbConfigDir } from "../../data-dirs";
 
 export type DatabaseProvider = "embedded" | "system";
 
-export interface DatabaseConfig {
+/** Where one cluster is reached: its Postgres socket, and its PgBouncer when it has one. */
+export interface ClusterEndpoints {
+  readonly connection: {
+    readonly host: string;
+    readonly port: number;
+    readonly user: string;
+  };
+  readonly pgbouncer?: { readonly host: string; readonly port: number };
+}
+
+/** A managed service the gateway supervises (`database.json`'s `services`). */
+export interface DatabaseService {
+  name: string;
+  start: string[];
+  ready: { unix: string } | { tcp: string };
+  watchdog?: { intervalSec?: number };
+  /** The gateway serves without it: a failed start is reported, not fatal (the scratch cluster's services). */
+  optional?: boolean;
+}
+
+/**
+ * `database.json` as written — what the launcher writes and the gateway
+ * reads. Code reads it parsed ({@link DatabaseConfig}), never these keys.
+ *
+ * - `clusters` — each cluster's endpoints (`DatabaseCluster`, decision D46),
+ *   present once the host's databases are split between the durable and the
+ *   scratch cluster (`./equin db split-clusters`, or a dev install born
+ *   split). Absent: one cluster holds every database — a release host, or a
+ *   dev host not split yet.
+ * - `connection` / `pgbouncer` — the keys code from before the split reads:
+ *   the durable cluster's, split or not. Such code (an agent worktree not
+ *   rebased yet) keeps reaching every database where it was made: main's,
+ *   and its own until its first build on split-aware code moves it
+ *   (`moveDatabase`).
+ */
+export interface DatabaseConfigFile {
   provider?: DatabaseProvider;
-  connection: {
-    host: string;
-    port: number;
-    user: string;
-  };
-  pgbouncer?: {
-    host: string;
-    port: number;
-  };
-  services: Array<{
-    name: string;
-    start: string[];
-    ready: { unix: string } | { tcp: string };
-    watchdog?: { intervalSec?: number };
-    /** The gateway serves without it: a failed start is reported, not fatal (the scratch cluster's services). */
-    optional?: boolean;
-  }>;
+  connection: ClusterEndpoints["connection"];
+  pgbouncer?: { host: string; port: number };
+  clusters?: Record<DatabaseCluster, ClusterEndpoints>;
+  services: DatabaseService[];
+}
+
+/**
+ * This host's database config, parsed: where each cluster is reached. Before
+ * the split (`split: false`) both clusters name the one cluster, so the code
+ * that names a cluster is right on every host.
+ */
+export interface DatabaseConfig {
+  readonly provider?: DatabaseProvider;
+  readonly clusters: Readonly<Record<DatabaseCluster, ClusterEndpoints>>;
+  /** Whether the scratch cluster's databases live in a cluster of their own. */
+  readonly split: boolean;
+  readonly services: readonly DatabaseService[];
 }
 
 const CONFIG_PATH = dbConfigDir.file("database.json");
 
 // A function, not a const: it reads `USER`, which a module must not read as it
 // loads (barrel-import's load guard).
-const systemPgDefaults = (): DatabaseConfig => ({
+const systemPgDefaults = (): DatabaseConfigFile => ({
   connection: {
     host: "localhost",
     port: 5432,
@@ -40,6 +76,20 @@ const systemPgDefaults = (): DatabaseConfig => ({
   },
   services: [],
 });
+
+/** The file's shape as the code reads it. */
+export function parsedDatabaseConfig(file: DatabaseConfigFile): DatabaseConfig {
+  const legacy: ClusterEndpoints = {
+    connection: file.connection,
+    ...(file.pgbouncer ? { pgbouncer: file.pgbouncer } : {}),
+  };
+  return {
+    ...(file.provider ? { provider: file.provider } : {}),
+    clusters: file.clusters ?? { durable: legacy, scratch: legacy },
+    split: file.clusters !== undefined,
+    services: file.services,
+  };
+}
 
 let cached: DatabaseConfig | null = null;
 
@@ -120,27 +170,51 @@ export function loadedDatabaseConfig(): DatabaseConfig {
 
 /** The file's text (null: there is none) as a config — the one tolerance rule. */
 function parseDatabaseConfig(raw: string | null): DatabaseConfig {
-  if (raw === null) return systemPgDefaults();
+  if (raw === null) return parsedDatabaseConfig(systemPgDefaults());
+  let file: DatabaseConfigFile;
   try {
-    return JSON.parse(raw) as DatabaseConfig;
+    file = JSON.parse(raw) as DatabaseConfigFile;
   } catch (err) {
     if (!(err instanceof SyntaxError)) throw err;
-    return systemPgDefaults();
+    file = systemPgDefaults();
   }
+  return parsedDatabaseConfig(file);
 }
 
 /**
- * The libpq environment (`PGHOST` / `PGPORT` / `PGUSER`) for a child process or
- * a raw `pg.Client`, derived from `readDatabaseConfigSync()` — so it inherits that
- * function's single, tolerant failure semantics. An explicitly-set `PG*` in the
- * ambient environment always wins over the config file.
+ * The libpq environment (`PGHOST` / `PGPORT` / `PGUSER`) reaching `cluster`,
+ * for a child process or a raw `pg.Client`, derived from
+ * `readDatabaseConfigSync()` — so it inherits that function's single, tolerant
+ * failure semantics (and `clusterConnection`'s rule for an ambient `PG*`).
  */
-export function libpqEnvSync(): Record<string, string> {
-  const config = readDatabaseConfigSync();
+export function libpqEnvSync(cluster: DatabaseCluster): Record<string, string> {
+  const connection = clusterConnection(readDatabaseConfigSync(), cluster);
   return {
-    PGHOST: process.env.PGHOST ?? config.connection.host,
-    PGPORT: process.env.PGPORT ?? String(config.connection.port),
-    PGUSER: process.env.PGUSER ?? config.connection.user,
+    PGHOST: connection.host,
+    PGPORT: String(connection.port),
+    PGUSER: connection.user,
+  };
+}
+
+/**
+ * Where `cluster`'s Postgres is dialled directly (never through PgBouncer).
+ *
+ * An explicitly-set `PGHOST` / `PGPORT` / `PGUSER` in the ambient environment
+ * wins on a host with ONE cluster (a system Postgres reached by its usual
+ * variables). On a split host it is ignored: one set of variables cannot name
+ * two clusters, and honouring it would send every database to whichever one
+ * it names.
+ */
+export function clusterConnection(
+  config: DatabaseConfig,
+  cluster: DatabaseCluster,
+): ClusterEndpoints["connection"] {
+  const connection = config.clusters[cluster].connection;
+  if (config.split) return connection;
+  return {
+    host: process.env.PGHOST ?? connection.host,
+    port: Number(process.env.PGPORT ?? connection.port),
+    user: process.env.PGUSER ?? connection.user,
   };
 }
 
@@ -149,7 +223,7 @@ export function libpqEnvSync(): Record<string, string> {
  * Hosts starting with "/" are treated as Unix-socket directories.
  */
 export function buildConnectionString(
-  conn: DatabaseConfig["connection"],
+  conn: ClusterEndpoints["connection"],
   database: string,
 ): string {
   if (conn.host.startsWith("/")) {

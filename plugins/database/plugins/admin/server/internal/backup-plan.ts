@@ -1,3 +1,4 @@
+import type { DatabaseRef } from "@plugins/database/core";
 import type { BackupExclusions } from "./backup-exclusion";
 import {
   APP_SCHEMA,
@@ -148,7 +149,7 @@ export function planBackupExclusions(
  * name, and a refusal that cannot say which database it was about is a riddle.
  */
 export async function resolveBackupPlan(
-  source: string,
+  source: DatabaseRef,
   exclusions: BackupExclusions,
   options: BackupPlanOptions,
 ): Promise<BackupPlan> {
@@ -160,7 +161,7 @@ export async function resolveBackupPlan(
     );
   } catch (err) {
     if (err instanceof BackupPlanError) {
-      throw new BackupPlanError(`database "${source}": ${err.message}`);
+      throw new BackupPlanError(`database "${source.name}": ${err.message}`);
     }
     throw err;
   }

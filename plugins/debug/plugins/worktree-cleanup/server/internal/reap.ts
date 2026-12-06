@@ -2,10 +2,7 @@ import { servedGatewayPort } from "@plugins/infra/plugins/launcher/plugins/gatew
 import { rm } from "node:fs/promises";
 import { stat } from "@plugins/packages/plugins/timed-fs/core";
 import { configDir } from "@plugins/config_v2/data-dirs";
-import {
-  databaseExists,
-  dropDatabase,
-} from "@plugins/database/plugins/admin/server";
+import { dropNamespaceDatabase } from "@plugins/database/plugins/admin/server";
 import {
   ensureMainWorktreeRoot,
   isCanonicalWorktreePath,
@@ -114,9 +111,7 @@ export async function reapAttempt(
   const held = await holdBackendDown(asNamespace(id), servedGatewayPort());
   // The fork DB may already be gone — an earlier reap dropped it, or a legacy
   // registry-only entry never had one — so the drop runs only when it exists.
-  if (await databaseExists(id)) {
-    await dropDatabase(held);
-  }
+  await dropNamespaceDatabase(held);
 
   opts.onStep?.("config");
   // The reaped worktree's subtree of config_v2's declared user-config directory
@@ -170,9 +165,7 @@ export async function reapAttempt(
 // build publishes the spec again (`WorkspaceImpl.onResume`, worktree kind).
 export async function reclaimFinishedDatabase(id: string): Promise<void> {
   const held = await holdBackendDown(asNamespace(id), servedGatewayPort());
-  if (await databaseExists(id)) {
-    await dropDatabase(held);
-  }
+  await dropNamespaceDatabase(held);
   await unpublishWorktreeSpec(id);
 }
 

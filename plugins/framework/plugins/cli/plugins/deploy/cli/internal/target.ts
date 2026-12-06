@@ -1,3 +1,4 @@
+import { namespaceClusterSync } from "@plugins/database/core";
 /**
  * Resolving `(composition, --server)` into everything both verbs act on, and the
  * ssh plumbing they act through. Split out of the command bodies because
@@ -202,7 +203,8 @@ export interface DeployTarget {
 
 /** One short-lived pool against this namespace's DB, released in `finally`. */
 async function withDb<T>(fn: (db: NodePgDatabase) => Promise<T>): Promise<T> {
-  const pool = await openShortLivedClient(await deployNamespace());
+  const ns = await deployNamespace();
+  const pool = await openShortLivedClient(namespaceClusterSync(ns), ns);
   try {
     return await fn(drizzle(pool));
   } finally {

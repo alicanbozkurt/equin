@@ -1,3 +1,4 @@
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
   gatewayOriginSync,
   gatewayPortSync,
@@ -142,10 +143,16 @@ import { loadRepoFiles } from "@plugins/framework/plugins/tooling/core";
 import { removeDeadCompositionOutputs } from "@plugins/framework/plugins/tooling/plugins/codegen/plugins/composition-registries/core";
 import {
   closeAdminPool,
+  distinctClusters,
   listDatabases,
   forkTempPrefix,
 } from "@plugins/database/plugins/admin/server";
-import { libpqEnvSync, readDatabaseConfigSync } from "@plugins/database/core";
+import {
+  libpqEnvSync,
+  namespaceClusterSync,
+  readDatabaseConfigSync,
+} from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import { PG_LOG_FILE } from "@plugins/database/plugins/embedded/server";
 import {
   type Lane,
@@ -170,7 +177,10 @@ import {
 import { runAttached } from "@plugins/infra/plugins/jobs/plugins/supervised-job/cli";
 import { runBuildSteps } from "@plugins/framework/plugins/cli/plugins/build/plugins/build-steps/cli";
 import { awakeTimeoutSignal } from "@plugins/packages/plugins/deadline/core";
-import { forkFromMain } from "@plugins/framework/plugins/cli/plugins/db/plugins/refork/cli";
+import {
+  forkFromMain,
+  moveToOwnCluster,
+} from "@plugins/framework/plugins/cli/plugins/db/plugins/refork/cli";
 import {
   describeOrphanedMigrations,
   judgeDatabaseMigrations,
@@ -272,12 +282,15 @@ async function ensureRepoGitConfig(): Promise<void> {
 // the canonical name appears only when the fork fully completed, so an
 // existence check against pg_database is sufficient — no need to probe table
 // contents to distinguish a half-baked DB.
-async function databaseReady(name: string): Promise<boolean> {
+async function databaseReady(
+  cluster: DatabaseCluster,
+  name: string,
+): Promise<boolean> {
   // Use a direct pg client instead of `psql`: psql is not bundled by
   // embedded-postgres, and we'd rather not depend on the user's PATH for
   // routine readiness checks. Connect to `postgres` (the target may not exist
   // yet) and query pg_database for the target.
-  const env = libpqEnvSync();
+  const env = libpqEnvSync(cluster);
   const { Client } = await import("pg");
   const c = new Client({
     host: env.PGHOST!,
@@ -319,10 +332,10 @@ async function databaseReady(name: string): Promise<boolean> {
  * changes; the delta only shows up on a bare host, where the old error named
  * the wrong problem.
  */
-async function waitForPg(): Promise<void> {
+async function waitForPg(cluster: DatabaseCluster): Promise<void> {
   const config = readDatabaseConfigSync();
   if (config.services.length === 0) return;
-  const env = libpqEnvSync();
+  const env = libpqEnvSync(cluster);
   const { Client } = await import("pg");
   let lastErr: string | null = null;
   await retryUntil(
@@ -385,18 +398,33 @@ function forkDiagnosisHint(): string {
   );
 }
 
-async function waitForWorktreeDatabase(name: string): Promise<void> {
-  if (await databaseReady(name)) return; // standard path, ~always already done
+async function waitForWorktreeDatabase(
+  root: AppPath,
+  name: Namespace,
+): Promise<void> {
+  const cluster = namespaceClusterSync(name);
+  if (await databaseReady(cluster, name)) return; // standard path, ~always already done
 
-  const inFlight = (await listDatabases()).some((d) =>
-    d.startsWith(forkTempPrefix(name)),
-  );
+  // Forked before the host's databases were split (decision D46): still in
+  // the other cluster, where the previous build's code reached it. Moved
+  // now, its backend held down until this build restarts it.
+  if ((await moveToOwnCluster(name)) !== null) return;
+
+  // In any cluster: a fork a backend started before it read the split
+  // (decision D46: config is read once per process) restores into the durable
+  // cluster, and its result is moved below once it lands.
+  const temps = forkTempPrefix(name);
+  let inFlight = false;
+  for (const c of await distinctClusters())
+    if ((await listDatabases(c)).some((d) => d.startsWith(temps)))
+      inFlight = true;
 
   if (inFlight) {
     // A fork is actively restoring (temp DB exists). Be patient.
     const done = await retryUntil(
       async (attempt) => {
-        if (await databaseReady(name)) return true;
+        if (await databaseReady(cluster, name)) return true;
+        if ((await moveToOwnCluster(name)) !== null) return true;
         if (attempt === 0)
           console.log(`DB fork for "${name}" in progress; waiting…`);
         return null;
@@ -420,13 +448,25 @@ async function waitForWorktreeDatabase(name: string): Promise<void> {
   // healthy fork.
   const done = await retryUntil(
     async (attempt) => {
-      if (await databaseReady(name)) return true;
+      if (await databaseReady(cluster, name)) return true;
+      if ((await moveToOwnCluster(name)) !== null) return true;
       if (attempt === 0) console.log(`Waiting for DB fork "${name}"…`);
       return null;
     },
     { delay: fixed(1_000), deadline: 60_000, onDeadline: () => false },
   );
   if (done) return;
+  // The scratch cluster holds only copies, and loses them all when the
+  // machine went down under it (`database/embedded`, "Two clusters"): the
+  // copy is made again from main, as `./equin db fork` would.
+  if (readDatabaseConfigSync().split && cluster === "scratch") {
+    console.log(
+      `No database for "${name}" in the scratch cluster and no fork in flight ` +
+        `(the cluster was re-initialized, or the database reclaimed): forking it from main.`,
+    );
+    await forkFromMain({ root, name, replace: false });
+    return;
+  }
   console.error(
     [
       `ERROR: no database for "${name}" and no fork in flight after 60s.`,
@@ -457,8 +497,8 @@ async function waitForWorktreeDatabase(name: string): Promise<void> {
  * The build itself creates NOTHING: provisioning storage is not a build's job,
  * and the base database must not depend on someone having run a build.
  */
-async function requireBaseDatabase(name: string): Promise<void> {
-  if (await databaseReady(name)) return;
+async function requireBaseDatabase(name: Namespace): Promise<void> {
+  if (await databaseReady(namespaceClusterSync(name), name)) return;
 
   // With `services: []` the user runs their own Postgres and the app supervises
   // nothing — so the start script never runs, and we do not provision inside a
@@ -1177,7 +1217,8 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
     "wait for Postgres",
     { wait: true, installStep: "build.database" },
   );
-  await waitForPg();
+  // The cluster this checkout's database lives in (decision D46).
+  await waitForPg(namespaceClusterSync(name));
   endSpan();
 
   // 2d. Ensure this checkout's own database is there: main's base database, or
@@ -1208,7 +1249,7 @@ const run: CliAction<[], BuildOptions> = async (opts) => {
       { wait: true },
     );
     if (isMainCheckout) await requireBaseDatabase(name);
-    else await waitForWorktreeDatabase(name);
+    else await waitForWorktreeDatabase(root, name);
     endSpan();
   }
 

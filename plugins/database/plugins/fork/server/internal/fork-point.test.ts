@@ -17,8 +17,10 @@ import { mintTestDbName } from "@plugins/database/plugins/db-test-fixture/core/t
 
 const source = mintTestDbName("forkpt_src", process.pid, Date.now());
 const target = mintTestDbName("forkpt_dst", process.pid, Date.now());
-const sourcePool = await openShortLivedClient(source);
-const targetPool = await openShortLivedClient(target);
+// Throwaways: the scratch cluster's (decision D46).
+const cluster = "scratch";
+const sourcePool = await openShortLivedClient(cluster, source);
+const targetPool = await openShortLivedClient(cluster, target);
 const sourceDb = drizzle(sourcePool);
 const targetDb = drizzle(targetPool);
 
@@ -36,17 +38,20 @@ const nowMs = async (exec: typeof sourceDb): Promise<number> =>
 afterAll(async () => {
   await sourcePool.end();
   await targetPool.end();
-  await dropDatabase({ unserved: target, reason: "a test database" });
-  await dropDatabase({ unserved: source, reason: "a test database" });
+  await dropDatabase({ cluster, unserved: target, reason: "a test database" });
+  await dropDatabase({ cluster, unserved: source, reason: "a test database" });
 });
 
 describe("fork point", () => {
   test("a database never forked has none; its fork is stamped between the copy and its own writes", async () => {
-    await ensureDatabase(source);
+    await ensureDatabase(cluster, source);
     expect(await databaseForkedAt(sourceDb)).toBeNull();
     const beforeFork = await nowMs(sourceDb);
 
-    const outcome = await forkDatabase(source, target, {
+    const outcome = await forkDatabase(
+      { cluster, name: source },
+      { cluster, name: target },
+      {
       tables: [],
       schemas: [],
       kept: [],

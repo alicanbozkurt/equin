@@ -67,9 +67,11 @@ describe("PgBouncer pool per lane", () => {
   const held: PoolClient[] = [];
 
   beforeAll(async () => {
-    testDb = await createTestDb({ prefix: "lanes_test" });
-    app = createLanePools(testDb.name);
-    leakers = createLanePools(testDb.name);
+    // Main's cluster: its PgBouncer and lane caps are what this proves.
+    testDb = await createTestDb({ prefix: "lanes_test", cluster: "durable" });
+    const ref = { cluster: testDb.cluster, name: testDb.name };
+    app = createLanePools(ref);
+    leakers = createLanePools(ref);
   });
 
   afterAll(async () => {
@@ -92,7 +94,7 @@ describe("PgBouncer pool per lane", () => {
 
     // The database sees them, by lane: the background role is their session user.
     const backgroundUser = laneUser(
-      readDatabaseConfigSync().connection.user,
+      readDatabaseConfigSync().clusters.durable.connection.user,
       "background",
     );
     const sessions = await app.front.query<{ n: string }>(

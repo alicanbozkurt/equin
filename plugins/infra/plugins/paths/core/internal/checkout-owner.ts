@@ -1,5 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import {
+  exists,
+  existsSync,
   readFile,
   readFileSync,
   stat,
@@ -94,4 +96,20 @@ export async function readCheckoutOwner(
     return ownerReadFailure(err);
   }
   return parseCheckoutOwner(text, lastUsedMs);
+}
+
+/**
+ * Whether `ns` is a composition's namespace: it carries the provenance marker
+ * the build stamps before anything else of it (`worktreeArtifacts.
+ * compositionMarker`). A checkout's own namespace never does — the one way to
+ * tell a composition served from main (`sonata`) from a checkout's own app
+ * when both are a single label.
+ */
+export function isCompositionNamespace(ns: Namespace): Promise<boolean> {
+  return exists(worktreeArtifacts.compositionMarker(ns));
+}
+
+/** {@link isCompositionNamespace}, holding the thread: CLI / check / bin only. */
+export function isCompositionNamespaceSync(ns: Namespace): boolean {
+  return existsSync(worktreeArtifacts.compositionMarker(ns));
 }

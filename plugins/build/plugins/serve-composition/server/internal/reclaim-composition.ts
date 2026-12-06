@@ -1,3 +1,4 @@
+import { namespaceCluster } from "@plugins/database/core";
 // Deleting a composition: what does it own, and giving it back.
 //
 // Deleting a manifest row used to be one line of config — and the namespaces it
@@ -61,7 +62,7 @@ export async function ownedNamespacesFor(
       namespace: o.ns,
       host: namespaceHost(o.ns, servedGatewayPort()),
       url: namespaceUrl(o.ns, "", servedGatewayPort()),
-      hasDatabase: await databaseExists(o.ns),
+      hasDatabase: await databaseExists(await namespaceCluster(o.ns), o.ns),
       builtBy: builtBy(o),
     })),
   );

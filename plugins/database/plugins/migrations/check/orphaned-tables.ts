@@ -1,3 +1,5 @@
+import { namespaceClusterSync } from "@plugins/database/core";
+import { asNamespace } from "@plugins/infra/plugins/namespace/core";
 import {
   readdirSync,
   readFileSync,
@@ -115,6 +117,7 @@ const check: Check = {
     const worktreeName = await getWorktreeName();
 
     const result = await withDirectDb(
+      namespaceClusterSync(asNamespace(worktreeName)),
       worktreeName,
       async (pool): Promise<CheckResult> => {
         // SECOND PRECONDITION — the live DB must be caught up with the migration

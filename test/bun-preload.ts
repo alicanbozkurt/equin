@@ -133,8 +133,10 @@ if (process.env.BOOTS_OWN_PLUGIN_GRAPH !== "1") {
   // What the desktop's database driver loads at boot (its `ready()`) before
   // anything queries: suites use `db` without booting, so the stand-in boot
   // loads it here.
-  const { loadDatabaseConfig } = await import("@plugins/database/core");
+  const { loadDatabaseConfig, loadRuntimeCluster } =
+    await import("@plugins/database/core");
   await loadDatabaseConfig();
+  await loadRuntimeCluster();
 }
 
 // Report sinks hold what is emitted while no handler is registered, and the

@@ -43,7 +43,9 @@ import {
 import { pgbouncerPidFileUnder } from "@plugins/database/plugins/pgbouncer/server";
 import {
   DATABASE_CONFIG_PATH,
-  type DatabaseConfig,
+  parsedDatabaseConfig,
+  type ClusterEndpoints,
+  type DatabaseConfigFile,
 } from "@plugins/database/core";
 import { CLI_NAME } from "@plugins/framework/plugins/cli/plugins/cli-name/core";
 import {
@@ -256,16 +258,30 @@ function moveAndLink(move: Move): void {
 function readConnection(
   root: string,
   moves: readonly Move[],
-): DatabaseConfig["connection"] {
+): ClusterEndpoints["connection"] {
   const path =
     rewriteDbValue(DATABASE_CONFIG_PATH, moves) ?? DATABASE_CONFIG_PATH;
-  const config = JSON.parse(readFileSync(path, "utf8")) as DatabaseConfig;
-  if (!config.connection.host.startsWith(root)) {
+  // The durable cluster: the one Postgres this migration starts, holding every
+  // database an app owns. A split host's scratch cluster holds only copies
+  // (decision D46); their stored paths are not rewritten.
+  const { connection } = parsedDatabaseConfig(
+    JSON.parse(readFileSync(path, "utf8")) as DatabaseConfigFile,
+  ).clusters.durable;
+  if (!connection.host.startsWith(root)) {
     console.log(
-      `Note: the database connection (${config.connection.host}) is not under ${root}.`,
+      `Note: the database connection (${connection.host}) is not under ${root}.`,
     );
   }
-  return config.connection;
+  return connection;
+}
+
+/** Whether this host's databases are split between two clusters (decision D46). */
+function splitHost(moves: readonly Move[]): boolean {
+  const path =
+    rewriteDbValue(DATABASE_CONFIG_PATH, moves) ?? DATABASE_CONFIG_PATH;
+  return parsedDatabaseConfig(
+    JSON.parse(readFileSync(path, "utf8")) as DatabaseConfigFile,
+  ).split;
 }
 
 /** Start Postgres alone from its rewritten launch (the argv the gateway's supervisor runs). */
@@ -389,6 +405,11 @@ async function applyStopped(
         `  [${i + 1}/${databases.length}] ${database}: ${rows} rows rewritten`,
       );
     }
+    if (splitHost(plan.rewrite))
+      console.log(
+        "  The scratch cluster's databases (worktree copies, decision D46) are not rewritten: " +
+          "re-fork one that names the old root (`./equin db fork --replace`).",
+      );
 
     const projects = moveClaudeProjects(
       CLAUDE_PROJECTS_DIR,

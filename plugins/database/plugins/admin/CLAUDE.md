@@ -239,8 +239,6 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `database/connection.createDbClient`
     - `database/connection.createDbPool`
     - `database/connection.withQueryDeadline`
-    - `database/pgbouncer.PGBOUNCER_PORT`
-    - `database/pgbouncer.PGBOUNCER_SOCKET_DIR`
     - `infra/host/host-admission.defineHostPool`
   - DB schema: `plugins/database/plugins/admin/server/internal/table-label.ts`
   - Exports (types):
@@ -263,6 +261,7 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `TableStat`
     - `UndeclaredCopy`
     - `UndeclaredSchema`
+    - `UnservedDatabase`
   - Exports (values):
     - `APP_SCHEMA`
     - `backupDatabase`
@@ -276,13 +275,16 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `describeLeftOutForLink`
     - `describeUndeclaredCopy`
     - `describeUndeclaredSchema`
+    - `distinctClusters`
     - `dropDatabase`
     - `dropDatabaseIfIdle`
     - `dropLocaleMoveBackup`
+    - `dropNamespaceDatabase`
     - `ensureDatabase`
     - `ExcludeFromBackup`
     - `ExcludeFromFork`
     - `ExcludeSchemaDataFromFork`
+    - `findNamespaceDatabase`
     - `FORK_TABLE_BUDGET_BYTES`
     - `forkDatabase`
     - `forkExclusions`
@@ -296,6 +298,8 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `KeepInFork`
     - `keptLinksToLeftOut`
     - `listDatabases`
+    - `listDatabasesByCluster`
+    - `moveDatabase`
     - `moveDatabaseToDeclaredLocale`
     - `openHeldClient`
     - `openShortLivedClient`

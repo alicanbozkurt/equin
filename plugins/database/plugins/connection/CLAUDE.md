@@ -421,6 +421,7 @@ deadline sees it go silent. That needs a heartbeat.
     - `database/embedded/major-upgrade`
     - `database/lock-watch`
     - `database/query-deadline`
+    - `framework/cli/db`
     - `infra/events-test`
     - `infra/jobs`
     - `infra/jobs/supervised-job`

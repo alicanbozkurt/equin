@@ -23,7 +23,12 @@ import {
   mainSlotsDataDir,
 } from "@plugins/infra/plugins/git/plugins/main-slots/data-dirs";
 import { MAIN_WORKTREE_NAME } from "@plugins/infra/plugins/namespace/core";
-import { DATABASE_CONFIG_PATH } from "@plugins/database/core";
+import {
+  DATABASE_CONFIG_PATH,
+  type ClusterEndpoints,
+  type DatabaseConfigFile,
+} from "@plugins/database/core";
+import type { DatabaseCluster } from "@plugins/database/plugins/embedded/core";
 import {
   ensureDatabase,
   getAdminPool,
@@ -295,6 +300,39 @@ export function scratchClusterServices(repoRoot: AppPath) {
   ];
 }
 
+/**
+ * Where `cluster` is reached on a dev host: its Postgres socket and its
+ * PgBouncer's, each in the cluster's own socket dir on the shared port
+ * numbers (`pgClusterLayout` / `pgbouncerLayout`).
+ */
+export function clusterEndpoints(cluster: DatabaseCluster): ClusterEndpoints {
+  const pg = pgClusterLayout(cluster);
+  const bouncer = pgbouncerLayout(cluster);
+  return {
+    connection: { host: pg.socketDir, port: pg.port, user: PG_USER },
+    pgbouncer: { host: bouncer.socketDir, port: bouncer.listenPort },
+  };
+}
+
+/**
+ * `file` with its databases split between the durable and the scratch
+ * cluster (decision D46): `clusters` written, the legacy `connection` /
+ * `pgbouncer` keys left naming the durable cluster — what code from before
+ * the split reads (`DatabaseConfigFile`). The switch itself: code that names a
+ * cluster reads `clusters` once it is there.
+ */
+export function splitDatabaseConfig(
+  file: DatabaseConfigFile,
+): DatabaseConfigFile {
+  return {
+    ...file,
+    clusters: {
+      durable: clusterEndpoints("durable"),
+      scratch: clusterEndpoints("scratch"),
+    },
+  };
+}
+
 export async function ensureDatabaseConfig(
   repoRoot: AppPath,
   log: LogFn,
@@ -409,8 +447,15 @@ export async function ensureDatabaseConfig(
         services: [],
       };
 
+  // A dev install with the scratch cluster is born split: there is no
+  // database yet that could be in the wrong cluster.
+  const written: DatabaseConfigFile =
+    hasPgBouncer && opts.scratchCluster ? splitDatabaseConfig(config) : config;
   await dbConfigDir.ensure();
-  await writeFile(DATABASE_CONFIG_PATH, JSON.stringify(config, null, 2) + "\n");
+  await writeFile(
+    DATABASE_CONFIG_PATH,
+    JSON.stringify(written, null, 2) + "\n",
+  );
   log(
     hasEmbedded
       ? `Generated database config (embedded Postgres${hasPgBouncer ? " + PgBouncer" : ""})`
@@ -864,7 +909,7 @@ export async function awaitPgReady(
   await retryUntil(
     async () => {
       try {
-        await (await getAdminPool()).query("SELECT 1");
+        await (await getAdminPool("durable")).query("SELECT 1");
         return true;
         // eslint-disable-next-line promise-safety/no-absorbed-failure -- retryUntil probe: null signals "not ready yet, retry" (lastErr captured for the deadline); a genuine failure surfaces when the retry deadline elapses
       } catch (err) {
@@ -1053,7 +1098,8 @@ export async function bootSelfContainedApp(opts: {
   log("Gateway is serving; waiting for Postgres...");
 
   await awaitPgReady({ port });
-  await ensureDatabase(name);
+  // A self-contained app's host has one cluster (no split): the durable one.
+  await ensureDatabase("durable", name);
 
   // Spec last on a first boot: the gateway's fsnotify watcher only discovers
   // the namespace once its DB exists, so the backend's boot migrator never

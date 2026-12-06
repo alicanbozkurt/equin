@@ -51,7 +51,8 @@ export type CheckoutTrack =
 export async function checkoutTrack(
   worktreeName: string,
 ): Promise<CheckoutTrack> {
-  const env = libpqEnvSync();
+  // Main's database is the durable cluster's (`namespaceCluster`).
+  const env = libpqEnvSync("durable");
   const { Client } = await import("pg");
   const client = new Client({
     host: env.PGHOST,

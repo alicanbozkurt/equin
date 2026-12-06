@@ -1,3 +1,8 @@
+import {
+  namespaceDatabaseSync,
+  type DatabaseRef,
+} from "@plugins/database/core";
+import type { Namespace } from "@plugins/infra/plugins/namespace/core";
 import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
@@ -47,7 +52,7 @@ import {
  */
 export async function judgeDatabaseMigrations(
   root: AppPath,
-  database: string,
+  database: Namespace,
 ): Promise<OrphanedMigrationsVerdict> {
   const dataDir = resolve(root, MIGRATIONS_DATA_DIR);
   const files = readdirSync(dataDir)
@@ -57,9 +62,12 @@ export async function judgeDatabaseMigrations(
       sqlText: readFileSync(resolve(dataDir, file), "utf8"),
     }));
   const published = await publishedMigrationBasenames(root);
-  const applied = await readLedger(database);
+  const applied = await readLedger(namespaceDatabaseSync(database));
+  // Main's database: the durable cluster's (decision D46).
   const mainApplied = new Set(
-    (await readLedger(LEGACY_IDS.pgBaseDatabase)).keys(),
+    (
+      await readLedger({ cluster: "durable", name: LEGACY_IDS.pgBaseDatabase })
+    ).keys(),
   );
   return judgeOrphanedMigrations({ applied, files, published, mainApplied });
 }
@@ -67,9 +75,9 @@ export async function judgeDatabaseMigrations(
 // One database's ledger, read-only (`readAppliedMigrations` runs SELECTs only,
 // and no ledger table is an empty map) on a pool of its own.
 async function readLedger(
-  database: string,
+  database: DatabaseRef,
 ): Promise<ReadonlyMap<string, string>> {
-  const pool = await openShortLivedClient(database);
+  const pool = await openShortLivedClient(database.cluster, database.name);
   try {
     return await readAppliedMigrations(drizzle(pool));
   } finally {

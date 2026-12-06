@@ -28354,7 +28354,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `infra/git/checkout-watch` ×2
               - `config_v2.getConfig`
               - `conversations/workspace.Workspace`
-              - `database/admin.databaseExists`
+              - `database/admin.findNamespaceDatabase`
               - `database/fork.databaseForkJob`
               - `infra/deps.requestDep`
               - `infra/warmup.defineWarmup`
@@ -28434,14 +28434,26 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exports (values): `claimSchemaOwnerBoot`
   - Core:
     - Uses:
+      - `infra/namespace.MAIN_WORKTREE_NAME`
+      - `infra/namespace.Namespace`
+      - `infra/namespace.namespaceParts`
+      - `infra/paths.isCompositionNamespace`
+      - `infra/paths.isCompositionNamespaceSync`
+      - `infra/runtime-identity.runtimeNamespace`
       - `packages/timed-fs.readFile`
       - `packages/timed-fs.readFileSync`
     - Exports (types):
+      - `ClusterEndpoints`
       - `DatabaseCollation`
       - `DatabaseConfig`
+      - `DatabaseConfigFile`
       - `DatabaseProvider`
+      - `DatabaseRef`
+      - `DatabaseService`
     - Exports (values):
       - `buildConnectionString`
+      - `clusterConnection`
+      - `clusterOf`
       - `createDatabaseSql`
       - `CURRENT_DATABASE_COLLATION_SQL`
       - `DATABASE_CONFIG_PATH`
@@ -28451,25 +28463,32 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `libpqEnvSync`
       - `loadDatabaseConfig`
       - `loadedDatabaseConfig`
+      - `loadedRuntimeCluster`
+      - `loadRuntimeCluster`
+      - `namespaceCluster`
+      - `namespaceClusterSync`
+      - `namespaceDatabase`
+      - `namespaceDatabaseSync`
+      - `parsedDatabaseConfig`
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 209 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 219 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×61
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
-      - `debug` ×14
+      - `debug` ×16
       - `page` ×14
-      - `database` ×9
+      - `database` ×11
       - `active-data` ×8
+      - `framework` ×6
+      - `build` ×5
       - `primitives` ×4
-      - `build` ×3
       - `network` ×3
       - `stats` ×3
       - `apps-core` ×2
       - `backup` ×2
-      - `framework` ×2
       - `integrations` ×2
       - `reports` ×2
       - `auth/privileged-access`
@@ -28505,8 +28524,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/connection.createDbClient`
           - `database/connection.createDbPool`
           - `database/connection.withQueryDeadline`
-          - `database/pgbouncer.PGBOUNCER_PORT`
-          - `database/pgbouncer.PGBOUNCER_SOCKET_DIR`
           - `infra/host/host-admission.defineHostPool`
         - DB schema: `plugins/database/plugins/admin/server/internal/table-label.ts`
         - Exports (types):
@@ -28529,6 +28546,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TableStat`
           - `UndeclaredCopy`
           - `UndeclaredSchema`
+          - `UnservedDatabase`
         - Exports (values):
           - `APP_SCHEMA`
           - `backupDatabase`
@@ -28542,13 +28560,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `describeLeftOutForLink`
           - `describeUndeclaredCopy`
           - `describeUndeclaredSchema`
+          - `distinctClusters`
           - `dropDatabase`
           - `dropDatabaseIfIdle`
           - `dropLocaleMoveBackup`
+          - `dropNamespaceDatabase`
           - `ensureDatabase`
           - `ExcludeFromBackup`
           - `ExcludeFromFork`
           - `ExcludeSchemaDataFromFork`
+          - `findNamespaceDatabase`
           - `FORK_TABLE_BUDGET_BYTES`
           - `forkDatabase`
           - `forkExclusions`
@@ -28562,6 +28583,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `KeepInFork`
           - `keptLinksToLeftOut`
           - `listDatabases`
+          - `listDatabasesByCluster`
+          - `moveDatabase`
           - `moveDatabaseToDeclaredLocale`
           - `openHeldClient`
           - `openShortLivedClient`
@@ -28652,6 +28675,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/embedded/major-upgrade`
           - `database/lock-watch`
           - `database/query-deadline`
+          - `framework/cli/db`
           - `infra/events-test`
           - `infra/jobs`
           - `infra/jobs/supervised-job`
@@ -28740,6 +28764,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `database/admin.countActiveConnections`
               - `database/admin.DatabaseState`
+              - `database/admin.distinctClusters`
               - `database/admin.dropDatabase`
               - `database/admin.getAdminPool`
               - `database/admin.inspectDatabase`
@@ -28943,6 +28968,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `database`
+          - `database/admin`
           - `database/embedded/major-upgrade`
           - `database/pgbouncer`
           - `database/query-deadline`
@@ -29174,6 +29200,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `database/admin.describeLeftOutForLink`
           - `database/admin.describeUndeclaredCopy`
           - `database/admin.describeUndeclaredSchema`
+          - `database/admin.distinctClusters`
+          - `database/admin.findNamespaceDatabase`
           - `database/admin.forkDatabase`
           - `database/admin.forkExclusions`
           - `database/admin.ForkPlanError`
@@ -29527,9 +29555,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `database`
-          - `database/admin`
           - `database/embedded/major-upgrade`
           - `database/query-deadline`
+          - `framework/cli/db`
           - `infra/launcher`
           - `infra/paths/root-migration`
       - Exemptions:
@@ -29584,6 +29612,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Server:
         - Uses:
           - `database/admin.databaseExists`
+          - `database/admin.distinctClusters`
           - `database/admin.openShortLivedClient`
           - `infra/mcp.Mcp`
           - `tasks/tasks-core.getConversation`
@@ -29732,7 +29761,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `toMapper`
     - **`sql-rows`** — Parsed raw-SQL row reads: queryRows / executeRows parse every row against a zod schema and throw a SqlRowError naming the column, the value and its Postgres type OID — closing the pool.query<T>() assertion hole.
       - Cross-plugin:
-        - Imported by: 67 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
+        - Imported by: 68 plugins — full list in [`plugins/database/plugins/sql-rows/REFERENCE.md`](../plugins/database/plugins/sql-rows/REFERENCE.md)
           - `database` ×19
           - `apps` ×11
           - `debug` ×7
@@ -29743,6 +29772,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `page` ×3
           - `stats` ×3
           - `build/run-ledger`
+          - `framework/cli/db`
           - `primitives/metrics`
           - `reports/engine`
           - `search/engine`
@@ -33039,7 +33069,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Server:
             - Contributes: `resource.declare` "debug.slow-ops.cluster.scan"
             - Uses:
-              - `database/admin.listDatabases`
+              - `database/admin.listDatabasesByCluster`
               - `database/admin.openShortLivedClient`
               - `network/live.serveValue`
               - `tasks/tasks-core.listAttempts`
@@ -33994,12 +34024,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `report-kind` "worktree-reap-failed"
           - `resource.declare` "debug.worktree-cleanup.worktrees"
           - `resource.declare` "debug.worktree-cleanup.worktrees:meta"
-        - Uses: 47 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
+        - Uses: 46 symbols — full list in [`plugins/debug/plugins/worktree-cleanup/REFERENCE.md`](../plugins/debug/plugins/worktree-cleanup/REFERENCE.md)
           - `infra/worktree` ×15
           - `tasks/tasks-core` ×5
-          - `database/admin` ×4
           - `infra/worktree/reclaim` ×4
           - `conversations/workspace` ×3
+          - `database/admin` ×3
           - `infra/endpoints` ×3
           - `infra/host/host-read-pool` ×2
           - `infra/jobs/supervised-job` ×2
@@ -36958,7 +36988,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `BoxOptions`
         - **`build`** — `./equin build` — the deploy command: codegen, migrations, web dist and backend restart for this checkout, or a composition's hermetic artifact set.
           - Cli:
-            - Uses: 77 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
+            - Uses: 78 symbols — full list in [`plugins/framework/plugins/cli/plugins/build/REFERENCE.md`](../plugins/framework/plugins/cli/plugins/build/REFERENCE.md)
               - `framework/cli/op-runtime` ×30
               - `installer` ×5
               - `framework/cli/bootstrap` ×4
@@ -36970,13 +37000,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `installer/waits` ×3
               - `plugin-meta/plugin-records` ×3
               - `debug/profiling/op-log` ×2
+              - `framework/cli/db/refork` ×2
               - `infra/git/main-slots` ×2
               - `build/central-build-id.centralBuildOf`
               - `build/deployment.readServedDeployment`
               - `build/run-ledger.createBuildRunRecorder`
               - `build/step-baseline.judgeBuildSteps`
               - `framework/cli/build/build-steps.runBuildSteps`
-              - `framework/cli/db/refork.forkFromMain`
               - `framework/cli/doctor.assertPrerequisites`
               - `framework/cli/git-artifacts.registerMergeDrivers`
               - `framework/tooling/checks/type-check.readTypeCheckTree`
@@ -37112,7 +37142,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Cli:
                 - Uses: `framework/server-core.installDeclaredListEntries`
                 - Exports (types): `ForkFromMain`
-                - Exports (values): `forkFromMain`
+                - Exports (values):
+                  - `forkFromMain`
+                  - `moveToOwnCluster`
               - Cross-plugin:
                 - Imported by:
                   - `framework/cli/build`
@@ -44795,6 +44827,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `awaitPgReady`
           - `bootSelfContainedApp`
           - `bundledGateway`
+          - `clusterEndpoints`
           - `DEV_GATEWAY_LOG_LEVEL`
           - `devGatewayLaunchOptions`
           - `ensureDatabaseConfig`
@@ -44818,6 +44851,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `resolveListenAddress`
           - `seedReleaseAssetMirror`
           - `spawnGatewayDaemon`
+          - `splitDatabaseConfig`
           - `swapReleaseBackend`
           - `teardownSelfContainedApp`
           - `writeHostGeneration`
@@ -44848,6 +44882,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by:
           - `conversations/runtime-sdk`
+          - `framework/cli/db`
           - `framework/cli/serve-app`
           - `framework/cli/start`
           - `framework/cli/stop`
@@ -45447,14 +45482,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `namespaceUrl`
           - `resolveNamespaceAlias`
       - Cross-plugin:
-        - Imported by: 98 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
+        - Imported by: 99 plugins — full list in [`plugins/infra/plugins/namespace/REFERENCE.md`](../plugins/infra/plugins/namespace/REFERENCE.md)
           - `framework` ×20
           - `apps` ×15
           - `debug` ×12
           - `infra` ×12
           - `conversations` ×8
           - `build` ×6
-          - `database` ×4
+          - `database` ×5
           - `tasks` ×4
           - `plugin-meta` ×3
           - `primitives` ×3
@@ -45548,6 +45583,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `CLAUDE_USER_CONFIG`
           - `claudeProjectDirName`
           - `claudeTranscriptPath`
+          - `COMPOSITION_MARKER_FILE`
           - `DATA_DIR_KINDS`
           - `dataRoot`
           - `dataRootWriteViolationSync`
@@ -45555,6 +45591,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `defineDataDir`
           - `deploysForCheckoutSync`
           - `getDataDirs`
+          - `isCompositionNamespace`
+          - `isCompositionNamespaceSync`
           - `isHostSingleton`
           - `isMainCheckoutOrSlot`
           - `isMainSlotCheckout`
@@ -47050,8 +47088,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`reclaim`** — Namespace reclaim: reclaimNamespace tears down one compose-serve namespace's four artifacts (database, config dir, gateway registry dir, and the composing checkout's filtered registries) behind provenance guards, and the marker-driven ownership queries answer what a checkout or a composition owns — so a reclaim trigger asks rather than enumerating.
           - Server:
             - Uses:
-              - `database/admin.databaseExists`
-              - `database/admin.dropDatabase`
+              - `database/admin.dropNamespaceDatabase`
               - `infra/paths.worktreesDir`
               - `infra/worktree.CompositionMarker`
               - `infra/worktree.ensureMainWorktreeRoot`
@@ -51301,9 +51338,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `withChangedFilesWork`
           - `withFsCallTally`
       - Cross-plugin:
-        - Imported by: 205 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
+        - Imported by: 206 plugins — full list in [`plugins/packages/plugins/timed-fs/REFERENCE.md`](../plugins/packages/plugins/timed-fs/REFERENCE.md)
           - `infra` ×60
-          - `framework` ×33
+          - `framework` ×34
           - `apps` ×19
           - `debug` ×17
           - `conversations` ×13
