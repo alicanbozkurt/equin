@@ -17,6 +17,8 @@ import {
 } from "@plugins/apps/plugins/deploy/plugins/deployments/web";
 import {
   AGENT_ACCESS_TAB_ATTRIBUTION,
+  AUDIT_NO_SESSION,
+  AUDIT_START_UNREAD,
   agentAccessAudit,
   auditCommandRow,
   type AgentAccessAudit,
@@ -44,6 +46,10 @@ function ConversationCell({
       return <Text tone="muted">No conversation</Text>;
     case "unattributed":
       return <Text tone="muted">Unattributed (raw ssh)</Text>;
+    case AUDIT_NO_SESSION:
+      return <Text tone="muted">Outside an inspect-key session</Text>;
+    case AUDIT_START_UNREAD:
+      return <Text tone="muted">Session older than this read</Text>;
     default:
       return <IdChip id={conversation} />;
   }
@@ -64,6 +70,24 @@ export const auditCommandPresentation = FieldPresentation.Register({
           {command}
         </span>
       ),
+    },
+    sql: {
+      width: "minmax(0,1fr)",
+      cell: (sql, row) =>
+        row.sqlState === "not-recorded" ? (
+          <Text tone="muted">
+            Not recorded: the server's scripts predate the query audit
+          </Text>
+        ) : row.sqlState === "missing" ? (
+          <Text tone="muted">Calls inspect-sql; no query recorded</Text>
+        ) : sql === null ? null : (
+          <span
+            className="truncate font-mono"
+            title={row.sqlCut ? `${sql}…` : sql}
+          >
+            {sql}
+          </span>
+        ),
     },
     conversation: {
       width: "14rem",
@@ -101,9 +125,8 @@ export function AgentAccessTab({
       <SiteCardBody>
         <Text variant="caption" tone="muted">
           Commands agents ran on this site's server as the read-only account
-          equin-inspect, from the server's own audit (journald). SQL from
-          ./equin box sql shows as its inspect-sql call: the query itself is
-          sent on stdin and not recorded.
+          equin-inspect, from the server's own audit (journald), with every
+          query ./equin box sql ran.
         </Text>
         {audit.status === "loading" ? (
           <Loading
@@ -164,7 +187,7 @@ function AuditList({
         storageKey={AUDIT_VIEW}
         views={["table"]}
         searchPlaceholder="Search commands"
-        searchAccessor={(r) => `${r.command} ${r.conversation}`}
+        searchAccessor={(r) => `${r.command} ${r.sql ?? ""} ${r.conversation}`}
         emptyState={<>No agent has run a command on this server yet.</>}
       />
       {audit.skippedEntries > 0 ? (

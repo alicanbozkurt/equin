@@ -140,13 +140,20 @@ export interface InstallLayout {
   readonly edgeAccessLogPath: string;
 }
 
+/**
+ * Every composition's run user is this prefix and its name: what a reader of
+ * the box tells run users from other accounts by (the box audit's query
+ * entries are written by one).
+ */
+export const RUN_USER_PREFIX = "svc-";
+
 /** Derive one composition's whole host layout from its name. */
 export function deriveInstall(compositionId: string): InstallLayout {
   const installDir = `${INSTALL_ROOT}/${compositionId}`;
   const unit = `equin@${compositionId}.service`;
   return Object.freeze({
     compositionId,
-    runUser: `svc-${compositionId}`,
+    runUser: `${RUN_USER_PREFIX}${compositionId}`,
     unit,
     installDir,
     releasesDir: `${installDir}/releases`,

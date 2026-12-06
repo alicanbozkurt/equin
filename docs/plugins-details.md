@@ -2632,6 +2632,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `INSPECT_JOURNAL_ID`
               - `INSPECT_KEY_NAMESPACE`
               - `INSPECT_LIMITS`
+              - `INSPECT_PHASES`
               - `INSPECT_SHELL_PATH`
               - `INSPECT_SQL_PATH`
               - `inspectAccessConvergeSh`
@@ -2685,6 +2686,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                 - Uses:
                   - `apps/deploy/box-access.INSPECT_ACCOUNT`
                   - `apps/deploy/box-access.INSPECT_JOURNAL_ID`
+                  - `apps/deploy/box-access.INSPECT_SQL_PATH`
+                  - `apps/deploy/deployments.RUN_USER_PREFIX`
                   - `fields.nullable`
                   - `fields/bool/config.boolField`
                   - `fields/byte-size/config.byteSizeField`
@@ -2701,6 +2704,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `AgentAccessAudit`
                   - `AuditCommand`
                   - `AuditOutcome`
+                  - `AuditSqlState`
                 - Exports (values):
                   - `AGENT_ACCESS_TAB_ATTRIBUTION`
                   - `agentAccessAudit`
@@ -2709,7 +2713,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `AUDIT_COMMAND_TEXT_MAX`
                   - `AUDIT_ENTRY_LIMIT`
                   - `AUDIT_JOURNAL_COMMAND`
+                  - `AUDIT_NO_SESSION`
                   - `AUDIT_OUTCOMES`
+                  - `AUDIT_SQL_STATES`
+                  - `AUDIT_START_UNREAD`
                   - `AUDIT_UNREADABLE_REASONS`
                   - `AUDIT_WRITERS`
                   - `auditCommandRow`
@@ -3410,6 +3417,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `releaseAppPath`
               - `releaseDir`
               - `REMOTE_SCRIPT_SHEBANG`
+              - `RUN_USER_PREFIX`
               - `runDeployment`
               - `RunDeploymentBodySchema`
               - `siteRoute`

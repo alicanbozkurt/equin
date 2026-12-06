@@ -66,6 +66,7 @@ export {
   publicUrls,
   loopbackOnlySentence,
   INSTALL_ROOT,
+  RUN_USER_PREFIX,
   UNIT_TEMPLATE_PATH,
   CADDY_SITES_DIR,
   LOOPBACK_HOST,

@@ -256,6 +256,12 @@ The box is the record, because it sees every command whichever way it arrived:
   - the command, its sha256, the conversation id (or `unattributed`) and the request id
     for an operation;
   - the start time and duration, the exit code, and the output size.
+  - a run id (`INSPECT_RUN`, the shell's own process identity) shared by all the
+    entries of one session, which is how they are paired.
+- `inspect-sql` journals each query it receives on stdin, whole (at most 64 KB; larger
+  is refused), before running it. It runs as the run user and finds its session's run
+  in the process tree, so the command cannot skip it or attribute the query to another
+  run. (Added 2026-12-06: until then a query sent on stdin was not recorded at all.)
 - sshd's own entries (`Accepted publickey for equin-inspect … SHA256:<fp>`) are
   written by root and pin each session to its key.
 - **Completeness, not unforgeability.** The inspect account is in no position to delete

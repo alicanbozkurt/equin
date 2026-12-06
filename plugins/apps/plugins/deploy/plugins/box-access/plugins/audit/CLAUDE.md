@@ -41,6 +41,8 @@
   - Uses:
     - `apps/deploy/box-access.INSPECT_ACCOUNT`
     - `apps/deploy/box-access.INSPECT_JOURNAL_ID`
+    - `apps/deploy/box-access.INSPECT_SQL_PATH`
+    - `apps/deploy/deployments.RUN_USER_PREFIX`
     - `fields.nullable`
     - `fields/bool/config.boolField`
     - `fields/byte-size/config.byteSizeField`
@@ -57,6 +59,7 @@
     - `AgentAccessAudit`
     - `AuditCommand`
     - `AuditOutcome`
+    - `AuditSqlState`
   - Exports (values):
     - `AGENT_ACCESS_TAB_ATTRIBUTION`
     - `agentAccessAudit`
@@ -65,7 +68,10 @@
     - `AUDIT_COMMAND_TEXT_MAX`
     - `AUDIT_ENTRY_LIMIT`
     - `AUDIT_JOURNAL_COMMAND`
+    - `AUDIT_NO_SESSION`
     - `AUDIT_OUTCOMES`
+    - `AUDIT_SQL_STATES`
+    - `AUDIT_START_UNREAD`
     - `AUDIT_UNREADABLE_REASONS`
     - `AUDIT_WRITERS`
     - `auditCommandRow`

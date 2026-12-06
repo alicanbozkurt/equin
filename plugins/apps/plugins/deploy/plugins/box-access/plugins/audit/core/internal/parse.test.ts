@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { AuditParseError, parseAuditJournal } from "./parse";
 
 const UID = "995";
+const RUN_UID = "990";
 const b64 = (s: string): string => Buffer.from(s, "utf8").toString("base64");
 
 let seq = 0;
@@ -60,9 +61,11 @@ function end(
 
 /** A read's answer: the uid line, then the entries as journalctl -r writes them (newest first). */
 function answer(oldestFirst: string[]): string {
-  return [`@@equin-inspect-uid ${UID}`, ...oldestFirst.slice().reverse()].join(
-    "\n",
-  );
+  return [
+    `@@equin-inspect-uid ${UID}`,
+    `@@equin-inspect-run-uids ${RUN_UID} 991 `,
+    ...oldestFirst.slice().reverse(),
+  ].join("\n");
 }
 
 describe("parseAuditJournal", () => {
@@ -215,8 +218,170 @@ describe("parseAuditJournal", () => {
     expect(commands).toHaveLength(1);
     expect(skippedEntries).toBe(1);
     expect(() =>
-      parseAuditJournal(`@@equin-inspect-uid ${UID}\n-- No entries --`),
+      parseAuditJournal(
+        `@@equin-inspect-uid ${UID}\n@@equin-inspect-run-uids \n-- No entries --`,
+      ),
     ).toThrow(AuditParseError);
+    expect(() => parseAuditJournal(`@@equin-inspect-uid ${UID}\n[]`)).toThrow(
+      AuditParseError,
+    );
     expect(() => parseAuditJournal("")).toThrow(AuditParseError);
   });
+
+  test("a run's start, queries and end pair by its run id, whatever the sessions say", () => {
+    const sqlCmd = "sudo -n -u svc-site /usr/local/lib/equin/inspect-sql site";
+    const { commands } = parseAuditJournal(
+      answer([
+        // Two overlapping identical commands of one conversation, sessions
+        // dropped (the case the run id exists for): the old fallback would
+        // pair the first end with the newer start.
+        start("c", sqlCmd, null, 1_000_000, { INSPECT_RUN: "b-10-1" }),
+        start("c", sqlCmd, null, 1_100_000, { INSPECT_RUN: "b-11-1" }),
+        sql("b-10-1", "SELECT 1", 1_200_000),
+        sql("b-11-1", "SELECT 2", 1_250_000),
+        sql("b-10-1", "SELECT 'é'", 1_300_000),
+        endRun("b-10-1", 3, 1_400_000),
+      ]),
+    );
+    expect(
+      commands.map((c) => [c.run, c.outcome, c.exitCode, c.sqlState, c.sql]),
+    ).toEqual([
+      ["b-11-1", "no-end", null, "recorded", "SELECT 2"],
+      ["b-10-1", "failed", 3, "recorded", "SELECT 1\n\nSELECT 'é'"],
+    ]);
+    expect(commands.every((c) => c.writer === "inspect")).toBe(true);
+  });
+
+  test("a query no read start claims is a row of its own (run none, or its start older than the window)", () => {
+    const { commands } = parseAuditJournal(
+      answer([
+        sql("none", "SELECT 1", 1_000_000),
+        sql("b-5-5", "SELECT 2", 2_000_000),
+        sql("b-5-5", "SELECT 3", 2_100_000),
+        endRun("b-5-5", 0, 2_200_000),
+        sql("none", "SELECT 4", 3_000_000),
+      ]),
+    );
+    expect(
+      commands.map((c) => [c.conversation, c.command, c.sql, c.outcome]),
+    ).toEqual([
+      [
+        "no-session",
+        "/usr/local/lib/equin/inspect-sql site",
+        "SELECT 4",
+        "query-only",
+      ],
+      [
+        "start-not-read",
+        "/usr/local/lib/equin/inspect-sql site",
+        "SELECT 2\n\nSELECT 3",
+        "query-only",
+      ],
+      [
+        "no-session",
+        "/usr/local/lib/equin/inspect-sql site",
+        "SELECT 1",
+        "query-only",
+      ],
+    ]);
+  });
+
+  test("a query entry not written by a run user is flagged on itself, not on the command; a forged start of run none joins nothing", () => {
+    const { commands } = parseAuditJournal(
+      answer([
+        start("c", "true", null, 1_000_000, { INSPECT_RUN: "b-1-1" }),
+        sql("b-1-1", "SELECT 1", 1_100_000, { _UID: UID }),
+        start("forger", "x", null, 1_200_000, { INSPECT_RUN: "none" }),
+        sql("none", "SELECT 2", 1_300_000),
+      ]),
+    );
+    expect(commands.map((c) => [c.conversation, c.writer, c.sql])).toEqual([
+      ["no-session", "inspect", "SELECT 2"],
+      ["forger", "inspect", null],
+      [
+        "c",
+        "inspect",
+        `-- written by uid ${UID}, not a site's run user: not what inspect-sql recorded\nSELECT 1`,
+      ],
+    ]);
+  });
+
+  test("an older box's inspect-sql call says its SQL was not recorded; a query too long for journalctl says how to read it", () => {
+    const { commands } = parseAuditJournal(
+      answer([
+        start(
+          "c",
+          "sudo -n -u svc-a /usr/local/lib/equin/inspect-sql a",
+          "1",
+          1_000_000,
+        ),
+        start("c", "uptime", "2", 1_100_000),
+        start("c", "x", null, 1_200_000, { INSPECT_RUN: "b-1-1" }),
+        sql("b-1-1", "", 1_300_000, { INSPECT_SQL_B64: null }),
+      ]),
+    );
+    expect(commands.map((c) => [c.sqlState, c.sql === null])).toEqual([
+      ["recorded", false],
+      ["none", true],
+      ["not-recorded", true],
+    ]);
+    expect(commands[0]!.sql).toContain("INSPECT_SQL_SHA256=sqlsha-");
+  });
+
+  test("a detached query (run none) joins its login scope's start; a current box's inspect-sql call with no query says so", () => {
+    const scope = "/user.slice/user-995.slice/session-7.scope";
+    const sqlCmd = "sudo -n -u svc-a /usr/local/lib/equin/inspect-sql a";
+    const { commands } = parseAuditJournal(
+      answer([
+        start("c", "(setsid … &)", null, 1_000_000, {
+          INSPECT_RUN: "b-1-1",
+          INSPECT_SCOPE: scope,
+        }),
+        start("c", sqlCmd, null, 1_100_000, { INSPECT_RUN: "b-2-2" }),
+        sql("none", "SELECT 1", 1_200_000, { INSPECT_SCOPE: scope }),
+        sql("none", "SELECT 2", 1_300_000, {
+          INSPECT_SCOPE: "/system.slice/run-u5.service",
+        }),
+      ]),
+    );
+    expect(commands.map((c) => [c.conversation, c.sqlState, c.sql])).toEqual([
+      ["no-session", "recorded", "SELECT 2"],
+      ["c", "missing", null],
+      ["c", "recorded", "SELECT 1"],
+    ]);
+  });
 });
+
+function sql(
+  run: string,
+  query: string,
+  atUs: number,
+  extra: Record<string, unknown> = {},
+): string {
+  return entry(
+    {
+      INSPECT_PHASE: "sql",
+      INSPECT_RUN: run,
+      INSPECT_COMPOSITION: "site",
+      INSPECT_SQL_SHA256: `sqlsha-${query}`,
+      INSPECT_SQL_B64: b64(query),
+      _UID: RUN_UID,
+      ...extra,
+    },
+    atUs,
+  );
+}
+
+function endRun(run: string, exit: number, atUs: number): string {
+  return entry(
+    {
+      INSPECT_PHASE: "end",
+      INSPECT_RUN: run,
+      INSPECT_CONVERSATION: "c",
+      INSPECT_EXIT: String(exit),
+      INSPECT_DURATION_MS: "150",
+      INSPECT_STDOUT_BYTES: "42",
+    },
+    atUs,
+  );
+}

@@ -3,6 +3,9 @@ export {
   AUDIT_COMMAND_MAX,
   AUDIT_COMMAND_TEXT_MAX,
   AUDIT_ENTRY_LIMIT,
+  AUDIT_NO_SESSION,
+  AUDIT_START_UNREAD,
+  AUDIT_SQL_STATES,
   AUDIT_OUTCOMES,
   AUDIT_UNREADABLE_REASONS,
   AUDIT_WRITERS,
@@ -15,6 +18,7 @@ export type {
   AgentAccessAudit,
   AuditCommand,
   AuditOutcome,
+  AuditSqlState,
 } from "./internal/audit";
 export {
   AUDIT_JOURNAL_COMMAND,

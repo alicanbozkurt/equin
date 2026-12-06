@@ -34,8 +34,43 @@ export const AUDIT_COMMAND_TEXT_MAX = 4000;
  */
 export const AGENT_ACCESS_TAB_ATTRIBUTION = "deploy-app-agent-access";
 
+/**
+ * The conversation a query row carries when no session claims it:
+ * `inspect-sql` ran outside an inspect-key session (converge's self-test
+ * probes run through systemd-run, not the key).
+ */
+export const AUDIT_NO_SESSION = "no-session";
+
+/**
+ * The conversation a query row carries when its session's start entry is
+ * older than the read's window (its run or scope names one).
+ */
+export const AUDIT_START_UNREAD = "start-not-read";
+
+/**
+ * What the audit holds of the SQL a command ran: `recorded` (the box's
+ * `inspect-sql` journaled each query, shown in `sql`), `not-recorded` (the
+ * command ran `inspect-sql` on a box whose scripts predate the query audit),
+ * `missing` (a current box's command names `inspect-sql` and no query entry
+ * joined it: sudo refused, the SQL was refused before its entry, or the entry
+ * was lost), `none` (no `inspect-sql` call).
+ */
+export const AUDIT_SQL_STATES = [
+  "none",
+  "recorded",
+  "not-recorded",
+  "missing",
+] as const;
+export type AuditSqlState = (typeof AUDIT_SQL_STATES)[number];
+
 /** How a command ended, as its start and end entries tell. */
-export const AUDIT_OUTCOMES = ["ok", "failed", "killed", "no-end"] as const;
+export const AUDIT_OUTCOMES = [
+  "ok",
+  "failed",
+  "killed",
+  "no-end",
+  "query-only",
+] as const;
 export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
 
 /**
@@ -51,11 +86,24 @@ export const AuditCommandSchema = z.object({
   /** The start entry's journal cursor: unique on the box. */
   id: z.string(),
   startedAtMs: z.number(),
-  /** `INSPECT_CONVERSATION`: a conversation id, `-` (no agent session), `unattributed` (a raw ssh with the key) or {@link AGENT_ACCESS_TAB_ATTRIBUTION}. */
+  /**
+   * The box's run id (`INSPECT_RUN`) its entries share; null on entries from a
+   * box whose scripts predate it (paired by session then).
+   */
+  run: z.string().nullable(),
+  /** `INSPECT_CONVERSATION`: a conversation id, `-` (no agent session), `unattributed` (a raw ssh with the key), {@link AGENT_ACCESS_TAB_ATTRIBUTION}, {@link AUDIT_NO_SESSION} or {@link AUDIT_START_UNREAD}. */
   conversation: z.string(),
   command: z.string(),
   commandCut: z.boolean(),
   sha256: z.string(),
+  sqlState: z.enum(AUDIT_SQL_STATES),
+  /**
+   * Each query `inspect-sql` ran in this session, in order, blank-line
+   * separated; null unless `recorded`. A query entry no run user wrote (any
+   * account can write one) is kept, prefixed with who wrote it.
+   */
+  sql: z.string().nullable(),
+  sqlCut: z.boolean(),
   writer: z.enum(AUDIT_WRITERS),
   /** The start entry's `_UID`; null when the box sent none. */
   writerUid: z.string().nullable(),
@@ -119,6 +167,7 @@ export const auditCommandRow = rowKind("deploy.box-access.audit-command", {
   fields: {
     startedAt: dateField({ label: "Started" }),
     command: textField({ label: "Command", primary: true }),
+    sql: nullable(textField({ label: "SQL" })),
     conversation: textField({ label: "Conversation" }),
     outcome: enumTextField(AUDIT_OUTCOMES, {
       label: "Outcome",
@@ -130,6 +179,11 @@ export const auditCommandRow = rowKind("deploy.box-access.audit-command", {
           variant: "failed",
           hint: "Killed at the per-command time limit (exit 124 or 137)",
         },
+        "query-only": {
+          label: "Query only",
+          variant: "faint",
+          hint: "A query with no command of its own in this read: run outside an inspect-key session, or its session started before the oldest entry read",
+        },
         "no-end": {
           label: "No end entry",
           variant: "faint",
@@ -140,11 +194,15 @@ export const auditCommandRow = rowKind("deploy.box-access.audit-command", {
     writer: enumTextField(AUDIT_WRITERS, {
       label: "Written by",
       options: {
-        inspect: { label: "equin-inspect", quiet: true },
+        inspect: {
+          label: "Inspect key",
+          quiet: true,
+          hint: "Written by equin-inspect, or by a site's run user for a query (inspect-sql runs as one)",
+        },
         other: {
           label: "Another account",
           variant: "failed",
-          hint: "journald says another account on the server wrote this entry (its _UID is not equin-inspect's): it is not a command the inspect key ran",
+          hint: "journald says another account on the server wrote one of this command's entries (its _UID is not equin-inspect's, nor a site's run user's for a query): not what the inspect key ran",
         },
       },
     }),
@@ -157,6 +215,9 @@ export const auditCommandRow = rowKind("deploy.box-access.audit-command", {
       id: textField(),
       commandCut: boolField(),
       sha256: textField(),
+      run: nullable(textField()),
+      sqlState: enumTextField(AUDIT_SQL_STATES),
+      sqlCut: boolField(),
       writerUid: nullable(textField()),
     },
   },

@@ -34,9 +34,13 @@ from `inspectAccessConvergeSh` / `inspectSelfTestSh` (core):
   - It refuses unless `/proc/self/cgroup` is under `user-<uid>.slice`, the
     only place its limits hold.
   - It decodes the `v1 <conversation> <base64>` request (`encodeInspectRequest`).
+  - It reads its **run id**: `<boot id>-<pid>-<start time>`, its own process
+    identity (`inspectRunSh`). Every entry of the session carries it as
+    `INSPECT_RUN`, so the audit pairs them by it, never by journald's
+    `_SYSTEMD_SESSION` (sometimes dropped) or the command's hash.
   - It writes a journald entry (`SYSLOG_IDENTIFIER=equin-inspect`) with the
-    conversation, the command's sha256 and its base64. If that write fails,
-    it refuses to run the command.
+    run, the conversation, the command's sha256 and its base64. If that write
+    fails, it refuses to run the command.
   - It runs the command with `bash -c` under a 120 s timeout, a 16 MB stdout
     cap, and `ulimit -f` 64 MB.
   - It writes an end entry (exit code, duration, bytes).
@@ -62,6 +66,22 @@ from `inspectAccessConvergeSh` / `inspectSelfTestSh` (core):
 - **The database:** one sudoers line,
   `equin-inspect ALL=(svc-<c>) NOPASSWD: /usr/local/lib/equin/inspect-sql <c>`,
   checked by `visudo` before it lands. `inspect-sql`, run as the run user:
+  - **It records the query.** It takes at most 64 KB of SQL (bigger is
+    refused, measured on the bytes read, so every query is recorded whole) and journals it before
+    anything else: an `sql` entry with the composition, the SQL's sha256,
+    size and base64, and the run. If that write fails, the SQL does not run.
+    The run is read from the process tree: the nearest ancestor that is
+    `inspect-shell` run by the inspect account. Never from its env or argv,
+    which the command chooses, so a query can name only its own session's
+    run, or `none` (a detached process, a probe outside a session). It also
+    records its cgroup (`INSPECT_SCOPE`): a detached process stays in its
+    login's `session-<n>.scope`, so the tab pairs a `none` query with its
+    session by scope. The entry is written as the run user, so the audit
+    flags one the inspect account wrote itself (on that query, not on the
+    command it joined).
+    Limit: a session can relay queries for another one that writes into it
+    (a FIFO it reads for its 120 s); they are recorded under the relaying
+    session, whose own command shows the relay.
   - It finds psql in the running release's extraction and the socket in the
     unit's private `/tmp` (`/proc/<MainPID>/root/tmp/sgs-*`).
   - It re-asserts the role `equin_inspect` whenever its attributes, its
@@ -108,7 +128,10 @@ through `systemd-run`, so it behaves exactly like an SSH session.
   - installing a cron job;
   - reaching loopback over IPv6. The IPv4 loopback check runs only when root
     can connect there first, so it is never a test that passes vacuously;
-  - a `\c` reconnect, or a privileged or writable role.
+  - a `\c` reconnect, or a privileged or writable role;
+  - **the query audit**: a marked `SELECT` run through `inspect-shell`, as an
+    agent's would be, must leave an `sql` entry holding exactly that query
+    and the session's own run id.
 - **The grants only warn** when missing: the journal, the access log, and a
   `SELECT`.
 
@@ -129,8 +152,10 @@ replace it on the box.
 ## The audit
 
 The box is the record:
-- `journalctl -t equin-inspect -o json` (one start and one end entry per
-  command);
+- `journalctl -t equin-inspect -o json`: one start and one end entry per
+  command, and one `sql` entry per query `inspect-sql` ran, all of a session
+  sharing its `INSPECT_RUN`. Entries from a box converged before the run id
+  carry none and no queries (the Agent access tab says so on such a row);
 - sshd's `Accepted publickey for equin-inspect`;
 - sudo's line for every `inspect-sql`.
 
@@ -138,10 +163,13 @@ The account can add entries with `logger`, but it can't remove any. So the
 record is complete, though it could contain fakes. A process the command detaches (`setsid`, `nohup`) outlives the 120 s limit
 and the session. It stays in the slice, so it keeps no network and the CPU,
 memory and task bounds, and its start is audited. Nothing records what it
-does afterwards. One limit: journald
-rate-limits per service, and `logger` still exits 0 when an entry is
-dropped. A burst of hundreds of commands within seconds could therefore lose
-entries. sshd's and sudo's own lines still show the sessions.
+does afterwards, except its queries (`inspect-sql` journals them under run `none`). One limit: journald
+rate-limits per unit (a login's session scope included), and `logger` still
+exits 0 when an entry is dropped. A burst could therefore lose entries, and a
+command can cause one on purpose (logging past the burst limit from its own
+session, then running its query): the query runs unrecorded. journald logs
+"Suppressed N messages from session-N.scope", and sshd's and sudo's own
+lines still show the sessions.
 
 <!-- AUTOGENERATED:BEGIN — do not edit; regenerated by `./equin build` -->
 
@@ -169,6 +197,7 @@ entries. sshd's and sudo's own lines still show the sessions.
     - `INSPECT_JOURNAL_ID`
     - `INSPECT_KEY_NAMESPACE`
     - `INSPECT_LIMITS`
+    - `INSPECT_PHASES`
     - `INSPECT_SHELL_PATH`
     - `INSPECT_SQL_PATH`
     - `inspectAccessConvergeSh`

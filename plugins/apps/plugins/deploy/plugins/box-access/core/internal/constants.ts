@@ -55,7 +55,20 @@ export const INSPECT_LIMITS = Object.freeze({
   statementTimeoutSec: 30,
   /** Role-level `CONNECTION LIMIT`. */
   connectionLimit: 2,
+  /**
+   * The largest SQL `inspect-sql` takes. It journals every query in full
+   * before running it, so a bigger one is refused rather than recorded in
+   * part (a query is rarely over a few KB; this keeps one entry small).
+   */
+  maxSqlBytes: 64 * 1024,
 });
+
+/**
+ * The journal entry phases `inspect-shell` and `inspect-sql` write
+ * (`INSPECT_PHASE`): a command's start and end, and each query `inspect-sql`
+ * ran inside it. Every entry of one session carries the same `INSPECT_RUN`.
+ */
+export const INSPECT_PHASES = ["start", "end", "sql"] as const;
 
 /**
  * Each server's inspect key (ed25519, private half), keyed by server id.

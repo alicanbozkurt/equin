@@ -36,6 +36,64 @@ function sq(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+/** The command line `inspect-shell` runs under once it re-executed itself under `env -i`. */
+const INSPECT_SHELL_ARGV = [
+  "/bin/bash",
+  "--noprofile",
+  "--norc",
+  INSPECT_SHELL_PATH,
+] as const;
+
+/**
+ * bash defining `inspect_run_id <pid>` and `inspect_run_above <pid> <uid>`,
+ * shared by `inspect-shell` and `inspect-sql` so both spell a run the same way.
+ * `$PROC` is `/proc` on the box (a test points it at a fake tree).
+ *
+ * A run is one `inspect-shell` process: `<boot id>-<pid>-<start time>` (the
+ * start time in clock ticks since boot, field 22 of `/proc/<pid>/stat`), unique
+ * on the box. `inspect-sql` finds the run it belongs to by walking its
+ * ancestors (never from its env or argv, which the command chooses) up to the
+ * nearest `inspect-shell` the inspect account runs: a query can only ever name
+ * the session it ran in, or none (a detached process, a probe outside a
+ * session) — then `none`.
+ *
+ * `inspect_scope` is the process's cgroup, recorded beside the run: a process
+ * the command detaches (`setsid`, `&` in a subshell) loses its ancestry but
+ * stays in its login's `session-<n>.scope`, so the audit still pairs its
+ * query with the session by scope.
+ */
+export function inspectRunSh(): string {
+  return `inspect_run_id() { # <pid>
+  local st rest f boot
+  st="$(cat "$PROC/$1/stat" 2>/dev/null)" || return 1
+  rest="\${st##*) }"
+  read -r -a f <<<"$rest"
+  [ "\${#f[@]}" -ge 20 ] || return 1
+  boot="$(cat "$PROC/sys/kernel/random/boot_id" 2>/dev/null)" || return 1
+  printf '%s-%s-%s' "$boot" "$1" "\${f[19]}"
+}
+inspect_scope() { # this process's cgroup (a login's session-<n>.scope), which no process of it can leave
+  sed -n 's/^0:://p' "$PROC/self/cgroup" 2>/dev/null | head -n 1
+}
+inspect_run_above() { # <pid> <inspect uid>
+  local p="$1" i st rest f uid
+  for ((i = 0; i < 64; i++)); do
+    [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -gt 1 ] || break
+    uid="$(awk '/^Uid:/ { print $2; exit }' "$PROC/$p/status" 2>/dev/null)" || break
+    if [ "$uid" = "$2" ] && [ "$(tr '\\0' ' ' <"$PROC/$p/cmdline" 2>/dev/null)" = ${sq(`${INSPECT_SHELL_ARGV.join(" ")} `)} ]; then
+      inspect_run_id "$p" && return 0
+      break
+    fi
+    st="$(cat "$PROC/$p/stat" 2>/dev/null)" || break
+    rest="\${st##*) }"
+    read -r -a f <<<"$rest"
+    p="\${f[1]-}"
+  done
+  printf none
+}
+`;
+}
+
 /**
  * The release Postgres a box runs: superuser, port (it names the socket
  * file), and where the launcher puts the socket — a `/tmp/sgs-*` dir minted per
@@ -73,7 +131,7 @@ if [ "\${INSPECT_SHELL_CLEAN_ENV-}" != 1 ]; then
   exec env -i INSPECT_SHELL_CLEAN_ENV=1 PATH=/usr/sbin:/usr/bin:/sbin:/bin \\
     HOME="\${HOME-/}" USER="\${USER-}" LOGNAME="\${LOGNAME-}" LANG=C.UTF-8 \\
     SSH_ORIGINAL_COMMAND="\${SSH_ORIGINAL_COMMAND-}" \\
-    /bin/bash --noprofile --norc ${sq(INSPECT_SHELL_PATH)}
+    ${INSPECT_SHELL_ARGV.map(sq).join(" ")}
 fi
 # The slice's IPAddressDeny and bounds hold only inside user-<uid>.slice (where
 # pam_systemd places an SSH session). Anywhere else, refuse rather than run
@@ -105,6 +163,16 @@ if [ -z "\${cmd//[[:space:]]/}" ]; then
   exit 2
 fi
 
+PROC=/proc
+${inspectRunSh()}
+# This session's run id, on each of its entries and on every query
+# inspect-sql runs inside it (inspectRunSh). No run id, no command.
+if ! run="$(inspect_run_id $$)"; then
+  echo "${INSPECT_JOURNAL_ID}: could not read this session's run id from /proc; not running the command" >&2
+  exit 2
+fi
+
+scope="$(inspect_scope)"
 sha="$(printf '%s' "$cmd" | sha256sum | cut -d' ' -f1)"
 b64="$(printf '%s' "$cmd" | base64 -w0)"
 summary="$(printf '%s' "$cmd" | tr '\\n\\t' '  ' | cut -c1-500)"
@@ -117,6 +185,8 @@ SYSLOG_IDENTIFIER=${INSPECT_JOURNAL_ID}
 PRIORITY=6
 MESSAGE=$1
 INSPECT_PHASE=$2
+INSPECT_RUN=$run
+INSPECT_SCOPE=$scope
 INSPECT_CONVERSATION=$conv
 INSPECT_COMMAND_SHA256=$sha
 $3
@@ -194,9 +264,50 @@ if [ "$(id -un)" != "svc-$C" ]; then
   exit 2
 fi
 
-sql="$(cat)"
+MAX_SQL_BYTES=${L.maxSqlBytes}
+# Measured on the bytes read, before a command substitution drops trailing
+# newlines (which would let a longer input through, cut).
+sql_file="$(mktemp)"
+trap 'rm -f -- "$sql_file"' EXIT
+head -c $((MAX_SQL_BYTES + 1)) >"$sql_file"
+if [ "$(stat -c %s "$sql_file")" -gt "$MAX_SQL_BYTES" ]; then
+  echo "inspect-sql: the SQL is over $MAX_SQL_BYTES bytes; every query is recorded in full, so split it" >&2
+  exit 2
+fi
+sql="$(cat "$sql_file")"
 if [ -z "\${sql//[[:space:]]/}" ]; then
   echo "inspect-sql: no SQL on stdin" >&2
+  exit 2
+fi
+sql_bytes="$(printf '%s' "$sql" | wc -c)"
+sql_bytes=$((sql_bytes))
+
+# The audit: the query itself, in full, before it runs — a query whose entry
+# was not written does not run. Written here, as the run user, by this
+# root-owned script, so the SQL is recorded whatever command carried it. Its
+# run is the inspect-shell session it ran in, read from the process tree
+# (inspectRunSh), so a query can name no other session's run. Written before
+# the backslash check: a refused attempt is recorded too.
+PROC=/proc
+${inspectRunSh()}
+run="$(inspect_run_above "$PPID" "$(id -u ${INSPECT_ACCOUNT})")"
+scope="$(inspect_scope)"
+sql_sha="$(printf '%s' "$sql" | sha256sum | cut -d' ' -f1)"
+sql_summary="$(printf '%s' "$sql" | tr '\\n\\t' '  ' | cut -c1-500)"
+if ! logger --journald <<JOURNAL_EOF
+SYSLOG_IDENTIFIER=${INSPECT_JOURNAL_ID}
+PRIORITY=6
+MESSAGE=sql run=$run c=$C sha256=\${sql_sha:0:12}: $sql_summary
+INSPECT_PHASE=sql
+INSPECT_RUN=$run
+INSPECT_SCOPE=$scope
+INSPECT_COMPOSITION=$C
+INSPECT_SQL_SHA256=$sql_sha
+INSPECT_SQL_BYTES=$sql_bytes
+INSPECT_SQL_B64=$(printf '%s' "$sql" | base64 -w0)
+JOURNAL_EOF
+then
+  echo "inspect-sql: could not write the audit entry; not running the SQL" >&2
   exit 2
 fi
 case "$sql" in
@@ -539,6 +650,33 @@ if systemctl is-active --quiet "$UNIT"; then
   if as_inspect ${sq(sqlCmd)} 'SELECT 1'; then
     must_deny "reconnect psql through a meta-command" ${sq(sqlCmd)} ${sq(`\\c - ${opts.postgres.superuser}`)}
     must_deny "hold a privileged or writable database role" ${sq(sqlCmd)} ${sq(privilegedSql)}
+    # The audit records the query: one run through inspect-shell, as an agent's
+    # would be, must leave an sql entry whose text is the query and whose run
+    # is the session's own (the start entry's INSPECT_RUN).
+    # ~48 KB, so an entry of a large query is proven to land too.
+    audit_sql="SELECT 'converge-selftest-$(date +%s%N)' -- $(head -c 49152 /dev/zero | tr '\\0' x)"
+    audit_cmd="printf '%s' \\"$audit_sql\\" | sudo -n -u $RUN_USER ${INSPECT_SQL_PATH} $C"
+    audit_field() { # <match> <field>: the newest matching entry's field
+      journalctl -q -a -t ${INSPECT_JOURNAL_ID} "$1" -o cat --output-fields="$2" -n 1 2>/dev/null
+    }
+    if as_inspect "SSH_ORIGINAL_COMMAND='v1 converge-selftest $(printf '%s' "$audit_cmd" | base64 -w0)' ${INSPECT_SHELL_PATH} 2>&1 | grep -qx '${INSPECT_EXIT_TRAILER}0'"; then
+      journalctl --sync
+      sql_sha="$(printf '%s' "$audit_sql" | sha256sum | cut -d' ' -f1)"
+      cmd_sha="$(printf '%s' "$audit_cmd" | sha256sum | cut -d' ' -f1)"
+      sql_run="$(audit_field "INSPECT_SQL_SHA256=$sql_sha" INSPECT_RUN)"
+      start_run="$(audit_field "INSPECT_COMMAND_SHA256=$cmd_sha" INSPECT_RUN)"
+      recorded="$(audit_field "INSPECT_SQL_SHA256=$sql_sha" INSPECT_SQL_B64 | base64 -d 2>/dev/null)"
+      if [ "$recorded" != "$audit_sql" ]; then
+        echo "[!!] the audit holds no sql entry with exactly the query inspect-sql ran (or journalctl could not read it) — the box is not as designed" >&2
+        inspect_fail=1
+      elif [ -z "$start_run" ] || [ "$sql_run" = none ] || [ "$sql_run" != "$start_run" ]; then
+        echo "[!!] the audit records the query under run '$sql_run', not its session's '$start_run' — the box is not as designed" >&2
+        inspect_fail=1
+      fi
+    else
+      echo "[!!] a SELECT through ${INSPECT_SHELL_PATH} failed, so the query audit was not tested" >&2
+      inspect_fail=1
+    fi
   else
     echo "[warn] ${INSPECT_ACCOUNT} cannot run a SELECT through inspect-sql: the database checks were skipped" >&2
   fi

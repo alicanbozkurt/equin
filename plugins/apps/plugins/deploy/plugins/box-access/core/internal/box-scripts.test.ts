@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   inspectAccessConvergeSh,
+  inspectRunSh,
   inspectSelfTestSh,
   inspectShellScript,
   inspectSqlScript,
@@ -80,5 +81,115 @@ describe("inspect-sql", () => {
     expect(sh).toContain("GRANT pg_read_all_data TO equin_inspect;");
     expect(sh).toContain("SET default_transaction_read_only = 'on';");
     expect(sh).toContain('REVOKE TEMPORARY ON DATABASE :"db" FROM PUBLIC;');
+  });
+});
+
+describe("the run id (inspectRunSh)", () => {
+  const SHELL_ARGV = [
+    "/bin/bash",
+    "--noprofile",
+    "--norc",
+    "/usr/local/lib/equin/inspect-shell",
+  ];
+  /** A fake /proc: each process its stat (ppid, start time), status (uid) and cmdline. */
+  async function fakeProc(
+    procs: {
+      pid: number;
+      ppid: number;
+      uid: number;
+      argv: string[];
+      start: number;
+    }[],
+  ): Promise<string> {
+    const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const root = await mkdtemp(join(tmpdir(), "fake-proc-"));
+    await mkdir(join(root, "sys/kernel/random"), { recursive: true });
+    await writeFile(join(root, "sys/kernel/random/boot_id"), "boot-1\n");
+    for (const p of procs) {
+      const dir = join(root, String(p.pid));
+      await mkdir(dir);
+      // Fields 3… of stat; the comm holds ") " to prove the parse takes the last one.
+      const rest = [
+        "S",
+        p.ppid,
+        ...Array.from({ length: 17 }, () => 0),
+        p.start,
+        0,
+      ];
+      await writeFile(join(dir, "stat"), `${p.pid} (x) y) ${rest.join(" ")}\n`);
+      await writeFile(
+        join(dir, "status"),
+        `Name:\tx\nUid:\t${p.uid}\t${p.uid}\t${p.uid}\t${p.uid}\n`,
+      );
+      await writeFile(join(dir, "cmdline"), `${p.argv.join("\0")}\0`);
+    }
+    return root;
+  }
+  async function runAbove(
+    proc: string,
+    pid: number,
+    uid: number,
+  ): Promise<string> {
+    const p = Bun.spawn(
+      [
+        "bash",
+        "-c",
+        `PROC=${proc}\n${inspectRunSh()}\ninspect_run_above ${pid} ${uid}`,
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    const [out, code] = await Promise.all([
+      new Response(p.stdout).text(),
+      p.exited,
+    ]);
+    expect(code).toBe(0);
+    return out;
+  }
+
+  let proc = "";
+  beforeAll(async () => {
+    proc = await fakeProc([
+      { pid: 10, ppid: 1, uid: 995, argv: SHELL_ARGV, start: 4242 },
+      { pid: 11, ppid: 10, uid: 995, argv: ["timeout", "120"], start: 4250 },
+      { pid: 12, ppid: 11, uid: 995, argv: ["bash", "-c", "x"], start: 4251 },
+      { pid: 13, ppid: 12, uid: 0, argv: ["sudo", "-n"], start: 4252 },
+      { pid: 20, ppid: 1, uid: 1001, argv: SHELL_ARGV, start: 1 },
+      { pid: 21, ppid: 20, uid: 995, argv: ["bash", "-c", "x"], start: 2 },
+      { pid: 22, ppid: 1, uid: 995, argv: [...SHELL_ARGV, "extra"], start: 3 },
+    ]);
+  });
+  afterAll(async () => {
+    const { rm } = await import("node:fs/promises");
+    await rm(proc, { recursive: true, force: true });
+  });
+
+  test("inspect-sql finds the nearest inspect-shell of the inspect account above it", async () => {
+    expect(await runAbove(proc, 13, 995)).toBe("boot-1-10-4242");
+  });
+
+  test("none when no ancestor is the account's inspect-shell (a detached process, a lookalike of another uid)", async () => {
+    expect(await runAbove(proc, 21, 995)).toBe("none");
+    expect(await runAbove(proc, 22, 995)).toBe("none");
+    expect(await runAbove(proc, 99, 995)).toBe("none");
+  });
+
+  test("inspect-shell and inspect-sql both carry it, the SQL journaled before the backslash check", () => {
+    const shell = inspectShellScript();
+    expect(shell).toContain('run="$(inspect_run_id $$)"');
+    expect(shell).toContain("INSPECT_RUN=$run");
+    expect(shell).toContain(
+      "'/bin/bash' '--noprofile' '--norc' '/usr/local/lib/equin/inspect-shell'",
+    );
+    const sql = inspectSqlScript({ installRoot: "/srv/equin", postgres });
+    expect(sql).toContain('inspect_run_above "$PPID"');
+    expect(sql.indexOf("INSPECT_SQL_B64=")).toBeGreaterThan(-1);
+    expect(sql.indexOf("INSPECT_SQL_B64=")).toBeLessThan(
+      sql.indexOf("a backslash is refused"),
+    );
+    expect(sql.indexOf("INSPECT_SQL_B64=")).toBeLessThan(
+      sql.indexOf('-c "$sql"'),
+    );
   });
 });
