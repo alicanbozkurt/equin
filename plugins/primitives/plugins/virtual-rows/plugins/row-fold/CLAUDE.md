@@ -74,6 +74,12 @@ both carrying the section's `rowProps` (one run).
 - **Hidden rows stay drawn** (`withFoldingRows`): put back after the surviving
   row they followed, `inert`, until the tween ends — then one commit drops
   them and cancels every held frame, so the rows below land in place.
+- **A hidden row's box is frozen while it folds** (`FrozenRows`): held at the
+  height it had at the commit (inline `height`, `overflow: clip`) until the
+  fold ends. The plan moves the rows below by the height it read, so a
+  leaver whose content keeps moving (an open Mail bundle's members folding
+  away with it) must not shrink under them: they would overshoot, then jump
+  back at the end.
 - **Each run of revealed (hidden) rows is one growing (shrinking) box**: its
   rows stand still and are uncovered by a bottom `clip-path` inset, fading in;
   every row below moves by the runs above it (`transform: translateY`).

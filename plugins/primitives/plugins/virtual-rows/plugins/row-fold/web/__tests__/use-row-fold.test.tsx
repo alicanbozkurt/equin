@@ -337,6 +337,39 @@ describe("useRowFold", () => {
       expect(drawn()).toEqual(["a", "c"]);
     });
 
+    // Mail's Done all on an open bundle: the leaving row's own content (its
+    // members) folds away too. The rows below move by the height the plan
+    // read, so the leaver's box must not shrink under them meanwhile.
+    it("a leaving row keeps its box until it has folded away", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c"]} openKeys={undefined} query="q" />,
+      );
+      row("b")!.style.height = "auto";
+      rerender(<List items={["a", "c"]} openKeys={undefined} query="q" />);
+      expect(row("b")!.style.height).toBe(`${ROW}px`);
+      expect(row("b")!.style.overflow).toBe("clip");
+      // A row staying is never held.
+      expect(row("c")!.style.height).toBe("");
+      nextFrame();
+      expect(row("b")!.style.height).toBe(`${ROW}px`);
+      act(() => clock().onfinish!());
+      expect(drawn()).toEqual(["a", "c"]);
+    });
+
+    it("a leaving row's box is given back when its fold is cut short", () => {
+      const { rerender } = render(
+        <List items={["a", "b", "c", "d"]} openKeys={undefined} query="q" />,
+      );
+      row("b")!.style.height = "auto";
+      rerender(<List items={["a", "c", "d"]} openKeys={undefined} query="q" />);
+      const b = row("b")!;
+      expect(b.style.height).toBe(`${ROW}px`);
+      // Another departure mid-fold ends this one where it is.
+      rerender(<List items={["a", "d"]} openKeys={undefined} query="q" />);
+      expect(b.style.height).toBe("auto");
+      expect(b.style.overflow).toBe("");
+    });
+
     it("a change of query lands as is", () => {
       const { rerender } = render(
         <List items={["a", "b", "c"]} openKeys={undefined} query="q" />,

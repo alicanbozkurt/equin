@@ -152,6 +152,10 @@ export function useRowFold<T>({
       `[data-row-fold-host="${hostId}"]`,
     );
     if (hostEl === null) return;
+    // The fold owns the geometry of what it moves: a row folding away keeps
+    // the box it had at the commit for the whole tween, whatever its content
+    // does meanwhile (`FrozenRows`).
+    const frozen = new FrozenRows(hostEl, hiddenKeys);
     const plan = () =>
       planRowFold(hostEl, disclosure.revealed, hiddenKeys, window.innerHeight);
     const pinned = new PinnedRows();
@@ -231,6 +235,7 @@ export function useRowFold<T>({
       run.end();
       for (const anim of running) anim.cancel();
       pinned.release();
+      frozen.release();
     };
   }, [disclosure, hiddenKeys, hostId]);
 
@@ -368,6 +373,54 @@ function sameKeys(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
   if (a.size !== b.size) return false;
   for (const key of a) if (!b.has(key)) return false;
   return true;
+}
+
+/**
+ * The rows folding away, each held at its laid-out height (inline `height`,
+ * content past it clipped) until the fold ends, then restored to the inline
+ * values it had.
+ *
+ * The plan reads every height once, at the commit, and moves the rows below
+ * by it; a leaving row whose own content kept moving — an open Mail bundle
+ * whose members fold away as they leave with it, its lift settling — shrank
+ * in layout UNDER that transform, so the rows below travelled the shrink
+ * twice, overshot, and jumped back when the fold ended. Frozen, a leaving
+ * row's box is what the plan measured, so nothing inside it moves the rows
+ * around it.
+ */
+class FrozenRows {
+  private prior = new Map<
+    HTMLElement,
+    { height: string; boxSizing: string; overflow: string }
+  >();
+
+  constructor(host: HTMLElement, hiddenKeys: ReadonlySet<string>) {
+    if (hiddenKeys.size === 0) return;
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-row-fold]")]
+      .filter(
+        (el) =>
+          el.closest("[data-row-fold-host]") === host &&
+          hiddenKeys.has(el.dataset.rowFold!),
+      )
+      // Every height read before any is written: one layout.
+      .map((el) => ({ el, height: el.getBoundingClientRect().height }));
+    for (const { el, height } of rows) {
+      const { height: h, boxSizing, overflow } = el.style;
+      this.prior.set(el, { height: h, boxSizing, overflow });
+      el.style.boxSizing = "border-box";
+      el.style.height = `${height}px`;
+      el.style.overflow = "clip";
+    }
+  }
+
+  release(): void {
+    for (const [el, { height, boxSizing, overflow }] of this.prior) {
+      el.style.height = height;
+      el.style.boxSizing = boxSizing;
+      el.style.overflow = overflow;
+    }
+    this.prior.clear();
+  }
 }
 
 /**
