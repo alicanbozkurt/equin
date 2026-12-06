@@ -898,6 +898,7 @@ export const browserHost = {
     "tasks.auto-start",
     "tasks.auto-start.launch-option",
     "tasks.decisions",
+    "tasks.decisions.answer-echo",
     "tasks.decisions.ask",
     "tasks.decisions.inbox",
     "tasks.decisions.item-count",

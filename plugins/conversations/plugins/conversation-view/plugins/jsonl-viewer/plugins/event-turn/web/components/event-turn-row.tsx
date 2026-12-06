@@ -1,6 +1,6 @@
 import type { JsonlEvent } from "@plugins/conversations/plugins/transcript-source/core";
 import { CollapsibleCard } from "@plugins/conversations/plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web";
-import { Markdown } from "@plugins/primitives/plugins/markdown/web";
+import { ActiveDataMarkdown } from "@plugins/active-data/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { symbol } from "@plugins/ui/plugins/icons/core";
 import { Icon } from "@plugins/ui/plugins/icons/web";
@@ -24,7 +24,9 @@ function headline(text: string): string {
  * subtree it watches (a report, a flag, the subtree going quiet). The app's
  * voice, not the user's — a neutral dashed card like the harness's own turns,
  * folded to its first line; the whole body (every event line, then the
- * subtree digest) opens below. The one look of an event turn: the transcript
+ * subtree digest) opens below, its lines kept and the tags it carries back
+ * from the user (a delivered answer: decisions/answer-echo) drawn by their
+ * echo — the user's voice, since what it relays is theirs. The one look of an event turn: the transcript
  * row, and any other surface drawing one (the agent thread) or its echo.
  */
 export function EventTurnCard({ text }: { text: string }) {
@@ -40,7 +42,7 @@ export function EventTurnCard({ text }: { text: string }) {
         variant="caption"
         className="break-words text-muted-foreground"
       >
-        <Markdown>{text}</Markdown>
+        <ActiveDataMarkdown voice="user" text={text} breaks />
       </Text>
     </CollapsibleCard>
   );

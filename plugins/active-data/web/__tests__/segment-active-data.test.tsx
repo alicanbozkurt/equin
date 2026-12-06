@@ -104,4 +104,16 @@ describe("buildSegments", () => {
       { type: "markdown", text, start: 0 },
     ]);
   });
+
+  test("a self-closing tag is a block with no body, never paired with a later close", () => {
+    const segments = buildSegments(
+      'a\n<go x="1"/> <go>\n- [ ] y\n</go>',
+      contribs,
+    );
+    expect(segments).toMatchObject([
+      { type: "markdown", text: "a\n" },
+      { type: "block", tag: "go", attrs: { x: "1" }, content: "" },
+      { type: "block", tag: "go", content: "- [ ] y" },
+    ]);
+  });
 });

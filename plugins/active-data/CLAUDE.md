@@ -13,6 +13,8 @@ Each `ActiveData.Tag` contribution declares a `display` mode:
   quoted attribute value may hold `>` (`show-me`'s lineage `path`): the
   segmenter and the inline pairing share one open-tag grammar,
   `TAG_ATTRS_SOURCE` (`internal/tag-attrs.ts`).
+  A self-closing `<tag …/>` is a block with empty `content` (never paired
+  with a later `</tag>`).
 - **`display: 'code'`** — a token applied only inside backtick-wrapped inline
   code spans, never to regular text nodes. Two gates, and a claim protocol
   between them — see below.
@@ -162,6 +164,7 @@ Behavior:
     - `ActiveData.Tag` ← `active-data.plugin-link`
     - `ActiveData.Tag` ← `active-data.show-me`
     - `ActiveData.Tag` ← `active-data.task`
+    - `ActiveData.Tag` ← `tasks.decisions.answer-echo`
   - Contributes: `MarkdownEnhancerSlot`
   - Uses:
     - `infra/endpoints.EndpointError`
@@ -255,8 +258,10 @@ Behavior:
     - `active-data/show-me`
     - `active-data/task`
     - `conversations/conversation-view/jsonl-viewer/assistant-text`
+    - `conversations/conversation-view/jsonl-viewer/event-turn`
     - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
     - `conversations/conversation-view/user-message`
+    - `tasks/decisions/answer-echo`
     - `tasks/task-description`
 - Exemptions:
   - Exempts itself from:

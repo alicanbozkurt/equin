@@ -161,13 +161,13 @@ export function answerTurnText(
         );
     }
     const attrs = `decision="${a.target.id}" label="${escapeAttr(a.target.label)}"`;
-    if (a.pick !== null) {
-      const open = `<decision-answer ${attrs} pick="${escapeAttr(a.pick)}"`;
-      return note === null
-        ? `${open}/>`
-        : `${open}>${escapeText(note)}</decision-answer>`;
-    }
-    return `<decision-question ${attrs}>${escapeText(note ?? "")}</decision-question>`;
+    // Block form (the open and close tags on lines of their own, the note
+    // between them), each answer a paragraph of its own: the transcript draws
+    // it as the tag's echo card (decisions/answer-echo), its note's lines kept.
+    const tag = a.pick !== null ? "decision-answer" : "decision-question";
+    const pick = a.pick !== null ? ` pick="${escapeAttr(a.pick)}"` : "";
+    const body = note === null ? "" : `${escapeText(note)}\n`;
+    return `<${tag} ${attrs}${pick}>\n${body}</${tag}>`;
   });
   const how: string[] = [];
   if (picks > 0)
@@ -178,7 +178,7 @@ export function answerTurnText(
     how.push(
       'Each note is the user\'s answer or their question. If it settles the decision, close it now with update_decision({ decision, state: "closed", outcome }) (a reply to the note may go with it) and carry it out — closed means decided. If it asks something or leaves it open, answer with update_decision({ decision, reply }), which hands the decision back to the user.',
     );
-  return `${head}\n\n${lines.join("\n")}\n\n${how.join(" ")}`;
+  return `${head}\n\n${lines.join("\n\n")}\n\n${how.join(" ")}`;
 }
 
 const refusal = (

@@ -172,8 +172,10 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   one stays with its reason (`refused`).
 - **Delivery** (`POST /api/decisions/answers`, `machine/internal/answers.ts`,
   `needsMachine`: it types into agents) — per agent (task), ONE event turn
-  naming every answer (`<decision-answer … pick="A">note</decision-answer>`)
-  and question (`<decision-question …>`), through orchestration/message's
+  naming every answer (`<decision-answer … pick="A">`, the note on its own
+  lines, `</decision-answer>`) and question (`<decision-question …>`), each
+  in block form and a paragraph of its own — the transcript draws each as a
+  card (`plugins/answer-echo`) — through orchestration/message's
   `deliverEventTurn`; the exchanges commit in the transaction that records
   the turn (`onRecorded`), the turn id derived from the submission, the
   task and what it says, so a resent request records nothing twice.
@@ -455,6 +457,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
     - `ui/tokens/shape --spacing`
     - `ui/tokens/type-scale --font-weight-medium`
   - Imported by:
+    - `tasks/decisions/answer-echo`
     - `tasks/decisions/ask`
     - `tasks/decisions/inbox`
     - `tasks/decisions/item-count`
@@ -466,6 +469,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
 - Exemptions:
   - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
 - Sub-plugins:
+  - **`answer-echo`** — Draws the user's answers as the agent received them: <decision-answer … pick> and <decision-question …> in a delivered answers turn (decisions' machine writes them) become one card each — the…
   - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer…
   - **`capability`** — The decisions.open mandate capability as plain data. A leaf, so a mandate author (mandate-presets, reached from conversations) can grant it without a cycle through decisions, which imports…
   - **`inbox`** — The Decisions inbox in the agent manager: the Decisions sidebar entry with the count of decisions that need the user (a grouping of the derived tab), the decisions pane — one view bar over the Needs…

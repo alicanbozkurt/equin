@@ -115,8 +115,8 @@ Design rationale lives in:
     - `ui/tokens/shape` ×3
     - `ui/tokens/font-family --font-mono`
   - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `conversations` ×15
-    - `tasks` ×4
+    - `conversations` ×14
+    - `tasks` ×5
     - `active-data` ×2
     - `debug` ×2
     - `apps/prototypes/canvas`

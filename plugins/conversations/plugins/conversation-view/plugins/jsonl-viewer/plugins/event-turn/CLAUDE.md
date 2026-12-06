@@ -21,10 +21,10 @@ system card, folded to its first line.
 - Web:
   - Contributes: `JsonlViewer.EventRenderer` "event-turn" → `EventTurnRow`
   - Uses:
+    - `active-data.ActiveDataMarkdown`
     - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
     - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
     - `primitives/css/text.Text`
-    - `primitives/markdown.Markdown`
     - `ui/icons.Icon`
   - Exports (values): `EventTurnCard`
 - Cross-plugin:

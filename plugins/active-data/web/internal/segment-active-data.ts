@@ -99,8 +99,12 @@ export function buildSegments(
   const escaped = blockContribs
     .map((c) => c.tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
+  // A paired tag (`<tag …>body</tag>`: groups 1–3), or a self-closing one
+  // (`<tag …/>`: groups 4–5) — a tag with no body. The paired open tag may not
+  // end in `/`, so a self-closing tag never pairs with a later `</tag>`.
   const re = new RegExp(
-    `<(${escaped})${TAG_ATTRS_SOURCE}?>([\\s\\S]*?)<\\/\\1>`,
+    `<(${escaped})${TAG_ATTRS_SOURCE}?(?<!\\/)>([\\s\\S]*?)<\\/\\1>` +
+      `|<(${escaped})${TAG_ATTRS_SOURCE}?\\/>`,
     "g",
   );
 
@@ -113,18 +117,24 @@ export function buildSegments(
     // Matched on the masked text; the body is read back from the raw one (it
     // ends right before the `</tag>`).
     const end = m.index + m[0].length;
-    const inner = rawText.slice(
-      end - m[1]!.length - 3 - m[3]!.length,
-      end - m[1]!.length - 3,
-    );
-    const contrib = blockContribs.find((c) => c.tag === m![1])!;
+    const selfClosing = m[4] !== undefined;
+    const tag = (selfClosing ? m[4] : m[1])!;
+    const attrStr = ((selfClosing ? m[5] : m[2]) ?? "").trim();
+    const inner = selfClosing
+      ? ""
+      : rawText.slice(
+          end - tag.length - 3 - m[3]!.length,
+          end - tag.length - 3,
+        );
+    const contrib = blockContribs.find((c) => c.tag === tag)!;
     // An inline-capable tag is a block exactly when its body is in block form
     // — the one shape rule the draft and the sent message read too. Where it
     // sits does not matter: `Pick one: <go>` ending a line of prose is a block,
     // the prose before it its own markdown; `<tag>one line</tag>` stays in the
     // markdown and renders through `inline`.
     const inlineCapable = voice === "user" ? true : !!contrib.inline;
-    if (inlineCapable && !isBlockForm(inner)) {
+    // A self-closing tag has no body to keep in a line: always a block.
+    if (!selfClosing && inlineCapable && !isBlockForm(inner)) {
       continue;
     }
     if (m.index > cursor) {
@@ -132,8 +142,6 @@ export function buildSegments(
       if (text.trim()) segments.push({ type: "markdown", text, start: cursor });
     }
 
-    const tag = m[1]!;
-    const attrStr = (m[2] ?? "").trim();
     const content = inner.trim();
     const attrs = attrStr ? parseAttrs(attrStr) : {};
 

@@ -16,6 +16,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ActiveData.Tag` ← `active-data.plugin-link`
       - `ActiveData.Tag` ← `active-data.show-me`
       - `ActiveData.Tag` ← `active-data.task`
+      - `ActiveData.Tag` ← `tasks.decisions.answer-echo`
     - Contributes: `MarkdownEnhancerSlot`
     - Uses:
       - `infra/endpoints.EndpointError`
@@ -109,8 +110,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `active-data/show-me`
       - `active-data/task`
       - `conversations/conversation-view/jsonl-viewer/assistant-text`
+      - `conversations/conversation-view/jsonl-viewer/event-turn`
       - `conversations/conversation-view/jsonl-viewer/tool-call/ask-user-question`
       - `conversations/conversation-view/user-message`
+      - `tasks/decisions/answer-echo`
       - `tasks/task-description`
   - Exemptions:
     - Exempts itself from:
@@ -23771,10 +23774,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - Web:
                 - Contributes: `JsonlViewer.EventRenderer` "event-turn" → `EventTurnRow`
                 - Uses:
+                  - `active-data.ActiveDataMarkdown`
                   - `conversations/conversation-view/jsonl-viewer.JsonlViewer`
                   - `conversations/conversation-view/jsonl-viewer/collapsible-card.CollapsibleCard`
                   - `primitives/css/text.Text`
-                  - `primitives/markdown.Markdown`
                   - `ui/icons.Icon`
                 - Exports (values): `EventTurnCard`
               - Cross-plugin:
@@ -26213,6 +26216,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/jsonl-viewer/user-text`
               - `conversations/conversation-view/pending-turn`
               - `tasks/decisions`
+              - `tasks/decisions/answer-echo`
         - **`vscode`** — Opens the conversation's worktree in VSCode.
           - Web:
             - Contributes: `Conversation.ActionBar` → `VscodeButton`
@@ -48867,11 +48871,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 393 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 394 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×105
           - `conversations` ×76
+          - `tasks` ×37
           - `debug` ×36
-          - `tasks` ×36
           - `infra` ×25
           - `page` ×15
           - `active-data` ×14
@@ -56900,11 +56904,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/color-palette --muted`
               - `ui/tokens/color-palette --primary`
               - `ui/tokens/density --pad-card`
-            - Imported by: 30 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
+            - Imported by: 31 plugins — full list in [`plugins/primitives/plugins/css/plugins/card/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/card/REFERENCE.md)
               - `apps` ×13
+              - `tasks` ×4
               - `page` ×3
               - `primitives` ×3
-              - `tasks` ×3
               - `conversations` ×2
               - `debug` ×2
               - `active-data/task`
@@ -57987,14 +57991,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Stack`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --spacing`
-            - Imported by: 497 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
+            - Imported by: 498 plugins — full list in [`plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spacing/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×79
               - `primitives` ×60
               - `debug` ×38
               - `ui` ×33
               - `page` ×26
-              - `tasks` ×20
+              - `tasks` ×21
               - `plugin-meta` ×16
               - `fields` ×15
               - `infra` ×10
@@ -58366,13 +58370,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×38
               - `ui/tokens/color-palette` ×6
               - `ui/tokens/font-family` ×2
-            - Imported by: 471 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
+            - Imported by: 472 plugins — full list in [`plugins/primitives/plugins/css/plugins/text/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/text/REFERENCE.md)
               - `apps` ×125
               - `conversations` ×84
               - `primitives` ×51
               - `debug` ×39
               - `page` ×26
-              - `tasks` ×21
+              - `tasks` ×22
               - `ui` ×18
               - `plugin-meta` ×15
               - `fields` ×13
@@ -62661,8 +62665,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape` ×3
           - `ui/tokens/font-family --font-mono`
         - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/markdown/REFERENCE.md`](../plugins/primitives/plugins/markdown/REFERENCE.md)
-          - `conversations` ×15
-          - `tasks` ×4
+          - `conversations` ×14
+          - `tasks` ×5
           - `active-data` ×2
           - `debug` ×2
           - `apps/prototypes/canvas`
@@ -70829,6 +70833,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/shape --spacing`
           - `ui/tokens/type-scale --font-weight-medium`
         - Imported by:
+          - `tasks/decisions/answer-echo`
           - `tasks/decisions/ask`
           - `tasks/decisions/inbox`
           - `tasks/decisions/item-count`
@@ -70840,6 +70845,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - Plugins:
+        - **`answer-echo`** — Draws the user's answers as the agent received them: <decision-answer … pick> and <decision-question …> in a delivered answers turn (decisions' machine writes them) become one card each — the decision's label and live question, the pick and its option, the note as a user turn draws it — instead of raw tags.
+          - Web:
+            - Contributes:
+              - `ActiveData.Tag` "decision-answer" → `DecisionAnswerBlock`
+              - `ActiveData.Tag` "decision-question" → `DecisionAnswerBlock`
+            - Uses:
+              - `active-data.ActiveData`
+              - `conversations/conversation-view/user-message.UserMessageText`
+              - `network/live.rowOrStale`
+              - `network/live.useLive`
+              - `primitives/css/card.Card`
+              - `primitives/css/spacing.Stack`
+              - `primitives/css/text.Text`
+              - `primitives/markdown.Markdown`
         - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer box — the first question's box, then the agent's thread (AgentThread, its own reply box last, the answer field still below it) — on every surface a decision is answered in (the inbox, the conversation tray, the page block). One thread per decision: its task is filed about the decision (tasks/task-subject) under Decision questions, so it is found again after a reload. Nothing in it reaches the agent that asked. Registers the decision chat config with its model picker. A decision's side chat, server half: the decision chat config (the answering model, the agent's whole prompt as an editable template) and the Decision questions task category every side chat's task is filed under — its own, so a chat never lands in the asking agent's tree — and the trigger tying a chat to its decision's lifetime: a deleted decision (its asking task deleted) deletes its chat's tasks in the same statement, their conversations with them.
           - Web:
             - Contributes:

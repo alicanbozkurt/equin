@@ -166,10 +166,10 @@ describe("decisions: submitting answers", () => {
       expect(agents.turns.length).toBe(2);
       const textA = agents.turns[0]!.text;
       expect(textA).toContain(
-        `<decision-answer decision="${a1}" label="D1" pick="A">keep it under 10 s</decision-answer>`,
+        `<decision-answer decision="${a1}" label="D1" pick="A">\nkeep it under 10 s\n</decision-answer>`,
       );
       expect(textA).toContain(
-        `<decision-question decision="${a2}" label="D2">why not a rolling restart?</decision-question>`,
+        `<decision-question decision="${a2}" label="D2">\nwhy not a rolling restart?\n</decision-question>`,
       );
       const [answer] = await exchangesOf(tx, a1);
       expect([

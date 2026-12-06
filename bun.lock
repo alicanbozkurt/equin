@@ -8091,6 +8091,10 @@
       "name": "@equin/plugin-tasks-decisions",
       "version": "0.0.1",
     },
+    "plugins/tasks/plugins/decisions/plugins/answer-echo": {
+      "name": "@equin/plugin-tasks-decisions-answer-echo",
+      "version": "0.0.1",
+    },
     "plugins/tasks/plugins/decisions/plugins/ask": {
       "name": "@equin/plugin-tasks-decisions-ask",
       "version": "0.0.1",
@@ -12704,6 +12708,8 @@
     "@equin/plugin-tasks-automations": ["@equin/plugin-tasks-automations@workspace:plugins/tasks/plugins/automations"],
 
     "@equin/plugin-tasks-decisions": ["@equin/plugin-tasks-decisions@workspace:plugins/tasks/plugins/decisions"],
+
+    "@equin/plugin-tasks-decisions-answer-echo": ["@equin/plugin-tasks-decisions-answer-echo@workspace:plugins/tasks/plugins/decisions/plugins/answer-echo"],
 
     "@equin/plugin-tasks-decisions-ask": ["@equin/plugin-tasks-decisions-ask@workspace:plugins/tasks/plugins/decisions/plugins/ask"],
 
