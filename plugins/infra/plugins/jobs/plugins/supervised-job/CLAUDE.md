@@ -188,6 +188,37 @@ it unsaid (`define-supervised-job.test.ts` holds the `@ts-expect-error`s):
   - **not re-run**: the reason names who asks for it again on the new code
     (its boot hook, the next trigger).
 
+### A run started from a superseded slot is started again (exit 80)
+
+Whatever the policy, a backend main is leaving still dispatches for ~20 s
+after the switch — and from the moment main's new backend migrates, a `run`
+body child it starts boots against a schema set up for newer code. Its boot
+learns that main moved past its slot (database's `awaitSchemaLayer`:
+`SchemaNotReadyError` with `superseded`) and exits
+`SUPERVISED_EXIT_SUPERSEDED` (80), before the body ran. `superviseRuns` reads
+that as **not an outcome**: no `onEnded`, no failure policy, no report — it
+closes the row and starts the run again in the same attempt after a durable
+pause (`SUPERSEDED_RESPAWNS` = 4, `supersededBackoffMs` 5 s doubling, 75 s in
+all), which a backend main serves now dispatches. `run` bodies only (80 is
+`supervised-exec`'s status; an `argv` command's 80 is its own), and not a run
+a user's Cancel stamped (`cancelled_at`, read in the memoized re-run step): it
+ends cancelled. Since no `onEnded` runs, nothing the job emits per run end
+(`worktree.prepare`'s `checkoutProgress`) is emitted for a superseded run. A re-run that loses its
+claim (another run holds the lock, or a `cancel` job's start gate refused it)
+ends the workflow quietly; one still superseded after the four ends as the
+attempt's run, exit 80 named in the dead-letter. The step and wait names of
+a re-run are `spawn:<a>:superseded:<n>` / `run-ended:<a>:superseded:<n>:<i>`,
+so a workflow that never met one replays as before.
+
+Why at this layer: every job with a `run` body hit it, one per deploy —
+`worktree.prepare` (report-1796065404-z3pzmd, absorbed as back-pressure by
+its own waiter only) and then `worktree.spare-refill`
+(report-1796597815-6echjp: 12-06 22:55:59 and 23:22:07 UTC, each started 4–5 s
+after main's new backend migrated, from the old slot). It is the narrow case
+of the code-generation-aware dispatch below: exactly the runs that cannot run
+(a schema newer than their code) are re-dispatched, so a failed deploy that
+migrated nothing loops on nothing, and the bound ends it otherwise.
+
 Not expressible, on purpose: cancel a run AND re-run it on the new code. Old
 and new backend dispatch from main's one queue while they overlap (~20 s), so
 a deferred or re-enqueued run can land on the old one again, and a deferral
@@ -817,6 +848,13 @@ it: a waiter reads it as back-pressure — retry later, not a failed run
 (`worktree.prepare`'s `prepareWorktree`) — and the built-in failure policy names
 it ahead of the transcript excerpt `closeRow` recorded.
 
+Two more statuses come from the boot's schema check (`supervisedChildExitCode`):
+**79** (`SUPERVISED_EXIT_SCHEMA_NOT_READY`) — the database was not set up for
+the child's code and nothing in flight will (a worktree's edits not built, a
+deploy that failed); **80** (`SUPERVISED_EXIT_SUPERSEDED`) — the child runs
+from a main slot main has moved past, which the job itself starts again (see
+"Across a switch").
+
 ### Admission before boot (`admission`)
 
 A booted child holds database connections through the one host-wide pgbouncer
@@ -932,6 +970,7 @@ construction, and the job and the body it spawns cannot drift apart.
     - `RunMarkerError`
     - `SUPERVISED_EXEC_COMMAND`
     - `SUPERVISED_EXIT_SCHEMA_NOT_READY`
+    - `SUPERVISED_EXIT_SUPERSEDED`
     - `SUPERVISED_EXIT_TEMPFAIL`
     - `supervisedArgv`
     - `writeRunTerminalSync`

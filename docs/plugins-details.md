@@ -44770,6 +44770,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RunMarkerError`
               - `SUPERVISED_EXEC_COMMAND`
               - `SUPERVISED_EXIT_SCHEMA_NOT_READY`
+              - `SUPERVISED_EXIT_SUPERSEDED`
               - `SUPERVISED_EXIT_TEMPFAIL`
               - `supervisedArgv`
               - `writeRunTerminalSync`

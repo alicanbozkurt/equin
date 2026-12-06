@@ -148,12 +148,24 @@ export function schemaRoleFor(mode: BootMode): SchemaRole {
  * exits `SUPERVISED_EXIT_SCHEMA_NOT_READY`, which a waiter that can re-ask
  * (a launch's `worktree.prepare` waiter) treats as back-pressure, and the
  * built-in ledger names in its failure.
+ *
+ * `superseded`: the verifier runs from a main slot main has moved past — a
+ * backend main is leaving started it, and a newer backend set the schema up
+ * for newer code. No owner of its code will ever boot again, but the SAME
+ * work started from the slot main serves now runs: a supervised child exits
+ * `SUPERVISED_EXIT_SUPERSEDED`, and the job starts it again (supervised-job,
+ * "Across a switch").
  */
 export class SchemaNotReadyError extends Error {
-  constructor(readonly detail: string) {
+  readonly superseded: boolean;
+  constructor(
+    readonly detail: string,
+    opts: { readonly superseded?: boolean } = {},
+  ) {
     super(
       `[schema] this process's code does not match its database's schema, and only the serving backend sets the schema up: ${detail}`,
     );
     this.name = "SchemaNotReadyError";
+    this.superseded = opts.superseded ?? false;
   }
 }

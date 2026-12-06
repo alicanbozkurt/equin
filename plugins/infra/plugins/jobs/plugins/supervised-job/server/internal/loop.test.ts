@@ -13,12 +13,18 @@ import { runtimeNamespace } from "@plugins/infra/plugins/runtime-identity/core";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { worktreeArtifacts } from "@plugins/infra/plugins/paths/core";
-import { HARD_KILL_EXIT_CODE, type RunTerminal } from "../../core";
+import {
+  HARD_KILL_EXIT_CODE,
+  SUPERVISED_EXIT_SUPERSEDED,
+  type RunTerminal,
+} from "../../core";
 import type { LogChannel } from "@plugins/primitives/plugins/log-channels/server";
 import { defineSupervisedRunKind } from "./run/registry";
 import {
   awaitSupervisedRun,
   backoffMsAfter,
+  SUPERSEDED_RESPAWNS,
+  supersededBackoffMs,
   superviseRuns,
   type LoopCtx,
   type RunVerdict,
@@ -155,6 +161,12 @@ function record(
 function verdictOf(terminal: RunTerminal): RunVerdict {
   return terminal.exitCode === 0 ? "done" : "retry";
 }
+
+/** What a `run` body's job hands the loop: nothing cancelled, nothing logged. */
+const RUN_BODY = {
+  wasCancelled: () => Promise.resolve(false),
+  onRespawn: () => {},
+};
 
 afterEach(async () => {
   for (const proc of children.splice(0)) {
@@ -323,6 +335,181 @@ describe("superviseRuns", () => {
     expect(result).toEqual(
       expect.objectContaining({ outcome: "ended", runId: second, attempt: 2 }),
     );
+  });
+
+  test("a run started from a superseded main slot is started again in the same attempt, with no onEnded (report-1796597815-6echjp)", async () => {
+    const ids: [string, string, string] = [
+      uniqueRunId("sup0"),
+      uniqueRunId("sup1"),
+      uniqueRunId("sup2"),
+    ];
+    const markers = [
+      `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`,
+      `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`,
+      "0 -\n",
+    ];
+    let n = 0;
+    const closed: string[] = [];
+    const superseded: string[] = [];
+    const { ctx, steps, sleeps } = createCtx();
+    const ended: EndedRecord[] = [];
+
+    const result = await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: (runId) => {
+        closed.push(runId);
+        return Promise.resolve();
+      },
+      ctx,
+      spawn: () => {
+        const runId = ids[n] ?? "";
+        writeMarker(runId, markers[n]!);
+        n++;
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      superseded: {
+        wasCancelled: () => Promise.resolve(false),
+        onRespawn: (started) => superseded.push(started.runId),
+      },
+      onEnded: (started, terminal, attempt) => {
+        ended.push(record(started, terminal, attempt));
+        return Promise.resolve(verdictOf(terminal));
+      },
+    });
+
+    // An attempt that never met one replays under its old names.
+    expect(steps).toEqual([
+      "spawn:1",
+      "spawn:1:superseded:0",
+      "spawn:1:superseded:1",
+    ]);
+    expect(sleeps).toEqual([supersededBackoffMs(0), supersededBackoffMs(1)]);
+    expect(superseded).toEqual([ids[0], ids[1]]);
+    expect(closed).toEqual([ids[0], ids[1]]);
+    // The superseded runs never ran the work: only the re-run's end is one.
+    expect(ended).toEqual([
+      { runId: ids[2], attempt: 1, exitCode: 0, signalCode: null },
+    ]);
+    expect(result).toEqual(
+      expect.objectContaining({ outcome: "ended", runId: ids[2], attempt: 1 }),
+    );
+  });
+
+  test("a superseded run past its re-runs ends as the attempt's run — the policy sees exit 80", async () => {
+    let n = 0;
+    const { ctx, steps } = createCtx();
+    const ended: EndedRecord[] = [];
+    await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: () => Promise.resolve(),
+      ctx,
+      spawn: () => {
+        const runId = uniqueRunId(`spent${String(n++)}`);
+        writeMarker(runId, `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`);
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      superseded: RUN_BODY,
+      onEnded: (started, terminal, attempt) => {
+        ended.push(record(started, terminal, attempt));
+        return Promise.resolve("done");
+      },
+    });
+    expect(steps).toHaveLength(1 + SUPERSEDED_RESPAWNS);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]!.exitCode).toBe(SUPERVISED_EXIT_SUPERSEDED);
+  });
+
+  test("a superseded run's re-run that loses its claim ends not-claimed, its waits to be released", async () => {
+    let n = 0;
+    const { ctx } = createCtx();
+    const result = await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: () => Promise.resolve(),
+      ctx,
+      spawn: () => {
+        if (n++ > 0) return Promise.resolve(null);
+        const runId = uniqueRunId("lost");
+        writeMarker(runId, `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`);
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      superseded: RUN_BODY,
+      onEnded: () => Promise.reject(new Error("no outcome to record")),
+    });
+    expect(result).toEqual({ outcome: "not-claimed", afterRuns: true });
+  });
+
+  test("a superseded run a user cancelled is not started again: it ends as the cancelled run", async () => {
+    const runId = uniqueRunId("supcancel");
+    let spawns = 0;
+    const { ctx, steps } = createCtx();
+    const ended: EndedRecord[] = [];
+    await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: () => Promise.resolve(),
+      ctx,
+      spawn: () => {
+        spawns++;
+        writeMarker(runId, `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`);
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      superseded: { ...RUN_BODY, wasCancelled: () => Promise.resolve(true) },
+      onEnded: (started, terminal, attempt) => {
+        ended.push(record(started, terminal, attempt));
+        return Promise.resolve("done");
+      },
+    });
+    expect(spawns).toBe(1);
+    expect(steps).toEqual(["spawn:1", "spawn:1:superseded:0"]);
+    expect(ended).toHaveLength(1);
+  });
+
+  test("an argv child's exit 80 is its own: never started again", async () => {
+    const runId = uniqueRunId("argv80");
+    const { ctx, steps } = createCtx();
+    const ended: EndedRecord[] = [];
+    await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: () => Promise.resolve(),
+      ctx,
+      spawn: () => {
+        writeMarker(runId, `${String(SUPERVISED_EXIT_SUPERSEDED)} -\n`);
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      onEnded: (started, terminal, attempt) => {
+        ended.push(record(started, terminal, attempt));
+        return Promise.resolve("done");
+      },
+    });
+    expect(steps).toEqual(["spawn:1"]);
+    expect(ended).toHaveLength(1);
+  });
+
+  test("a signalled exit 80 is not superseded: it is the attempt's end", async () => {
+    const runId = uniqueRunId("sig80");
+    const { ctx, steps } = createCtx();
+    const ended: EndedRecord[] = [];
+    await superviseRuns({
+      kind,
+      runAttempts: 1,
+      closeRow: () => Promise.resolve(),
+      ctx,
+      spawn: () => {
+        writeMarker(runId, `${String(SUPERVISED_EXIT_SUPERSEDED)} TERM\n`);
+        return Promise.resolve({ runId, pid: process.pid });
+      },
+      superseded: RUN_BODY,
+      onEnded: (started, terminal, attempt) => {
+        ended.push(record(started, terminal, attempt));
+        return Promise.resolve("done");
+      },
+    });
+    expect(steps).toEqual(["spawn:1"]);
+    expect(ended).toHaveLength(1);
   });
 
   test("a second attempt's waits are named apart from the first's", async () => {

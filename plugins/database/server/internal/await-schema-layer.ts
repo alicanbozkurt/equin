@@ -171,15 +171,17 @@ export async function waitForOwner(
       // (a main slot main moved past): no owner is on its way. Why, from what
       // the last one said.
       if (wasSettled !== null)
-        throw new SchemaNotReadyError(
-          wasSettled.kind === "superseded"
-            ? `${check.detail}; ${wasSettled.detail}`
-            : nothingComing(
+        throw wasSettled.kind === "superseded"
+          ? new SchemaNotReadyError(`${check.detail}; ${wasSettled.detail}`, {
+              superseded: true,
+            })
+          : new SchemaNotReadyError(
+              nothingComing(
                 check,
                 wasSettled.waitedOn,
                 await driver.lastOwnerBoot(),
               ),
-        );
+            );
       const remaining = waitMs - (performance.now() - started);
       if (remaining <= 0) throw new SchemaNotReadyError(check.detail);
       if (notified || settled !== null || watchFailed !== null) continue;

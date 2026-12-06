@@ -23,3 +23,14 @@ export const SUPERVISED_EXIT_TEMPFAIL = 75;
  * read as one of theirs.
  */
 export const SUPERVISED_EXIT_SCHEMA_NOT_READY = 79;
+
+/**
+ * The exit status of a `run`-body child started from a main slot main has
+ * moved past (server-core's `SchemaNotReadyError` with `superseded`): a
+ * backend main was leaving dispatched it, and the new backend had already set
+ * the database up for newer code. The body never ran — the child stopped in
+ * its boot — so this is not an outcome of the work: `superviseRuns` starts the
+ * run again (`SUPERSEDED_RESPAWNS`), and its next dispatch lands on the backend
+ * main serves now. Only once those re-runs are spent is it the job's failure.
+ */
+export const SUPERVISED_EXIT_SUPERSEDED = 80;

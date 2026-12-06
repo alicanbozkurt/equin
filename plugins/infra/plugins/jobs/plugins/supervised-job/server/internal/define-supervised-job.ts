@@ -23,7 +23,7 @@ import {
   type RecordedFailure,
 } from "./builtin-ledger";
 import { finishSupervisedRun } from "./finish";
-import { superviseRuns, type RunVerdict } from "./loop";
+import { SUPERSEDED_RESPAWNS, superviseRuns, type RunVerdict } from "./loop";
 import {
   defineRunBodyTask,
   type RunBodyTask,
@@ -570,6 +570,7 @@ export function defineSupervisedJob<N extends string, S extends z.ZodType>(
         onEnded,
         switchEnv,
         cancelAcrossSwitch: acrossSwitch.cancel !== undefined,
+        runBody: spec.run !== undefined,
         input,
         ctx,
       });
@@ -660,6 +661,8 @@ async function runSingleChildJob<I>(opts: {
   switchEnv: Record<string, string>;
   /** `acrossSwitch: { cancel }` — no start in a backend main's code has left. */
   cancelAcrossSwitch: boolean;
+  /** A `run` body: its child's exit 80 means superseded, and is started again. */
+  runBody: boolean;
   input: I;
   ctx: JobCtx;
 }): Promise<void> {
@@ -704,6 +707,16 @@ async function runSingleChildJob<I>(opts: {
         return { runId, pid };
       },
       closeRow: ledger.closeRow,
+      superseded: opts.runBody
+        ? {
+            wasCancelled: async (runId) =>
+              ledger.builtin && (await readRecordedFailure(runId)).cancelled,
+            onRespawn: (started, attempt, respawn) =>
+              kind.spec.channel.publish(
+                `[supervised-job] ${opts.jobName}: run ${started.runId} (attempt ${String(attempt)}) was started from a main slot main has moved past — starting it again (${String(respawn + 1)}/${String(SUPERSEDED_RESPAWNS)}), on the backend main serves now`,
+              ),
+          }
+        : undefined,
       onEnded: (started, terminal, attempt) =>
         endAttempt({
           jobName: opts.jobName,
@@ -728,10 +741,12 @@ async function runSingleChildJob<I>(opts: {
     throw err;
   }
 
-  if (result.outcome === "not-claimed") return;
+  // A first claim lost: nothing was armed, nothing to release.
+  if (result.outcome === "not-claimed" && !result.afterRuns) return;
 
-  // The run is over and its outcome recorded, so nothing should resume this
-  // workflow again — release a wait some iteration armed and then skipped.
+  // The run is over and its outcome recorded — or a superseded run's re-run
+  // lost its claim — so nothing should resume this workflow again: release a
+  // wait some iteration armed and then skipped.
   await abortDurableRun(ctx.workflowRunId);
 
   // **With an own ledger, a non-zero exit code is DATA, not an exception**: the

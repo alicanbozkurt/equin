@@ -10,6 +10,7 @@ import {
 } from "@plugins/framework/plugins/server-core/core";
 import {
   SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SUPERSEDED,
   SUPERVISED_EXIT_TEMPFAIL,
 } from "../../core";
 
@@ -144,11 +145,15 @@ export function holdSlot(
  * connection because it was full — the one failure a child cannot record on
  * its row, and the one its waiter should retry later rather than count — and
  * `SUPERVISED_EXIT_SCHEMA_NOT_READY` when its database was never set up for its
- * code (the boot's `SchemaNotReadyError`), and 1 for everything else.
+ * code (the boot's `SchemaNotReadyError`) — `SUPERVISED_EXIT_SUPERSEDED` when
+ * that is because it runs from a main slot main has moved past — and 1 for
+ * everything else.
  */
 export function supervisedChildExitCode(err: unknown): number {
   if (isConnectionCapacityRefusal(err)) return SUPERVISED_EXIT_TEMPFAIL;
   if (err instanceof SchemaNotReadyError)
-    return SUPERVISED_EXIT_SCHEMA_NOT_READY;
+    return err.superseded
+      ? SUPERVISED_EXIT_SUPERSEDED
+      : SUPERVISED_EXIT_SCHEMA_NOT_READY;
   return 1;
 }

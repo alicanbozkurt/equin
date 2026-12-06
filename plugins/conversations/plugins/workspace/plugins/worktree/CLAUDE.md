@@ -16,10 +16,14 @@ deploy. So `prepare` never makes it:
   (spare claim or cold add, the convergence of a cut-off one, the frozen
   install). `onEnded` on exit 0 enqueues the spare refill. A failed run
   dead-letters (built-in-ledger policy), except a back-pressure exit
-  (`PREPARE_BACKPRESSURE_EXITS`: 75, 79): the job's `verdictExits` are the
+  (`PREPARE_BACKPRESSURE_EXITS`: 75, 79, 80): the job's `verdictExits` are the
   same list the spawn's waiter re-requests on, so a run the spawn retries is
-  never also dead-lettered (a run started by main's outgoing backend just
-  before a switch boots after the new schema and exits 79). Transcript: the `worktree-prepare` log
+  never also dead-lettered. A run started by main's outgoing backend after
+  the new one migrated exits 80 (superseded) and the job starts it again
+  itself (supervised-job, "Across a switch"); the waiter waits for that
+  re-run (`SUPERSEDED_WAITS`) before requesting one of its own. A superseded
+  run emits no `checkoutProgress` (no `onEnded` runs for it): the waiter sees
+  the re-run at its next wake, within `PREPARE_WAIT_MS`. Transcript: the `worktree-prepare` log
   channel. **Bounded host-wide**: `admission: "worktree-prepare"` (a host pool of
   4) — a child waits for a slot before it boots, so a launch storm queues its
   checkouts as idle processes instead of booting them all against the shared

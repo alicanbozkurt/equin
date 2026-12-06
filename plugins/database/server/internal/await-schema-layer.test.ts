@@ -112,6 +112,9 @@ describe("waitForOwner", () => {
     expect(caught).toBeInstanceOf(SchemaNotReadyError);
     expect(String(caught)).toContain("main has moved past this slot");
     expect(String(caught)).not.toContain("./equin build");
+    // Typed, so a supervised child exits SUPERVISED_EXIT_SUPERSEDED and its
+    // job starts it again from the slot main serves now.
+    expect((caught as SchemaNotReadyError).superseded).toBe(true);
     expect(Date.now() - started).toBeLessThan(1000);
     expect(host.closed()).toBe(true);
   });
@@ -153,6 +156,7 @@ describe("waitForOwner", () => {
     expect(String(caught)).toContain(
       "a deploy of this namespace ended without setting it up",
     );
+    expect((caught as SchemaNotReadyError).superseded).toBe(false);
     expect(host.closed()).toBe(true);
   });
 

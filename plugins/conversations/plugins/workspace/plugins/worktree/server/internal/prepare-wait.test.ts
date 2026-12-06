@@ -3,13 +3,17 @@ import { describe, expect, test } from "bun:test";
 import { isNonRetryableError } from "@plugins/infra/plugins/jobs/server";
 import type { SupervisedRunRow } from "@plugins/infra/plugins/jobs/plugins/supervised-job/server";
 import type { CheckoutState } from "@plugins/infra/plugins/worktree/server";
-import { SUPERVISED_EXIT_TEMPFAIL } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
+import {
+  SUPERVISED_EXIT_SUPERSEDED,
+  SUPERVISED_EXIT_TEMPFAIL,
+} from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import {
   MAX_PREPARE_REQUESTS,
   MAX_TEMPFAIL_REQUESTS,
   PENDING_REQUEST_AWAKE_MS,
   PREPARE_WAIT_MS,
   prepareWorktree,
+  SUPERSEDED_WAITS,
   tempfailBackoffMs,
   type PrepareDeps,
 } from "./prepare-wait";
@@ -19,7 +23,14 @@ import {
  * refused a database connection because the database is full (`tempfail`:
  * EX_TEMPFAIL, nothing recorded — the row is in the database that refused it).
  */
-type Outcome = "ok" | "tempfail" | { error: string };
+type Outcome =
+  | "ok"
+  | "tempfail"
+  /** Started from a main slot main moved past (exit 80): the JOB starts it again. */
+  | "superseded"
+  /** Exit 80 with the job's re-runs spent: no run follows on its own. */
+  | "superseded-spent"
+  | { error: string };
 
 /**
  * A fake world for the loop: the checkout on disk, the prepare runs, and the
@@ -49,6 +60,7 @@ function world(opts: {
   const outcomes = [...(opts.outcomes ?? [])];
   let run: (SupervisedRunRow & { outcome?: Outcome }) | null = null;
   let pendingRequest = false;
+  let pendingRespawn = false;
   let nextId = 0;
   const log: string[] = [];
   const steps = new Map<string, unknown>();
@@ -90,6 +102,10 @@ function world(opts: {
         run = { ...run, open: false, exitCode: 0 };
       } else if (outcome === "tempfail") {
         run = { ...run, open: false, exitCode: SUPERVISED_EXIT_TEMPFAIL };
+      } else if (outcome === "superseded" || outcome === "superseded-spent") {
+        run = { ...run, open: false, exitCode: SUPERVISED_EXIT_SUPERSEDED };
+        // The job's own re-run, on the backend main serves now.
+        if (outcome === "superseded") pendingRespawn = true;
       } else {
         state = "unfinished";
         run = {
@@ -100,6 +116,12 @@ function world(opts: {
         };
       }
       log.push(`ended:${run.id}`);
+      return true;
+    }
+    if (pendingRespawn) {
+      pendingRespawn = false;
+      startRun();
+      log.push(`respawned:${run!.id}`);
       return true;
     }
     if (pendingRequest) {
@@ -429,6 +451,25 @@ describe("prepareWorktree", () => {
       `sleep:${String(tempfailBackoffMs(1))}`,
     ]);
     expect(w.log.slice(-2)).toEqual(["ended:run-2", "files-ready"]);
+  });
+
+  test("a run started from a superseded main slot is waited on to the job's own re-run — no second request (report-1796597815-6echjp)", async () => {
+    const w = world({ state: "absent", outcomes: ["superseded", "ok"] });
+    await prepareWorktree(w.ctx, "att-1", w.deps);
+    expect(w.log.filter((l) => l === "request")).toHaveLength(1);
+    expect(w.log.filter((l) => l.startsWith("sleep:"))).toEqual([]);
+    expect(w.log).toContain("respawned:run-1");
+    expect(w.log.slice(-2)).toEqual(["ended:run-1", "files-ready"]);
+  });
+
+  test("a superseded run whose re-runs the job spent is requested again after its waits, as back-pressure", async () => {
+    const w = world({ state: "absent", outcomes: ["superseded-spent", "ok"] });
+    await prepareWorktree(w.ctx, "att-1", w.deps);
+    expect(w.log.filter((l) => l === "timeout")).toHaveLength(SUPERSEDED_WAITS);
+    expect(w.log.filter((l) => l === "request")).toHaveLength(2);
+    expect(w.log.filter((l) => l.startsWith("sleep:"))).toEqual([
+      `sleep:${String(tempfailBackoffMs(0))}`,
+    ]);
   });
 
   test("EX_TEMPFAIL runs do not count against the failure budget", async () => {

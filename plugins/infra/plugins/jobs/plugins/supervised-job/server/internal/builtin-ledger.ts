@@ -8,6 +8,7 @@ import {
 import {
   assertRunKindId,
   SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SUPERSEDED,
   SUPERVISED_EXIT_TEMPFAIL,
   type RunTerminal,
 } from "../../core";
@@ -440,8 +441,10 @@ export function applyFailurePolicy(args: {
       ? "the database refused its connection because it was full (EX_TEMPFAIL) — a temporary failure, see the transcript"
       : terminal.exitCode === SUPERVISED_EXIT_SCHEMA_NOT_READY
         ? "its database was not set up for its code, and no serving backend set it up while it waited (schema not ready) — see the transcript"
-        : (args.failure.errorMessage ??
-          "killed or crashed before recording an error — see the transcript");
+        : terminal.exitCode === SUPERVISED_EXIT_SUPERSEDED
+          ? "it was started from a main slot main had moved past, and so were each of its re-runs — a backend main left keeps dispatching (superseded) — see the transcript"
+          : (args.failure.errorMessage ??
+            "killed or crashed before recording an error — see the transcript");
   // One throw site for every job's failed run, so its frames are the same
   // whatever the cause: the cause (how the run ended — exit status or signal)
   // is the error's subject, so one job's exit 1 and its exit 79 land on two

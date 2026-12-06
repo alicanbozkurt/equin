@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { SUPERVISED_EXIT_TEMPFAIL } from "../../core";
+import { SchemaNotReadyError } from "@plugins/framework/plugins/server-core/core";
+import {
+  SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SUPERSEDED,
+  SUPERVISED_EXIT_TEMPFAIL,
+} from "../../core";
 import {
   holdSlot,
   parseAdmissionPool,
@@ -33,6 +38,19 @@ describe("supervisedChildExitCode", () => {
         }),
       ),
     ).toBe(SUPERVISED_EXIT_TEMPFAIL);
+  });
+
+  test("a schema not set up for the code exits 79, and 80 when the child's main slot was superseded", () => {
+    expect(supervisedChildExitCode(new SchemaNotReadyError("not built"))).toBe(
+      SUPERVISED_EXIT_SCHEMA_NOT_READY,
+    );
+    expect(
+      supervisedChildExitCode(
+        new SchemaNotReadyError("main has moved past this slot", {
+          superseded: true,
+        }),
+      ),
+    ).toBe(SUPERVISED_EXIT_SUPERSEDED);
   });
 
   test("every other failure exits 1", () => {

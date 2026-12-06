@@ -1,5 +1,9 @@
 import type { JobCtx } from "@plugins/infra/plugins/jobs/server";
-import { observeRun, type RunTerminal } from "../../core";
+import {
+  observeRun,
+  SUPERVISED_EXIT_SUPERSEDED,
+  type RunTerminal,
+} from "../../core";
 import { assertRegistered, type SupervisedRunKind } from "./run/registry";
 import { runEnded, type RunEndedPayload } from "./tables-run-ended";
 
@@ -132,6 +136,37 @@ export function backoffMsAfter(attempt: number): number {
   return Math.min(MAX_BACKOFF_MS, Math.round(Math.exp(attempt) * 1000));
 }
 
+/**
+ * How many times one attempt's run is started again after its child exited
+ * `SUPERVISED_EXIT_SUPERSEDED` — started from a main slot main had moved past
+ * (a backend main is leaving dispatched it after the new backend migrated).
+ * The child stopped in its boot, before the body, so the re-run repeats
+ * nothing; its dispatch, after a durable pause, lands on whichever backend
+ * fetches it, and the leaving one stops fetching within ~20 s of the switch.
+ * Past these the run is the attempt's ended run, as any other exit: a backend
+ * that keeps starting children from a superseded slot is a fault to see, not
+ * to wait out. Report-1796597815-6echjp: `worktree.spare-refill` dead-lettered
+ * twice in one evening this way, once per deploy.
+ */
+export const SUPERSEDED_RESPAWNS = 4;
+
+/**
+ * The durable pause before the `n`-th (0-based) re-run of a superseded run:
+ * 5 s doubling (5, 10, 20, 40 — 75 s in all), past the ~20 s a leaving backend
+ * keeps dispatching. A pure function of `n`, so a replay pauses the same.
+ */
+export function supersededBackoffMs(n: number): number {
+  return 5_000 * 2 ** n;
+}
+
+/** Whether a run ended as superseded: exited 80, not signalled. */
+export function isSupersededRun(terminal: RunTerminal): boolean {
+  return (
+    terminal.signalCode === null &&
+    terminal.exitCode === SUPERVISED_EXIT_SUPERSEDED
+  );
+}
+
 /** One spawned child: the run it serves, and the process group it lives in. */
 export interface StartedRunAttempt {
   readonly runId: string;
@@ -152,6 +187,25 @@ export interface SuperviseRunsSpec {
    * a resume must never spawn a second child for a run it already started.
    */
   spawn(attempt: number): Promise<StartedRunAttempt | null>;
+  /**
+   * Present for a `run` body only — the one child whose exit 80 means
+   * superseded (`SUPERVISED_EXIT_SUPERSEDED`, minted by `supervised-exec`);
+   * an `argv` command's 80 is its own, and ends its attempt like any exit.
+   */
+  readonly superseded?: {
+    /**
+     * Whether a user's Cancel stamped the superseded run (built-in ledger's
+     * `cancelled_at`): then it is not started again, and ends as the
+     * cancelled run it is.
+     */
+    wasCancelled(runId: string): Promise<boolean>;
+    /** Told when a superseded run is started again (the job's log channel). */
+    onRespawn(
+      started: StartedRunAttempt,
+      attempt: number,
+      respawn: number,
+    ): void;
+  };
   /**
    * The ledger's bare terminal write — see `SupervisedJobLedger.closeRow`.
    *
@@ -182,8 +236,12 @@ export interface SuperviseRunsSpec {
 export type RunVerdict = "done" | "retry";
 
 export type SuperviseRunsResult =
-  /** The claim lost its race: another run of this kind is already in flight. */
-  | { readonly outcome: "not-claimed" }
+  /**
+   * The claim lost its race: another run of this kind is already in flight.
+   * `afterRuns`: lost by a superseded run's re-run, so this workflow already
+   * ran (and waited on) a child — its durable state is the caller's to release.
+   */
+  | { readonly outcome: "not-claimed"; readonly afterRuns?: true }
   /** The last attempt reached a terminal. `terminal.exitCode` says which. */
   | {
       readonly outcome: "ended";
@@ -219,6 +277,18 @@ export type SuperviseRunsResult =
  * previous attempt's run, because the kind's partial unique in-flight index
  * would refuse the next claim while that row is still open. A retry that loses
  * its claim anyway throws — it is never a quiet "someone else is running".
+ *
+ * **A superseded run is not an attempt.** A child that exited
+ * `SUPERVISED_EXIT_SUPERSEDED` was started by a backend main had left, and
+ * stopped in its boot: it is started again within the same attempt (up to
+ * {@link SUPERSEDED_RESPAWNS}, after {@link supersededBackoffMs}), with no
+ * `onEnded` — the work did not run, so there is no outcome to record or
+ * report. Its names are `spawn:<attempt>:superseded:<n>` and
+ * `run-ended:<attempt>:superseded:<n>:<i>`, so an attempt that never met one
+ * replays under the names it always had. A re-run that loses its claim ends
+ * the workflow `not-claimed`: another run holds the work's lock, or this
+ * backend's start gate refused it (a `cancel` job on a backend main left),
+ * and its own trigger asks again.
  */
 export async function superviseRuns(
   spec: SuperviseRunsSpec,
@@ -232,7 +302,7 @@ export async function superviseRuns(
       await spec.ctx.sleep(backoffMsAfter(attempt - 1));
       await spec.closeRow(previous.runId, previous.terminal);
     }
-    const started = await spec.ctx.step(`spawn:${attempt}`, () =>
+    let started = await spec.ctx.step(`spawn:${attempt}`, () =>
       spec.spawn(attempt),
     );
     if (started === null) {
@@ -252,12 +322,45 @@ export async function superviseRuns(
     // `run-ended:<attempt>:<iteration>` — the spelling every supervised job has
     // used since this loop existed, and one an in-flight workflow's recorded
     // waits are keyed by. `loop.test.ts` asserts the literal strings.
-    const terminal = await awaitSupervisedRun(spec.ctx, {
+    let terminal = await awaitSupervisedRun(spec.ctx, {
       kind: spec.kind,
       runId: started.runId,
       pid: started.pid,
       name: `run-ended:${attempt}`,
     });
+    const superseded = spec.superseded;
+    for (
+      let respawn = 0;
+      superseded !== undefined &&
+      respawn < SUPERSEDED_RESPAWNS &&
+      isSupersededRun(terminal);
+      respawn++
+    ) {
+      const previousRun: StartedRunAttempt = started;
+      await spec.ctx.sleep(supersededBackoffMs(respawn));
+      // One memoized step decides and spawns, so a replay neither re-reads a
+      // Cancel that landed since (and strands the re-run it started) nor
+      // logs the re-run again.
+      const again: StartedRunAttempt | "cancelled" | null = await spec.ctx.step(
+        `spawn:${attempt}:superseded:${respawn}`,
+        async () => {
+          if (await superseded.wasCancelled(previousRun.runId))
+            return "cancelled" as const;
+          await spec.closeRow(previousRun.runId, terminal);
+          superseded.onRespawn(previousRun, attempt, respawn);
+          return spec.spawn(attempt);
+        },
+      );
+      if (again === "cancelled") break;
+      if (again === null) return { outcome: "not-claimed", afterRuns: true };
+      started = again;
+      terminal = await awaitSupervisedRun(spec.ctx, {
+        kind: spec.kind,
+        runId: again.runId,
+        pid: again.pid,
+        name: `run-ended:${attempt}:superseded:${respawn}`,
+      });
+    }
     const verdict = await spec.onEnded(started, terminal, attempt);
     last = { outcome: "ended", runId: started.runId, attempt, terminal };
     if (verdict === "done") break;

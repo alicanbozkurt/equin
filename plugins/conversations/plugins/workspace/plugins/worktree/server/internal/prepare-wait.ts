@@ -14,6 +14,7 @@ import {
 } from "./tables-checkout-progress";
 import {
   SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SUPERSEDED,
   SUPERVISED_EXIT_TEMPFAIL,
 } from "@plugins/infra/plugins/jobs/plugins/supervised-job/core";
 import {
@@ -42,11 +43,26 @@ export const PREPARE_WAIT_MS = 30_000;
  * re-requests — they read one fact (report-1796065404-z3pzmd: a run spawned by
  * main's outgoing backend 1 s before the switch dead-lettered as "failed"
  * while the spawn re-requested it and launched its agent 18 s later).
+ *
+ * A run started from a superseded main slot (exit 80) the job itself starts
+ * again (supervised-job's `SUPERSEDED_RESPAWNS`), so the waiter first waits
+ * for that re-run ({@link SUPERSEDED_WAITS}) rather than requesting a second
+ * one. Listed for the run whose re-runs were spent, which the waiter then
+ * re-requests like any back-pressure.
  */
 export const PREPARE_BACKPRESSURE_EXITS: readonly number[] = [
   SUPERVISED_EXIT_TEMPFAIL,
   SUPERVISED_EXIT_SCHEMA_NOT_READY,
+  SUPERVISED_EXIT_SUPERSEDED,
 ];
+
+/**
+ * How many waits (each up to {@link PREPARE_WAIT_MS}) the spawn gives the
+ * job's own re-run of a superseded run (exit 80) before it requests one
+ * itself: ~3 min, past the job's 75 s of pauses between re-runs and their
+ * boots. The re-run is the newest run of the lock, so it is the request's.
+ */
+export const SUPERSEDED_WAITS = 6;
 
 /** How many prepare runs one spawn requests before it gives up. */
 export const MAX_PREPARE_REQUESTS = 3;
@@ -188,6 +204,7 @@ export async function prepareWorktree(
   };
   let requests = 0;
   let tempfails = 0;
+  let supersededWaits = 0;
   let filesReady = false;
   for (let i = 0; ; i++) {
     const run = await deps.latestRun();
@@ -232,6 +249,20 @@ export async function prepareWorktree(
       // Requested, not claimed yet: wait for any run of the kind to end — ours
       // ends with one, and a timeout is a re-look. Before its files, for the
       // attempt's checkout to move instead: the run writing them says so.
+      await (filesReady
+        ? wait(ctx, deps.kindId, null, i, moved)
+        : waitProgress(ctx, attemptId, i, moved));
+      continue;
+    }
+    if (
+      ours &&
+      run.exitCode === SUPERVISED_EXIT_SUPERSEDED &&
+      supersededWaits < SUPERSEDED_WAITS
+    ) {
+      // Started from a main slot main had moved past: the job starts it
+      // again itself, on the backend main serves now. Wait for that run —
+      // a request of our own would be a second run of the same checkout.
+      supersededWaits++;
       await (filesReady
         ? wait(ctx, deps.kindId, null, i, moved)
         : waitProgress(ctx, attemptId, i, moved));
