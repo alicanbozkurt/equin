@@ -213,8 +213,8 @@ The handle does expose `.table` — but only as a same-plugin escape for live-st
     - `attachmentsEntityRef`
     - `getAttachmentFile`
 - Cross-plugin:
-  - Imported by: 34 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `apps` ×11
+  - Imported by: 35 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `apps` ×12
     - `page` ×6
     - `tasks` ×5
     - `conversations` ×3

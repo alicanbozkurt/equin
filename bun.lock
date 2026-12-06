@@ -854,6 +854,10 @@
       "name": "@equin/plugin-apps-mail",
       "version": "0.0.1",
     },
+    "plugins/apps/plugins/mail/plugins/avatars": {
+      "name": "@equin/plugin-apps-mail-avatars",
+      "version": "0.0.1",
+    },
     "plugins/apps/plugins/mail/plugins/cache": {
       "name": "@equin/plugin-apps-mail-cache",
       "version": "0.0.1",
@@ -9264,6 +9268,8 @@
     "@equin/plugin-apps-keyboard-party-shell": ["@equin/plugin-apps-keyboard-party-shell@workspace:plugins/apps/plugins/keyboard-party/plugins/shell"],
 
     "@equin/plugin-apps-mail": ["@equin/plugin-apps-mail@workspace:plugins/apps/plugins/mail"],
+
+    "@equin/plugin-apps-mail-avatars": ["@equin/plugin-apps-mail-avatars@workspace:plugins/apps/plugins/mail/plugins/avatars"],
 
     "@equin/plugin-apps-mail-cache": ["@equin/plugin-apps-mail-cache@workspace:plugins/apps/plugins/mail/plugins/cache"],
 

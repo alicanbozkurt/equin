@@ -12,6 +12,7 @@ import {
 } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { assetPath } from "@plugins/infra/plugins/endpoints/core";
 import { useAssetSrc } from "@plugins/infra/plugins/endpoints/web";
+import { SenderAvatar } from "@plugins/apps/plugins/mail/plugins/avatars/web";
 import { useTransport } from "@plugins/primitives/plugins/networking/web";
 import { InlineFrame } from "@plugins/primitives/plugins/embed/plugins/frame/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
@@ -345,10 +346,13 @@ function ThreadBody({
   );
 }
 
-/** A sender's avatar (32px), the same on a folded and an open message. */
+/**
+ * A sender's avatar (32px), the same on a folded and an open message: their
+ * picture (mail/avatars), else their initials on their colour.
+ */
 function Avatar({ who }: { who: ReaderMessage["from"] }): ReactNode {
   const key = who === null ? "?" : fullName(who);
-  return (
+  const initialsDisc = (
     <Center
       axis="both"
       aria-hidden
@@ -359,6 +363,13 @@ function Avatar({ who }: { who: ReaderMessage["from"] }): ReactNode {
         {who === null ? "?" : initials(who.name, who.address)}
       </Text>
     </Center>
+  );
+  return (
+    <SenderAvatar
+      address={who?.address ?? null}
+      className={cn("size-8", rigidClass())}
+      fallback={initialsDisc}
+    />
   );
 }
 

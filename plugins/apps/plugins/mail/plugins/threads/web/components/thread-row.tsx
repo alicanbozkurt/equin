@@ -27,6 +27,7 @@ import type { LiveValueTupleRead } from "@plugins/network/plugins/live/web";
 import type { MailboxId } from "@plugins/apps/plugins/mail/plugins/provider/core";
 import { MailFileChip } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import { ThreadFactMarks } from "@plugins/apps/plugins/mail/plugins/facts/web";
+import { SenderAvatar } from "@plugins/apps/plugins/mail/plugins/avatars/web";
 import {
   avatarColor,
   fullName,
@@ -58,7 +59,7 @@ export interface ThreadRowContext {
   now: Date;
 }
 
-/** The row's lead: the first sender's (or recipient's) initials on their colour. */
+/** The row's lead: the first sender's (or recipient's) picture (mail/avatars), else their initials on their colour. */
 export function ThreadAvatar({
   thread,
   ctx,
@@ -70,7 +71,7 @@ export function ThreadAvatar({
     ctx.names === "recipients" ? thread.recipients : thread.participants;
   const who = people[0];
   const key = who === undefined ? "?" : fullName(who);
-  return (
+  const initialsDisc = (
     <Center
       axis="both"
       aria-hidden
@@ -82,6 +83,13 @@ export function ThreadAvatar({
         {who === undefined ? "?" : initials(who.name, who.address)}
       </span>
     </Center>
+  );
+  return (
+    <SenderAvatar
+      address={who?.address ?? null}
+      className={cn("size-6", rigidClass())}
+      fallback={initialsDisc}
+    />
   );
 }
 

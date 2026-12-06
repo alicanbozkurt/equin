@@ -13,6 +13,7 @@
     - `apps/events/sources/dmda`
     - `apps/events/sources/salsanueva`
     - `apps/events/sources/url-extract`
+    - `apps/mail/avatars`
     - `apps/mail/reader`
     - `apps/mail/unsubscribe`
     - `apps/sonata/sources/ultimate-guitar`

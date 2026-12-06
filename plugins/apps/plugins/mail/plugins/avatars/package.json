@@ -1,0 +1,6 @@
+{
+  "name": "@equin/plugin-apps-mail-avatars",
+  "description": "Mail's sender pictures: Google contacts' photos and senders' BIMI brand logos, in place of the initials.",
+  "private": true,
+  "version": "0.0.1"
+}

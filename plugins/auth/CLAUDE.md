@@ -153,6 +153,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `Auth.Integration` ← `companions.browser-extension.accounts-row`
     - `Auth.Integration` ← `integrations.google-maps`
     - `Auth.Integration` ← `integrations.google-maps.usage`
+    - `Auth.ScopeRequirement` ← `apps.mail.avatars`
     - `Auth.ScopeRequirement` ← `apps.mail.providers.gmail`
     - `Auth.ScopeRequirement` ← `backup.targets.google-drive`
     - `Auth.ScopeRequirement` ← `integrations.gmail`
@@ -345,10 +346,10 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ui/tokens/type-scale --font-weight-medium`
     - `ui/tokens/type-scale --font-weight-normal`
     - `ui/tokens/type-scale --line-height-caption`
-  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 23 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `auth` ×9
+    - `apps` ×5
     - `integrations` ×5
-    - `apps` ×4
     - `backup` ×2
     - `companions/browser-extension/accounts-row`
     - `framework/cli/deploy`

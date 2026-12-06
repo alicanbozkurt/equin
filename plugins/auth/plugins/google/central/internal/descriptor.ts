@@ -80,6 +80,9 @@ const GOOGLE_READ_ONLY_OF: Readonly<Record<string, string | null>> = {
   [`${GOOGLE}gmail.compose`]: null,
   [`${GOOGLE}gmail.send`]: null,
   [`${GOOGLE}gmail.insert`]: null,
+  // Mail's sender pictures: already read-only.
+  [`${GOOGLE}contacts.readonly`]: `${GOOGLE}contacts.readonly`,
+  [`${GOOGLE}contacts.other.readonly`]: `${GOOGLE}contacts.other.readonly`,
   [`${GOOGLE}drive.file`]: null,
   [`${GOOGLE}pubsub`]: null,
 };

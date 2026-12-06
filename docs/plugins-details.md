@@ -7598,6 +7598,94 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
       - Plugins:
+        - **`avatars`** — Mail's sender pictures, web half: SenderAvatar — a sender's Google contact photo or their domain's BIMI brand logo in the caller's round box, the initials in its place while not known, when there is none or when it would not load (an address never asked for is asked for once, batched per tick); and the contacts scopes' requirement in Settings → Accounts (under Google), so the Accounts pane offers the grant. Mail's sender pictures, server half: the mail_avatars table (one row per sender address Mail has drawn: its picture's attachment and source — people or bimi — and when it was resolved, null while wanted), mail_avatar_domains (each sender domain's BIMI logo, resolved once), mail_avatar_contacts (the People index: every contact address with a photo of its own) and mail_avatar_sync (the contacts sync's last outcome), the mail_avatars_attachments link (each address to its picture, so the attachments' orphan sweep keeps it), and mail.avatars served lookup-only by address.
+          - Web:
+            - Contributes: `Auth.ScopeRequirement` "Contact photos as sender pictures in Mail"
+            - Uses:
+              - `auth.Auth`
+              - `infra/endpoints.FetchEndpoint`
+              - `infra/endpoints.useAssetSrc`
+              - `infra/endpoints.useFetchEndpoint`
+              - `network/live.rowOrStale`
+              - `network/live.useLive`
+              - `primitives/css/ui-kit.cn`
+              - `primitives/overlay/image-viewer.useImageLoad`
+            - Exports (values): `SenderAvatar`
+          - Server:
+            - Contributes:
+              - `resource.declare` "mail.avatar-attachment-links"
+              - `resource.declare` "mail.avatar-attachment-links:rows"
+              - `resource.declare` "mail.avatars:rows"
+              - `attachments.link` "mail_avatars"
+            - Uses:
+              - `database/sql-column.parsedText`
+              - `infra/attachments.Attachments`
+              - `infra/entities.defineEntity`
+              - `network/live.serveCollection`
+            - DB schema:
+              - `plugins/apps/plugins/mail/plugins/avatars/server/internal/schema-attachments.ts`
+              - `plugins/apps/plugins/mail/plugins/avatars/server/internal/tables.ts`
+            - Exports (types): `MailAvatarSyncOutcome`
+            - Exports (values):
+              - `_mailAvatarContacts`
+              - `_mailAvatarDomains`
+              - `_mailAvatars`
+              - `_mailAvatarSync`
+              - `mailAvatarAttachments`
+            - Resources:
+              - `mail.avatar-attachment-links` (keyed)
+              - `mail.avatar-attachment-links:rows` (keyed, point)
+              - `mail.avatars:rows` (keyed, point)
+          - Machine:
+            - Uses: `infra/endpoints.implementMachine`
+            - Register:
+              - `defineJob('mail.avatars.sync-contacts')`
+              - `defineJob('mail.avatars.resolve')`
+            - Routes: `POST /api/mail/avatars/want`
+          - Core:
+            - Uses:
+              - `fields.FieldsRecord`
+              - `fields.fieldsToZodObject`
+              - `fields.nullable`
+              - `fields/date/config.dateField`
+              - `fields/text/config.enumTextField`
+              - `fields/text/config.textField`
+              - `ids.externalIdField`
+              - `infra/attachments.ATTACHMENT_LINKS_MAX`
+              - `infra/attachments.attachmentLinkFields`
+              - `infra/endpoints.defineEndpoint`
+              - `infra/entities.entityRef`
+              - `network/live.liveCollection`
+              - `network/live/query-resource.compositeKey`
+              - `packages/list-bound.cappedList`
+            - Exports (types):
+              - `MailAvatar`
+              - `MailAvatarSource`
+            - Exports (values):
+              - `addressDomainOf`
+              - `CONTACTS_SCOPES`
+              - `MAIL_AVATAR_SOURCES`
+              - `MAIL_AVATARS_WANT_MAX`
+              - `mailAvatarAttachmentLinks`
+              - `mailAvatarAttachmentLinksEntityRef`
+              - `mailAvatarFields`
+              - `mailAvatarKey`
+              - `mailAvatars`
+              - `MailAvatarSchema`
+              - `mailAvatarsEntityRef`
+              - `wantMailAvatars`
+          - Cross-plugin:
+            - Imported by:
+              - `apps/mail/reader`
+              - `apps/mail/threads`
+            - Endpoint callers:
+              - `cache`
+              - `check`
+              - `gmail`
+              - `pins`
+              - `reader`
+              - `sorting`
+              - `unsubscribe`
         - **`cache`** — The Mail cache, browser half: the Mail app's step of the health report's Email row (absent until Mail has been opened with an account; its callout reconnects a lost account) — attention while the account needs reconnecting, the last sync step failed or push is set up but down, grey while offline (cached mail still shown), ok once synced, saying how changes arrive (instant updates by push, or the fallback tick and why).; registers the cache's budgets (message body budget, conversations kept in the list cache, bodies prefetched per run) and the Mail account's provider (automatic: the connected one; or a registered provider by name, offered from their connect surfaces) for Settings → Config; MailProviderChoice — the same choice drawn in place of a mail list or thread refused provider-not-chosen (several accounts connected). The Mail cache, server half: the mail_* tables (one account, its mailboxes, cached thread summaries, per-query coverage and members), mail.threads served external — a window answered from coverage, else filled from the provider's date-ordered message list (cut at the coverage floor widened by the provider's declared clock slack, summaries fetched only when not cached, stale or missing the listed message), one sync step per account (coalesced: a read's catch-up, every change the provider's push signals, a 30 s tick while any mail view is subscribed and push is not live — the documented no-polling exception — and a 10-min job on main) applying the provider's changes since the cursor, re-checking locally maintained queries per message and re-listing the others, notifying open windows and relisting the mailbox counts, a reset marking everything stale — mail.account-status (connection, change signal — push state and whether the fallback ticks — last sync and its failure), refused typed when not connected / offline and not cached / a filter rule the provider cannot run — mail.mailboxes with the provider's counts, the eviction sweeps and the summary cap (least recently used out, threads no query holds first, a held one's query coverage cut back above it) — and triage (POST /api/mail/threads/apply): an op (Done, read / unread, labels, trash, spam, move to Inbox) written into the cache first (each message as the op leaves it, the locally maintained queries re-checked, the windows notified), then to the provider by the durable mail.apply-op job (serial, retried; given up, the threads re-read from the provider) — and label create (a / path, missing levels made), rename and delete.
           - Web:
             - Contributes:
@@ -7786,13 +7874,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/mail/thread-chip`
               - `apps/mail/threads`
               - `apps/mail/unsubscribe`
-            - Endpoint callers:
-              - `check`
-              - `gmail`
-              - `pins`
-              - `reader`
-              - `sorting`
-              - `unsubscribe`
           - Exemptions:
             - Exempts itself from: `timer/no-unlisted-timer` — `server/internal/sync.ts` (sanctioned)
         - **`compose`** — The Mail app's compose, web half: ComposeSurface — the compose state of a Mail surface and its layer, the compose windows drawn over the surface (the prototype's, bottom right: minimise, To / Cc / Bcc / Subject, the body with the account's signature as a block under it — removable for this message, Add signature puts it back — Discard (far left), Attach, Send; closing saves the draft, an empty one is discarded; the c key) and the outbox pill (Sending… with Undo for the undo-send delay, which reopens the draft, then Message sent; a send given up reopens it with its reason) — ComposeButton (the sidebar's Compose) and ReplyBox — each carrying a compose of its own where no ComposeSurface is above (a Mail pane opened in another app) — (the reading pane's foot: Reply / Follow up, Reply all, Forward, or Continue writing on a draft; a reply written in place, Open in a window; the r, a and f keys). Every editor saves into its server draft as it is typed (mail.draft), which the server mirrors to the provider's drafts; registers the undo-send delay for Settings → Config. The Mail app's compose, server half: mail_drafts — each draft's working copy (recipients as typed, subject, body, files, the thread it answers, In-Reply-To / References and the quote of what it answers) and the outbox — mail.draft (one draft, pushed on every save), mail.signature (the account's signature as the editor shows it, read from the provider when an editor opens), and the writes: start (blank, reply, reply all, forward — recipients, Re:/Fwd:, quote and threading derived from the message answered — or continue a draft message a thread holds, adopting a draft made elsewhere), save, send (queued for the undo-send delay, Settings → Config mail-compose, 5 s by default), undo send and discard; mail.draft-mirror (settled per draft) copies a draft to the provider's drafts and deletes it there on discard; mail.send sends a due draft through the provider, built by packages/mime, never twice (claimed before the call, its own Message-ID, a lost answer settled with findMessage), and a send given up reopens the draft with the reason and a notification. Left out of worktree forks.
@@ -8409,7 +8490,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 53 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 54 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/pane` ×7
               - `primitives/file-viewer` ×6
               - `primitives/css/ui-kit` ×4
@@ -8421,6 +8502,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/row` ×2
               - `primitives/hover-reveal` ×2
               - `primitives/overlay/image-viewer` ×2
+              - `apps/mail/avatars.SenderAvatar`
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
               - `fields/date/format.useDateFormatter`
@@ -8984,7 +9066,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailShell.Provider` → `MailViewsScope`
               - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 90 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 91 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×20
               - `primitives/css/ui-kit` ×11
               - `primitives/pane` ×6
@@ -9000,6 +9082,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/row` ×2
               - `primitives/css/spacing` ×2
               - `tag-tree/picker` ×2
+              - `apps/mail/avatars.SenderAvatar`
               - `apps/mail/cache.MailProviderChoice`
               - `apps/mail/provider.MailProviderConnect`
               - `apps/mail/shell.MailShell`
@@ -17475,6 +17558,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.Integration` ← `companions.browser-extension.accounts-row`
       - `Auth.Integration` ← `integrations.google-maps`
       - `Auth.Integration` ← `integrations.google-maps.usage`
+      - `Auth.ScopeRequirement` ← `apps.mail.avatars`
       - `Auth.ScopeRequirement` ← `apps.mail.providers.gmail`
       - `Auth.ScopeRequirement` ← `backup.targets.google-drive`
       - `Auth.ScopeRequirement` ← `integrations.gmail`
@@ -17667,10 +17751,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ui/tokens/type-scale --font-weight-medium`
       - `ui/tokens/type-scale --font-weight-normal`
       - `ui/tokens/type-scale --line-height-caption`
-    - Imported by: 22 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Imported by: 23 plugins — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
       - `auth` ×9
+      - `apps` ×5
       - `integrations` ×5
-      - `apps` ×4
       - `backup` ×2
       - `companions/browser-extension/accounts-row`
       - `framework/cli/deploy`
@@ -28182,8 +28266,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `loadedDatabaseConfig`
       - `readDatabaseConfigSync`
   - Cross-plugin:
-    - Imported by: 205 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
-      - `apps` ×59
+    - Imported by: 206 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+      - `apps` ×60
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
@@ -29361,8 +29445,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 44 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
-          - `apps` ×16
+        - Imported by: 45 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+          - `apps` ×17
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
@@ -33616,9 +33700,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Fields.Identity` ×37
     - Exports (values): `Fields`
   - Cross-plugin:
-    - Imported by: 157 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
+    - Imported by: 158 plugins — full list in [`plugins/fields/REFERENCE.md`](../plugins/fields/REFERENCE.md)
       - `fields` ×68
-      - `apps` ×31
+      - `apps` ×32
       - `conversations` ×12
       - `tasks` ×9
       - `infra` ×6
@@ -34059,8 +34143,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `DateFieldDef`
             - Exports (values): `dateField`
           - Cross-plugin:
-            - Imported by: 78 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
-              - `apps` ×23
+            - Imported by: 79 plugins — full list in [`plugins/fields/plugins/date/plugins/config/REFERENCE.md`](../plugins/fields/plugins/date/plugins/config/REFERENCE.md)
+              - `apps` ×24
               - `conversations` ×12
               - `tasks` ×9
               - `infra` ×7
@@ -36028,8 +36112,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `textField`
               - `textSample`
           - Cross-plugin:
-            - Imported by: 128 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
-              - `apps` ×39
+            - Imported by: 129 plugins — full list in [`plugins/fields/plugins/text/plugins/config/REFERENCE.md`](../plugins/fields/plugins/text/plugins/config/REFERENCE.md)
+              - `apps` ×40
               - `conversations` ×22
               - `tasks` ×18
               - `infra` ×8
@@ -40139,8 +40223,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `storedIdSchema`
       - `UUID_BODY`
   - Cross-plugin:
-    - Imported by: 70 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
-      - `apps` ×28
+    - Imported by: 71 plugins — full list in [`plugins/ids/REFERENCE.md`](../plugins/ids/REFERENCE.md)
+      - `apps` ×29
       - `conversations` ×8
       - `tasks` ×8
       - `infra` ×4
@@ -40314,8 +40398,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `attachmentsEntityRef`
           - `getAttachmentFile`
       - Cross-plugin:
-        - Imported by: 34 plugins — full list in [`plugins/infra/plugins/attachments/REFERENCE.md`](../plugins/infra/plugins/attachments/REFERENCE.md)
-          - `apps` ×11
+        - Imported by: 35 plugins — full list in [`plugins/infra/plugins/attachments/REFERENCE.md`](../plugins/infra/plugins/attachments/REFERENCE.md)
+          - `apps` ×12
           - `page` ×6
           - `tasks` ×5
           - `conversations` ×3
@@ -41907,8 +41991,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `unmatchedApiResponse`
           - `unsupportedEndpointResponse`
       - Cross-plugin:
-        - Imported by: 305 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
-          - `apps` ×98
+        - Imported by: 306 plugins — full list in [`plugins/infra/plugins/endpoints/REFERENCE.md`](../plugins/infra/plugins/endpoints/REFERENCE.md)
+          - `apps` ×99
           - `conversations` ×37
           - `infra` ×24
           - `tasks` ×24
@@ -42026,8 +42110,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `entityRef`
           - `wireSchema`
       - Cross-plugin:
-        - Imported by: 65 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
-          - `apps` ×16
+        - Imported by: 66 plugins — full list in [`plugins/infra/plugins/entities/REFERENCE.md`](../plugins/infra/plugins/entities/REFERENCE.md)
+          - `apps` ×17
           - `conversations` ×9
           - `infra` ×7
           - `page` ×7
@@ -44025,8 +44109,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 108 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
-          - `apps` ×31
+        - Imported by: 109 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+          - `apps` ×32
           - `conversations` ×19
           - `infra` ×16
           - `debug` ×13
@@ -45930,6 +46014,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/events/sources/dmda`
           - `apps/events/sources/salsanueva`
           - `apps/events/sources/url-extract`
+          - `apps/mail/avatars`
           - `apps/mail/reader`
           - `apps/mail/unsubscribe`
           - `apps/sonata/sources/ultimate-guitar`
@@ -48683,8 +48768,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 387 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
-          - `apps` ×104
+        - Imported by: 388 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `apps` ×105
           - `conversations` ×75
           - `debug` ×36
           - `tasks` ×36
@@ -49400,8 +49485,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `liveSetOverBudgetSink`
               - `SQL_TYPE_RE`
           - Cross-plugin:
-            - Imported by: 36 plugins — full list in [`plugins/network/plugins/live/plugins/query-resource/REFERENCE.md`](../plugins/network/plugins/live/plugins/query-resource/REFERENCE.md)
-              - `apps` ×10
+            - Imported by: 37 plugins — full list in [`plugins/network/plugins/live/plugins/query-resource/REFERENCE.md`](../plugins/network/plugins/live/plugins/query-resource/REFERENCE.md)
+              - `apps` ×11
               - `page` ×4
               - `conversations` ×3
               - `infra` ×3
@@ -49718,9 +49803,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/document-head`
     - **`deadline`** — Bound an await, on AWAKE time: withDeadline(work, budgetMs, onTimeout) races a promise against armAwakeDeadline — the one timer a machine sleep does not spend (performance.now pauses through sleep; a setTimeout does not, so it re-arms for what is left) — rejecting with the caller's own error on expiry (the work's own rejection wins when it comes first) and always clearing the timer. It never cancels the work — the caller keeps its handle and decides what a still-running promise means. wallNow(reason) is Date.now() with the reason the wall clock is right stated as a typed WallClockReason (retention, expiry, external, schedule, fail-open-lease, human-time, lookback, sleep-detection); the lint no-unstated-wall-age reports a bare Date.now() used as an age or a deadline check, so a deliberate wall-clock judgement can be told from one that forgot the machine sleeps.
       - Cross-plugin:
-        - Imported by: 97 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
+        - Imported by: 98 plugins — full list in [`plugins/packages/plugins/deadline/REFERENCE.md`](../plugins/packages/plugins/deadline/REFERENCE.md)
           - `infra` ×25
-          - `apps` ×16
+          - `apps` ×17
           - `debug` ×14
           - `framework` ×13
           - `conversations` ×6
@@ -49969,8 +50054,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `wholeRecord`
           - `wholeTuple`
       - Cross-plugin:
-        - Imported by: 152 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
-          - `apps` ×39
+        - Imported by: 153 plugins — full list in [`plugins/packages/plugins/list-bound/REFERENCE.md`](../plugins/packages/plugins/list-bound/REFERENCE.md)
+          - `apps` ×40
           - `debug` ×21
           - `conversations` ×17
           - `infra` ×17
@@ -58525,8 +58610,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/chart` ×5
               - `ui/tokens/font-family` ×4
               - `ui/tokens/scrollbar --scrollbar-color`
-            - Imported by: 506 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
-              - `apps` ×125
+            - Imported by: 507 plugins — full list in [`plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/ui-kit/REFERENCE.md)
+              - `apps` ×126
               - `primitives` ×117
               - `conversations` ×54
               - `page` ×27
@@ -63303,9 +63388,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shadow` ×2
               - `ui/tokens/shape` ×2
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 24 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
+            - Imported by: 25 plugins — full list in [`plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md`](../plugins/primitives/plugins/overlay/plugins/image-viewer/REFERENCE.md)
               - `conversations` ×7
-              - `apps` ×5
+              - `apps` ×6
               - `primitives` ×5
               - `page` ×3
               - `fields` ×2
