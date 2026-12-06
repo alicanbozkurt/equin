@@ -8399,7 +8399,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `Pane.Register` "mail-attachment"
               - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-            - Uses: 52 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
+            - Uses: 53 symbols — full list in [`plugins/apps/plugins/mail/plugins/reader/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/reader/REFERENCE.md)
               - `primitives/pane` ×7
               - `primitives/file-viewer` ×6
               - `primitives/css/ui-kit` ×4
@@ -8422,6 +8422,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/placeholder.Placeholder`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/sticky.Sticky`
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
               - `primitives/embed/frame.InlineFrame`
@@ -57902,6 +57903,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `apps/chord/curriculum`
               - `apps/deploy/deployments`
+              - `apps/mail/reader`
               - `conversations/conversation-view/jsonl-viewer`
               - `conversations/conversations-view/data-view`
               - `debug/profiling/ops/op-gantt`

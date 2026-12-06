@@ -128,6 +128,8 @@ Both are one component (`Message`, `folded`): opening and folding tween with
 the collapsible primitive's `FoldMotion` — the body unfolds and folds away
 under the header, whose second line crossfades between the message's first
 line and its addresses.
+An open message's header is pinned (`Sticky`, masked with the pane's card
+tone) while its body scrolls under it, until the next message pushes it away.
 An HTML body is framed on a light page of its own, a text body is text, each
 message lists its files. The thread ends with the caller's `footer` (the
 thread pane passes compose's reply box), and the caller's `labels` sit at the
@@ -162,7 +164,7 @@ the painted body, prefetched vs cold.
   - Contributes:
     - `Pane.Register` "mail-attachment"
     - `mail-attachment.actions` "renderer-tabs" → `MailAttachmentTabs`
-  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 53 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/pane` ×7
     - `primitives/file-viewer` ×6
     - `primitives/css/ui-kit` ×4
@@ -185,6 +187,7 @@ the painted body, prefetched vs cold.
     - `primitives/css/line.Line`
     - `primitives/css/placeholder.Placeholder`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/sticky.Sticky`
     - `primitives/css/text.Text`
     - `primitives/css/yield.yieldClass`
     - `primitives/embed/frame.InlineFrame`

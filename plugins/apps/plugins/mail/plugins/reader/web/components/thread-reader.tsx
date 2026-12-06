@@ -21,6 +21,7 @@ import {
   rigidClass,
 } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Scroll } from "@plugins/primitives/plugins/css/plugins/scroll/web";
+import { Sticky } from "@plugins/primitives/plugins/css/plugins/sticky/web";
 import {
   FirstLine,
   Inset,
@@ -149,7 +150,11 @@ export function ThreadReader({
   // prototype raises it under the list's 48px bar, but here that bar ends at
   // the list's column, so the band above the card was an empty gap.
   return (
-    <Stack gap="none" className="h-full min-h-0 border-l border-border bg-card">
+    // The card tone is what an open message's pinned header masks with.
+    <Stack
+      gap="none"
+      className="h-full min-h-0 border-l border-border bg-card [--chrome-mask:var(--card)]"
+    >
       {/* The pane's own header band: at the surface's top-right corner it
           keeps the floating action bar off the tools' end (the × close). */}
       <PaneHeaderBand>
@@ -534,12 +539,15 @@ export function Message({
   );
   return (
     <Inset
-      t="md"
       b="xs"
       className="border-t border-border first:border-t-0"
       data-mail-message={m.id}
     >
-      {header}
+      {/* Open, the header stays pinned at the thread's top while its body
+          scrolls under it, until the next message pushes it away. */}
+      <Sticky active={!folded} mask>
+        <Inset t="md">{header}</Inset>
+      </Sticky>
       {/* Folded: its files under the header, aligned with the name. */}
       <FoldMotion open={folded} kind="state">
         <Inset t={hasFiles ? "sm" : undefined} b="sm">
