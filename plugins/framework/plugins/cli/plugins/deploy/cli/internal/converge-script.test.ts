@@ -166,7 +166,7 @@ describe("caddySite behind Cloudflare", () => {
     "cloudflare",
     "website",
   );
-  const edgeCacheLines = `\t@edge_documents not path /api/* /ws/* /gateway/*
+  const edgeCacheLines = `\t@edge_documents not path /api/* /ws/* /gateway/* /_gateway/hold/*
 \theader @edge_documents {
 \t\tCloudflare-CDN-Cache-Control "max-age=${EDGE_DOCUMENT_MAX_AGE_SEC}, stale-while-revalidate=${EDGE_DOCUMENT_STALE_SEC}"
 \t\tCache-Tag "equin-documents-website"

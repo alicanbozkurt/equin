@@ -63,8 +63,8 @@ func TestHeldWorktreeServesHeldPage(t *testing.T) {
 	if strings.Contains(body, "spa-shell") || !strings.Contains(body, "Migrating &lt;PostgreSQL&gt; 18 → 19") || strings.Contains(body, "<PostgreSQL>") {
 		t.Fatalf("held page body %q, want the escaped reason and no shell", body)
 	}
-	if !strings.Contains(body, awaitReleaseHeader) {
-		t.Fatal("the held page must wait on its release")
+	if !strings.Contains(body, `fetch("`+awaitReleasePath+`"`) {
+		t.Fatal("the held page must wait on its release, on its own path")
 	}
 
 	// No reason given: the page still says what is happening.
@@ -78,8 +78,7 @@ func TestHeldWorktreeServesHeldPage(t *testing.T) {
 }
 
 func awaitReq(p *Proxy, ctx context.Context) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "http://alpha.localhost:9000/pages/x", nil).WithContext(ctx)
-	req.Header.Set(awaitReleaseHeader, "1")
+	req := httptest.NewRequest(http.MethodGet, "http://alpha.localhost:9000"+awaitReleasePath, nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	p.ServeHTTP(rec, req)
 	return rec
@@ -179,8 +178,7 @@ func TestHeldTrafficIsMarked(t *testing.T) {
 }
 
 func watchReq(p *Proxy, believes string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "http://alpha.localhost:9000/", nil)
-	req.Header.Set(holdWatchHeader, believes)
+	req := httptest.NewRequest(http.MethodGet, "http://alpha.localhost:9000"+holdWatchPath+"?"+holdWatchBeliefParam+"="+believes, nil)
 	rec := httptest.NewRecorder()
 	p.ServeHTTP(rec, req)
 	return rec
@@ -264,5 +262,105 @@ func TestHoldWatchDefaultReasonAndBadValue(t *testing.T) {
 	}
 	if ans := decodeWatch(t, watchReq(fx.proxy, holdWatchFree)); !ans.Held || ans.Reason != heldPageDefaultReason {
 		t.Fatalf("no-reason hold watched as %+v", ans)
+	}
+}
+
+// The hold routes are the gateway's own paths, answered no-store whatever the
+// hold, never a backend's (a held one answers /api 503) — and a page's URL is
+// never one of them, whatever headers it carries: a CDN keys by URL alone, so
+// a header-distinguished answer on a page URL would be served the cached
+// shell (and the shell cached for a hold request).
+func TestHoldRoutesHaveTheirOwnPaths(t *testing.T) {
+	fx := newStaticProxy(t)
+	get := func(url string, hdr map[string]string) *httptest.ResponseRecorder {
+		// Bounded: while held, the release wait answers only at the hold's
+		// end or its 50 s budget — a cut wait writes its headers all the same.
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		req := httptest.NewRequest(http.MethodGet, url, nil).WithContext(ctx)
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		fx.proxy.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, held := range []bool{false, true} {
+		if held {
+			if err := fx.reg.Resolve("alpha").StopHeld(context.Background(), "upgrade"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		belief := holdWatchHeld
+		if held {
+			belief = holdWatchFree
+		}
+		for _, url := range []string{
+			"http://alpha.localhost:9000" + awaitReleasePath,
+			"http://alpha.localhost:9000" + holdWatchPath + "?" + holdWatchBeliefParam + "=" + belief,
+			"http://alpha.localhost:9000" + heldPagePath,
+			"http://alpha.localhost:9000" + holdRoutePrefix + "nope",
+		} {
+			rec := get(url, nil)
+			if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get(heldHeader) != "" {
+				t.Fatalf("held=%v %s: %d %v, want the gateway's no-store answer", held, url, rec.Code, rec.Header())
+			}
+		}
+	}
+	// The old header spellings on a page URL are just a page load now: the
+	// held page while held, the shell once not.
+	for _, h := range []string{"X-Equin-Await-Release", holdWatchHeader} {
+		rec := get("http://alpha.localhost:9000/", map[string]string{h: "held"})
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "upgrade") || rec.Header().Get(holdWatchHeader) != "" {
+			t.Fatalf("%s on / while held: %d %q, want the held page", h, rec.Code, rec.Body.String())
+		}
+	}
+	fx = newStaticProxy(t)
+	for _, h := range []string{"X-Equin-Await-Release", holdWatchHeader} {
+		rec := get("http://alpha.localhost:9000/", map[string]string{h: "held"})
+		if !strings.Contains(rec.Body.String(), "spa-shell") || rec.Header().Get(holdWatchHeader) != "" {
+			t.Fatalf("%s on /: %d %q, want the plain shell", h, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+// The held page on its own path: held, the held page (503 no-store); not
+// held, a 302 back to the address the tab was loading — a path of this host
+// only.
+func TestHeldPageRoute(t *testing.T) {
+	fx := newStaticProxy(t)
+	get := func(query string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "http://alpha.localhost:9000"+heldPagePath+query, nil)
+		rec := httptest.NewRecorder()
+		fx.proxy.ServeHTTP(rec, req)
+		return rec
+	}
+	for query, want := range map[string]string{
+		"?return=%2Fpages%2Fx%3Fa%3D1":  "/pages/x?a=1",
+		"":                              "/",
+		"?return=%2F%2Fevil.example":    "/",
+		"?return=https%3A%2F%2Fevil":    "/",
+		"?return=%2F%5Cevil.example":    "/",
+		"?return=%2F%09%2Fevil.example": "/",
+		"?return=%2F%09%5Cevil.example": "/",
+		"?return=%2F%0A%2Fevil.example": "/",
+		"?return=%2Fa%7Fb":              "/",
+		"?return=%2F%25zz":              "/",
+	} {
+		rec := get(query)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != want || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("not held %q: %d %v, want 302 to %q, no-store", query, rec.Code, rec.Header(), want)
+		}
+	}
+	if err := fx.reg.Resolve("alpha").StopHeld(context.Background(), "Migrating PostgreSQL 18 → 19"); err != nil {
+		t.Fatal(err)
+	}
+	rec := get("?return=%2Fpages%2Fx")
+	body := rec.Body.String()
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Cache-Control") != "no-store" || !strings.Contains(body, "Migrating PostgreSQL 18 → 19") {
+		t.Fatalf("held: %d %v %q, want the held page", rec.Code, rec.Header(), body)
+	}
+	if !strings.Contains(body, `location.pathname === "`+heldPagePath+`"`) || !strings.Contains(body, `.get("`+heldPageReturnParam+`")`) || !strings.Contains(body, "back.origin === location.origin") {
+		t.Fatal("the held page must put the return address back in the bar")
 	}
 }

@@ -149,6 +149,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The held page's wait, an open tab's hold watch and the held page on its
+	// own path (held_page.go): the gateway's own public paths, answered
+	// before a page path or a backend — which a hold has stopped — is asked.
+	if handleHoldRoute(w, r, wt) {
+		return
+	}
+
 	if isBackendPath(r.URL.Path) {
 		if isWebSocketUpgrade(r) {
 			p.handleWebSocket(w, r, wt)
@@ -413,16 +420,6 @@ func prestartBackend(r *http.Request, wt *Worktree) {
 // client router can handle it (including paths with extensions like /file/foo.ts)
 // — except /artifacts/*, which never falls back (see below).
 func (p *Proxy) handleStatic(w http.ResponseWriter, r *http.Request, wt *Worktree) {
-	if r.Header.Get(awaitReleaseHeader) != "" {
-		// The held page's wait (held_page.go): never a file, never the shell.
-		awaitRelease(w, r, wt)
-		return
-	}
-	if r.Header.Get(holdWatchHeader) != "" {
-		// An open tab's hold watch (held_page.go): never a file either.
-		watchHold(w, r, wt)
-		return
-	}
 	webDir := wt.Spec().Web
 	if webDir == "" {
 		// Headless backend (e.g. central) — no static bundle to serve.

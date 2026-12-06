@@ -31,7 +31,7 @@ import {
   withBrowser,
 } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/e2e";
 import type { E2eScript } from "@plugins/framework/plugins/tooling/plugins/e2e-harness/core";
-import { HOLD_WATCH_HEADER, readHoldWatch } from "../core";
+import { holdWatchUrl, readHoldWatch } from "../core";
 
 export const e2e = {
   kind: "test",
@@ -87,9 +87,7 @@ await withBrowser(async (h) => {
 
   // 1. Does the gateway speak the hold watch? Asked believing `held` while
   // the backend is free: a gateway that does answers at once.
-  const probe = await readHoldWatch(
-    await agentFetch("/", { headers: { [HOLD_WATCH_HEADER]: "held" } }),
-  );
+  const probe = await readHoldWatch(await agentFetch(holdWatchUrl("held")));
   const speaksWatch = probe.kind !== "unsupported";
   r.note(
     speaksWatch

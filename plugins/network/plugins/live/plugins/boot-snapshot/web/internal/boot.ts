@@ -7,6 +7,10 @@ import { recordPagePrincipal } from "@plugins/framework/plugins/principal/web";
 import { pageTransport } from "@plugins/primitives/plugins/networking/plugins/page-transport/web";
 import { recordBootSpan } from "@plugins/primitives/plugins/perfs/plugins/boot-trace/web";
 import { report } from "@plugins/reports/web";
+import {
+  heldPageUrl,
+  isHeldAnswer,
+} from "@plugins/infra/plugins/health/plugins/backend-held/core";
 import { bootSnapshot } from "../../core";
 import {
   HEAD_REQUEST_GLOBAL,
@@ -92,6 +96,21 @@ function reportMissing(missing: readonly string[]): void {
   reportBootSnapshotProblem("BootSnapshotUnresolvedDescriptor", summary);
 }
 
+/**
+ * The page's backend is held (a Postgres major upgrade, a data reset), so the
+ * gateway would have answered this page load with its held page — but the
+ * load got the app's shell anyway: kept by an edge in front (Cloudflare's
+ * HTML cache answers from its copy without asking the gateway). The tab goes
+ * to the held page on its own path, which no edge keeps; it shows this
+ * address in the bar again and reloads into it once the hold ends
+ * (`gateway/held_page.go`). The boot never settles: the page is leaving.
+ */
+function showHeldPage(): Promise<never> {
+  const { pathname, search, hash } = window.location;
+  window.location.replace(heldPageUrl(pathname + search + hash));
+  return new Promise<never>(() => {});
+}
+
 // Boot-readiness task: fetch every boot-critical resource in ONE request and seed the
 // live-state cache before first paint (no `pending` flash, no WS round-trip).
 //
@@ -112,20 +131,19 @@ export async function runBootSnapshot(): Promise<void> {
   if (head.kind === "taken") bootApp = head.request.app;
   const reqStart =
     head.kind === "taken" ? head.request.startMs : performance.now();
+  const res = await (head.kind === "taken"
+    ? head.request.response
+    : sendEndpointRequest(
+        pageTransport.fetch,
+        bootSnapshot,
+        {},
+        {
+          query: bootApp === null ? {} : { app: bootApp },
+        },
+      ));
+  if (isHeldAnswer(res)) return showHeldPage();
   const { caller, resources, tuples, appTuples, timings } =
-    await readEndpointResponse(
-      bootSnapshot,
-      await (head.kind === "taken"
-        ? head.request.response
-        : sendEndpointRequest(
-            pageTransport.fetch,
-            bootSnapshot,
-            {},
-            {
-              query: bootApp === null ? {} : { app: bootApp },
-            },
-          )),
-    );
+    await readEndpointResponse(bootSnapshot, res);
   // Who the page's server takes this page for, recorded before anything
   // renders: a deployed site's visitor page then never sends a write its
   // server only takes from the owner.

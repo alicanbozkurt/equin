@@ -29,9 +29,9 @@ describe("edgeCacheExpression", () => {
     );
   });
 
-  test("the declared rule excludes the site block's live paths, gateway included", () => {
+  test("the declared rule excludes the site block's live paths, gateway and its hold routes included", () => {
     expect(EDGE_CACHE_RULE.expression).toBe(
-      '(not starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/ws/") and not starts_with(http.request.uri.path, "/gateway/"))',
+      '(not starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/ws/") and not starts_with(http.request.uri.path, "/gateway/") and not starts_with(http.request.uri.path, "/_gateway/hold/"))',
     );
   });
 

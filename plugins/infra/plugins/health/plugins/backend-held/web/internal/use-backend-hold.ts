@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { pageTransport } from "@plugins/primitives/plugins/networking/plugins/page-transport/web";
 import {
-  HOLD_WATCH_HEADER,
   beliefOf,
+  holdWatchUrl,
   readHoldWatch,
   type BackendHold,
   type HoldBelief,
@@ -19,16 +19,16 @@ import {
 const NO_ANSWER_RETRY_MS = 2_000;
 
 /**
- * One hold watch: the page's own host and path, never /gateway/* (a deployed
- * site's visitors reach it too). Not an endpoint of the backend — the
- * backend is what is down — so it is the page transport's raw fetch.
+ * One hold watch: the gateway's own public path on the page's host
+ * (`HOLD_WATCH_PATH` — never edge-cached, and a deployed site's visitors
+ * reach it too). Not an endpoint of the backend — the backend is what is down — so it
+ * is the page transport's raw fetch.
  */
 async function askHoldWatch(
   belief: HoldBelief,
   signal: AbortSignal,
 ): Promise<HoldWatchResult> {
-  const res = await pageTransport.fetch("/", {
-    headers: { [HOLD_WATCH_HEADER]: belief },
+  const res = await pageTransport.fetch(holdWatchUrl(belief), {
     cache: "no-store",
     signal,
   });

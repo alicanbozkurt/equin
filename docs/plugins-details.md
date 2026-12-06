@@ -43463,7 +43463,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/networking/page-transport.pageTransport`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --background`
-            - Imported by: `infra/health`
+            - Imported by:
+              - `framework/cli/deploy`
+              - `infra/health`
+              - `network/live/boot-snapshot`
           - Exemptions:
             - Exempts itself from:
               - `networking/no-page-transport` — `web/internal/use-backend-hold.ts` (sanctioned)
@@ -43476,8 +43479,16 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values):
               - `beliefOf`
               - `HELD_HEADER`
+              - `HELD_PAGE_PATH`
+              - `HELD_PAGE_RETURN_PARAM`
+              - `heldPageUrl`
+              - `HOLD_ROUTE_PREFIX`
+              - `HOLD_WATCH_BELIEF_PARAM`
               - `HOLD_WATCH_HEADER`
+              - `HOLD_WATCH_PATH`
               - `HoldWatchAnswerSchema`
+              - `holdWatchUrl`
+              - `isHeldAnswer`
               - `readHoldWatch`
         - **`connection-row`** — The health report's Connection row: this worktree's server and central notification sockets folded into one status — critical when one is closed or every push stopped, attention while one reconnects or one resource's push is stuck.
           - Web:

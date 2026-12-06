@@ -27,6 +27,7 @@
  * Design: `research/2026-07-31-deploy-converge-idempotence.md`, amending D3 of
  * `research/2026-07-29-global-composition-production-deployment.md`.
  */
+import { HOLD_ROUTE_PREFIX } from "@plugins/infra/plugins/health/plugins/backend-held/core";
 import { dirname } from "node:path";
 import {
   CADDY_SITES_DIR,
@@ -505,12 +506,15 @@ export function edgeDocumentCacheTag(compositionId: string): string {
 /**
  * The request paths whose answers are never edge-cached as documents: the
  * API and its sockets are live (and the API's own headers say so), the
- * gateway's control API is refused above.
+ * gateway's control API is refused above, and the gateway's public hold
+ * routes (the held page's wait, an open tab's hold watch, the held page on
+ * its own path — `gateway/held_page.go`) answer per request.
  */
 export const EDGE_LIVE_PATHS = [
   "/api/*",
   "/ws/*",
   GATEWAY_API_PREFIX + "*",
+  HOLD_ROUTE_PREFIX + "*",
 ] as const;
 
 /**
@@ -524,10 +528,29 @@ export const EDGE_LIVE_PATHS = [
  * Only 200 and its revalidation 304, so an error page is never kept; never on
  * {@link EDGE_LIVE_PATHS}.
  *
- * Nothing in those answers is per visitor: the gateway serves the same bytes
- * for one path (the shell, the theme's head, the page's snapshot — keyed by
- * path and build), sets no cookie and reads none, and Cloudflare's cache key
- * already holds the host and the query string.
+ * Those answers vary by nothing the edge's cache key leaves out. Cloudflare
+ * keys by URL (host, path, query) and never by a request header (custom
+ * header keys are Enterprise only), so an answer cached here is safe only
+ * when the gateway answers ONE thing per URL: the same bytes for a path (the
+ * shell, the theme's head, the page's snapshot — keyed by path and build), no
+ * cookie set or read, and no request header choosing another answer. What
+ * must vary per request has a path of its own under {@link EDGE_LIVE_PATHS}
+ * — the gateway's hold watch and the held page's wait live at
+ * `/_gateway/hold/*` (`gateway/held_page.go`) for this reason: on `/`,
+ * told apart by a header, the edge answered them with the cached shell.
+ * (Conditional and encoding headers are the edge's own: it revalidates and
+ * negotiates them itself.)
+ *
+ * A hold (`gateway/held_page.go`) does not stop the edge answering a page
+ * load with its copy of the shell: the held page is a 503 `no-store`, never
+ * kept, and Cloudflare answers from its copy without asking the origin —
+ * while fresh ({@link EDGE_DOCUMENT_MAX_AGE_SEC}), and possibly while stale
+ * ({@link EDGE_DOCUMENT_STALE_SEC}), since the refetch only meets the 503.
+ * Purging at a hold would need the zone's token on the box. So the shell
+ * itself hands over: its boot snapshot answers 503 marked held, and the boot
+ * sends the tab to the held page on its own path (`/_gateway/hold/page`,
+ * network/live/boot-snapshot), which reloads into the address once the hold
+ * ends.
  *
  * Gated on the edge, like the purge in ship: a site block that caches HTML
  * at the edge exists only where ship purges it.

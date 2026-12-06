@@ -148,4 +148,43 @@ describe("boot snapshot hydration", () => {
     await expect(runBootSnapshot()).rejects.toThrow("Failed to fetch");
     expect(pageFetches).toBe(0);
   });
+
+  it("a held backend's answer sends the tab to the held page, keeping its address; nothing hydrates", async () => {
+    const replace = vi.fn();
+    const original = window.location;
+    Reflect.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "/pages/x", search: "?a=1", hash: "#h", replace },
+    });
+    try {
+      Reflect.set(globalThis, HEAD_REQUEST_GLOBAL, {
+        response: Promise.resolve(
+          new Response("held: Migrating PostgreSQL 18 → 19", {
+            status: 503,
+            headers: { "X-Equin-Held": "1" },
+          }),
+        ),
+        startMs: 0,
+      });
+      let settled = false;
+      void runBootSnapshot().finally(() => {
+        settled = true;
+      });
+      await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+      expect(replace).toHaveBeenCalledWith(
+        "/_gateway/hold/page?return=%2Fpages%2Fx%3Fa%3D1%23h",
+      );
+      await new Promise((r) => setTimeout(r, 20));
+      // The page is leaving: the boot neither fails (no error screen, no
+      // report) nor goes on.
+      expect(settled).toBe(false);
+      expect(hydrated).toEqual([]);
+      expect(reports).toEqual([]);
+    } finally {
+      Reflect.defineProperty(window, "location", {
+        configurable: true,
+        value: original,
+      });
+    }
+  });
 });

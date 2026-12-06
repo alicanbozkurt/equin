@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -13,17 +14,84 @@ import (
 // upgrade) cannot serve the app the shell would load, so the shell used to
 // boot into requests answered 502 with nothing on screen saying why. The page
 // shows the hold's reason ("Migrating PostgreSQL 18 → 19") and reloads itself
-// the moment the hold ends: its script asks the same URL with
-// awaitReleaseHeader, which the gateway answers when the hold is released
-// (the hold's released channel, closed by Worktree.setPhase) — a long wait on
-// the change itself, not a poll of the state.
+// the moment the hold ends: its script asks awaitReleasePath, which the
+// gateway answers when the hold is released (the hold's released channel,
+// closed by Worktree.setPhase) — a long wait on the change itself, not a poll
+// of the state.
 //
 // Served on the app's own host and path (never /gateway/*), so a deployed
 // site's visitors get it too. 503 with Retry-After and no-store: a crawler
 // reads "come back", and no cache keeps the page past the hold.
+//
+// --- The hold routes: their own paths, never a page's ---
+//
+// The held page's wait and an open tab's hold watch are answered by the
+// gateway itself, on paths of its own (holdRoutePrefix) — never on a page's
+// URL told apart by a request header. A CDN keys its cache
+// by URL, not by custom headers: behind Cloudflare's HTML cache a header-
+// distinguished request on `/` was answered from the edge with the cached
+// shell, so the tab's watch read "unsupported" and the held page reloaded
+// into the shell (found reviewing the edge Cache Rule, 2026-12-06). Every
+// answer is no-store, and the prefix is one of the deploy site block's
+// EDGE_LIVE_PATHS, so neither the site block nor the zone's Cache Rule makes
+// it cacheable. Not under /gateway/ (owner-only, refused at a deployed site's
+// edge: these answer its visitors) nor /api/ (a backend's routes, which a
+// browser host's graph must serve): the gateway's PUBLIC answers, on every
+// app host, dispatched before a page path or a backend (handleHoldRoute).
 
-// awaitReleaseHeader marks the held page's wait request.
-const awaitReleaseHeader = "X-Equin-Await-Release"
+// holdRoutePrefix is the gateway's public hold routes' prefix, reserved on
+// every app host: never a file, a page or a backend route.
+const holdRoutePrefix = "/_gateway/hold/"
+
+// awaitReleasePath is the held page's wait.
+const awaitReleasePath = holdRoutePrefix + "release"
+
+// heldPagePath is the held page on a path of its own, for a page load that
+// never reached serveShell: behind an edge that keeps the shell, a load
+// during a hold is answered from the edge's copy, the app's boot then meets
+// the held backend (its boot snapshot answers 503 with heldHeader) and sends
+// the tab here (`heldPageReturnParam` naming the address it was loading).
+// Held: the held page, which shows that address in the bar again
+// (history.replaceState) so its reload on release loads the app there. Not
+// held (any more): a 302 to that address.
+const heldPagePath = holdRoutePrefix + "page"
+
+// heldPageReturnParam names the address the tab was loading: a path of this
+// host, anything else read as `/`.
+const heldPageReturnParam = "return"
+
+// heldPageReturn reads a held-page request's return address (see
+// heldPageReturnParam): a path of this host or `/`. Strict, since a browser
+// reads a Location more loosely than url.Parse — it drops tabs and newlines
+// and reads `\` as `/`, so `/\t/evil.example` is another site. Refused: any
+// control character or backslash, a scheme, a host, user info, and a value
+// not starting with exactly one `/`.
+func heldPageReturn(r *http.Request) string {
+	v := r.URL.Query().Get(heldPageReturnParam)
+	if !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") || strings.ContainsRune(v, '\\') {
+		return "/"
+	}
+	for i := 0; i < len(v); i++ {
+		if v[i] < 0x20 || v[i] == 0x7f {
+			return "/"
+		}
+	}
+	u, err := url.Parse(v)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || u.Opaque != "" {
+		return "/"
+	}
+	return v
+}
+
+// serveHeldPageRoute answers heldPagePath (see above).
+func serveHeldPageRoute(w http.ResponseWriter, r *http.Request, wt *Worktree) {
+	if reason, _, held := wt.HoldOf(); held {
+		serveHeldPage(w, reason)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, heldPageReturn(r), http.StatusFound)
+}
 
 // awaitReleaseBudget bounds one wait: an answer before any front proxy's idle
 // timeout gives up on a silent request (Caddy, a browser), after which the
@@ -64,8 +132,8 @@ func awaitRelease(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 //     so a page's own probe (the health client's reachHost) can tell "held on
 //     purpose" from "down" — and file no wedge for it. A WebSocket upgrade
 //     gets the same answer, though a browser never shows it to the page.
-//   - the hold watch: a request on the app's own host and path carrying
-//     holdWatchHeader: `free` or `held`, the state the tab believes. The
+//   - the hold watch: a request to holdWatchPath on the app's own host, its
+//     holdWatchBeliefParam `free` or `held`: the state the tab believes. The
 //     gateway answers JSON {"held", "reason"?} the moment the hold differs
 //     from it — at once when it already does — or 204 after
 //     awaitReleaseBudget (ask again); every answer echoes holdWatchHeader,
@@ -77,11 +145,18 @@ func awaitRelease(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 //     answered: the watch waits for it.
 //
 // Both on the app's own host (never /gateway/*), so a deployed site's
-// visitors get them too. Header names are pinned to the web half's by the
-// backend-held:gateway-in-sync check.
+// visitors get them too. The path, parameter and header names are pinned to
+// the web half's by the backend-held:gateway-in-sync check.
 
-// holdWatchHeader marks a hold watch; its value is the state the asker
-// believes: holdWatchFree or holdWatchHeld.
+// holdWatchPath is an open tab's hold watch.
+const holdWatchPath = holdRoutePrefix + "watch"
+
+// holdWatchBeliefParam is the watch's query parameter naming the state the
+// asker believes: holdWatchFree or holdWatchHeld.
+const holdWatchBeliefParam = "believe"
+
+// holdWatchHeader is echoed (value "1") on every hold-watch answer: what
+// tells a tab this gateway speaks the watch.
 const holdWatchHeader = "X-Equin-Hold-Watch"
 
 const (
@@ -99,21 +174,42 @@ type holdWatchAnswer struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-// watchHold answers a hold watch (see above). A value other than free / held
+// handleHoldRoute answers a request under holdRoutePrefix, and reports
+// whether the path was one. Any other path under the prefix is a 404: the
+// prefix is the gateway's, never forwarded to a backend.
+func handleHoldRoute(w http.ResponseWriter, r *http.Request, wt *Worktree) bool {
+	if !strings.HasPrefix(r.URL.Path, holdRoutePrefix) {
+		return false
+	}
+	switch r.URL.Path {
+	case awaitReleasePath:
+		awaitRelease(w, r, wt)
+	case holdWatchPath:
+		watchHold(w, r, wt)
+	case heldPagePath:
+		serveHeldPageRoute(w, r, wt)
+	default:
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "no hold route "+r.URL.Path+" (the gateway answers "+awaitReleasePath+", "+holdWatchPath+" and "+heldPagePath+")", http.StatusNotFound)
+	}
+	return true
+}
+
+// watchHold answers a hold watch (see above). A belief other than free / held
 // is a 400 naming the two.
 func watchHold(w http.ResponseWriter, r *http.Request, wt *Worktree) {
 	// Every answer echoes the header: what tells a tab this gateway speaks
-	// the watch (an older one answers the same request with the SPA shell or
-	// the held page).
+	// the watch (an older one answers the path with the SPA shell or the held
+	// page).
 	w.Header().Set(holdWatchHeader, "1")
 	w.Header().Set("Cache-Control", "no-store")
 	var believesHeld bool
-	switch v := r.Header.Get(holdWatchHeader); v {
+	switch v := r.URL.Query().Get(holdWatchBeliefParam); v {
 	case holdWatchFree:
 	case holdWatchHeld:
 		believesHeld = true
 	default:
-		http.Error(w, holdWatchHeader+" must be "+holdWatchFree+" or "+holdWatchHeld+", got "+v, http.StatusBadRequest)
+		http.Error(w, holdWatchBeliefParam+" must be "+holdWatchFree+" or "+holdWatchHeld+", got "+v, http.StatusBadRequest)
 		return
 	}
 	t := time.NewTimer(awaitReleaseBudget)
@@ -170,10 +266,12 @@ func serveHeldPage(w http.ResponseWriter, reason string) {
 
 func heldPageHTML(reason string) string {
 	r := html.EscapeString(reason)
-	return strings.NewReplacer("{{reason}}", r, "{{header}}", awaitReleaseHeader).Replace(heldPageTemplate)
+	return strings.NewReplacer("{{reason}}", r, "{{wait}}", awaitReleasePath, "{{page}}", heldPagePath, "{{return}}", heldPageReturnParam).Replace(heldPageTemplate)
 }
 
-// The script asks the page's own URL with the wait header: 200 → the hold is
+// Served at heldPagePath, the script first puts the address the tab was
+// loading back in the bar (validated as heldPageReturn does), so the reload
+// below loads the app there. Then it asks awaitReleasePath: 200 → the hold is
 // over, reload into the app; 204 → still held, ask again. Anything else — no
 // answer at all (the gateway itself restarting), or a front proxy's 502/504 —
 // is asked again after 2 s: a bound around a peer that is gone, not a poll of
@@ -214,10 +312,19 @@ const heldPageTemplate = `<!doctype html>
 </main>
 <script>
 (async () => {
+  if (location.pathname === "{{page}}") {
+    // Only an address of this site; anything else is read as "/".
+    let to = "/";
+    try {
+      const back = new URL(new URLSearchParams(location.search).get("{{return}}") || "/", location.origin);
+      if (back.origin === location.origin) to = back.pathname + back.search + back.hash;
+    } catch {}
+    history.replaceState(null, "", to);
+  }
   for (;;) {
     let res;
     try {
-      res = await fetch(location.href, { headers: { "{{header}}": "1" }, cache: "no-store" });
+      res = await fetch("{{wait}}", { cache: "no-store" });
     } catch {
       res = null;
     }
