@@ -20,7 +20,7 @@ import { activateScript } from "./internal/activate-script";
 import {
   purgeAfterRun,
   refuseOnPurgeFailures,
-  resolveEdgePurge,
+  resolveEdgeCache,
 } from "./internal/edge-purge";
 import {
   ACTIVATE_MS,
@@ -96,8 +96,9 @@ const run: CliAction<[string], { server: string; release?: string }> = async (
   }
 
   // Resolved before the upload: a cloudflare edge keeps the HTML, so a ship
-  // that could not purge it afterwards must not start.
-  const edgePurge = await resolveEdgePurge(target);
+  // that could not purge it afterwards must not start (its zone's Cache Rule
+  // is kept on the way).
+  const edgePurge = await resolveEdgeCache(target);
 
   // `scp` does not create the remote parent dir, and making the upload
   // primitive silently do two things would hide that from every caller.

@@ -44,7 +44,7 @@ async function cloudflareCall<T>(
   token: string,
   what: string,
   path: string,
-  init: { method: "GET" | "POST"; body?: unknown },
+  init: { method: "GET" | "POST" | "PUT"; body?: unknown },
   schema: z.ZodType<T>,
 ): Promise<T> {
   const res = await fetch(`${CLOUDFLARE_API_BASE}${path}`, {
@@ -211,3 +211,85 @@ export async function readEmailRouting(
 
 /** Most address rules one read takes (Cloudflare's own page cap). */
 const EMAIL_RULES_PAGE = 50;
+
+/**
+ * The phase a zone's Cache Rules live in: one entrypoint ruleset per zone,
+ * its rules evaluated in order (a later match overrides an earlier one).
+ */
+const CACHE_RULES_PHASE = "http_request_cache_settings";
+
+const CacheRuleSchema = z.object({
+  id: z.string(),
+  ref: z.string().optional(),
+  description: z.string().optional(),
+  expression: z.string(),
+  action: z.string(),
+  action_parameters: z.unknown().optional(),
+  enabled: z.boolean(),
+});
+
+/** One Cache Rule as the zone holds it. */
+export type CloudflareCacheRule = z.infer<typeof CacheRuleSchema>;
+
+/** A Cache Rule to write: Cloudflare mints `id`; `ref` is the writer's own stable name. */
+export interface CloudflareCacheRuleInput {
+  readonly ref: string;
+  readonly description: string;
+  readonly expression: string;
+  readonly action: "set_cache_settings";
+  readonly action_parameters: Readonly<Record<string, unknown>>;
+  readonly enabled: boolean;
+}
+
+const EntrypointSchema = z.object({
+  rules: z.array(CacheRuleSchema).optional(),
+});
+
+function cacheRulesPath(zone: CloudflareZone): string {
+  return `/zones/${encodeURIComponent(zone.id)}/rulesets/phases/${CACHE_RULES_PHASE}/entrypoint`;
+}
+
+/**
+ * A zone's Cache Rules, in evaluation order (`Zone · Cache Rules · Read`, or
+ * Edit). A zone that never had one has no entrypoint ruleset — Cloudflare's
+ * 404 — which is an empty list, not a failure.
+ */
+export async function readCacheRules(
+  token: string,
+  zone: CloudflareZone,
+): Promise<CloudflareCacheRule[]> {
+  const ruleset = await cloudflareCall(
+    token,
+    `reading ${zone.name}'s Cache Rules`,
+    cacheRulesPath(zone),
+    { method: "GET" },
+    EntrypointSchema,
+  ).catch((err: unknown) => {
+    if (err instanceof CloudflareApiError && err.status === 404) {
+      return { rules: [] };
+    }
+    throw err;
+  });
+  return ruleset.rules ?? [];
+}
+
+/**
+ * Replace ALL of a zone's Cache Rules with `rules`, in this order (`Zone ·
+ * Cache Rules · Edit`); creates the entrypoint ruleset when the zone has
+ * none. Whatever else the zone held is gone: the caller reads first and
+ * decides.
+ */
+export async function writeCacheRules(
+  token: string,
+  zone: CloudflareZone,
+  rules: readonly CloudflareCacheRuleInput[],
+): Promise<CloudflareCacheRule[]> {
+  const ruleset = await cloudflareCall(
+    token,
+    `writing ${zone.name}'s Cache Rules`,
+    cacheRulesPath(zone),
+    { method: "PUT", body: { rules } },
+    EntrypointSchema,
+  );
+  return ruleset.rules ?? [];
+}

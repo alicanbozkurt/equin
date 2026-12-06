@@ -67,8 +67,9 @@ export function CloudflareSetup() {
             Create Token → Custom token. Permissions:{" "}
             {CLOUDFLARE_TOKEN_PERMISSIONS.join(", ")}. Zone Resources: Include ·
             Specific zone · your site&apos;s zone. Deploys use it to find the
-            zone and to purge the site&apos;s cached pages after every ship; it
-            can change nothing else.
+            zone, to keep the one Cache Rule that lets Cloudflare keep the
+            site&apos;s pages, and to purge them after every ship; it can change
+            nothing else.
           </StepNote>
         </Stack>
       </Step>

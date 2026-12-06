@@ -156,14 +156,19 @@ What converge cannot do — the Cloudflare zone — is a checklist, in order:
    HTTPS" off**: Caddy redirects to HTTPS itself after answering the ACME
    challenge, and Cloudflare redirecting first breaks HTTP-01 renewal.
    WebSockets on (the default).
-3. **One Cache Rule, policy-free; set the Cloudflare token.** The cache
-   policy is the code's, not the dashboard's. Cloudflare never caches HTML on
-   its own, whatever the origin says, so one rule only hands the decision to
-   the origin: Caching → Cache Rules → Create rule, name `origin decides`,
-   *Custom filter expression* → edit expression:
-   `(not starts_with(http.request.uri.path, "/api/") and not starts_with(http.request.uri.path, "/ws/"))`,
-   then **Eligible for cache**, Edge TTL **Use cache-control header if
-   present, bypass cache if not**, nothing else. From there the origin
+3. **Set the Cloudflare token; converge and ship keep the one Cache Rule.**
+   The cache policy is the code's, not the dashboard's. Cloudflare never
+   caches HTML on its own, whatever the origin says, so the zone gets one
+   rule that only hands the decision to the origin — declared in
+   `cli/internal/edge-rule.ts` (`EDGE_CACHE_RULE`, ref
+   `equin_origin_decides`): every path outside the site block's live paths
+   (`EDGE_LIVE_PATHS`: `/api/`, `/ws/`, `/gateway/`) **Eligible for cache**,
+   Edge TTL **Use cache-control header if present, bypass cache if not**
+   (`bypass_by_default`), nothing else. Converge and ship read the zone's
+   Cache Rules before touching the host and write the rule when it is
+   missing, drifted, or the hand-made `origin decides` of earlier setups;
+   they refuse a zone holding any other Cache Rule (a later rule would
+   override ours — delete it in the dashboard). From there the origin
    decides everything: the shell and the unhashed root files are `no-cache`
    to the browser and, behind this edge, kept at the edge for
    `EDGE_DOCUMENT_MAX_AGE_SEC` (10 min, `stale-while-revalidate`
@@ -187,10 +192,11 @@ What converge cannot do — the Cloudflare zone — is a checklist, in order:
    disconnect) says so: the host may still change after that purge, and the
    same deploy run again purges after it. The token is the Cloudflare account in
    Settings → Accounts (`auth/cloudflare`: a Custom Token with `Zone · Zone ·
-   Read` and `Zone · Cache Purge · Purge` on the site's zone). Converge and
-   ship both **refuse** a `cloudflare` edge, before touching the host, while
-   it is missing, reads no zone for a hostname, or may not purge one (probed
-   with a tag nothing carries) — a site caching HTML that no deploy can purge
+   Read`, `Zone · Cache Purge · Purge` and `Zone · Cache Rules · Edit` on the
+   site's zone). Converge and ship both **refuse** a `cloudflare` edge, before
+   touching the host, while it is missing, reads no zone for a hostname, may
+   not purge one (probed with a tag nothing carries) or may not keep its
+   Cache Rule (the refusal names the dashboard steps) — a site caching HTML that no deploy can purge
    cannot be produced. A purge that fails after the script fails the run,
    saying the edge may serve the previous pages for at most 10 min.
 4. Proxy the records (orange), then set the deployment's edge to

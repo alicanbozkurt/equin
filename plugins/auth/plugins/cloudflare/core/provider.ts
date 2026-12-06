@@ -11,12 +11,15 @@ export const CLOUDFLARE_TOKENS_URL =
 
 /**
  * The permissions the token needs, as the token form names them: reading the
- * zones (to find a hostname's zone) and purging their cache (every ship of a
- * `cloudflare` edge purges its HTML). Nothing that edits the zone.
+ * zones (to find a hostname's zone), purging their cache (every ship of a
+ * `cloudflare` edge purges its HTML) and keeping their Cache Rules (the one
+ * rule that lets Cloudflare keep HTML at all, written by converge and ship).
+ * Nothing else in the zone.
  */
 export const CLOUDFLARE_TOKEN_PERMISSIONS = [
   "Zone · Zone · Read",
   "Zone · Cache Purge · Purge",
+  "Zone · Cache Rules · Edit",
 ] as const;
 
 /** Cloudflare's own check of a user API token: live or not. */

@@ -507,7 +507,11 @@ export function edgeDocumentCacheTag(compositionId: string): string {
  * API and its sockets are live (and the API's own headers say so), the
  * gateway's control API is refused above.
  */
-const EDGE_LIVE_PATHS = ["/api/*", "/ws/*", GATEWAY_API_PREFIX + "*"] as const;
+export const EDGE_LIVE_PATHS = [
+  "/api/*",
+  "/ws/*",
+  GATEWAY_API_PREFIX + "*",
+] as const;
 
 /**
  * The site block's edge cache for documents, `cloudflare` edge only (empty

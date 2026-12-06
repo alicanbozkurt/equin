@@ -1,13 +1,14 @@
 /**
- * The purge half of a `cloudflare` edge's document cache. Converge's site
- * block lets Cloudflare keep the HTML ({@link edgeDocumentCacheTag}); this is
- * what drops it again after every activation, so a visitor never reads the
- * previous release's pages once a ship is done.
+ * The Cloudflare half of a `cloudflare` edge's document cache. Converge's
+ * site block tells Cloudflare to keep the HTML ({@link edgeDocumentCacheTag});
+ * this keeps the zone's one Cache Rule that lets it ({@link EDGE_CACHE_RULE}),
+ * and drops the HTML again after every activation, so a visitor never reads
+ * the previous release's pages once a ship is done.
  *
  * Resolved BEFORE any host mutation by both verbs — converge (which turns the
  * cache on) and ship (which must purge it) — so a missing or under-permitted
  * token is a refusal naming the exact fix, never a site caching HTML that no
- * deploy can purge.
+ * deploy can purge, nor one whose zone would not cache it.
  */
 import { getToken } from "@plugins/auth/core";
 import {
@@ -20,8 +21,15 @@ import {
   listZones,
   purgeCacheTags,
   zoneOfHostname,
+  readCacheRules,
+  writeCacheRules,
   type CloudflareZone,
 } from "@plugins/integrations/plugins/cloudflare/server";
+import {
+  describeCacheRule,
+  EDGE_CACHE_RULE,
+  planCacheRules,
+} from "./edge-rule";
 import {
   EDGE_DOCUMENT_MAX_AGE_SEC,
   edgeDocumentCacheTag,
@@ -59,13 +67,82 @@ const SET_UP =
   `${CLOUDFLARE_TOKEN_PERMISSIONS.join(" and ")} on the site's zone.`;
 
 /**
- * The deployment's edge purge, or null when there is nothing to purge (a
- * `direct` edge, or no public hostname). Refuses — before anything touches the
- * host — when Cloudflare's account is not connected, its token reads no zone
- * for one of the hostnames, or may not purge one (probed with a tag nothing
- * carries).
+ * The exact dashboard steps to give the existing token the Cache Rules
+ * permission. Editing a token's permissions keeps its value, so nothing in
+ * equin changes: the next deploy just succeeds.
  */
-export async function resolveEdgePurge(
+const ADD_CACHE_RULES_EDIT =
+  `In Cloudflare: My Profile → API Tokens → the token equin uses → ⋯ → Edit → Permissions → ` +
+  `+ Add more → Zone · Cache Rules · Edit → Continue to summary → Update token. ` +
+  `The token's value does not change, so equin needs nothing new: deploy again.`;
+
+/**
+ * Make each zone's Cache Rules exactly {@link EDGE_CACHE_RULE}: read them,
+ * write only when absent, drifted or hand-made, and refuse — naming the fix —
+ * when the token may not, or when the zone holds a rule nobody here declared.
+ */
+async function ensureEdgeCacheRule(
+  token: string,
+  zone: CloudflareZone,
+): Promise<void> {
+  // Only a refusal of the token (401 / 403) is a missing permission; any
+  // other answer is thrown in Cloudflare's own words, never misnamed.
+  const asPermissionRefusal = (err: unknown): never => {
+    if (
+      err instanceof CloudflareApiError &&
+      (err.status === 401 || err.status === 403)
+    ) {
+      refuse(
+        `the Cloudflare token may not keep ${zone.name}'s Cache Rules (${err.message}). ` +
+          `Without its one rule Cloudflare never keeps the site's pages. ${ADD_CACHE_RULES_EDIT}`,
+        CONNECT_CLOUDFLARE,
+      );
+    }
+    throw err;
+  };
+  const rules = await readCacheRules(token, zone).catch(asPermissionRefusal);
+  const plan = planCacheRules(rules);
+  switch (plan.kind) {
+    case "in-place":
+      console.log(`  Edge cache rule: in place in ${zone.name}`);
+      return;
+    case "foreign":
+      return refuse(
+        `${zone.name} has Cache Rules this deploy did not write: ${plan.rules
+          .map(describeCacheRule)
+          .join(
+            ", ",
+          )}. The edge's cache policy is the code's (the site block's headers, ` +
+          `one rule handing the decision to them), and a later rule overrides it. Delete ` +
+          `${plan.rules.length === 1 ? "it" : "them"} in Cloudflare (Caching → Cache Rules), then deploy again.`,
+      );
+    case "write": {
+      const stored = await writeCacheRules(token, zone, [
+        EDGE_CACHE_RULE,
+      ]).catch(asPermissionRefusal);
+      // What Cloudflare kept must read back as ours, or every later deploy
+      // would rewrite it forever: a comparison that cannot hold fails here.
+      const after = planCacheRules(stored);
+      if (after.kind !== "in-place") {
+        throw new Error(
+          `Cloudflare stored ${zone.name}'s Cache Rule differently from what was written ` +
+            `(${after.kind === "write" ? after.why : "other rules appeared"}): ${JSON.stringify(stored)}`,
+        );
+      }
+      console.log(`  Edge cache rule: written in ${zone.name} (${plan.why})`);
+      return;
+    }
+  }
+}
+
+/**
+ * The deployment's edge cache, or null when there is none (a `direct` edge,
+ * or no public hostname). Refuses — before anything touches the host — when
+ * Cloudflare's account is not connected, its token reads no zone for one of
+ * the hostnames, may not purge one (probed with a tag nothing carries), or
+ * may not keep its Cache Rule; writes the rule where it is missing.
+ */
+export async function resolveEdgeCache(
   target: DeployTarget,
 ): Promise<EdgePurge | null> {
   const { deployment, install } = target;
@@ -126,6 +203,7 @@ export async function resolveEdgePurge(
         );
       },
     );
+    await ensureEdgeCacheRule(token.accessToken, zone);
   }
   const tag = edgeDocumentCacheTag(install.compositionId);
   const accessToken = token.accessToken;

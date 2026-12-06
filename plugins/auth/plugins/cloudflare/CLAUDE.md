@@ -5,13 +5,15 @@ deployment whose `edge` is `cloudflare` needs it: converge and ship refuse
 without it, and every ship purges the site's cached HTML with it
 (`framework/cli/deploy`).
 
-- `core` — `CLOUDFLARE_PROVIDER_ID`, where tokens are made, and the two
+- `core` — `CLOUDFLARE_PROVIDER_ID`, where tokens are made, and the three
   permissions the token needs (`Zone · Zone · Read`, `Zone · Cache Purge ·
-  Purge`) — nothing that edits the zone.
+  Purge`, `Zone · Cache Rules · Edit` — the one rule that lets the edge keep
+  HTML, kept by converge and ship) — nothing else in the zone.
 - `central` — the descriptor. `verify` accepts a token only once Cloudflare
   says it is active (`/user/tokens/verify`). What it may do on which zone is
-  checked where it is used: a deploy reads each hostname's zone and probes a
-  purge there before touching the host (`framework/cli/deploy`).
+  checked where it is used: a deploy reads each hostname's zone, probes a
+  purge there and keeps its Cache Rule before touching the host
+  (`framework/cli/deploy`).
 - `web` — the Accounts row and its steps (make the token, paste it).
 
 The API calls are `integrations/cloudflare`'s; this plugin only holds the

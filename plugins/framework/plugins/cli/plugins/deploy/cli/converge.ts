@@ -27,7 +27,7 @@ import { ensureInspectPublicKey } from "@plugins/apps/plugins/deploy/plugins/box
 import {
   purgeAfterRun,
   refuseOnPurgeFailures,
-  resolveEdgePurge,
+  resolveEdgeCache,
 } from "./internal/edge-purge";
 import {
   CONVERGE_MS,
@@ -104,8 +104,10 @@ const run: CliAction<[string], { server: string }> = async (
   );
 
   // A cloudflare edge's site block lets Cloudflare keep the HTML, which is
-  // only safe where every ship can purge it: no usable token, no converge.
-  const edgePurge = await resolveEdgePurge(target);
+  // only safe where every ship can purge it, and only happens where the zone's
+  // Cache Rule makes HTML eligible (written here when missing): no usable
+  // token, no converge.
+  const edgePurge = await resolveEdgeCache(target);
   const purgeFailures: string[] = [];
   if (edgePurge !== null) {
     console.log(
