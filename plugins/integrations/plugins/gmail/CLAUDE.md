@@ -45,10 +45,13 @@ for themselves.
     - `auth.useAccountStatus`
     - `config_v2.ConfigV2`
     - `config_v2.useConfig`
+    - `config_v2.useConfigResult`
     - `config_v2.useSetConfig`
     - `network/live/live-state.foldResource`
+    - `network/live/live-state.mapResource`
     - `network/live/live-state.ResourceError`
     - `network/live/live-state.ResourceErrorInline`
+    - `network/live/live-state.ResourceResult`
     - `primitives/css/center.Center`
     - `primitives/css/spacing.Stack`
     - `primitives/css/text.Text`

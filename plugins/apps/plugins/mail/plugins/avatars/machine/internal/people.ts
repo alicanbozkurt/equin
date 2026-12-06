@@ -93,6 +93,34 @@ export function photoUrlAtSize(url: string, px: number): string {
   return url.replace(/=s\d+((?:-[a-z0-9]+)*)$/i, `=s${px}$1`);
 }
 
+/**
+ * otherContacts' query: by default it returns contact-source fields only, so a
+ * person the user wrote to carries no profile photo; asking for the PROFILE
+ * source too gives it. The API takes `sources` repeated, never comma-joined.
+ */
+export const OTHER_CONTACTS_PARAMS: PeopleParams = {
+  readMask: "emailAddresses,photos",
+  sources: ["READ_SOURCE_TYPE_CONTACT", "READ_SOURCE_TYPE_PROFILE"],
+};
+
+/** A People list's query: a value list is sent as one repeated param per item. */
+export type PeopleParams = Readonly<Record<string, string | readonly string[]>>;
+
+/** The URL of one page of a People list. */
+export function peoplePageUrl(
+  path: string,
+  params: PeopleParams,
+  pageToken: string | undefined,
+): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(params))
+    for (const one of typeof value === "string" ? [value] : value)
+      query.append(name, one);
+  query.set("pageSize", String(PAGE_SIZE));
+  if (pageToken !== undefined) query.set("pageToken", pageToken);
+  return `${PEOPLE_API}/${path}?${query}`;
+}
+
 /** The whole People index: contacts first, then other contacts. */
 export async function readContactsIndex(
   token: string,
@@ -115,7 +143,7 @@ export async function readContactsIndex(
     await readAllPages(
       token,
       "otherContacts",
-      { readMask: "emailAddresses,photos" },
+      OTHER_CONTACTS_PARAMS,
       (body) => {
         const page = OtherContactsPageSchema.parse(body);
         return { people: page.otherContacts ?? [], next: page.nextPageToken };
@@ -128,18 +156,13 @@ export async function readContactsIndex(
 async function readAllPages(
   token: string,
   path: string,
-  params: Record<string, string>,
+  params: PeopleParams,
   parse: (body: unknown) => { people: Person[]; next: string | undefined },
 ): Promise<Person[]> {
   const people: Person[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const query = new URLSearchParams({
-      ...params,
-      pageSize: String(PAGE_SIZE),
-      ...(pageToken === undefined ? {} : { pageToken }),
-    });
-    const res = await fetch(`${PEOPLE_API}/${path}?${query}`, {
+    const res = await fetch(peoplePageUrl(path, params, pageToken), {
       headers: { authorization: `Bearer ${token}` },
       signal: awakeTimeoutSignal(30_000),
     });

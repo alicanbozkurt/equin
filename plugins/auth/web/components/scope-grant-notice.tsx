@@ -3,14 +3,17 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
 import { rigidClass } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { missingScopes, type AuthAccountState } from "@plugins/auth/core";
-import { Auth, type AuthScopeRequirement } from "../slots";
+import type { AuthScopeRequirement } from "../slots";
+import { useDeclaredScopeRequirements } from "./scope-requirement-probes";
 import { GrantAccessButton } from "./grant-access-button";
-import type { Hook } from "@plugins/framework/plugins/hook-value/core";
 
 /**
- * Surfaces a "Grant access" affordance for every consumer-declared scope
- * requirement against this provider that is missing from the connected
- * account's granted scopes (and whose feature is enabled).
+ * Surfaces a "Grant access" affordance for every enabled consumer-declared
+ * scope requirement against this provider that is missing from the account's
+ * granted scopes. Reads the same declared set as the health report's Accounts
+ * row (`useDeclaredScopeRequirements`), so the pane and the row agree; draws
+ * nothing until that set is known, and says which feature's switch failed to
+ * read when one did.
  */
 export function ScopeGrantNotice({
   providerId,
@@ -19,57 +22,27 @@ export function ScopeGrantNotice({
   providerId: string;
   status: AuthAccountState;
 }) {
-  // Read before any early return: a hook called only on some renders breaks
-  // React's hook order the render the account's kind changes.
-  const contributions = Auth.ScopeRequirement.useContributions();
+  const declared = useDeclaredScopeRequirements();
   // Only OAuth accounts have grantable scopes.
-  if (status.kind !== "oauth2") return null;
+  if (status.kind !== "oauth2" || declared.state === "pending") return null;
+  if (declared.state === "failed")
+    return (
+      <Text as="div" variant="caption" className="text-warning">
+        Couldn&apos;t read whether &ldquo;{declared.reason}&rdquo; is on:{" "}
+        {declared.message}
+      </Text>
+    );
 
-  const reqs = contributions.filter((r) => r.providerId === providerId);
+  const reqs = declared.requirements.filter((r) => r.providerId === providerId);
   if (reqs.length === 0) return null;
 
   return (
     <Stack gap="sm">
       {reqs.map((r, i) => (
-        <RequirementNotice key={i} requirement={r} status={status} />
+        <ActiveNotice key={i} requirement={r} status={status} />
       ))}
     </Stack>
   );
-}
-
-function RequirementNotice({
-  requirement,
-  status,
-}: {
-  requirement: AuthScopeRequirement;
-  status: AuthAccountState;
-}) {
-  // `useEnabled` presence is stable per contribution instance, so branching on
-  // it here keeps both sub-components rules-of-hooks clean.
-  if (requirement.useEnabled) {
-    return (
-      <GatedNotice
-        useEnabled={requirement.useEnabled}
-        requirement={requirement}
-        status={status}
-      />
-    );
-  }
-  return <ActiveNotice requirement={requirement} status={status} />;
-}
-
-function GatedNotice({
-  useEnabled,
-  requirement,
-  status,
-}: {
-  useEnabled: Hook<() => boolean>;
-  requirement: AuthScopeRequirement;
-  status: AuthAccountState;
-}) {
-  const enabled = useEnabled();
-  if (!enabled) return null;
-  return <ActiveNotice requirement={requirement} status={status} />;
 }
 
 function ActiveNotice({

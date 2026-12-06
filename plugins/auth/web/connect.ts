@@ -2,6 +2,7 @@ import { LEGACY_IDS } from "@plugins/framework/plugins/product-name/core";
 import {
   assetUrlOver,
   EndpointError,
+  fetchEndpointOver,
   type FetchEndpoint,
 } from "@plugins/infra/plugins/endpoints/web";
 import {
@@ -13,6 +14,7 @@ import {
   disconnect as disconnectEndpoint,
   oauthStart,
   scopeLabel,
+  scopesGranted,
 } from "@plugins/auth/core";
 import {
   MAIN_COMPOSITION_ID,
@@ -67,10 +69,45 @@ function callbackOrigin(): string {
 }
 const POPUP_TIMEOUT_MS = 5 * 60 * 1000;
 
-export function startConnectFlow(
+/**
+ * Connect, and on success tell the tab's own server (`auth.scopesGranted`,
+ * auth/server) so its consumers waiting on a scope run now. Every grant goes
+ * through here — the Accounts pane, the health row's Reconnect, a consumer's
+ * Grant access — so each one announces itself. The announcement is awaited: a
+ * failure to reach the server throws like the connect itself would.
+ */
+export async function startConnectFlow(
   transport: Transport,
   args: ConnectArgs,
 ): Promise<ConnectResult> {
+  const { result, granted } = await runPopup(transport, args);
+  if (result.ok) {
+    const fetchEndpoint = fetchEndpointOver(transport);
+    await fetchEndpoint(
+      scopesGranted,
+      {},
+      {
+        body: {
+          providerId: args.providerId,
+          // A central built before the callback posted its granted scopes
+          // sends none: what was asked and not refused stands in. The scopes
+          // only inform — consumers re-ask central for their token.
+          scopes:
+            granted ??
+            (args.scopes ?? []).filter(
+              (s) => !(result.notGranted ?? []).includes(s),
+            ),
+        },
+      },
+    );
+  }
+  return result;
+}
+
+function runPopup(
+  transport: Transport,
+  args: ConnectArgs,
+): Promise<{ result: ConnectResult; granted?: string[] }> {
   const start = assetUrlOver(
     transport,
     assetPath(
@@ -104,54 +141,60 @@ export function startConnectFlow(
     );
   }
 
-  return new Promise<ConnectResult>((resolve, reject) => {
-    const cleanup = () => {
-      window.removeEventListener("message", onMessage);
-      clearInterval(watchdog);
-      clearTimeout(timeout);
-    };
-
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== callbackOrigin()) return;
-      const data = event.data as {
-        type?: string;
-        ok?: boolean;
-        providerId?: string;
-        message?: string;
-        identity?: ConnectResult["identity"];
-        notGranted?: string[];
+  return new Promise<{ result: ConnectResult; granted?: string[] }>(
+    (resolve, reject) => {
+      const cleanup = () => {
+        window.removeEventListener("message", onMessage);
+        clearInterval(watchdog);
+        clearTimeout(timeout);
       };
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (!data || data.type !== LEGACY_IDS.authCompleteMessage) return; // runtime guard on external postMessage data
-      if (data.providerId && data.providerId !== args.providerId) return;
-      cleanup();
-      resolve({
-        ok: !!data.ok,
-        message: data.message,
-        identity: data.identity,
-        notGranted:
-          data.notGranted && data.notGranted.length > 0
-            ? data.notGranted
-            : undefined,
-      });
-    }
 
-    const watchdog = setInterval(() => {
-      if (popup.closed) {
+      function onMessage(event: MessageEvent) {
+        if (event.origin !== callbackOrigin()) return;
+        const data = event.data as {
+          type?: string;
+          ok?: boolean;
+          providerId?: string;
+          message?: string;
+          identity?: ConnectResult["identity"];
+          granted?: string[];
+          notGranted?: string[];
+        };
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+        if (!data || data.type !== LEGACY_IDS.authCompleteMessage) return; // runtime guard on external postMessage data
+        if (data.providerId && data.providerId !== args.providerId) return;
         cleanup();
-        // Resolve as cancelled rather than reject — UI updates via the resource
-        // in the success case anyway, so this codepath only matters for cancel.
-        resolve({ ok: false, message: "cancelled" });
+        resolve({
+          result: {
+            ok: !!data.ok,
+            message: data.message,
+            identity: data.identity,
+            notGranted:
+              data.notGranted && data.notGranted.length > 0
+                ? data.notGranted
+                : undefined,
+          },
+          granted: data.granted,
+        });
       }
-    }, 500);
 
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error("OAuth timed out"));
-    }, POPUP_TIMEOUT_MS);
+      const watchdog = setInterval(() => {
+        if (popup.closed) {
+          cleanup();
+          // Resolve as cancelled rather than reject — UI updates via the resource
+          // in the success case anyway, so this codepath only matters for cancel.
+          resolve({ result: { ok: false, message: "cancelled" } });
+        }
+      }, 500);
 
-    window.addEventListener("message", onMessage);
-  });
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error("OAuth timed out"));
+      }, POPUP_TIMEOUT_MS);
+
+      window.addEventListener("message", onMessage);
+    },
+  );
 }
 
 /** Disconnect `providerId`, through the caller's `fetchEndpoint` (`useFetchEndpoint()`). */

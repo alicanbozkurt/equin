@@ -7620,6 +7620,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "mail.avatar-attachment-links:rows"
               - `resource.declare` "mail.avatars:rows"
               - `attachments.link` "mail_avatars"
+              - `trigger` "mail.avatars.sync-contacts"
             - Uses:
               - `database/sql-column.parsedText`
               - `infra/attachments.Attachments`
@@ -17542,7 +17543,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `shell/action-bar.ActionBar`
           - `ui/icons.Icon`
 
-- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
+- **`auth`** — Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
   - Web:
     - Slots:
       - `Auth.Provider`
@@ -17567,10 +17568,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `Auth.ScopeRequirement` ← `integrations.gmail`
       - `accountsPane.Actions` ← `primitives.pane`
       - `accountPane.Actions` ← `primitives.pane`
-    - Uses: 50 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+    - Contributes: `Core.Root` → `ScopeRequirementProbes`
+    - Uses: 52 symbols — full list in [`plugins/auth/REFERENCE.md`](../plugins/auth/REFERENCE.md)
+      - `infra/endpoints` ×7
+      - `network/live/live-state` ×7
       - `primitives/pane` ×7
-      - `infra/endpoints` ×6
-      - `network/live/live-state` ×6
       - `primitives/setup-steps` ×6
       - `primitives/collapsible` ×4
       - `primitives/css/ui-kit` ×3
@@ -17597,6 +17599,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `ConnectArgs`
       - `ConnectButtonProps`
       - `ConnectResult`
+      - `DeclaredScopeRequirements`
       - `IntegrationStatus`
     - Exports (values):
       - `accountPane`
@@ -17611,22 +17614,31 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `useAccountName`
       - `useAccountStatus`
       - `useAuthState`
+      - `useDeclaredScopeRequirements`
   - Server:
     - Contributes:
       - `report-kind` "auth-refresh-failed"
       - `report-kind` "auth-scopes-lost"
     - Uses:
       - `infra/endpoints.callEndpoint`
+      - `infra/endpoints.implement`
+      - `infra/events.defineTriggerEvent`
       - `reports.ReportKind`
+    - DB schema: `plugins/auth/server/internal/tables-events.ts`
     - Exports (types):
+      - `AuthScopesGrantedPayload`
       - `GetAccessTokenArgs`
       - `TokenFailure`
       - `TokenNeedsConsent`
       - `TokenResponse`
       - `TokenSuccess`
     - Exports (values):
+      - `_authScopesGrantedTriggers`
       - `AuthCentralOfflineError`
+      - `authScopesGranted`
       - `getTokenFromCentral`
+    - Register: `defineTriggerEvent('auth.scopesGranted')`
+    - Routes: `POST /api/auth/scopes-granted`
   - Central:
     - Uses:
       - `infra/background/timer.defineTimer`
@@ -17702,6 +17714,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `RefreshError`
       - `RefreshFailureKind`
       - `ResolvedCredentials`
+      - `ScopesGrantedBody`
       - `ScopesLostDuring`
       - `SetApiKeyBody`
       - `SignInBody`
@@ -17733,6 +17746,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `oauthStart`
       - `RefreshFailureKindSchema`
       - `scopeLabel`
+      - `scopesGranted`
+      - `ScopesGrantedBodySchema`
       - `ScopesLostDuringSchema`
       - `setApiKey`
       - `SetApiKeyBodySchema`
@@ -17763,10 +17778,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `framework/cli/deploy`
   - Exemptions:
     - Exempts itself from:
+      - `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - `timer/no-unlisted-timer` — `central/internal/refresh-loop.ts` (sanctioned)
       - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
       - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
-      - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-grant-notice.tsx` (debt)
+      - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-requirement-probes.tsx` (debt)
       - `surface-parts/no-spacing-in-feature` — `plugins/privileged-access/web/components/main-write-watch-view.tsx`, `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx` (debt)
   - Plugins:
     - **`apple-signing`** — Apple code-signing config registration (web). The Accounts provider row + setup wizard UI live in the setup-wizard sub-plugin. Apple code-signing credentials: config fields + certificate upload + Tauri release env provider.
@@ -17978,13 +17994,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `fields/secret/config.readSecretConfig`
       - Shared:
         - Exports (values): `notionAuthConfig`
-    - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features ask it for, or the read-only access agent worktrees are narrowed to, or refused its last refresh — naming the account and what is missing, with a Reconnect per account. Generic over every provider: it reads only the auth state central computes (`ungranted`).
+    - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.ScopeRequirement, named by its reason) ∪ asked at runtime as a net (central's `ungranted.main`, named by scope) — or the read-only access agent worktrees are narrowed to, or refused its last refresh, with a Reconnect per account; unknown, never ok, until the declared set is known. Generic over every provider.
       - Web:
         - Contributes: `HealthReport.Row` "Accounts" → `AccountsGapDetail`
         - Uses:
           - `auth.Auth`
           - `auth.ConnectButton`
           - `auth.useAuthState`
+          - `auth.useDeclaredScopeRequirements`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
           - `shell/health-report.HealthReport`
@@ -18390,7 +18407,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Uses:
               - `auth.Auth`
               - `config_v2.ConfigV2`
-              - `config_v2.useConfig`
+              - `config_v2.useConfigResult`
+              - `network/live/live-state.mapResource`
+              - `network/live/live-state.ResourceResult`
           - Server:
             - Contributes:
               - `ConfigV2.Register` "config"
@@ -39689,8 +39708,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slots:
           - `Core.Root`
           - `Core.Boot`
-        - Slot contributors: 53 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
-          - `Core.Root` ×51
+        - Slot contributors: 54 contributors — full list in [`plugins/framework/plugins/web-sdk/REFERENCE.md`](../plugins/framework/plugins/web-sdk/REFERENCE.md)
+          - `Core.Root` ×52
           - `Core.Boot` ×2
       - Core:
         - Uses:
@@ -42408,13 +42427,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TriggerRowSchema`
           - `TriggersPayloadSchema`
       - Cross-plugin:
-        - Imported by: 51 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
+        - Imported by: 53 plugins — full list in [`plugins/infra/plugins/events/REFERENCE.md`](../plugins/infra/plugins/events/REFERENCE.md)
           - `conversations` ×15
           - `tasks` ×14
-          - `apps` ×9
+          - `apps` ×10
           - `infra` ×5
           - `page` ×4
           - `debug` ×3
+          - `auth`
           - `wish`
       - Exemptions:
         - Exempts itself from:
@@ -47195,10 +47215,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `auth.useAccountStatus`
           - `config_v2.ConfigV2`
           - `config_v2.useConfig`
+          - `config_v2.useConfigResult`
           - `config_v2.useSetConfig`
           - `network/live/live-state.foldResource`
+          - `network/live/live-state.mapResource`
           - `network/live/live-state.ResourceError`
           - `network/live/live-state.ResourceErrorInline`
+          - `network/live/live-state.ResourceResult`
           - `primitives/css/center.Center`
           - `primitives/css/spacing.Stack`
           - `primitives/css/text.Text`
@@ -49308,7 +49331,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 347 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 348 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×96
               - `conversations` ×50
               - `debug` ×31
@@ -49333,6 +49356,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `shell` ×2
               - `stats` ×2
               - `audience`
+              - `backup/targets/google-drive`
               - `code-explorer/commit-detail`
               - `fields/secret/config`
               - `history/dialog`

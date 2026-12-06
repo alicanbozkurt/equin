@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { addContactPhotos, personPhoto, photoUrlAtSize } from "./people";
+import {
+  addContactPhotos,
+  OTHER_CONTACTS_PARAMS,
+  peoplePageUrl,
+  personPhoto,
+  photoUrlAtSize,
+} from "./people";
 
 describe("personPhoto", () => {
   test("Google's lettered default is no photo", () => {
@@ -63,5 +69,26 @@ describe("photoUrlAtSize", () => {
     expect(photoUrlAtSize("https://example.com/photo.jpg", 96)).toBe(
       "https://example.com/photo.jpg",
     );
+  });
+});
+
+describe("peoplePageUrl", () => {
+  test("otherContacts asks for both sources, each its own param", () => {
+    const url = new URL(
+      peoplePageUrl("otherContacts", OTHER_CONTACTS_PARAMS, "tok"),
+    );
+    expect(url.pathname).toBe("/v1/otherContacts");
+    expect(url.searchParams.getAll("sources")).toEqual([
+      "READ_SOURCE_TYPE_CONTACT",
+      "READ_SOURCE_TYPE_PROFILE",
+    ]);
+    expect(url.searchParams.get("readMask")).toBe("emailAddresses,photos");
+    expect(url.searchParams.get("pageSize")).toBe("1000");
+    expect(url.searchParams.get("pageToken")).toBe("tok");
+  });
+
+  test("no page token on the first page", () => {
+    const url = new URL(peoplePageUrl("people/me/connections", {}, undefined));
+    expect(url.searchParams.has("pageToken")).toBe(false);
   });
 });

@@ -1,12 +1,20 @@
 import { expect, test } from "bun:test";
 import type { AuthAccountState, AuthStateValue } from "@plugins/auth/core";
-import { accountGaps, accountsHealth } from "./gaps";
+import { accountGaps, accountsHealth, gapSentence } from "./gaps";
 
 const nameOf = (id: string) => (id === "google" ? "Google" : id);
 const connected: AuthAccountState = {
   connected: true,
   kind: "oauth2",
   credentialsConfigured: true,
+};
+const NONE = { state: "known" as const, requirements: [] };
+const CONTACTS = "https://www.googleapis.com/auth/contacts.readonly";
+const OTHER = "https://www.googleapis.com/auth/contacts.other.readonly";
+const contactPhotos = {
+  providerId: "google",
+  scopes: [CONTACTS, OTHER],
+  reason: "Contact photos as sender pictures in Mail",
 };
 const ready = (providers: AuthStateValue["providers"]) => ({
   status: "ready" as const,
@@ -25,6 +33,7 @@ test("an account whose grant lacks a worktree's read-only scope needs reconnecti
         },
       },
     }),
+    NONE,
     nameOf,
   );
   expect(status).toMatchObject({
@@ -46,6 +55,7 @@ test("a scope main asked for and lacks, and a refused refresh, are gaps too", ()
         maps: { ...connected, kind: "apikey" },
       },
     },
+    [],
     nameOf,
   );
   expect(gaps.map((g) => g.providerId)).toEqual(["google", "notion"]);
@@ -57,19 +67,128 @@ test("every account granting what is asked is ok; no accounts store is absent", 
       ready({
         google: { ...connected, ungranted: { main: [], checkouts: [] } },
       }),
+      NONE,
       nameOf,
     ).state,
   ).toBe("ok");
   expect(
     accountsHealth(
       { status: "unavailable", message: "no computer" } as never,
+      NONE,
       nameOf,
     ),
   ).toEqual({ state: "absent" });
   expect(
     accountsHealth(
       { status: "loading", refetch: () => Promise.resolve() },
+      NONE,
       nameOf,
     ),
   ).toEqual({ state: "unknown" });
+});
+
+test("a declared requirement the grant lacks is a gap named by its feature, before anything asked", () => {
+  const status = accountsHealth(
+    ready({
+      google: {
+        ...connected,
+        scopes: ["openid"],
+        ungranted: { main: [], checkouts: [] },
+      },
+    }),
+    { state: "known", requirements: [contactPhotos] },
+    nameOf,
+  );
+  expect(status).toMatchObject({
+    state: "attention",
+    title: "Google needs reconnecting",
+    summary:
+      "Google doesn't grant: Contact photos as sender pictures in Mail. Reconnect to grant it.",
+  });
+});
+
+test("a scope only asked at runtime is named by its label", () => {
+  const [gap] = accountGaps(
+    {
+      providers: {
+        google: {
+          ...connected,
+          scopes: [CONTACTS, OTHER],
+          ungranted: {
+            main: ["https://www.googleapis.com/auth/pubsub"],
+            checkouts: [],
+          },
+        },
+      },
+    },
+    [contactPhotos],
+    nameOf,
+  );
+  expect(gap).toMatchObject({
+    main: ["https://www.googleapis.com/auth/pubsub"],
+    features: [],
+    askedOnly: ["https://www.googleapis.com/auth/pubsub"],
+  });
+  expect(gapSentence(gap!)).toBe(
+    "Google doesn't grant: pubsub. Reconnect to grant it.",
+  );
+});
+
+test("a scope both declared and asked is one gap, named by its feature", () => {
+  const [gap] = accountGaps(
+    {
+      providers: {
+        google: {
+          ...connected,
+          scopes: [OTHER],
+          ungranted: { main: [CONTACTS], checkouts: [] },
+        },
+      },
+    },
+    [contactPhotos],
+    nameOf,
+  );
+  expect(gap).toMatchObject({
+    main: [CONTACTS],
+    features: ["Contact photos as sender pictures in Mail"],
+    askedOnly: [],
+  });
+});
+
+test("a disconnected account is no declared gap; a pending declared set is unknown, never ok", () => {
+  expect(
+    accountGaps(
+      { providers: { google: { ...connected, connected: false } } },
+      [contactPhotos],
+      nameOf,
+    ),
+  ).toEqual([]);
+  expect(
+    accountsHealth(
+      ready({
+        google: { ...connected, ungranted: { main: [], checkouts: [] } },
+      }),
+      { state: "pending" },
+      nameOf,
+    ),
+  ).toEqual({ state: "unknown" });
+});
+
+test("a requirement whose switch failed to read is unknown, named — not left checking", () => {
+  expect(
+    accountsHealth(
+      ready({
+        google: { ...connected, ungranted: { main: [], checkouts: [] } },
+      }),
+      {
+        state: "failed",
+        reason: "Back up to Google Drive",
+        message: "config read failed",
+      },
+      nameOf,
+    ),
+  ).toEqual({
+    state: "unknown",
+    summary: 'Couldn\'t read whether "Back up to Google Drive" is on',
+  });
 });

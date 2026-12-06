@@ -9,6 +9,8 @@ export {
   signIn,
   getAuthState,
   getToken,
+  scopesGranted,
+  ScopesGrantedBodySchema,
   DisconnectBodySchema,
   SetApiKeyBodySchema,
   SignInBodySchema,
@@ -19,6 +21,7 @@ export type {
   SetApiKeyBody,
   SignInBody,
   GetTokenBody,
+  ScopesGrantedBody,
 } from "./endpoints";
 export type {
   AuthProviderDescriptor,

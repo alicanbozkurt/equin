@@ -27,8 +27,9 @@ export interface PlaceProviderContribution {
    */
   AccessAction?: ComponentType;
   /**
-   * Reactive readiness ("is a credential configured"). Mirrors
-   * `AuthScopeRequirement.useEnabled`. Omitted = always ready.
+   * Reactive readiness ("is a credential configured"), as a plain boolean:
+   * not known yet reads as not ready, so the block shows `AccessAction` until
+   * it is. Omitted = always ready.
    *
    * Presence must be STABLE per contribution (declare it in the contribution
    * literal, never conditionally): the block branches on whether it exists to

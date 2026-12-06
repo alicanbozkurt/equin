@@ -1155,6 +1155,7 @@
   {"list":"framework.web-sdk.root","plugin":"apps.home.tour","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps.home.tour","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"apps.mail.health","fact":{"component":{"$code":true},"scope":"each"}},
+  {"list":"framework.web-sdk.root","plugin":"auth","fact":{"component":{"$code":true},"scope":"each"}},
   {"list":"framework.web-sdk.root","plugin":"build","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"config_v2.config-link","fact":{"component":{"$code":true},"scope":"page"}},
   {"list":"framework.web-sdk.root","plugin":"conversations.model-provider","fact":{"component":{"$code":true},"scope":"page"}},

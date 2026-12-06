@@ -1,6 +1,7 @@
 import type { PluginDefinition } from "@plugins/framework/plugins/web-sdk/core";
-import { ConfigV2, useConfig } from "@plugins/config_v2/web";
+import { ConfigV2 } from "@plugins/config_v2/web";
 import { Auth } from "@plugins/auth/web";
+import { useGmailEnabled } from "./internal/use-gmail-enabled";
 import { gmailConfig } from "../shared/config";
 import { GMAIL_SCOPES, GOOGLE_PROVIDER_ID } from "../core";
 
@@ -24,7 +25,7 @@ export default {
       providerId: GOOGLE_PROVIDER_ID,
       scopes: [...GMAIL_SCOPES],
       reason: "Read, send, and manage Gmail messages",
-      useEnabled: () => useConfig(gmailConfig).enabled,
+      useEnabled: useGmailEnabled,
     }),
   ],
 } satisfies PluginDefinition;

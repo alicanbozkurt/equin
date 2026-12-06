@@ -32,14 +32,22 @@ Who asks is the request's `caller` (`GetAccessTokenArgs.caller`): `getTokenFromC
 
 **A narrowed refresh needs the read-only scope granted literally.** Google answers `invalid_scope` to `gmail.readonly` on a grant of the full `https://mail.google.com/` scope (measured 2026-12-03), so a connect (`oauthStart`) also asks for the read-only form of every scope it asks for, and a worktree whose account lacks one gets `needsConsent: missing-scopes` with a hint to reconnect once.
 
-## What an account does not grant: `ungranted`, and the health report's Accounts row
+## What an account does not grant: declared at push, asked at runtime
 
-Central computes, for every oauth2 account, what its grant lacks (`AuthAccountState.ungranted`), for every provider alike — no consumer names one:
+An account's gap for main is **declared ∪ asked**, deduplicated, each diffed against the grant with `missingScopes`:
 
-- **`main`** — scopes main's own token requests asked for that the grant does not cover (`central/internal/scope-demand.ts`). Measured from what features actually request, so a feature switched off asks nothing and nothing has to be declared. In memory: empty after a central restart until main's consumers ask again.
-- **`checkouts`** — the read-only forms (`checkoutAccess`) of the held scopes that the grant does not hold literally: what an agent worktree would be narrowed to and cannot get yet.
+- **Declared** — every enabled `Auth.ScopeRequirement` (a feature's scopes, and its `reason` in words). Known the build the feature lands in, before it ever runs. `useEnabled` answers as a read (`ResourceResult<boolean>`), so a feature whose switch is not known yet is pending, never a guessed off. Read through `useDeclaredScopeRequirements()`: one headless probe per gated requirement (`ScopeRequirementProbes`, mounted at `Core.Root` in every plugin scope) calls its `useEnabled` and publishes into a page-global store; the read is `pending` until every probe has answered — never an empty list that later grows — and `failed`, naming the feature, when one could not be read (the row says so instead of checking forever). The Accounts pane's `ScopeGrantNotice` and the health report's Accounts row both read it, so they cannot disagree.
+- **Asked** — central computes, for every oauth2 account, what its grant lacks (`AuthAccountState.ungranted`), for every provider alike — no consumer names one:
+  - **`main`** — scopes main's own token requests asked for that the grant does not cover (`central/internal/scope-demand.ts`). The safety net for a consumer that never declared its scopes. In memory: empty after a central restart until main's consumers ask again — which is why declaring is the primary path.
+  - **`checkouts`** — the read-only forms (`checkoutAccess`) of the held scopes that the grant does not hold literally: what an agent worktree would be narrowed to and cannot get yet.
 
-The account pane draws it (`UngrantedNotice`, with Reconnect), and `auth/permissions-health` turns it into the health report's **Accounts** row: attention while an account lacks either or refused its last refresh, naming it and what is missing, with a Reconnect per account. A Reconnect grants both: a connect asks for every held scope, its read-only form, and main's missing ones.
+The account pane draws them (`ScopeGrantNotice` per declared feature, `UngrantedNotice` for what was asked, with Reconnect), and `auth/permissions-health` turns them into the health report's **Accounts** row: attention while a connected account lacks any or refused its last refresh, naming the feature by its declared `reason` (a scope label only for what was asked without being declared), with a Reconnect per account; unknown until the declared set is known. A Reconnect grants everything: a connect asks for every held scope, its read-only form, and main's missing ones.
+
+## A grant is an event: `auth.scopesGranted`
+
+Central writes the account and notifies browser tabs, but no server or machine code can observe a connect — so a consumer waiting on a scope would wait for its next scheduled run. Every grant goes through `auth/web`'s `startConnectFlow` (the Accounts pane, the health row's Reconnect, a consumer's Grant access); on an `ok` result it calls `POST /api/auth/scopes-granted` on the **tab's own server** (not in central's gateway manifest), with the provider id and the scopes the callback reports granted. `auth/server` emits the `auth.scopesGranted` trigger event (`authScopesGranted`, payload `{ providerId, scopes }`, filterable by `providerId`). A consumer binds a job to it: `Trigger({ on: authScopesGranted.where({ providerId: "google" }), do: <job>, with: {} })` (`apps/mail/avatars`). The endpoint checks shape only: the job asks central for its token anyway, so a false claim costs one wasted run.
+
+**Limitation — the event fires on the granting tab's server.** A grant made from a worktree's tab reaches that worktree, not main; main's consumers catch up on their next run. No flaw in the event: central cannot write a worktree's database. The real fix is a server-side subscriber to central's live values (`authState`), a network primitive that does not exist yet. Other consumers (the Drive backup, Gmail push) can bind the same event.
 
 ## The Accounts pane
 
@@ -133,7 +141,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
 
 ## Plugin reference
 
-- Description: Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
+- Description: Shared authentication infrastructure (OAuth 2.0, API keys, password sign-in). Exposes the Accounts pane — a DataView of every provider (Auth.Provider) and non-provider setup surface (Auth.Integration), grouped by service, each row opening one account pane to the right (header, account, and the row's setup inline — a provider's setup wizard, OAuth client steps or sign-in form; an integration's own setup) — and the Settings app surfaces the Account entry. Features declare the OAuth scopes they need (Auth.ScopeRequirement, read as the enabled set by useDeclaredScopeRequirements through one always-mounted probe per requirement at Core.Root): a need is known the build it lands in, not when it first asks for a token. Worktree-side auth helpers. Provides getTokenFromCentral() for worktree plugins that need OAuth tokens. Registers the auth-refresh-failed report kind central's token refresh files through the report outbox: a refused grant at once, a transient failure once it has lasted 30 min of awake time. Registers the auth-scopes-lost report kind central files when a connect or refresh leaves an account with fewer permissions than it held. Declares the auth.scopesGranted trigger event (filterable by providerId), emitted by POST /api/auth/scopes-granted when a tab this server serves finishes a successful connect, so a consumer waiting on a scope binds a job to it and runs at once. Centralized OAuth/API-key/password-sign-in infrastructure for third-party services. Tokens persist via the central secrets store; auth runs on the central runtime so all worktrees share one connected state.
 - Load-bearing: yes
 - Web:
   - Slots:
@@ -159,10 +167,11 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `Auth.ScopeRequirement` ← `integrations.gmail`
     - `accountsPane.Actions` ← `primitives.pane`
     - `accountPane.Actions` ← `primitives.pane`
-  - Uses: 50 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Contributes: `Core.Root` → `ScopeRequirementProbes`
+  - Uses: 52 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `infra/endpoints` ×7
+    - `network/live/live-state` ×7
     - `primitives/pane` ×7
-    - `infra/endpoints` ×6
-    - `network/live/live-state` ×6
     - `primitives/setup-steps` ×6
     - `primitives/collapsible` ×4
     - `primitives/css/ui-kit` ×3
@@ -189,6 +198,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `ConnectArgs`
     - `ConnectButtonProps`
     - `ConnectResult`
+    - `DeclaredScopeRequirements`
     - `IntegrationStatus`
   - Exports (values):
     - `accountPane`
@@ -203,22 +213,31 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `useAccountName`
     - `useAccountStatus`
     - `useAuthState`
+    - `useDeclaredScopeRequirements`
 - Server:
   - Contributes:
     - `report-kind` "auth-refresh-failed"
     - `report-kind` "auth-scopes-lost"
   - Uses:
     - `infra/endpoints.callEndpoint`
+    - `infra/endpoints.implement`
+    - `infra/events.defineTriggerEvent`
     - `reports.ReportKind`
+  - DB schema: `plugins/auth/server/internal/tables-events.ts`
   - Exports (types):
+    - `AuthScopesGrantedPayload`
     - `GetAccessTokenArgs`
     - `TokenFailure`
     - `TokenNeedsConsent`
     - `TokenResponse`
     - `TokenSuccess`
   - Exports (values):
+    - `_authScopesGrantedTriggers`
     - `AuthCentralOfflineError`
+    - `authScopesGranted`
     - `getTokenFromCentral`
+  - Register: `defineTriggerEvent('auth.scopesGranted')`
+  - Routes: `POST /api/auth/scopes-granted`
 - Central:
   - Uses:
     - `infra/background/timer.defineTimer`
@@ -294,6 +313,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `RefreshError`
     - `RefreshFailureKind`
     - `ResolvedCredentials`
+    - `ScopesGrantedBody`
     - `ScopesLostDuring`
     - `SetApiKeyBody`
     - `SignInBody`
@@ -325,6 +345,8 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `oauthStart`
     - `RefreshFailureKindSchema`
     - `scopeLabel`
+    - `scopesGranted`
+    - `ScopesGrantedBodySchema`
     - `ScopesLostDuringSchema`
     - `setApiKey`
     - `SetApiKeyBodySchema`
@@ -355,10 +377,11 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
     - `framework/cli/deploy`
 - Exemptions:
   - Exempts itself from:
+    - `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
     - `timer/no-unlisted-timer` — `central/internal/refresh-loop.ts` (sanctioned)
     - `namespace:legacy-host` — `central/internal/oauth-flow.test.ts` (sanctioned)
     - `product-name:legacy-id` — `central/internal/oauth-flow.test.ts` (sanctioned)
-    - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-grant-notice.tsx` (debt)
+    - `react-compiler:no-silent-skips` — `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx`, `web/components/connect-button.tsx`, `web/components/grant-access-button.tsx`, `web/components/oauth-client-setup.tsx`, `web/components/scope-requirement-probes.tsx` (debt)
     - `surface-parts/no-spacing-in-feature` — `plugins/privileged-access/web/components/main-write-watch-view.tsx`, `web/components/account-detail.tsx`, `web/components/accounts-pane.tsx` (debt)
 - Sub-plugins:
   - **`apple-signing`** [exempt] [1 sub-plugin] — Apple code-signing config registration (web). The Accounts provider row + setup wizard UI live in the setup-wizard sub-plugin. Apple code-signing credentials: config fields + certificate upload +…
@@ -367,7 +390,7 @@ See the Phase 3 plan in [research/2026-04-28-global-phase-3-auth-to-central.md](
   - **`google-maps`** [exempt] [1 sub-plugin] — Google Maps Platform API-key provider. The key is stored in the central auth token store (encrypted, shared across worktrees) and verified against the Places API before it is accepted.
   - **`hooktheory`** — Hooktheory Accounts row: signs in with a Hooktheory username and password through the shared sign-in form, inline in its Accounts pane. Hooktheory (TheoryTab) username/password provider. The…
   - **`notion`** — Notion OAuth provider (scaffold). Adds the Notion row to the Accounts pane, set up there with the generic OAuth client steps (console → redirect URI → client id + secret → connect), and registers…
-  - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features ask it for, or the read-only access agent worktrees are narrowed to, or refused its last…
+  - **`permissions-health`** — The health report's Accounts row: attention while a connected account does not grant what main's features need — declared at push (every enabled Auth.ScopeRequirement, named by its reason) ∪ asked…
   - **`privileged-access`** — Settings → Privileged access: main's write-gate watch list (phase 1, watch mode) — a live DataView of every owner-only write main would refuse once the gate enforces (route, caller, user agent…
 
 <!-- AUTOGENERATED:END -->

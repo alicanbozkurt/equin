@@ -119,3 +119,19 @@ export const getToken = defineEndpoint({
   body: GetTokenBodySchema,
   response: TokenResponseSchema,
 });
+
+export const ScopesGrantedBodySchema = z.object({
+  providerId: z.string().min(1),
+  scopes: z.array(z.string()),
+});
+export type ScopesGrantedBody = z.infer<typeof ScopesGrantedBodySchema>;
+
+/**
+ * A connect from this tab succeeded: the tab's OWN server (never central —
+ * the route is not in central's gateway manifest) emits `auth.scopesGranted`,
+ * so the consumers waiting on a scope run now instead of on their schedule.
+ */
+export const scopesGranted = defineEndpoint({
+  route: "POST /api/auth/scopes-granted",
+  body: ScopesGrantedBodySchema,
+});

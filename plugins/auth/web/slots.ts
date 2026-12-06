@@ -110,11 +110,25 @@ export interface AuthIntegrationContribution {
   >;
 }
 
+/**
+ * A feature's declared need for OAuth scopes. Declared, so it reaches the user
+ * the build it lands in: the Accounts pane offers to grant it and the health
+ * report's Accounts row names the feature (`reason`) while the connected
+ * account lacks it — before the feature ever asks central for a token.
+ */
 export interface AuthScopeRequirement {
   providerId: string;
   scopes: string[];
+  /** The feature, in words ("Contact photos as sender pictures in Mail"): what a gap is named by. */
   reason: string;
-  useEnabled?: Hook<() => boolean>;
+  /**
+   * Whether the feature is on, as a read — not known yet is `loading`, never
+   * a guessed `false` that later flips (the Accounts row stays unknown until
+   * every requirement has answered). `unavailable` reads as off. Omitted:
+   * always on. Called by one always-mounted probe per contribution
+   * (`ScopeRequirementProbes`), so presence may vary per contribution.
+   */
+  useEnabled?: Hook<() => ResourceResult<boolean> | ResourceUnavailable>;
 }
 
 export const Auth = {
@@ -127,17 +141,19 @@ export const Auth = {
     docLabel: (p) => p.name,
   }),
   /**
-   * Consumer plugins declare the OAuth scopes they need from a provider here.
-   * The Accounts pane aggregates requirements per provider, diffs against the
-   * granted scopes, and surfaces a "Grant access" affordance for missing ones.
-   */
-  /**
    * Setup surfaces that are not providers (see `AuthIntegrationContribution`);
    * the Accounts list shows them beside the providers, grouped by service.
    */
   Integration: defineSlot<AuthIntegrationContribution>({
     docLabel: (i) => i.name,
   }),
+  /**
+   * Consumer plugins declare the OAuth scopes they need from a provider here
+   * (see `AuthScopeRequirement`). Read through `useDeclaredScopeRequirements`
+   * — the enabled set, not known until every probe has answered — by the
+   * Accounts pane (a "Grant access" per missing requirement) and the health
+   * report's Accounts row.
+   */
   ScopeRequirement: defineSlot<AuthScopeRequirement>({
     docLabel: (r) => r.reason,
   }),

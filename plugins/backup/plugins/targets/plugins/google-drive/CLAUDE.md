@@ -37,7 +37,9 @@ network failure(s)`).
   - Uses:
     - `auth.Auth`
     - `config_v2.ConfigV2`
-    - `config_v2.useConfig`
+    - `config_v2.useConfigResult`
+    - `network/live/live-state.mapResource`
+    - `network/live/live-state.ResourceResult`
 - Server:
   - Contributes:
     - `ConfigV2.Register` "config"

@@ -1,5 +1,9 @@
 import type { HealthStatus } from "@plugins/shell/plugins/health-report/web";
-import { Auth, useAuthState } from "@plugins/auth/web";
+import {
+  Auth,
+  useAuthState,
+  useDeclaredScopeRequirements,
+} from "@plugins/auth/web";
 import type { AuthStateValue } from "@plugins/auth/core";
 import type {
   ResourceResult,
@@ -14,15 +18,22 @@ export function useProviderName(): (providerId: string) => string {
     providers.find((p) => p.id === providerId)?.name ?? providerId;
 }
 
-/** The Accounts row's `useStatus`: the pushed auth state, judged. */
+/** The Accounts row's `useStatus`: the pushed auth state, judged against what is declared and asked. */
 export function useAccountsHealth(): HealthStatus {
-  return accountsHealth(useAuthState(), useProviderName());
+  return accountsHealth(
+    useAuthState(),
+    useDeclaredScopeRequirements(),
+    useProviderName(),
+  );
 }
 
 /** The accounts that need reconnecting, or null while the state is not known. */
 export function useAccountGaps(): AccountGap[] | null {
   const read: ResourceResult<AuthStateValue> | ResourceUnavailable =
     useAuthState();
+  const declared = useDeclaredScopeRequirements();
   const nameOf = useProviderName();
-  return read.status === "ready" ? accountGaps(read.data, nameOf) : null;
+  return read.status === "ready" && declared.state === "known"
+    ? accountGaps(read.data, declared.requirements, nameOf)
+    : null;
 }

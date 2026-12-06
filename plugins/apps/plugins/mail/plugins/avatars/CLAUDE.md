@@ -46,8 +46,13 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
   runs. So is an agent worktree central refuses (`checkout-refused`: auth's
   checkout access; the contacts scopes map to themselves in Google's
   read-only map, so a worktree gets them once central runs that code). The web half declares the scopes (`Auth.ScopeRequirement`), so
-  Settings → Accounts offers the grant; once granted, the next want or the
-  daily run syncs.
+  Settings → Accounts offers the grant. A grant re-syncs at once: the job is
+  bound to auth's `auth.scopesGranted` event (`providerId: "google"`), which
+  fires on the server of the tab the grant was made from — a grant from a
+  worktree tab reaches main only on its next want or daily run (auth
+  CLAUDE.md, "A grant is an event"). The otherContacts read asks for both
+  the contact and profile sources (`sources` repeated), so a person the user
+  only wrote to still brings their profile photo.
 - **The drain** (`mail.avatars.resolve`, one pending run, serial, 4
   addresses a run): an address in the People index gets its photo (fetched
   at 96 px through Google's `=s<n>` suffix, only when its URL moved — the
@@ -95,6 +100,7 @@ the reader's message avatar (`mail/reader`'s `Avatar`) both draw
     - `resource.declare` "mail.avatar-attachment-links:rows"
     - `resource.declare` "mail.avatars:rows"
     - `attachments.link` "mail_avatars"
+    - `trigger` "mail.avatars.sync-contacts"
   - Uses:
     - `database/sql-column.parsedText`
     - `infra/attachments.Attachments`

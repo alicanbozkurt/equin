@@ -135,6 +135,7 @@ export const handleOAuthCallback: HttpHandler = async (req, params) => {
         providerId,
         openerOrigin: pending.openerOrigin,
         identity,
+        granted,
         notGranted,
       }),
     );
@@ -163,6 +164,8 @@ interface ResultPageArgs {
   openerOrigin: string | null;
   identity?: { accountId: string; email?: string; displayName?: string };
   message?: string;
+  /** The scopes the account holds after the grant (what the provider returned). */
+  granted?: string[];
   /** Scopes the connect asked for that the provider did not grant. */
   notGranted?: string[];
 }
@@ -176,6 +179,7 @@ function renderResultPage(args: ResultPageArgs): string {
     accountId: args.identity?.accountId,
     identity: args.identity,
     message: args.message,
+    granted: args.granted,
     notGranted: args.notGranted,
   };
   const payloadJson = JSON.stringify(payload).replace(/</g, "\\u003c");
