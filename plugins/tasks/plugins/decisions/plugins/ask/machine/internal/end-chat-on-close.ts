@@ -34,6 +34,10 @@ export const endChatOnDecisionClosedJob = defineJob({
     if (taskId === null) return;
     const conversations = await listConversationsForDisplay([taskId]);
     for (const conversation of conversations)
-      if (conversation.status !== "done") await endThread(conversation);
+      if (conversation.status !== "done")
+        await endThread(conversation, {
+          by: "host",
+          why: "its decision closed",
+        });
   },
 });

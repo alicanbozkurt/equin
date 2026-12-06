@@ -126,7 +126,8 @@ export interface ConversationRuntime {
   isRunning(conversationId: string): Promise<boolean>;
   /**
    * Every live session this runtime hosts. Throws when the state is unknown
-   * as a whole; one conversation it cannot vouch for is `unverified`.
+   * as a whole; one conversation it cannot vouch for is `unverified` — as is
+   * an agent whose conversation row is gone, listed so the sweep stops it.
    */
   list(): Promise<Map<string, RuntimeInspection>>;
   /**

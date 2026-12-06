@@ -65,7 +65,7 @@ newest turn's finished steps, its running step, its accepted results, and
   the composer (a floating card; `Column fit` underneath; exhibits
   `agent-thread/hug-short` / `hug-long`). **The header** is
   either the default — `title`, the status (dot and words: Working… / Waiting
-  for you / Done / "3 picks" / Failed), `OpenConversationButton`, then
+  for you / Done / "3 picks" / Failed / Ended), `OpenConversationButton`, then
   `headerAction` — or the host's own: `header={(ctx) => …}`
   (`ThreadHeaderContext`: `conversationId`, `state`, `resultCount`), which
   owns the whole row (the Ask equin card, whose header is its drag handle).
@@ -110,21 +110,28 @@ newest turn's finished steps, its running step, its accepted results, and
   `exit_clean` and the host's one way to put the thread away: an icon button
   that sends this plugin's `POST /api/conversations/:id/end-thread`
   (`useEndThread`, through tasks-core's `conversationCloser`). The machine
-  half's `endThread(conversation)` settles the task as `exit_clean` does
-  (drop-and-exit's `settleTaskOnExit(conv, "exit-clean")`: a scratch run has
+  half's `endThread(conversation, ending)` settles the task as `exit_clean` does
+  (drop-and-exit's `settleTaskOnExit` with a `thread-ended` close: a scratch run has
   nothing to land, so the attempt records a finished run and the task reads
   `done` — never dropped, the host's link to it kept), then closes the
   conversation and stops its agent. A reply resumes it: the finished run's
   `nothing-to-land` row goes on resume, so the task reads `in_progress` again.
+  `ending` says who ended it — `{ by: "user" }` (the ×'s endpoint) or
+  `{ by: "host", why }` — and the delivery's note says so
+  (drop-and-exit's `deliveryNote`), never "Closed with exit_clean".
   `endThread` is also what a host's backend calls to end a thread on its own
   (decisions/ask, when its decision closes). `onEnded` runs once the server
   holds it. The thread reads closed at click (the close is predicted on every
   read). Always shown: pending until the row is in; once the conversation is
   `done` / `gone` / deleted a click only calls `onEnded` — or, for a host
-  without `onEnded` (one that keeps the ended thread drawn, "Done"), it is
+  without `onEnded` (one that keeps the ended thread drawn, "Ended"), it is
   disabled ("Ended — reply to resume"). A failure is a toast, and the thread
   is back as it was. The host places it (the thread's `headerAction`,
   typically) and clears its own selection in `onEnded`.
+- **Ended is not Done.** A closed conversation (`done`) is the thread state
+  `ended` ("Ended", a faint dot) whatever its last turn was; `done` ("Done",
+  green) is an idle agent that finished a turn and is still there
+  (`threadStateOf`).
 - `fold: { keep }` (`AgentThread`, `AgentThreadView`) — the default header
   folds the thread: its title and status are the trigger
   (`useCollapsible({ defaultOpen: true, keep })`, a chevron before them;
@@ -276,6 +283,7 @@ waking a hibernated agent with nothing new to show. A refused resume is a toast.
     - `agent-thread.runs:rows` (keyed, point)
 - Machine:
   - Uses: `infra/endpoints.implementMachine`
+  - Exports (types): `ThreadEnding`
   - Exports (values): `endThread`
 - Core:
   - Uses:

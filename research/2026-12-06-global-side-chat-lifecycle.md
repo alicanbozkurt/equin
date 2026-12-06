@@ -67,6 +67,10 @@ side chats' threads only.
 - **Decision deleted** (only via its asking task's cascade): verify whether
   tasks-core emits a task-deleted event; if so ask drops its chat tasks on it;
   if not, this case is filed as a follow-up rather than built here.
+  *Done in the follow-up (task-1796563536-hy5bxv):* no event exists, and no
+  app path deletes a task at all, so the chat is tied to its decision in the
+  database: a `decisions` AFTER DELETE trigger deletes the chat's tasks, and
+  the sdk runtime lists an agent whose row is gone so the sweep stops it.
 
 ## 4. "Side chat of" field and the Queue's default filter
 

@@ -4,7 +4,7 @@
 
 ## Plugin reference
 
-- Description: Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends; useDropAndExit, the one way the browser sends Drop & Close — shown closed at click on every read. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done.
+- Description: Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends; useDropAndExit, the one way the browser sends Drop & Close — shown closed at click on every read. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done; an agent thread ended by the user or its host settles the same way, its delivery saying who ended it (deliveryNote).
 - Web:
   - Contributes: `ExitMenu.Item` "drop-and-exit" → `DropAndExitItem`
   - Uses:
@@ -45,9 +45,13 @@
     - `conversations/conversation-view/push-and-exit`
 - Core:
   - Exports (types):
+    - `DeliveringClose`
     - `ExitClose`
     - `ExitSettlement`
-  - Exports (values): `exitSettlement`
+    - `ThreadEnd`
+  - Exports (values):
+    - `deliveryNote`
+    - `exitSettlement`
 - Shared:
   - Exports (values): `dropAndExit`
 

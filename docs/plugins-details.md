@@ -21165,6 +21165,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `agent-thread.runs:rows` (keyed, point)
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
+        - Exports (types): `ThreadEnding`
         - Exports (values): `endThread`
       - Core:
         - Uses:
@@ -22660,7 +22661,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `network/live/live-state.ResourceErrorInline`
               - `primitives/css/badge.Badge`
               - `tasks.useActiveDependentCount`
-        - **`drop-and-exit`** — Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends; useDropAndExit, the one way the browser sends Drop & Close — shown closed at click on every read. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done.
+        - **`drop-and-exit`** — Exit-menu entry that marks the top task as dropped and closes the conversation; droppedNotification, the Conversation dropped notification every drop surface sends; useDropAndExit, the one way the browser sends Drop & Close — shown closed at click on every read. The one exit-settlement policy every conversation-close path shares (settleTaskOnExit): the Drop & Close endpoint (its machine half) drops a task whose work has not landed; the agent-driven exit_clean finalize never drops, and delivers an attempt with nothing to land so the task reads done; an agent thread ended by the user or its host settles the same way, its delivery saying who ended it (deliveryNote).
           - Web:
             - Contributes: `ExitMenu.Item` "drop-and-exit" → `DropAndExitItem`
             - Uses:
@@ -22701,9 +22702,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `conversations/conversation-view/push-and-exit`
           - Core:
             - Exports (types):
+              - `DeliveringClose`
               - `ExitClose`
               - `ExitSettlement`
-            - Exports (values): `exitSettlement`
+              - `ThreadEnd`
+            - Exports (values):
+              - `deliveryNote`
+              - `exitSettlement`
           - Shared:
             - Exports (values): `dropAndExit`
         - **`drop-dependents`** — Exit-menu entry that drops the task and all its transitive dependents, then closes the conversation.
@@ -28636,6 +28641,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `reports/engine`
           - `shell/notifications`
           - `stats/cost`
+          - `tasks/decisions/ask`
           - `tasks/tasks-core`
     - **`derived-tables`** — Trigger-maintained materialized rollup tables as data: defineRollup generates a rollup's table, a maintain function and triggers per source (diffing the columns it reads, advisory-locked per key) and a diff-first reconcile; each rollup's functions and triggers a db-triggers set (rollup.<table>) the one trigger installer installs; the boot schema layer prepares the tables, installs every trigger set at once, reconciles, and reports what each reconcile healed (reconciledRollups). rollupSources() maps each rollup to the tables whose writes move it.
       - Server:
@@ -70765,7 +70771,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Exemptions:
         - Exempts itself from: `ids:pk-declared` — `server/internal/tables-events.ts` (debt)
       - Plugins:
-        - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer box — the first question's box, then the agent's thread (AgentThread, its own reply box last, the answer field still below it) — on every surface a decision is answered in (the inbox, the conversation tray, the page block). One thread per decision: its task is filed about the decision (tasks/task-subject) under Decision questions, so it is found again after a reload. Nothing in it reaches the agent that asked. Registers the decision chat config with its model picker. A decision's side chat, server half: the decision chat config (the answering model, the agent's whole prompt as an editable template) and the Decision questions task category every side chat's task is filed under — its own, so a chat never lands in the asking agent's tree.
+        - **`ask`** — A decision's side chat, web half: a chat icon on the right of the answer's editor, beside the note's (a dot while the decision has a thread and the chat is closed), opening the chat above the answer box — the first question's box, then the agent's thread (AgentThread, its own reply box last, the answer field still below it) — on every surface a decision is answered in (the inbox, the conversation tray, the page block). One thread per decision: its task is filed about the decision (tasks/task-subject) under Decision questions, so it is found again after a reload. Nothing in it reaches the agent that asked. Registers the decision chat config with its model picker. A decision's side chat, server half: the decision chat config (the answering model, the agent's whole prompt as an editable template) and the Decision questions task category every side chat's task is filed under — its own, so a chat never lands in the asking agent's tree — and the trigger tying a chat to its decision's lifetime: a deleted decision (its asking task deleted) deletes its chat's tasks in the same statement, their conversations with them.
           - Web:
             - Contributes:
               - `DecisionCardSlots.AboveAnswer` → `DecisionAskArea`
@@ -70799,9 +70805,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `ConfigV2.Register` "config"
               - `taskCategory` "decision-questions"
+              - `db-trigger` "tasks.decisions.ask.chat-lifetime"
               - `trigger` "tasks.decisions.ask.end-chat-on-close"
             - Uses:
               - `config_v2.ConfigV2`
+              - `database/db-triggers.DbTrigger`
+              - `database/db-triggers.defineDbTriggers`
               - `tasks/task-category.TaskCategory`
           - Machine:
             - Uses: `conversations/agent-thread.endThread`

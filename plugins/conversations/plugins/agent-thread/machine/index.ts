@@ -3,6 +3,7 @@ import { handleEndThread } from "./internal/end-thread";
 import { endThread as endThreadEndpoint } from "../shared/endpoints";
 
 export { endThread } from "./internal/end-thread";
+export type { ThreadEnding } from "./internal/end-thread";
 
 export default {
   description:

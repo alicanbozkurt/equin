@@ -37,6 +37,7 @@ import {
 } from "../../core";
 import { currentAgentRow } from "./agent-row-lease";
 import { liveAgentIds } from "./agent-processes";
+import { sdkConversationIdsOf } from "../../server/internal/rows";
 import { resolveDisclaimExec } from "./disclaim";
 import { namedLauncher } from "./named-launcher";
 import { agentBackgroundShell } from "./background-shell";
@@ -336,6 +337,29 @@ export async function livePid(id: string): Promise<number | null> {
     );
   }
   return ps.stdout.includes(`--pid-file ${pidFile}`) ? read.pid : null;
+}
+
+/**
+ * This backend's running agents whose conversation row is gone: deleted with
+ * its task (a task row deleted outright cascades to its conversations, as a
+ * decision's side chat goes with its decision), or dropped with the whole
+ * database when a worktree's DB is forked from main again (`--replace`).
+ * `runningAgentIds` cannot see them (it answers for this DB's rows), so
+ * without this no backend would ever stop them: their pid file still names
+ * them, so the orphan sweep does not either. Every launch commits its row
+ * before its agent starts, so an agent of this namespace with no row is never
+ * one still coming up. Decided by `livePid` — the process really is this
+ * agent — so a stale pid file whose pid went to another process is not listed
+ * (it would be stopped, found already gone, and listed again every minute).
+ */
+export async function rowlessAgentIds(): Promise<string[]> {
+  const alive = await liveAgentIds(runtimeNamespace());
+  const owned = new Set(await sdkConversationIdsOf(alive));
+  const rowless = alive.filter((id) => !owned.has(id));
+  const verified = await Promise.all(
+    rowless.map(async (id) => ((await livePid(id)) === null ? null : id)),
+  );
+  return verified.filter((id): id is string => id !== null);
 }
 
 /** The direct children of `pid` — an agent's CLI. */

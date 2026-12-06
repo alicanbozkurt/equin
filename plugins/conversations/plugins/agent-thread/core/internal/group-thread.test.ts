@@ -419,6 +419,15 @@ describe("threadProgressOf", () => {
     ).toBe("waiting");
   });
 
+  test("a closed conversation reads ended, never done like an idle one", () => {
+    const ENDED = { status: "done", waitingFor: null } as const;
+    expect(threadStateOf([], ENDED)).toBe("ended");
+    expect(threadStateOf([], IDLE)).toBe("done");
+    expect(threadStateOf([], { status: "done", waitingFor: "question" })).toBe(
+      "ended",
+    );
+  });
+
   test("a conversation that ended before its first turn failed", () => {
     expect(threadStateOf([], GONE)).toBe("failed");
     expect(threadStateOf([], { status: "starting", waitingFor: null })).toBe(

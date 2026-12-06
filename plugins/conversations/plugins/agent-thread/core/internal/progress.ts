@@ -7,11 +7,15 @@ import type { ThreadConversation, ThreadTurn } from "./group-thread";
  * pill) says:
  * - `working` — the agent is on the newest turn (or starting up);
  * - `waiting` — it asked the user something and waits for the answer;
- * - `done` — it ended its turn with an answer or a result;
+ * - `done` — it ended its turn with an answer or a result, and is idle: a
+ *   reply goes straight to it;
  * - `failed` — it ended its turn with neither, or the conversation ended
- *   before saying anything.
+ *   before saying anything;
+ * - `ended` — the conversation is closed (`done`): the user's × or its host
+ *   (a decision that closed) ended it, its agent stopped. A reply resumes it.
+ *   Never read as `done`, which says the agent is still there.
  */
-export type ThreadState = "working" | "waiting" | "done" | "failed";
+export type ThreadState = "working" | "waiting" | "done" | "failed" | "ended";
 
 export interface ThreadProgress {
   state: ThreadState;
@@ -34,6 +38,9 @@ export function threadStateOf(
   turns: readonly ThreadTurn[],
   conversation: ThreadConversation,
 ): ThreadState {
+  // A close is final until a resume turns the row `starting` again — and it
+  // outranks a question the stopped agent can no longer take an answer to.
+  if (conversation.status === "done") return "ended";
   if (conversation.waitingFor !== null) return "waiting";
   const last = turns.at(-1);
   if (!last) {
@@ -42,7 +49,6 @@ export function threadStateOf(
       case "working":
         return "working";
       case "gone":
-      case "done":
         return "failed";
       case "waiting":
         return "done";

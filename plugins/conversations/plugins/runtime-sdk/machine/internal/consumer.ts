@@ -259,6 +259,12 @@ async function applyNewLines(
     // before the agent starts). Events with no row are an agent this backend
     // cannot apply — say so, rather than skip them forever.
     if (!(await agentEventsExist(id))) return;
+    // No conversation row at all: it was deleted with its task (a decision's
+    // side chat goes with its decision). Its events have nothing to apply
+    // to, and the status sweep stops its agent (`rowlessAgentIds`) — whose
+    // last lines (`exited`) land here first. Only a row of ours missing its
+    // agent row is a fault.
+    if (!(await isSdkConversation(id))) return;
     progress.stage = "report";
     await recordReport({
       kind: "crash",

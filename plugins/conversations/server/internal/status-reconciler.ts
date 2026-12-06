@@ -481,7 +481,8 @@ const CLOSE_STOP_GRACE_MS = 60_000;
 
 /**
  * Stop every agent still running for a `done` conversation — the backstop for
- * a close whose own stop never ran. `done` rows are not planned (a close is
+ * a close whose own stop never ran — or for a conversation whose row is gone
+ * (a runtime lists those too). `done` rows are not planned (a close is
  * final, `planConversationUpdate`) and not even read here (`rows` are the
  * active ones), so before this nothing ever looked at them again: an
  * exit_clean finalize that failed before its stop (2026-11-08:
@@ -500,14 +501,28 @@ async function stopAgentsOfClosed(
   mark: number,
 ): Promise<void> {
   const active = new Set(rows.map((r) => r.id));
-  const strays = [...live.next.keys()].filter((id) => !active.has(id));
+  const strays = [...live.next].filter(([id]) => !active.has(id));
   if (strays.length === 0) return;
-  const launching = inlineLaunchesInFlightOf(strays, mark);
+  const launching = inlineLaunchesInFlightOf(
+    strays.map(([id]) => id),
+    mark,
+  );
   const now = clockStampNow();
-  for (const id of strays) {
+  for (const [id, entry] of strays) {
     if (launching.has(id)) continue;
     const row = await getConversation(id);
-    if (row === null || row.status !== "done") continue;
+    if (row === null) {
+      // No row claims this agent at all: its conversation was deleted with
+      // its task (a task row deleted outright cascades to its conversations —
+      // a decision's side chat goes with its decision, decisions/ask's
+      // chat-lifetime trigger), or this worktree's DB was forked from main
+      // again and its own rows went with it — nothing can show the agent. A runtime lists only this backend's own
+      // agents, and every launch writes its row before its agent starts, so
+      // nothing else will ever stop it. Expected, so no report.
+      await Runtime.get(entry.runtime).delete(id);
+      continue;
+    }
+    if (row.status !== "done") continue;
     if (!isOwnConversation(row, live.forkedAt)) continue;
     // A row closed before `statusSince` was recorded: long ago.
     const closedAt = row.statusSince ?? row.endedAt;

@@ -6,6 +6,7 @@ import {
 import type { Conversation } from "@plugins/tasks/plugins/tasks-core/core";
 import type { Resolvable } from "@plugins/network/plugins/live/plugins/live-state/core";
 import {
+  deliveryNote,
   exitSettlement,
   type ExitClose,
   type ExitSettlement,
@@ -77,11 +78,12 @@ export async function settleTaskOnExit(
     conversation.attemptId,
     (standing) => exitSettlement(standing, close),
   );
-  return { settled: await settle(conversation, decision), mainSha };
+  return { settled: await settle(conversation, close, decision), mainSha };
 }
 
 async function settle(
   conversation: Conversation,
+  close: ExitClose,
   decision: Resolvable<ExitSettlement>,
 ): Promise<ExitSettled> {
   if (!decision.resolved) return "kept";
@@ -93,9 +95,13 @@ async function settle(
         ? "dropped"
         : "kept";
     case "deliver":
+      // No flaw: `exitSettlement` answers `deliver` only for a delivering
+      // close; this narrows the same `close` it was asked about.
+      if (close === "drop-and-close")
+        throw new Error("Drop & Close never delivers (exitSettlement)");
       return (await deliverTaskIfNoActiveSibling(
         conversation,
-        "Closed with exit_clean: finished with nothing to land.",
+        deliveryNote(close),
       ))
         ? "delivered"
         : "kept";

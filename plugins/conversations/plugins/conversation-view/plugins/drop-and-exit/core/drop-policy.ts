@@ -19,7 +19,35 @@ import type { Standing } from "@plugins/tasks/plugins/attempt-work/core";
  *   26 finished tasks with an outcome report read Dropped in one week
  *   (task-1795653352-zsoo64).
  */
-export type ExitClose = "drop-and-close" | "exit-clean";
+export type ExitClose = "drop-and-close" | "exit-clean" | ThreadEnd;
+
+/**
+ * An agent thread (`conversations/agent-thread`) ended by someone other than
+ * its agent: the user (the thread's ×) or its host (the decision it was about
+ * closed). Settled as `exit-clean` is — never dropped: a side chat's scratch
+ * run has nothing to land, so it reads `done` and a reply resumes it — but its
+ * delivery says who ended it, never that the agent called `exit_clean`.
+ * `why` is the host's own words for what ended it ("its decision closed").
+ */
+export type ThreadEnd =
+  | { kind: "thread-ended"; by: "user" }
+  | { kind: "thread-ended"; by: "host"; why: string };
+
+/** The closes that may deliver an attempt with nothing to land. */
+export type DeliveringClose = Exclude<ExitClose, "drop-and-close">;
+
+/**
+ * The note a delivered attempt records (`recordFinishedRun`'s summary): how
+ * the run really ended, derived from the close so no caller writes its own —
+ * a thread the user ended must not read as the agent's `exit_clean`.
+ */
+export function deliveryNote(close: DeliveringClose): string {
+  if (close === "exit-clean")
+    return "Closed with exit_clean: finished with nothing to land.";
+  return close.by === "user"
+    ? "Ended by the user: the chat was closed with nothing to land."
+    : `Ended because ${close.why}: the chat was closed with nothing to land.`;
+}
 
 /**
  * What a close settles the task to: `drop` it, `deliver` the attempt (the task
@@ -33,10 +61,8 @@ export function exitSettlement(
   standing: Standing,
   close: ExitClose,
 ): ExitSettlement {
-  switch (close) {
-    case "drop-and-close":
-      return standing === "landed" ? "keep" : "drop";
-    case "exit-clean":
-      return standing === "none" ? "deliver" : "keep";
-  }
+  if (close === "drop-and-close")
+    return standing === "landed" ? "keep" : "drop";
+  // `exit-clean` and a thread ended for it: never drop.
+  return standing === "none" ? "deliver" : "keep";
 }

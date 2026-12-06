@@ -85,6 +85,7 @@ const STATE_DOT: Record<ThreadState, StatusDotPaint> = {
   waiting: { tone: "attention" },
   done: { tone: "success" },
   failed: { tone: "failed" },
+  ended: { tone: "faint" },
 };
 
 function stateWords(
@@ -99,6 +100,8 @@ function stateWords(
       return "Waiting for you";
     case "failed":
       return "Failed";
+    case "ended":
+      return "Ended";
     case "done":
       return resultCount === 0 ? "Done" : resultWords(resultCount);
   }
@@ -369,7 +372,9 @@ export function AgentThreadView<D extends ThreadResultDef>(
                       <Text variant="caption" tone="muted">
                         {state === "failed"
                           ? "The agent ended before it started."
-                          : "Nothing here yet."}
+                            : state === "ended"
+                              ? "Ended before the agent said anything."
+                              : "Nothing here yet."}
                       </Text>
                     )}
                   </Center>
