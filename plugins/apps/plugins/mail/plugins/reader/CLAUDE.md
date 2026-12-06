@@ -121,7 +121,12 @@ list), the subject — wrapped over as many lines as it needs, never cut, as
 Gmail does; no message count — with Copy thread ID after its last word, then
 the caller's `tools` (triage, then ×), level with the subject's first line
 (`FirstLine`). Then the messages oldest first — the last and the unread ones
-open, the others folded (a click opens one). A folded message is the open
+open, the others folded (a click opens one). A message that arrives while
+the thread is open (a reply just sent, one received) opens, and the last is
+always open (it has no fold; `web/internal/folds.ts`). The caller may `hide`
+messages it draws itself and add a `tail` after the last one (the thread
+pane: compose's sends on their way, in place of the draft each mirrors).
+A folded message is the open
 one's header (the same 32px avatar, name and time, its first line where the
 addresses go), so opening it adds the body under a header that does not move.
 Both are one component (`Message`, `folded`): opening and folding tween with
