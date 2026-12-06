@@ -110,10 +110,11 @@ export function DeployingSection({ site }: SiteLiveProps): ReactNode {
  *   the `restart` verb — the service restarted on the release it already
  *   has, behind the ship's health gate, recorded as a run. Drawn pending
  *   ("Restarting…") while that run is in flight.
- * - **Deploy** when main is ahead or the release is too old for the link;
- *   blocked — with the reason — while the connection to the box is lost.
- * - Nothing while a deploy runs (the row shows it), after a run failed
- *   (Investigate is the next step), or while the site is live and current.
+ * - **Deploy** when main is ahead, the release is too old for the link, or
+ *   the last run failed ("Retry deploy"); blocked — with the reason — while
+ *   the connection to the box is lost.
+ * - Nothing while a deploy runs (the row shows it) or while the site is live
+ *   and current.
  */
 type RowAction =
   | { kind: "hidden" }
@@ -127,7 +128,6 @@ function rowActionOf(site: SiteHealth): RowAction {
       ? { kind: "restart", running: true }
       : { kind: "hidden" };
   }
-  if (run?.status === "failed") return { kind: "hidden" };
   if (site.link.kind === "linked") {
     switch (site.link.link.state.kind) {
       case "reconnecting":
@@ -154,6 +154,10 @@ function rowActionOf(site: SiteHealth): RowAction {
         break;
     }
   }
+  // A failed run is retried from here ("Retry deploy"): once its cause is
+  // fixed on main, deploying again is the next step — Investigate sits
+  // beside it in the footer.
+  if (run?.status === "failed") return { kind: "deploy", blocked: null };
   return release.kind === "known" && release.behindMain > 0
     ? { kind: "deploy", blocked: null }
     : { kind: "hidden" };

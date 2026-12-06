@@ -17,11 +17,11 @@ remote-deploy's part of the health report's deployed-site row
     that run is in flight (the row's summary says Restarting too).
   - **Deploy** — the site page's `update` (`runDeployment`), labelled by the
     same `deployLabelOf` as the site page's button: main ahead of what runs,
-    or a release too old for the link. Blocked, with the reason as its
+    a release too old for the link, or a failed last run ("Retry deploy" —
+    once its cause is fixed, deploying again is the next step). Blocked, with the reason as its
     tooltip, while the connection to the box is lost (reconnecting /
     unreachable / refused).
-  - Hidden while a deploy runs (the row shows it) or after a run failed
-    (Investigate is next). Both are gated by the server's own gate
+  - Hidden while a deploy runs (the row shows it). Both are gated by the server's own gate
     (`useBlockedReason`).
 
 **Why a child plugin.** `box-link/link`'s `deploy.site-health` folds in
