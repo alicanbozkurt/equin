@@ -122,7 +122,12 @@ as before.
 - A restart whose tabs were all live again inside the budget (or all hidden)
   files nothing for its held findings: a slow `onReady` hook or a boot-window
   op-rate loop that holds up no tab's recovery is no longer reported alone —
-  the D26 trade. A late restate lands in full on its row's newest occurrence
+  the D26 trade. Its cost is not lost: every held finding is told to
+  `onHeldFinding` listeners (server barrel) — debug/restart-cost totals the
+  ones held in this backend's restart replay and files the day's top ops by
+  own time (D29). A finding carries its op's `key`, its own-time split, an
+  op-rate burst its calls and their own time (`calls`, apart from `ms`), and a
+  queue gate's wait `queued` (summed reader waits, ranked apart from work). A late restate lands in full on its row's newest occurrence
   only (many tabs' reports of one route share a row), and never lowers the
   count a report already names.
 
@@ -519,10 +524,12 @@ bar).
   - Exports (types):
     - `Finding`
     - `FindingVerdict`
+    - `HeldFinding`
     - `RecordSlowOpInput`
   - Exports (values):
     - `_slowOps`
     - `fileFinding`
+    - `onHeldFinding`
     - `readSlowOpMarkers`
     - `recordSlowOp`
     - `recordSlowOpBatch`
@@ -610,6 +617,7 @@ bar).
     - `debug/health-monitor`
     - `debug/latency-ledger`
     - `debug/op-rate`
+    - `debug/restart-cost`
     - `debug/slow-ops/cluster`
     - `debug/slow-ops/pane`
     - `debug/timeline`

@@ -304,8 +304,8 @@ database in `backup-plan.test.ts`. The real dump → restore round trip is in
     - `relocaleBackupName`
     - `revertLocaleMove`
 - Cross-plugin:
-  - Imported by: 58 plugins — full list in [REFERENCE.md](./REFERENCE.md)
-    - `debug` ×12
+  - Imported by: 59 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+    - `debug` ×13
     - `apps` ×8
     - `infra` ×7
     - `database` ×6

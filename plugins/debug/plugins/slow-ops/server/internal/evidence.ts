@@ -55,6 +55,39 @@ export const findingsBook = createFindingsBook({
   },
 });
 
+/** A finding held as evidence, and the wait that held it. */
+export interface HeldFinding {
+  finding: Finding;
+  via: "tab" | "restart";
+}
+
+const heldListeners = new Set<(h: HeldFinding) => void>();
+
+/**
+ * Be told every finding held as evidence — the ones that file no report of
+ * their own (D26 step 3): debug/restart-cost totals those held in this
+ * backend's restart replay, so their cost stays visible in a daily report.
+ * Returns the unsubscribe. Each listener runs on its own microtask: one that
+ * throws is an uncaught error of its own (loud), never a break in the batch
+ * that held the finding.
+ */
+export function onHeldFinding(fn: (h: HeldFinding) => void): () => void {
+  heldListeners.add(fn);
+  return () => {
+    heldListeners.delete(fn);
+  };
+}
+
+/** Hold a finding as evidence: noted in the book, told to every listener. */
+export function holdFinding(
+  f: Finding,
+  verdict: FindingVerdict & { kind: "evidence" },
+): void {
+  findingsBook.note(f, verdict);
+  const held: HeldFinding = { finding: f, via: verdict.via };
+  for (const fn of heldListeners) queueMicrotask(() => fn(held));
+}
+
 /** Judge a finding against this process's restart replay (./findings.ts). */
 export function judge(f: Finding): Promise<FindingVerdict> {
   return judgeFinding(f, restartWindow);
@@ -71,7 +104,7 @@ export async function fileFinding(
 ): Promise<FindingVerdict> {
   const verdict = await judge(f);
   if (verdict.kind === "evidence") {
-    findingsBook.note(f, verdict);
+    holdFinding(f, verdict);
     return verdict;
   }
   const result = await file();

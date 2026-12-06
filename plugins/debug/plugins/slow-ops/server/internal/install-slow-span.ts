@@ -220,7 +220,12 @@ export function installSlowSpanHook(thresholds: Thresholds): void {
         },
       });
       // eslint-disable-next-line detached-work-safety/no-untracked-detached-work -- observability write: recordSlowOp persists via its own background-lane/suppressed path; must stay profiler-invisible
-      void recordSlowOp({ ...attended, detail, traceId: trace?.id });
+      void recordSlowOp({
+        ...attended,
+        detail,
+        traceId: trace?.id,
+        waitKind: wait.kind,
+      });
       return true;
     },
     { thresholdMs: Math.min(thresholds.loaderMs, thresholds.updateMs) },

@@ -3356,6 +3356,10 @@
       "name": "@equin/plugin-debug-reports",
       "version": "0.0.1",
     },
+    "plugins/debug/plugins/restart-cost": {
+      "name": "@equin/plugin-debug-restart-cost",
+      "version": "0.0.1",
+    },
     "plugins/debug/plugins/scratch-hello": {
       "name": "@equin/plugin-debug-scratch-hello",
       "version": "0.0.1",
@@ -10478,6 +10482,8 @@
     "@equin/plugin-debug-report-storm": ["@equin/plugin-debug-report-storm@workspace:plugins/debug/plugins/report-storm"],
 
     "@equin/plugin-debug-reports": ["@equin/plugin-debug-reports@workspace:plugins/debug/plugins/reports"],
+
+    "@equin/plugin-debug-restart-cost": ["@equin/plugin-debug-restart-cost@workspace:plugins/debug/plugins/restart-cost"],
 
     "@equin/plugin-debug-scratch-hello": ["@equin/plugin-debug-scratch-hello@workspace:plugins/debug/plugins/scratch-hello"],
 

@@ -55,9 +55,9 @@ line, it's also the fix for a multi-contribution chip slot (`<Inline><Slot.Rende
   - Exports (types): `InlineProps`
   - Exports (values): `Inline`
 - Cross-plugin:
-  - Imported by: 125 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 126 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×23
-    - `debug` ×22
+    - `debug` ×23
     - `reports` ×22
     - `primitives` ×14
     - `conversations` ×9

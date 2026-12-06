@@ -1,4 +1,5 @@
 import type { ReplaySettled } from "@plugins/framework/plugins/server-core/core";
+import type { OwnSplit } from "@plugins/infra/plugins/runtime-profiler/core";
 import {
   MAX_REPORT_FINDINGS,
   type FindingSource,
@@ -30,10 +31,29 @@ import {
 /** One per-op finding, as its monitor would have filed it. */
 export interface Finding {
   source: FindingSource;
+  /**
+   * The op it is about, as its monitor names it — one key per op whatever the
+   * occurrence (`loader prototypes.list`, `push deliver:x`, an op-rate
+   * `<kind> <label>`, a boot hook's span id): what debug/restart-cost totals by.
+   */
+  key: string;
   /** The one-line message its report would have carried. */
   what: string;
   /** Its own time (ms); absent for a count. */
   ms?: number;
+  /**
+   * An op-rate burst: the calls counted in its window and their own time
+   * (ms) — the burst's cost, kept apart from `ms` so the evidence an
+   * end-to-end report lists still ranks a count after every timed finding.
+   */
+  calls?: { count: number; ownMs: number };
+  /**
+   * A gate's queue (`wait <layer>` on a queue gate): readers' waits summed,
+   * possibly in parallel — congestion, not work the op did.
+   */
+  queued?: true;
+  /** What its own time was made of (runtime-profiler's own-time split), when known: a server span's. */
+  ownSplit?: OwnSplit;
   /** Wall clock (epoch ms). */
   startMs: number;
   endMs: number;

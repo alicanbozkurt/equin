@@ -14,6 +14,10 @@ export const SERVER_REPORT_SOURCES = [
   "server-client-rate-monitor",
   "server-read-set-monitor",
   "server-boot-budget-monitor",
+  // The daily restart-cost ranking (debug/restart-cost): the ops whose work
+  // was held as evidence of restarts' recoveries, totalled over a day. A
+  // scheduled observation, not an error anyone caught.
+  "server-restart-cost",
   "server-boot-monitor",
   "server-boot-watchdog",
   "server-session-monitor",

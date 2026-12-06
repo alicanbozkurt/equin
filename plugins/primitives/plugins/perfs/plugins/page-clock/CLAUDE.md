@@ -57,6 +57,7 @@ const sampleAt = perfToEpoch(asPerfMs(sample.timestamp), offset);
   - Imported by:
     - `debug/boot-budget`
     - `debug/latency-ledger`
+    - `debug/restart-cost`
     - `debug/slow-ops`
     - `framework/web-sdk`
     - `network/live/live-state`

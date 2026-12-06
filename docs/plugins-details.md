@@ -19185,6 +19185,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by:
           - `apps/deploy/box-link/box`
           - `build/deployment`
+          - `debug/restart-cost`
           - `reports/engine`
           - `upstream`
           - `wish/github-issue`
@@ -28307,13 +28308,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `readDatabaseConfigSync`
       - `sortsByCodePoint`
   - Cross-plugin:
-    - Imported by: 206 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
+    - Imported by: 207 plugins — full list in [`plugins/database/REFERENCE.md`](../plugins/database/REFERENCE.md)
       - `apps` ×60
       - `tasks` ×26
       - `conversations` ×22
       - `infra` ×19
       - `page` ×14
-      - `debug` ×12
+      - `debug` ×13
       - `database` ×9
       - `active-data` ×8
       - `primitives` ×4
@@ -28423,8 +28424,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `relocaleBackupName`
           - `revertLocaleMove`
       - Cross-plugin:
-        - Imported by: 58 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
-          - `debug` ×12
+        - Imported by: 59 plugins — full list in [`plugins/database/plugins/admin/REFERENCE.md`](../plugins/database/plugins/admin/REFERENCE.md)
+          - `debug` ×13
           - `apps` ×8
           - `infra` ×7
           - `database` ×6
@@ -29487,13 +29488,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`sql-column`** — Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
       - Cross-plugin:
-        - Imported by: 45 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
+        - Imported by: 46 plugins — full list in [`plugins/database/plugins/sql-column/REFERENCE.md`](../plugins/database/plugins/sql-column/REFERENCE.md)
           - `apps` ×17
           - `fields` ×6
           - `infra` ×6
           - `conversations` ×3
+          - `debug` ×3
           - `tasks` ×3
-          - `debug` ×2
           - `network` ×2
           - `companions/browser-extension/recorder`
           - `database/table-mirror/replica`
@@ -32234,6 +32235,62 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/type-scale --font-weight-normal`
           - `ui/tokens/type-scale --line-height-caption`
         - Imported by: `active-data/report`
+    - **`restart-cost`** — Restart-cost report renderer: a one-line Debug → Reports summary for the restart-cost kind. Restart cost (D29): every server per-op finding held as evidence of a restart's replay (slow-ops' onHeldFinding) is summed per restart and op in this backend's database, and a daily job (main) files each finished UTC day's top ops by held own time — work and queue gates ranked apart — as `restart-cost` reports, one per op, one incident, naming each op's total, per-restart cost and own-time split.
+      - Web:
+        - Contributes: `Reports.KindView` → `RestartCostSummary`
+        - Uses:
+          - `primitives/css/badge.Badge`
+          - `primitives/css/inline.Inline`
+          - `reports.Reports`
+      - Server:
+        - Contributes:
+          - `report-kind` "restart-cost"
+          - `change-feed-exclusion` "restart_cost_days_filed"
+          - `change-feed-exclusion` "restart_cost_ops"
+          - `change-feed-exclusion` "restart_cost_restarts"
+          - `fork-data-exclusion` "restart_cost_days_filed"
+          - `fork-data-exclusion` "restart_cost_ops"
+          - `fork-data-exclusion` "restart_cost_restarts"
+          - `backup-data-exclusion` "restart_cost_days_filed"
+          - `backup-data-exclusion` "restart_cost_ops"
+          - `backup-data-exclusion` "restart_cost_restarts"
+        - Uses:
+          - `build/server-build-id.serverPinCommit`
+          - `database.db`
+          - `database.DbExecutor`
+          - `database/admin.ExcludeFromBackup`
+          - `database/admin.ExcludeFromFork`
+          - `database/sql-column.parsedText`
+          - `debug/slow-ops.HeldFinding`
+          - `debug/slow-ops.onHeldFinding`
+          - `infra/jobs.defineJob`
+          - `infra/retention.defineRetention`
+          - `network/live/change-feed.ExcludeFromChangeFeed`
+          - `reports.ReportKind`
+          - `reports/engine.recordReportIncident`
+        - DB schema:
+          - `plugins/debug/plugins/restart-cost/server/internal/table-contributions.ts`
+          - `plugins/debug/plugins/restart-cost/server/internal/tables.ts`
+        - Register:
+          - `defineJob('debug.restart-cost.daily')`
+          - `defineJob('retention.restart_cost_restarts')`
+          - `defineJob('retention.restart_cost_ops')`
+          - `defineJob('retention.restart_cost_days_filed')`
+      - Core:
+        - Uses: `debug/slow-ops.FINDING_SOURCES`
+        - Exports (types):
+          - `RestartCostEntry`
+          - `RestartCostPayload`
+          - `RestartCostSplit`
+        - Exports (values):
+          - `RESTART_COST_MIN_DAY_MS`
+          - `RESTART_COST_TOP_N`
+          - `RESTART_COST_TOP_QUEUED`
+          - `RestartCostEntrySchema`
+          - `RestartCostPayloadSchema`
+          - `RestartCostSplitSchema`
+      - Cross-plugin:
+        - Uses tokens: `ui/tokens/color-palette --muted-foreground`
     - **`scratch-hello`** — Debug scratch profile `scratch.hello`: a minimal scratch agent (a note file, one profile-only MCP tool, flag_raise) for checking what a scratch workspace's agent receives.
       - Server:
         - Uses:
@@ -32609,10 +32666,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exports (types):
           - `Finding`
           - `FindingVerdict`
+          - `HeldFinding`
           - `RecordSlowOpInput`
         - Exports (values):
           - `_slowOps`
           - `fileFinding`
+          - `onHeldFinding`
           - `readSlowOpMarkers`
           - `recordSlowOp`
           - `recordSlowOpBatch`
@@ -32700,6 +32759,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `debug/health-monitor`
           - `debug/latency-ledger`
           - `debug/op-rate`
+          - `debug/restart-cost`
           - `debug/slow-ops/cluster`
           - `debug/slow-ops/pane`
           - `debug/timeline`
@@ -37669,10 +37729,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `whenReplaySettled`
           - `withNotifyBatch`
       - Cross-plugin:
-        - Imported by: 142 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
+        - Imported by: 143 plugins — full list in [`plugins/framework/plugins/server-core/REFERENCE.md`](../plugins/framework/plugins/server-core/REFERENCE.md)
           - `infra` ×28
           - `apps` ×19
-          - `debug` ×16
+          - `debug` ×17
           - `tasks` ×16
           - `conversations` ×14
           - `database` ×10
@@ -44152,11 +44212,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOTAL_JOB_SLOTS`
           - `zombieAfterMsFor`
       - Cross-plugin:
-        - Imported by: 110 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
+        - Imported by: 111 plugins — full list in [`plugins/infra/plugins/jobs/REFERENCE.md`](../plugins/infra/plugins/jobs/REFERENCE.md)
           - `apps` ×32
           - `conversations` ×19
           - `infra` ×16
-          - `debug` ×13
+          - `debug` ×14
           - `tasks` ×13
           - `database` ×5
           - `page` ×3
@@ -45875,9 +45935,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `getTableGrowthBounds`
           - `markCascadeBounded`
       - Cross-plugin:
-        - Imported by: 32 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
+        - Imported by: 33 plugins — full list in [`plugins/infra/plugins/retention/REFERENCE.md`](../plugins/infra/plugins/retention/REFERENCE.md)
           - `apps` ×10
-          - `debug` ×7
+          - `debug` ×8
           - `infra` ×4
           - `page` ×3
           - `conversations` ×2
@@ -46022,9 +46082,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `VARIANT_COUNT_CAP`
           - `waitSplit`
       - Cross-plugin:
-        - Imported by: 88 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
+        - Imported by: 89 plugins — full list in [`plugins/infra/plugins/runtime-profiler/REFERENCE.md`](../plugins/infra/plugins/runtime-profiler/REFERENCE.md)
           - `infra` ×25
-          - `debug` ×23
+          - `debug` ×24
           - `apps` ×11
           - `conversations` ×6
           - `database` ×5
@@ -49003,9 +49063,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `relationBases`
               - `routeChange`
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/network/plugins/live/plugins/change-feed/REFERENCE.md`](../plugins/network/plugins/live/plugins/change-feed/REFERENCE.md)
+            - Imported by: 22 plugins — full list in [`plugins/network/plugins/live/plugins/change-feed/REFERENCE.md`](../plugins/network/plugins/live/plugins/change-feed/REFERENCE.md)
               - `apps` ×8
-              - `debug` ×5
+              - `debug` ×6
               - `conversations` ×2
               - `database` ×2
               - `infra` ×2
@@ -49833,11 +49893,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `createCoalescer`
           - `createKeyedCoalescer`
       - Cross-plugin:
-        - Imported by: 30 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
+        - Imported by: 31 plugins — full list in [`plugins/packages/plugins/coalesce/REFERENCE.md`](../plugins/packages/plugins/coalesce/REFERENCE.md)
           - `infra` ×11
           - `apps` ×5
           - `conversations` ×4
-          - `debug` ×3
+          - `debug` ×4
           - `database/migrations/schema-question`
           - `framework/tooling/web-artifacts`
           - `integrations/github-events`
@@ -56770,9 +56830,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale` ×6
               - `ui/tokens/shape` ×3
               - `ui/tokens/font-family --font-mono`
-            - Imported by: 207 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
+            - Imported by: 208 plugins — full list in [`plugins/primitives/plugins/css/plugins/badge/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/badge/REFERENCE.md)
               - `apps` ×43
-              - `debug` ×42
+              - `debug` ×43
               - `conversations` ×31
               - `reports` ×21
               - `tasks` ×14
@@ -57259,9 +57319,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `InlineProps`
             - Exports (values): `Inline`
           - Cross-plugin:
-            - Imported by: 125 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
+            - Imported by: 126 plugins — full list in [`plugins/primitives/plugins/css/plugins/inline/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/inline/REFERENCE.md)
               - `apps` ×23
-              - `debug` ×22
+              - `debug` ×23
               - `reports` ×22
               - `primitives` ×14
               - `conversations` ×9
@@ -64346,6 +64406,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by:
               - `debug/boot-budget`
               - `debug/latency-ledger`
+              - `debug/restart-cost`
               - `debug/slow-ops`
               - `framework/web-sdk`
               - `network/live/live-state`
@@ -66939,8 +67000,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 - **`reports`** — Reports uncaught browser errors to the server, and registers the reports engine's fan-out ceiling config (per-window distinct-fingerprint budget, window, storm roster cap) for Settings → Config. The reports table and its live read (reports.list), the ReportKind / ReportNoiseRule slots every kind and rule contributes to, and the fan-out ceiling config; recording is the engine's (reports/plugins/engine).
   - Web:
     - Slots: `Reports.KindView`
-    - Slot contributors: 54 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
-      - `Reports.KindView` ×54
+    - Slot contributors: 55 contributors — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+      - `Reports.KindView` ×55
     - Contributes:
       - `IdKinds.Kind` "report|crash"
       - `ConfigV2.WebRegister` "reports"
@@ -67099,9 +67160,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `versionSkewExplains`
       - `withoutFitNote`
   - Cross-plugin:
-    - Imported by: 103 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
+    - Imported by: 104 plugins — full list in [`plugins/reports/REFERENCE.md`](../plugins/reports/REFERENCE.md)
       - `reports` ×35
-      - `debug` ×23
+      - `debug` ×24
       - `apps` ×7
       - `conversations` ×7
       - `infra` ×7
@@ -67373,8 +67434,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Machine:
         - Uses: `infra/endpoints.implementMachine`
       - Cross-plugin:
-        - Imported by: 39 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
-          - `debug` ×14
+        - Imported by: 40 plugins — full list in [`plugins/reports/plugins/engine/REFERENCE.md`](../plugins/reports/plugins/engine/REFERENCE.md)
+          - `debug` ×15
           - `conversations` ×5
           - `apps` ×4
           - `infra` ×4
@@ -75578,11 +75639,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `ColorPaletteTokenValues`
             - Exports (values): `colorPaletteGroup`
           - Cross-plugin:
-            - Tokens used by: 584 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
+            - Tokens used by: 585 plugins — full list in [`plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/color-palette/REFERENCE.md)
               - `apps` ×133
               - `conversations` ×92
               - `primitives` ×88
-              - `debug` ×43
+              - `debug` ×44
               - `page` ×34
               - `plugin-meta` ×27
               - `ui` ×27

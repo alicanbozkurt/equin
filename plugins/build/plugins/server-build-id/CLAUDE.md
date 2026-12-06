@@ -60,6 +60,7 @@ So it is read once at boot. See `resource-protocol` / `resource-runtime`.
   - Imported by:
     - `apps/deploy/box-link/box`
     - `build/deployment`
+    - `debug/restart-cost`
     - `reports/engine`
     - `upstream`
     - `wish/github-issue`

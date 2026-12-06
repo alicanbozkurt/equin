@@ -1,6 +1,6 @@
 {
-  "id": "ef10d657-ac09-4986-ae12-1acce7a908e8",
-  "prevId": "c319a5dc-9121-436b-9291-172bdd4b9e49",
+  "id": "124703f4-8b4f-4fa6-9f4d-2d4468bb54a0",
+  "prevId": "ef10d657-ac09-4986-ae12-1acce7a908e8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13530,6 +13530,218 @@
         }
       },
       "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.restart_cost_days_filed": {
+      "name": "restart_cost_days_filed",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "filed_at": {
+          "name": "filed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.restart_cost_ops": {
+      "name": "restart_cost_ops",
+      "schema": "",
+      "columns": {
+        "boot": {
+          "name": "boot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op": {
+          "name": "op",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_ms": {
+          "name": "total_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_ms": {
+          "name": "max_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calls": {
+          "name": "calls",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "split_ms": {
+          "name": "split_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cpu_ms": {
+          "name": "cpu_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stalled_ms": {
+          "name": "stalled_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "db_ms": {
+          "name": "db_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "io_ms": {
+          "name": "io_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "other_awaited_ms": {
+          "name": "other_awaited_ms",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "queued": {
+          "name": "queued",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sample": {
+          "name": "sample",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_at": {
+          "name": "last_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "restart_cost_ops_last_idx": {
+          "name": "restart_cost_ops_last_idx",
+          "columns": [
+            {
+              "expression": "last_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "restart_cost_ops_boot_source_op_pk": {
+          "name": "restart_cost_ops_boot_source_op_pk",
+          "columns": [
+            "boot",
+            "source",
+            "op"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.restart_cost_restarts": {
+      "name": "restart_cost_restarts",
+      "schema": "",
+      "columns": {
+        "boot": {
+          "name": "boot",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commit": {
+          "name": "commit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replayed": {
+          "name": "replayed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "restart_cost_restarts_ready_idx": {
+          "name": "restart_cost_restarts_ready_idx",
+          "columns": [
+            {
+              "expression": "ready_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

@@ -31,7 +31,14 @@ const replayed: ReplaySettled = {
 };
 
 function server(startMs: number, endMs: number): Finding {
-  return { source: "slow-op", what: "db x 900ms", ms: 900, startMs, endMs };
+  return {
+    source: "slow-op",
+    key: "db x",
+    what: "db x 900ms",
+    ms: 900,
+    startMs,
+    endMs,
+  };
 }
 
 describe("judgeFinding", () => {
@@ -201,6 +208,7 @@ describe("findings book", () => {
     b.note(
       {
         source: "boot-budget",
+        key: "onReady:conversations",
         what: "onReady:conversations — 1800ms boot",
         ms: 1_800,
         startMs: READY + 100,
@@ -225,6 +233,7 @@ describe("findings book", () => {
     b.note(
       {
         source: "op-rate",
+        key: "db q",
         what: "db q — 900 calls",
         startMs: READY - 1,
         endMs: READY + 5,

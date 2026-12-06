@@ -491,9 +491,9 @@ See `research/2026-09-29-global-scoped-change-routing.md`.
     - `relationBases`
     - `routeChange`
 - Cross-plugin:
-  - Imported by: 21 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 22 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×8
-    - `debug` ×5
+    - `debug` ×6
     - `conversations` ×2
     - `database` ×2
     - `infra` ×2

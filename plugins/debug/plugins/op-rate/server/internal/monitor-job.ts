@@ -218,6 +218,9 @@ export const opRateMonitorJob = defineJob({
       { kind: SpanKind; label: string; calls: number }
     >();
     const perOp: PerOpTrip[] = [];
+    // Each op's actual calls and own time this window, for a held boot
+    // burst's finding (its cost, not its rate).
+    const windowWork = new Map<string, { count: number; ownMs: number }>();
     // Per-kind rollup accumulator: every op's ms delta this window (so a kind
     // whose cost is smeared across many under-budget labels still trips), plus
     // the summed call delta so the rollup report carries an honest calls count.
@@ -262,6 +265,14 @@ export const opRateMonitorJob = defineJob({
             throw new Error(
               `op-rate: ${key} count went from ${prevCount} to ${agg.count} within one profile epoch`,
             );
+          // The window's own time, read off the same baseline as its count
+          // (from 0 when the window starts at the epoch).
+          const selfBefore =
+            prevCounts === lastCount ? (lastSelfMs.get(key) ?? 0) : 0;
+          windowWork.set(key, {
+            count: countDelta,
+            ownMs: Math.max(0, agg.selfTotalMs - selfBefore),
+          });
           const calls = callsPerWindow(countDelta, plan.windowMs);
           if (calls > 0)
             windowCalls.set(key, { kind, label: agg.label, calls });
@@ -406,7 +417,12 @@ export const opRateMonitorJob = defineJob({
           await fileFinding(
             {
               source: "op-rate",
+              key: `${h.kind} ${h.label}`,
               what: message,
+              // The burst's cost, so a restart's held findings rank by time
+              // (debug/restart-cost): its calls and their own time in the
+              // window.
+              calls: windowWork.get(`${h.kind}:${h.label}`),
               startMs: performance.timeOrigin,
               endMs: atWallMs,
             },

@@ -829,10 +829,10 @@ The server itself is spawned and supervised by the gateway; never start it manua
     - `whenReplaySettled`
     - `withNotifyBatch`
 - Cross-plugin:
-  - Imported by: 142 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 143 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `infra` ×28
     - `apps` ×19
-    - `debug` ×16
+    - `debug` ×17
     - `tasks` ×16
     - `conversations` ×14
     - `database` ×10

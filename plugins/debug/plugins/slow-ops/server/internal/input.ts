@@ -125,6 +125,10 @@ export interface RecordSlowOpInput {
   // A client per-op item seen DURING a user wait of its tab: evidence of that
   // wait's report, never a report of its own (see ./findings.ts).
   during?: string;
+  // A `wait <layer>` item: whether the layer is a queue (readers waiting on a
+  // gate — summed across waiters, not work) or awaited work (a child process,
+  // a worker, the disk). Absent for anything else.
+  waitKind?: "queue" | "io";
 }
 
 /** Span kinds that are background work by their own kind: nobody waits on them. */

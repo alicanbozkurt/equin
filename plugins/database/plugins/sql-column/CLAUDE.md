@@ -314,13 +314,13 @@ export const bytea = (name: string) =>
 
 - Description: Decoded columns: `parsedText` / `parsedJson` derive a column's type from a zod schema that really decodes it — on every read and every write — so a column can no longer declare a string-literal union, or a jsonb shape, that nothing verifies. `withWire` declares a column type's JSON wire form (a codec applied in JS by whatever projects the column onto the wire), carried on the built column's type so a row schema must match it.
 - Cross-plugin:
-  - Imported by: 45 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 46 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×17
     - `fields` ×6
     - `infra` ×6
     - `conversations` ×3
+    - `debug` ×3
     - `tasks` ×3
-    - `debug` ×2
     - `network` ×2
     - `companions/browser-extension/recorder`
     - `database/table-mirror/replica`

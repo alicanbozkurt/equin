@@ -624,13 +624,13 @@ Edit `plugins/{name}/server/internal/tables.ts` → run `./equin build`. The bui
     - `readDatabaseConfigSync`
     - `sortsByCodePoint`
 - Cross-plugin:
-  - Imported by: 206 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 207 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×60
     - `tasks` ×26
     - `conversations` ×22
     - `infra` ×19
     - `page` ×14
-    - `debug` ×12
+    - `debug` ×13
     - `database` ×9
     - `active-data` ×8
     - `primitives` ×4

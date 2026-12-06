@@ -30,7 +30,7 @@ import { isBackgroundInput, type RecordSlowOpInput } from "./input";
 import { buildCallerUpsert, buildOpUpsert } from "./merge-sql";
 import { incidentsFor } from "./report-groups";
 import { ownSplitLabel } from "./time-label";
-import { findingsBook, judge, type Finding } from "./evidence";
+import { findingsBook, holdFinding, judge, type Finding } from "./evidence";
 import { slowOpCallersProducer, slowOpsProducer } from "./producer";
 
 export type { RecordSlowOpInput } from "./input";
@@ -219,6 +219,7 @@ function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
   const background = isBackgroundInput(input);
   return {
     source: "slow-op",
+    key: `${input.operationKind} ${input.operation}`,
     what:
       `${input.operationKind} ${input.operation} ` +
       `${Math.round(input.ownMs)}ms` +
@@ -230,9 +231,11 @@ function findingOf(input: RecordSlowOpInput, occurredAt: Date): Finding {
         : "") +
       ` (threshold ${input.thresholdMs}ms)`,
     ms: input.ownMs,
+    ...(input.ownSplit && { ownSplit: input.ownSplit }),
     startMs: endMs - input.durationMs,
     endMs,
     ...(input.during !== undefined && { during: input.during }),
+    ...(input.waitKind === "queue" && { queued: true as const }),
     ...(background && { background: true as const }),
   };
 }
@@ -262,7 +265,7 @@ async function reportBatch(admitted: readonly FoldItem[]): Promise<void> {
   const rest: typeof judged = [];
   for (const j of judged) {
     if (j.finding.during !== undefined)
-      findingsBook.note(j.finding, { kind: "evidence", via: "tab" });
+      holdFinding(j.finding, { kind: "evidence", via: "tab" });
     else rest.push(j);
   }
   // Each report its own background write: one that throws (a payload the
@@ -274,7 +277,7 @@ async function reportBatch(admitted: readonly FoldItem[]): Promise<void> {
   const standalone: { input: RecordSlowOpInput; finding: Finding }[] = [];
   rest.forEach((j, i) => {
     const verdict = verdicts[i]!;
-    if (verdict.kind === "evidence") findingsBook.note(j.finding, verdict);
+    if (verdict.kind === "evidence") holdFinding(j.finding, verdict);
     else standalone.push({ input: j.item.input, finding: j.finding });
   });
   for (const incident of incidentsFor([

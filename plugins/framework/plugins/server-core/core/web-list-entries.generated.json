@@ -1814,6 +1814,7 @@
   {"list":"reports.kind-view","plugin":"debug.queue-health","fact":{"component":{"$code":true},"match":"queue-class-starved"}},
   {"list":"reports.kind-view","plugin":"debug.queue-health","fact":{"component":{"$code":true},"match":"queue-wedged"}},
   {"list":"reports.kind-view","plugin":"debug.report-storm","fact":{"component":{"$code":true},"match":"report-storm"}},
+  {"list":"reports.kind-view","plugin":"debug.restart-cost","fact":{"component":{"$code":true},"match":"restart-cost"}},
   {"list":"reports.kind-view","plugin":"debug.sentinel","fact":{"component":{"$code":true},"match":"duress-episode"}},
   {"list":"reports.kind-view","plugin":"debug.sentinel","fact":{"component":{"$code":true},"match":"sentinel-down"}},
   {"list":"reports.kind-view","plugin":"debug.service-down","fact":{"component":{"$code":true},"match":"service-down"}},

@@ -82,11 +82,12 @@ export const bootBudgetMonitorJob = defineJob({
         fileFinding(
           {
             source: "boot-budget",
+            key: span.id,
             what: message,
             ms: span.durationMs,
             startMs: wallOf(span.startMs),
             endMs: wallOf(span.startMs + span.durationMs),
-        },
+          },
           () =>
             recordReport({
               kind: "boot-budget",
