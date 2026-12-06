@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, or, sql } from "drizzle-orm";
 import type { Db } from "@plugins/database/server";
 import { HttpError } from "@plugins/infra/plugins/endpoints/server";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
@@ -24,8 +24,10 @@ import type {
   MailThreadRead,
 } from "@plugins/apps/plugins/mail/plugins/cache/server";
 import {
+  bodyText,
   EMPTY_DRAFT_CONTENT,
   formatAddressList,
+  MAIL_THREAD_OUTBOX_MAX,
   isDraftEmpty,
   messageIdsIn,
   messageParts,
@@ -42,6 +44,7 @@ import {
   type DraftStart,
   type MailDraft,
   type MailDraftId,
+  type ThreadSend,
 } from "../../core";
 import type { DateFormatter } from "@plugins/fields/plugins/date/plugins/format/core";
 import { _mailDrafts } from "./tables";
@@ -124,6 +127,9 @@ function draftRecipients(field: string): Participant[] {
   return parseAddressList(field).addresses;
 }
 
+/** How long a sent draft stays in its thread's outbox: the cache's sync lists the message in seconds. */
+const SENT_KEPT_MS = 10 * 60_000;
+
 export function createOutbox(deps: OutboxDeps) {
   const { db } = deps;
   const now = deps.now ?? (() => new Date());
@@ -165,6 +171,50 @@ export function createOutbox(deps: OutboxDeps) {
   async function read(id: string): Promise<MailDraft | null> {
     const r = await row(id);
     return r === null || r.state === "discarded" ? null : toDraft(r);
+  }
+
+  /**
+   * A thread's sends in flight (`mail.thread-outbox`), oldest first: queued
+   * or sending, and those sent in the last `SENT_KEPT_MS` — long enough for
+   * the cache's sync to list the message (the pane drops one as soon as the
+   * thread holds it; this bound only keeps the list short).
+   */
+  async function threadSends(threadId: string): Promise<ThreadSend[]> {
+    const rows = await db
+      .select()
+      .from(_mailDrafts)
+      .where(
+        and(
+          or(
+            eq(_mailDrafts.threadId, threadId),
+            eq(_mailDrafts.providerThreadId, threadId),
+            eq(_mailDrafts.sentThreadId, threadId),
+          ),
+          or(
+            inArray(_mailDrafts.state, ["queued", "sending"]),
+            and(
+              eq(_mailDrafts.state, "sent"),
+              gt(_mailDrafts.sentAt, new Date(now().getTime() - SENT_KEPT_MS)),
+            ),
+          ),
+        ),
+      )
+      .orderBy(asc(_mailDrafts.createdAt))
+      .limit(MAIL_THREAD_OUTBOX_MAX);
+    return rows.map((r) => {
+      if (r.state !== "queued" && r.state !== "sending" && r.state !== "sent")
+        throw new Error(`draft ${r.id} is ${r.state}, not a send`);
+      return {
+        draftId: r.id,
+        state: r.state,
+        draftMessageId: r.state === "sent" ? null : r.providerMessageId,
+        sentMessageId: r.sentMessageId,
+        text:
+          r.content.bodyFormat === "document"
+            ? bodyText(r.content.body)
+            : r.content.body,
+      };
+    });
   }
 
   async function attachmentIdsOf(content: DraftContent): Promise<string[]> {
@@ -764,6 +814,7 @@ export function createOutbox(deps: OutboxDeps) {
 
   return {
     read,
+    threadSends,
     start,
     save,
     send,

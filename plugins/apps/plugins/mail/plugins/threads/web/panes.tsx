@@ -27,6 +27,7 @@ import { ThreadReader } from "@plugins/apps/plugins/mail/plugins/reader/web";
 import {
   ComposeScope,
   ReplyBox,
+  useThreadOutbox,
 } from "@plugins/apps/plugins/mail/plugins/compose/web";
 import { mailAccountStatus } from "@plugins/apps/plugins/mail/plugins/cache/core";
 import { labelChips, MailScreen } from "./components/mail-screen";
@@ -173,6 +174,9 @@ function MailThreadPaneView() {
       handler: () => act({ kind: "trash" }),
     },
   ]);
+  // Sends of this thread on their way: drawn at its end, in place of the
+  // draft message each mirrors, until the thread lists the message sent.
+  const outbox = useThreadOutbox(threadId);
   const status = useLive(mailAccountStatus);
   // Only the reply box's wording reads it ("Follow up" on your own message).
   const me = foldResource(status, {
@@ -225,6 +229,8 @@ function MailThreadPaneView() {
           />
         </Stack>
       }
+      hide={outbox.hide}
+      tail={outbox.tail}
       footer={(thread) => <ReplyBox key={thread.id} thread={thread} me={me} />}
       tools={
         <>

@@ -32,6 +32,7 @@ import {
   mailDraft,
   mailDraftAttachmentLinks,
   mailSignature,
+  mailThreadOutbox,
 } from "../../core";
 import { createOutbox, SendRefusedError } from "./outbox";
 import { _mailDrafts } from "./tables";
@@ -224,6 +225,18 @@ export const mailDraftServed = serveValue(mailDraft, {
       );
     return d;
   },
+});
+
+/** A thread's sends in flight, pushed on every write to a draft. */
+export const mailThreadOutboxServed = serveValue(mailThreadOutbox, {
+  source: "db",
+  reads: {
+    tables: [_mailDrafts],
+    reason: "a thread's sends are the mail_drafts rows that answer it",
+  },
+  loader: async ({ threadId }) => ({
+    sends: await outbox.threadSends(threadId),
+  }),
 });
 
 /** The account's signature as the editor shows it, read from the provider when an editor opens. */

@@ -135,6 +135,39 @@ export const mailDraft = liveValue("mail.draft", {
   refusals: MAIL_DRAFT_REFUSALS,
 });
 
+/** The most sends one thread's outbox lists (`mail.thread-outbox`). */
+export const MAIL_THREAD_OUTBOX_MAX = 20;
+
+/**
+ * One send of a thread on its way: queued (Undo still takes it back),
+ * sending (handed to the provider), or sent — kept until the thread holds the
+ * message it became (`sentMessageId`), so the thread never shows a gap
+ * between the send landing and the cache learning of it.
+ */
+export const ThreadSendSchema = z.object({
+  draftId: mailDraftIdKind.schema,
+  state: z.enum(["queued", "sending", "sent"]),
+  /** The provider's draft message mirroring it, while it is one: the thread shows the send in its place. */
+  draftMessageId: z.string().nullable(),
+  /** The message the send became (the provider's id, as the thread lists it); null until sent. */
+  sentMessageId: z.string().nullable(),
+  /** What it says, as plain text (the body as it goes out, without signature or quote). */
+  text: z.string(),
+});
+export type ThreadSend = z.infer<typeof ThreadSendSchema>;
+
+/**
+ * A thread's sends in flight, oldest first: every queued or sending draft of
+ * the thread, and those sent in the last few minutes (the thread pane drops
+ * one once the thread holds its message). Pushed on every change to a draft.
+ */
+export const mailThreadOutbox = liveValue("mail.thread-outbox", {
+  schema: z.object({
+    sends: cappedList(ThreadSendSchema, { max: MAIL_THREAD_OUTBOX_MAX }),
+  }),
+  params: ["threadId"],
+});
+
 /**
  * The signature the account's messages go out with, as plain text (`text`
  * null: none set) — what the editor shows under the body. Read from the

@@ -6,6 +6,7 @@ import { mailComposeConfig, mailDraftIdKind } from "../core";
 export { ComposeButton } from "./components/compose-button";
 export { ComposeScope, ComposeSurface } from "./components/compose-windows";
 export { ReplyBox, type ReplyThread } from "./components/reply-box";
+export { useThreadOutbox, type ThreadOutbox } from "./components/thread-outbox";
 
 export default {
   description:

@@ -18,6 +18,7 @@ import {
   mailDraftServed,
   mailSignatureServed,
   mailSendJob,
+  mailThreadOutboxServed,
   mailDraftsRetention,
   outbox,
 } from "./internal/served";
@@ -49,6 +50,7 @@ export default {
     IdKinds.Kind({ kind: mailDraftIdKind }),
     ...mailDraftServed.declare,
     ...mailSignatureServed.declare,
+    ...mailThreadOutboxServed.declare,
     ...attachmentLinkContributions,
     ConfigV2.Register({ descriptor: mailComposeConfig }),
   ],

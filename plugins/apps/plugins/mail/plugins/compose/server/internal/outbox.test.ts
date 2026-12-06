@@ -315,6 +315,65 @@ describe("reply", () => {
   });
 });
 
+describe("the thread's outbox", () => {
+  test("a reply is listed queued (its draft message named), then sent, and leaves once sent long enough ago", async () => {
+    const h = harness();
+    const id = newId();
+    const d = await h.outbox.start(id, {
+      kind: "reply",
+      threadId: "t1",
+      messageId: "m1",
+    });
+    expect(await h.outbox.threadSends("t1")).toEqual([]);
+    await h.outbox.save(id, { ...d.content, body: "Thanks!" });
+    await h.outbox.mirror(id);
+    // Still being written: not a send.
+    expect(await h.outbox.threadSends("t1")).toEqual([]);
+    const draftMessage = (await h.row(id))!.providerMessageId;
+    expect(draftMessage).not.toBeNull();
+    await h.outbox.send(id, { ...d.content, body: "Thanks!" });
+    expect(await h.outbox.threadSends("t1")).toEqual([
+      {
+        draftId: id,
+        state: "queued",
+        draftMessageId: draftMessage,
+        sentMessageId: null,
+        text: "Thanks!",
+      },
+    ]);
+    h.advance(10_000);
+    await h.due(id);
+    const sent = (await h.row(id))!.sentMessageId;
+    expect(sent).not.toBeNull();
+    expect(await h.outbox.threadSends("t1")).toEqual([
+      {
+        draftId: id,
+        state: "sent",
+        draftMessageId: null,
+        sentMessageId: sent,
+        text: "Thanks!",
+      },
+    ]);
+    expect(await h.outbox.threadSends("other")).toEqual([]);
+    h.advance(11 * 60_000);
+    expect(await h.outbox.threadSends("t1")).toEqual([]);
+  });
+
+  test("an undone send leaves the outbox", async () => {
+    const h = harness();
+    const id = newId();
+    const d = await h.outbox.start(id, {
+      kind: "reply",
+      threadId: "t1",
+      messageId: "m1",
+    });
+    await h.outbox.send(id, { ...d.content, body: "Oops" });
+    expect(await h.outbox.threadSends("t1")).toHaveLength(1);
+    await h.outbox.undoSend(id);
+    expect(await h.outbox.threadSends("t1")).toEqual([]);
+  });
+});
+
 describe("the send-as identity", () => {
   test("drafts and sends go out under its display name, signed, the signature above the quote", async () => {
     const h = harness({

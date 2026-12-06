@@ -3,6 +3,7 @@ import {
   PaneHeaderBandLine,
 } from "@plugins/primitives/plugins/pane/web";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { initialFolds, isMessageOpen, toggleFold } from "../internal/folds";
 import { useDateFormatter } from "@plugins/fields/plugins/date/plugins/format/web";
 import { useLive } from "@plugins/network/plugins/live/web";
 import {
@@ -120,8 +121,17 @@ export function ThreadReader({
   tools,
   labels,
   footer,
+  hide,
+  tail,
 }: {
   threadId: string;
+  /**
+   * Messages the caller draws itself (a draft being sent, drawn by `tail`
+   * as the send): left out of the thread, and of what `footer` is given.
+   */
+  hide?: ReadonlySet<string>;
+  /** Drawn after the thread's last message, given the thread (the sends on their way). */
+  tail?: (thread: ReaderThread) => ReactNode;
   /** The thread's labels, drawn under its subject (absent: none). */
   labels?: ReactNode;
   /** Drawn under the thread once it is read (the reply box), given the thread. */
@@ -131,7 +141,23 @@ export function ThreadReader({
   /** The thread's tools (its triage, the pane's close), drawn at the bar's end (absent: none). */
   tools?: ReactNode;
 }): ReactNode {
-  const read = useLive(mailThread, { id: threadId });
+  const live = useLive(mailThread, { id: threadId });
+  const read = useMemo(
+    () =>
+      live.status === "loading" ||
+      live.status === "error" ||
+      hide === undefined ||
+      hide.size === 0
+        ? live
+        : {
+            ...live,
+            data: {
+              ...live.data,
+              messages: live.data.messages.filter((m) => !hide.has(m.id)),
+            },
+          },
+    [live, hide],
+  );
   let body: ReactNode;
   if (read.status === "loading") {
     body = (
@@ -143,7 +169,14 @@ export function ThreadReader({
     body = <ReadFailure error={read.error} />;
   } else {
     // Keyed by thread: another thread starts with its own folds.
-    body = <ThreadBody key={read.data.id} thread={read.data} labels={labels} />;
+    body = (
+      <ThreadBody
+        key={read.data.id}
+        thread={read.data}
+        labels={labels}
+        tail={tail?.(read.data)}
+      />
+    );
   }
   // The prototype's `.pane`: a card-toned surface ruled off the list, its
   // toolbar row 46px (`.rbar`). It fills the column from the top: the
@@ -270,28 +303,18 @@ function ReadFailure({ error }: { error: Error }): ReactNode {
 function ThreadBody({
   thread,
   labels,
+  tail,
 }: {
   thread: ReaderThread;
   labels: ReactNode;
+  tail: ReactNode;
 }): ReactNode {
   const now = useMemo(() => new Date(), []);
   const last = thread.messages.at(-1)?.id;
-  // The last message and the unread ones are open; a click opens another.
-  const [open, setOpen] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        thread.messages
-          .filter((m) => m.unread || m.id === last)
-          .map((m) => m.id),
-      ),
-  );
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // The last and the unread open; one that arrives while open opens too.
+  const [folds, setFolds] = useState(() => initialFolds(thread.messages));
+  const isOpen = (id: string) => isMessageOpen(folds, id, last);
+  const toggle = (id: string) => setFolds((prev) => toggleFold(prev, id, last));
   return (
     // The thread fills the pane, so the reply box sits at its foot.
     // The thread's image files are one gallery: ← / → steps between them.
@@ -307,10 +330,11 @@ function ThreadBody({
                   threadId={thread.id}
                   message={m}
                   now={now}
-                  folded={!open.has(m.id)}
+                  folded={!isOpen(m.id)}
                   onToggle={m.id === last ? undefined : () => toggle(m.id)}
                 />
               ))}
+              {tail}
             </Stack>
           </Stack>
         </Inset>

@@ -7801,22 +7801,24 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Contributes:
               - `IdKinds.Kind` "mdraft"
               - `ConfigV2.WebRegister` "mail-compose"
-            - Uses: 34 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
-              - `primitives/css/ui-kit` ×5
+            - Uses: 38 symbols — full list in [`plugins/apps/plugins/mail/plugins/compose/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/compose/REFERENCE.md)
+              - `primitives/css/ui-kit` ×6
               - `config_v2` ×3
               - `page/document-field` ×3
+              - `network/live/live-state` ×2
               - `primitives/css/fill` ×2
               - `primitives/css/spacing` ×2
               - `ids.IdKinds`
               - `infra/attachments.uploadAttachment`
               - `infra/endpoints.useFetchEndpoint`
-              - `network/live/live-state.matchResource`
               - `network/live.useLive`
+              - `primitives/css/center.Center`
               - `primitives/css/line.Line`
               - `primitives/css/pin.Pin`
               - `primitives/css/rigid.rigidClass`
               - `primitives/css/row.Row`
               - `primitives/css/scroll.Scroll`
+              - `primitives/css/spinner.Spinner`
               - `primitives/css/surface.Surface`
               - `primitives/css/text.Text`
               - `primitives/icon-button.IconButton`
@@ -7826,12 +7828,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/shortcuts.useSurfaceShortcuts`
               - `shell/notifications.useToast`
               - `ui/icons.Icon`
-            - Exports (types): `ReplyThread`
+            - Exports (types):
+              - `ReplyThread`
+              - `ThreadOutbox`
             - Exports (values):
               - `ComposeButton`
               - `ComposeScope`
               - `ComposeSurface`
               - `ReplyBox`
+              - `useThreadOutbox`
           - Server:
             - Contributes:
               - `ids.kind` "mdraft"
@@ -7839,6 +7844,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resource.declare` "mail.draft-attachment-links"
               - `resource.declare` "mail.draft-attachment-links:rows"
               - `resource.declare` "mail.signature"
+              - `resource.declare` "mail.thread-outbox"
               - `attachments.link` "mail_drafts"
               - `ConfigV2.Register` "mail-compose"
               - `fork-data-exclusion` "mail_drafts"
@@ -7872,6 +7878,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mail.draft-attachment-links` (keyed)
               - `mail.draft-attachment-links:rows` (keyed, point)
               - `mail.signature` (invalidate, snapshot)
+              - `mail.thread-outbox` (push, capped: MAIL_THREAD_OUTBOX_MAX)
             - Routes:
               - `POST /api/mail/drafts`
               - `PUT /api/mail/drafts/:id`
@@ -7903,6 +7910,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailDraft`
               - `MailDraftId`
               - `MessageParts`
+              - `ThreadSend`
             - Exports (values):
               - `asDocumentContent`
               - `bodySigned`
@@ -7923,6 +7931,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MAIL_BODY_DIALECT`
               - `MAIL_DRAFT_ATTACHMENTS_MAX`
               - `MAIL_DRAFT_REFUSALS`
+              - `MAIL_THREAD_OUTBOX_MAX`
               - `mailComposeConfig`
               - `mailDraft`
               - `mailDraftAttachmentLinks`
@@ -7930,6 +7939,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `mailDraftIdKind`
               - `MailDraftSchema`
               - `mailSignature`
+              - `mailThreadOutbox`
               - `messageIdsIn`
               - `messageParts`
               - `messageText`
@@ -7944,6 +7954,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `signatureText`
               - `startFrom`
               - `startMailDraft`
+              - `ThreadSendSchema`
               - `undoSendMailDraft`
           - Cross-plugin:
             - Uses tokens:
@@ -8975,12 +8986,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `MailShell.Provider` → `MailViewsScope`
               - `MailShell.Sidebar` "Mailboxes" → `MailSidebar`
               - `MailSources` "Mail" → `ThreadsSource`
-            - Uses: 89 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
+            - Uses: 90 symbols — full list in [`plugins/apps/plugins/mail/plugins/threads/REFERENCE.md`](../plugins/apps/plugins/mail/plugins/threads/REFERENCE.md)
               - `primitives/data-view` ×20
               - `primitives/css/ui-kit` ×11
               - `primitives/pane` ×6
               - `network/live/live-state` ×5
-              - `apps/mail/compose` ×3
+              - `apps/mail/compose` ×4
               - `apps/mail/facts` ×3
               - `config_v2` ×3
               - `primitives/data-view/list` ×3
@@ -56715,8 +56726,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `CenterProps`
             - Exports (values): `Center`
           - Cross-plugin:
-            - Imported by: 156 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
-              - `apps` ×51
+            - Imported by: 157 plugins — full list in [`plugins/primitives/plugins/css/plugins/center/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/center/REFERENCE.md)
+              - `apps` ×52
               - `primitives` ×31
               - `page` ×18
               - `conversations` ×13
@@ -57830,8 +57841,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `SpinnerProps`
             - Exports (values): `Spinner`
           - Cross-plugin:
-            - Imported by: 21 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
-              - `apps` ×9
+            - Imported by: 22 plugins — full list in [`plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/spinner/REFERENCE.md)
+              - `apps` ×10
               - `primitives` ×3
               - `companions` ×2
               - `conversations` ×2

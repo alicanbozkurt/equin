@@ -170,22 +170,24 @@ footer's Add signature puts it back.
   - Contributes:
     - `IdKinds.Kind` "mdraft"
     - `ConfigV2.WebRegister` "mail-compose"
-  - Uses: 34 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `primitives/css/ui-kit` ×5
+  - Uses: 38 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `primitives/css/ui-kit` ×6
     - `config_v2` ×3
     - `page/document-field` ×3
+    - `network/live/live-state` ×2
     - `primitives/css/fill` ×2
     - `primitives/css/spacing` ×2
     - `ids.IdKinds`
     - `infra/attachments.uploadAttachment`
     - `infra/endpoints.useFetchEndpoint`
-    - `network/live/live-state.matchResource`
     - `network/live.useLive`
+    - `primitives/css/center.Center`
     - `primitives/css/line.Line`
     - `primitives/css/pin.Pin`
     - `primitives/css/rigid.rigidClass`
     - `primitives/css/row.Row`
     - `primitives/css/scroll.Scroll`
+    - `primitives/css/spinner.Spinner`
     - `primitives/css/surface.Surface`
     - `primitives/css/text.Text`
     - `primitives/icon-button.IconButton`
@@ -195,12 +197,15 @@ footer's Add signature puts it back.
     - `primitives/shortcuts.useSurfaceShortcuts`
     - `shell/notifications.useToast`
     - `ui/icons.Icon`
-  - Exports (types): `ReplyThread`
+  - Exports (types):
+    - `ReplyThread`
+    - `ThreadOutbox`
   - Exports (values):
     - `ComposeButton`
     - `ComposeScope`
     - `ComposeSurface`
     - `ReplyBox`
+    - `useThreadOutbox`
 - Server:
   - Contributes:
     - `ids.kind` "mdraft"
@@ -208,6 +213,7 @@ footer's Add signature puts it back.
     - `resource.declare` "mail.draft-attachment-links"
     - `resource.declare` "mail.draft-attachment-links:rows"
     - `resource.declare` "mail.signature"
+    - `resource.declare` "mail.thread-outbox"
     - `attachments.link` "mail_drafts"
     - `ConfigV2.Register` "mail-compose"
     - `fork-data-exclusion` "mail_drafts"
@@ -241,6 +247,7 @@ footer's Add signature puts it back.
     - `mail.draft-attachment-links` (keyed)
     - `mail.draft-attachment-links:rows` (keyed, point)
     - `mail.signature` (invalidate, snapshot)
+    - `mail.thread-outbox` (push, capped: MAIL_THREAD_OUTBOX_MAX)
   - Routes:
     - `POST /api/mail/drafts`
     - `PUT /api/mail/drafts/:id`
@@ -272,6 +279,7 @@ footer's Add signature puts it back.
     - `MailDraft`
     - `MailDraftId`
     - `MessageParts`
+    - `ThreadSend`
   - Exports (values):
     - `asDocumentContent`
     - `bodySigned`
@@ -292,6 +300,7 @@ footer's Add signature puts it back.
     - `MAIL_BODY_DIALECT`
     - `MAIL_DRAFT_ATTACHMENTS_MAX`
     - `MAIL_DRAFT_REFUSALS`
+    - `MAIL_THREAD_OUTBOX_MAX`
     - `mailComposeConfig`
     - `mailDraft`
     - `mailDraftAttachmentLinks`
@@ -299,6 +308,7 @@ footer's Add signature puts it back.
     - `mailDraftIdKind`
     - `MailDraftSchema`
     - `mailSignature`
+    - `mailThreadOutbox`
     - `messageIdsIn`
     - `messageParts`
     - `messageText`
@@ -313,6 +323,7 @@ footer's Add signature puts it back.
     - `signatureText`
     - `startFrom`
     - `startMailDraft`
+    - `ThreadSendSchema`
     - `undoSendMailDraft`
 - Cross-plugin:
   - Uses tokens:
