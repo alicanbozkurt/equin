@@ -11,6 +11,7 @@ import { handleCollect } from "./internal/routes";
 import {
   analyticsConsentKeys,
   analyticsHits,
+  analyticsVisitsChangedDays,
   analyticsVisitMembers,
   analyticsVisitorLinks,
   analyticsVisits,
@@ -85,6 +86,11 @@ export default {
       table: analyticsVisitMembers,
       reason:
         "Written in bulk by the nightly rollup; no live-state resource reads it — the deploy app's report reads its own copy of it.",
+    }),
+    ExcludeFromChangeFeed({
+      table: analyticsVisitsChangedDays,
+      reason:
+        "Bumped on every public pageview, event and beacon; no live-state resource reads it — the deploy app's report reads its own copy of it.",
     }),
   ],
   register: [analyticsRollupJob, analyticsVisitsRetention],

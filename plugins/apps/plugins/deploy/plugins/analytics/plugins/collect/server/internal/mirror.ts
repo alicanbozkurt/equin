@@ -7,6 +7,7 @@ import {
   analyticsDaily,
   analyticsHits,
   analyticsConsentKeys,
+  analyticsVisitsChangedDays,
   analyticsSalts,
   analyticsVisitMembers,
   analyticsVisitorLinks,
@@ -18,7 +19,8 @@ import { ANALYTICS_MIRROR_SET_ID } from "../../core";
  * The `analytics` mirror set: what the deploy app copies from a deployed
  * site's box into this computer (`apps/deploy/site-mirror`) so its reports
  * run locally on the same SQL. The raw visits and hits (90 days; a deleted
- * visit's hits arrive as their own tombstones) and the forever rollups — also
+ * visit's hits arrive as their own tombstones), the forever rollups and which
+ * days changed since theirs (so a copy reads those from raw rows) — also
  * what a reader of a copy declares it reads (its change signal is the
  * replica's applied pages, never this computer's own rows).
  */
@@ -27,6 +29,7 @@ export const analyticsMirrorTables = [
   analyticsHits,
   analyticsDaily,
   analyticsVisitMembers,
+  analyticsVisitsChangedDays,
 ] as const;
 
 export const analyticsMirror = defineMirrorSet({

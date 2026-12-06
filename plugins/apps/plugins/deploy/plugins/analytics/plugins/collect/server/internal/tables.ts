@@ -258,3 +258,35 @@ export const analyticsDaily = pgTable(
     ),
   ],
 );
+
+/**
+ * The days whose visits changed since the rollup last summed them: one row per
+ * such day, stamped with the id of the last transaction that changed one of
+ * its visits (xid8 as a bigint: it never repeats). Every write to a visit (its
+ * pageviews, events, engagement — `writingVisits` in `collect.ts`) stamps its
+ * day, today's included; `rollupDay` deletes the row only when the stamp is
+ * still the one it read before summing, so a write racing the rollup keeps its
+ * day pending.
+ *
+ * What makes the stored totals exact for any day they are read for: a day
+ * counts as rolled up only with its memberships AND no row here
+ * (`isRolledUpDay`), so a report reads a changed day from raw rows, and the
+ * nightly run re-sums every changed day — a hit landing days after its visit's
+ * day included.
+ *
+ * The name sorts after `analytics_daily` and `analytics_visit_members` on
+ * purpose (code point and linguistic order alike): table-mirror streams one
+ * source transaction's rows ordered by table name and may cut a page inside
+ * it, so a rollup's delete of this row reaches a copy after its totals and
+ * memberships — never a moment where the copy reads half a rollup as settled
+ * (pinned in `mirror.test.ts`).
+ */
+export const analyticsVisitsChangedDays = pgTable(
+  "analytics_visits_changed_days",
+  {
+    /** A visit's day (`analyticsVisits.day`), UTC. */
+    day: date("day", { mode: "string" }).primaryKey(),
+    /** `pg_current_xact_id()` of the day's latest visit write; only compared. */
+    changedXid: bigint("changed_xid", { mode: "number" }).notNull(),
+  },
+);

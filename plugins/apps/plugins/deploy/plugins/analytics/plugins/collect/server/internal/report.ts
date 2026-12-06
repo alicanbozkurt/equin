@@ -18,6 +18,7 @@ import {
   type Audience,
   type AnalyticsReport,
   type Dimension,
+  type Granularity,
   type PeriodReport,
   type ReportPeriod,
   type ReportRow,
@@ -30,6 +31,7 @@ import {
   rawHourlyTotals,
   visitorCounts,
   type KeyedRow,
+  type MembershipSource,
   type VisitorGrouping,
   type VisitorRow,
 } from "./aggregate-sql";
@@ -68,7 +70,11 @@ export async function runAnalyticsQuery(
     };
   }
   const periods = planPeriods(query.range, now);
-  const ask = { source, audience: query.audience, filters: query.filters };
+  const ask: ReportAsk = {
+    read: readFrom(source, query, periods.current.granularity),
+    audience: query.audience,
+    filters: query.filters,
+  };
   const current = await periodData(dbx, ask, periods.current);
   const previous = query.compare
     ? await periodData(dbx, ask, periods.previous)
@@ -91,9 +97,33 @@ interface PeriodData {
   rows: Record<Dimension, ReportRow[]>;
 }
 
+/**
+ * Where a report's rows are read from — not its `source`, which is what the
+ * question may ask (stacked filters, an audience): every question the stored
+ * totals can answer is read from them for each rolled-up day, and from raw
+ * rows only for the rest (today, yesterday until its rollup, a day changed
+ * since its rollup). Both give the same numbers (the parity tests in
+ * `analytics.db.test.ts`); the stored half costs the days' totals, not their
+ * hits. The rest needs the raw rows: two filters, another audience than
+ * `visitors` (the totals hold visitors only), an hourly series (memberships
+ * keep the day).
+ */
+function readFrom(
+  source: ReportSource,
+  query: AnalyticsQuery,
+  granularity: Granularity,
+): MembershipSource {
+  if (source === "totals") return "totals";
+  const storedAnswers =
+    query.filters.length <= MAX_TOTALS_FILTERS &&
+    audienceAvailable("totals", query.audience) &&
+    granularity !== "hour";
+  return storedAnswers ? "totals" : "raw";
+}
+
 /** What every read of one report shares: its store, whose visits, which filters. */
 interface ReportAsk {
-  source: ReportSource;
+  read: MembershipSource;
   audience: Audience;
   filters: readonly AnalyticsFilter[];
 }
@@ -103,14 +133,14 @@ async function periodData(
   ask: ReportAsk,
   period: ReportPeriod,
 ): Promise<PeriodData> {
-  const { source, audience, filters } = ask;
+  const { read, audience, filters } = ask;
   const visitors = (groupBy: VisitorGrouping) =>
     visitorCounts(dbx, {
       from: period.from,
       to: period.to,
       audience,
       filters,
-      source,
+      source: read,
       groupBy,
     });
   const [daily, hourly, rowVisitors, bucketVisitors] = await Promise.all([
@@ -143,10 +173,10 @@ async function periodData(
 
 function dailyRows(
   dbx: AnalyticsReadDb,
-  { source, audience, filters }: ReportAsk,
+  { read, audience, filters }: ReportAsk,
   period: ReportPeriod,
 ): Promise<KeyedRow[]> {
-  if (source === "raw") {
+  if (read === "raw") {
     return rawDailyRows(dbx, {
       from: period.from,
       to: period.to,

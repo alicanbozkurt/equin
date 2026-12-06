@@ -30,7 +30,25 @@ deploy UI, or any particular site.
 - `analytics_visits` / `analytics_hits` — raw rows, kept `RAW_RETENTION_DAYS`
   (90). A visit is a run of activity from one visitor with no gap of 30
   minutes (it may cross midnight). It is attributed to the UTC day it
-  **started**.
+  **started**. Once ended it stays ended: an engagement beacon still records
+  its page's numbers on an ended visit but never moves its `last_at`, so the
+  next hit opens a new visit. (Before 2026-12-06 it did: the tracker beacons
+  the page it leaves just before the next pageview, so a tab reopened days
+  later revived its old visit — 187 of 5,646 equin.ai visits, 1,932
+  pageviews, some up to 6 days long. Those stored visits are not split.)
+  The same rule ends a visit whose visitor read one page for over 30 minutes
+  with no event and then moved on: the leave-beacon records the page's time,
+  and the next page opens a second visit — as GA4's 30-minute session does.
+- `analytics_visits_changed_days` — the days whose visits changed since the
+  rollup summed them (`day`, the last writing transaction's id). Every write
+  to a visit goes through `writingVisits` (`collect.ts`), which stamps each
+  day it touched last in the same transaction (in day order: the day's row is
+  every hit's last lock); `rollupDay` deletes the row only if the stamp did
+  not move while it summed. Its name sorts after `analytics_daily` and
+  `analytics_visit_members` because table-mirror streams a transaction's rows
+  in table-name order and may cut a page inside it (`tables.ts`). A day is **rolled up** only with memberships and no row
+  here (`isRolledUpDay`), so a pending day's stored totals are never read and
+  the nightly run re-sums exactly the pending days.
 - `analytics_daily` — forever. One row per (day, filter level, dimension, value),
   where a level is unfiltered (`none`) or exactly one `(dimension, value)` filter.
   Every column is additive, so any range is a sum.
@@ -110,10 +128,10 @@ Two definitions in `server/internal/aggregate-sql.ts`, one per question:
 A page row's `durationMs` (time on page) is that page's visible time minus its
 `idle` stretches — its active time on the page.
 
-**Stored totals were kept, not recomputed** (2026-11-15, active time): a day
-already rolled up keeps the wall-clock sum it was stored with; the nightly run
-re-rolls the last `ROLLUP_RECOMPUTE_DAYS`, and every day rolled up from then on
-counts active time. Only the 12-month range reads stored totals.
+**Stored totals** (2026-11-15, active time): a day rolled up before then kept
+the wall-clock sum it was stored with. On 2026-12-06 every day still inside
+the raw window (85 days) was marked pending, so the next nightly run re-summed
+them on today's definitions; older days keep what they were stored with.
 
 Earlier (2026-11-10, wall-clock with background): `gaps` landed that
 day and no deployed site had shipped it, so every visit in every stored
@@ -183,6 +201,14 @@ ranks each.
 - `totals` — reaches past it (the 12-month range): stored totals for rolled-up
   days plus raw rows for the rest (today, a missed night), at most one filter. A
   second filter gets `{ kind: "refused" }`, never an approximation.
+
+The source is what a question may ask, not where it is read from: a `raw`
+question the totals can answer (at most one filter, the `visitors` audience,
+not an hourly series) is read like a `totals` one too — stored totals and
+memberships for rolled-up days, raw rows only for today, yesterday until its
+rollup and any pending day (`readFrom`, `report.ts`). So a recompute costs
+the new traffic, not 30 days of hits (the deploy app recomputes on every
+page the mirror applies).
 
 ## The owner's own visits
 
@@ -457,6 +483,7 @@ dropped and re-copied.
     - `change-feed-exclusion` "analytics_visit_members"
     - `change-feed-exclusion` "analytics_visitor_links"
     - `change-feed-exclusion` "analytics_visits"
+    - `change-feed-exclusion` "analytics_visits_changed_days"
     - `fork-data-keep` "analytics_daily"
   - Uses:
     - `apps/deploy/analytics/host-only.capBodySize`

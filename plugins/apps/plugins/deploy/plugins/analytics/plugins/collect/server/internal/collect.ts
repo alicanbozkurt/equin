@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, gte, lte, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { SqlExecutable } from "@plugins/database/plugins/sql-rows/core";
 import type { IpCountryResult } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/ip-country/server";
 import { isBotUserAgent } from "@plugins/apps/plugins/deploy/plugins/analytics/plugins/host-only/server";
@@ -26,6 +27,7 @@ import {
 import {
   analyticsConsentKeys,
   analyticsHits,
+  analyticsVisitsChangedDays,
   analyticsSalts,
   analyticsVisitorLinks,
   analyticsVisits,
@@ -362,6 +364,54 @@ async function openVisit(
   return row.id;
 }
 
+/** Changes one visit's row; collect's only way to change a visit after opening it. */
+type WriteVisit = (
+  visitId: string,
+  set: PgUpdateSetSource<typeof analyticsVisits>,
+) => Promise<void>;
+
+/**
+ * Runs `body` with the transaction's one way to change visits, then marks
+ * every day it touched as changed since its rollup
+ * (`analyticsVisitsChangedDays`), in the same transaction — so no write can
+ * reach a day's visits without the nightly run re-summing that day, however
+ * late it lands. A day is stamped with this transaction's id, which never
+ * repeats, so a rollup comparing it cannot mistake a later write for the one
+ * it summed.
+ *
+ * The days are marked last, in day order: a day's row is shared by every hit
+ * of that day, so it must be the last lock a transaction takes — an event
+ * whose engagement touches an older visit of the same day, taken before its
+ * own visit's row, would otherwise wait on a beacon that waits on it.
+ */
+async function writingVisits<T>(
+  tx: Tx,
+  body: (write: WriteVisit) => Promise<T>,
+): Promise<T> {
+  const days = new Set<string>();
+  const result = await body(async (visitId, set) => {
+    const [visit] = await tx
+      .update(analyticsVisits)
+      .set(set)
+      .where(eq(analyticsVisits.id, visitId))
+      .returning({ day: analyticsVisits.day });
+    if (!visit)
+      throw new Error(`analytics: visit ${visitId} vanished mid-write`);
+    days.add(visit.day);
+  });
+  const changedXid = sql`pg_current_xact_id()::text::bigint`;
+  for (const day of [...days].sort()) {
+    await tx
+      .insert(analyticsVisitsChangedDays)
+      .values({ day, changedXid })
+      .onConflictDoUpdate({
+        target: analyticsVisitsChangedDays.day,
+        set: { changedXid },
+      });
+  }
+  return result;
+}
+
 // ── hits ─────────────────────────────────────────────────────────────────
 
 async function recordPageview(
@@ -371,44 +421,43 @@ async function recordPageview(
   lookupCountry: CountryLookup,
 ): Promise<CollectResponse> {
   const key = await visitorKeyFor(dbx, body, ctx);
-  return withVisitorLock(dbx, key, async (tx) => {
-    // The tracker mints the id; one already recorded is a replay (or a
-    // forged id): recording it again would be a second pageview.
-    if (body.pageviewId !== undefined) {
-      const [taken] = await tx
-        .select({ id: analyticsHits.id })
-        .from(analyticsHits)
-        .where(eq(analyticsHits.id, body.pageviewId));
-      if (taken) return { outcome: "ignored", reason: "duplicate-pageview" };
-    }
-    const visitor = await resolveVisitor(tx, key);
-    const visitId =
-      (await findLiveVisitId(tx, visitor.visitorId, ctx.now)) ??
-      (await openVisit(tx, {
-        visitor,
-        host: body.host,
-        path: body.path,
-        referrer: body.referrer,
-        utm: body.utm,
-        owner: body.owner === true,
-        ctx,
-        lookupCountry,
-      }));
-    const [hit] = await tx
-      .insert(analyticsHits)
-      .values({
-        ...(body.pageviewId !== undefined ? { id: body.pageviewId } : {}),
-        visitId,
-        ts: ctx.now,
-        kind: "pageview",
-        path: body.path,
-        ...(body.viewport ? { viewport: body.viewport } : {}),
-      })
-      .returning({ id: analyticsHits.id });
-    if (!hit) throw new Error("analytics: pageview insert returned no row");
-    await tx
-      .update(analyticsVisits)
-      .set({
+  return withVisitorLock(dbx, key, (tx) =>
+    writingVisits(tx, async (write) => {
+      // The tracker mints the id; one already recorded is a replay (or a
+      // forged id): recording it again would be a second pageview.
+      if (body.pageviewId !== undefined) {
+        const [taken] = await tx
+          .select({ id: analyticsHits.id })
+          .from(analyticsHits)
+          .where(eq(analyticsHits.id, body.pageviewId));
+        if (taken) return { outcome: "ignored", reason: "duplicate-pageview" };
+      }
+      const visitor = await resolveVisitor(tx, key);
+      const visitId =
+        (await findLiveVisitId(tx, visitor.visitorId, ctx.now)) ??
+        (await openVisit(tx, {
+          visitor,
+          host: body.host,
+          path: body.path,
+          referrer: body.referrer,
+          utm: body.utm,
+          owner: body.owner === true,
+          ctx,
+          lookupCountry,
+        }));
+      const [hit] = await tx
+        .insert(analyticsHits)
+        .values({
+          ...(body.pageviewId !== undefined ? { id: body.pageviewId } : {}),
+          visitId,
+          ts: ctx.now,
+          kind: "pageview",
+          path: body.path,
+          ...(body.viewport ? { viewport: body.viewport } : {}),
+        })
+        .returning({ id: analyticsHits.id });
+      if (!hit) throw new Error("analytics: pageview insert returned no row");
+      await write(visitId, {
         pageviews: sql`${analyticsVisits.pageviews} + 1`,
         exitPath: body.path,
         exitAt: ctx.now,
@@ -417,10 +466,10 @@ async function recordPageview(
         lastAt: ctx.now,
         // A device marked mid-visit makes the whole visit the owner's.
         ...(body.owner ? { owner: true } : {}),
-      })
-      .where(eq(analyticsVisits.id, visitId));
-    return { outcome: "pageview", pageviewId: hit.id };
-  });
+      });
+      return { outcome: "pageview", pageviewId: hit.id };
+    }),
+  );
 }
 
 /**
@@ -437,41 +486,41 @@ async function recordEvent(
   lookupCountry: CountryLookup,
 ): Promise<CollectResponse> {
   const key = await visitorKeyFor(dbx, body, ctx);
-  return withVisitorLock(dbx, key, async (tx) => {
-    const visitor = await resolveVisitor(tx, key);
-    const visitId =
-      (await findLiveVisitId(tx, visitor.visitorId, ctx.now)) ??
-      (await openVisit(tx, {
-        visitor,
-        host: body.host,
+  return withVisitorLock(dbx, key, (tx) =>
+    writingVisits(tx, async (write) => {
+      const visitor = await resolveVisitor(tx, key);
+      const visitId =
+        (await findLiveVisitId(tx, visitor.visitorId, ctx.now)) ??
+        (await openVisit(tx, {
+          visitor,
+          host: body.host,
+          path: body.path,
+          referrer: undefined,
+          utm: undefined,
+          owner: body.owner === true,
+          ctx,
+          lookupCountry,
+        }));
+      await tx.insert(analyticsHits).values({
+        visitId,
+        ts: ctx.now,
+        kind: "event",
         path: body.path,
-        referrer: undefined,
-        utm: undefined,
-        owner: body.owner === true,
-        ctx,
-        lookupCountry,
-      }));
-    await tx.insert(analyticsHits).values({
-      visitId,
-      ts: ctx.now,
-      kind: "event",
-      path: body.path,
-      eventName: body.name,
-      eventProps: body.props ?? null,
-    });
-    // Before the visit's own update: an engagement locks its pageview's row,
-    // then its visit's, as a beacon does, so the two never wait on each other.
-    if (body.engagement) await applyEngagement(tx, body.engagement, ctx.now);
-    await tx
-      .update(analyticsVisits)
-      .set({
+        eventName: body.name,
+        eventProps: body.props ?? null,
+      });
+      // Before the visit's own update: an engagement locks its pageview's row,
+      // then its visit's, as a beacon does, so the two never wait on each other.
+      if (body.engagement)
+        await applyEngagement(tx, write, body.engagement, ctx.now);
+      await write(visitId, {
         events: sql`${analyticsVisits.events} + 1`,
         lastAt: ctx.now,
         ...(body.owner ? { owner: true } : {}),
-      })
-      .where(eq(analyticsVisits.id, visitId));
-    return { outcome: "event" };
-  });
+      });
+      return { outcome: "event" };
+    }),
+  );
 }
 
 /**
@@ -498,7 +547,7 @@ async function recordEngagement(
   now: Date,
 ): Promise<CollectResponse> {
   return dbx.transaction(async (tx) =>
-    (await applyEngagement(tx, body, now))
+    (await writingVisits(tx, (write) => applyEngagement(tx, write, body, now)))
       ? { outcome: "engagement" }
       : { outcome: "ignored", reason: "unknown-pageview" },
   );
@@ -514,6 +563,7 @@ async function recordEngagement(
  */
 async function applyEngagement(
   tx: Tx,
+  write: WriteVisit,
   body: Omit<EngagementBody, "kind">,
   now: Date,
 ): Promise<boolean> {
@@ -552,13 +602,15 @@ async function applyEngagement(
         : {}),
     })
     .where(eq(analyticsHits.id, body.pageviewId));
-  await tx
-    .update(analyticsVisits)
-    .set({
-      engagedMs: sql`${analyticsVisits.engagedMs} + ${delta}`,
-      exitEngagedMs: sql`CASE WHEN ${analyticsVisits.exitPageviewId} = ${body.pageviewId} THEN ${engagedMs} ELSE ${analyticsVisits.exitEngagedMs} END`,
-      lastAt: sql`GREATEST(${analyticsVisits.lastAt}, ${now})`,
-    })
-    .where(eq(analyticsVisits.id, hit.visitId));
+  await write(hit.visitId, {
+    engagedMs: sql`${analyticsVisits.engagedMs} + ${delta}`,
+    exitEngagedMs: sql`CASE WHEN ${analyticsVisits.exitPageviewId} = ${body.pageviewId} THEN ${engagedMs} ELSE ${analyticsVisits.exitEngagedMs} END`,
+    // A sign of life only for a visit still live: one that ended (30 min with
+    // nothing) stays ended. The tracker beacons the page it leaves just before
+    // the next pageview, so a tab reopened days later used to revive its old
+    // visit here and glue the new session onto it (187 of 5,646 equin.ai
+    // visits, 1,932 pageviews, up to 6 days long, by Dec 5).
+    lastAt: sql`CASE WHEN ${analyticsVisits.lastAt} > ${liveVisitCutoff(now)} THEN GREATEST(${analyticsVisits.lastAt}, ${now}) ELSE ${analyticsVisits.lastAt} END`,
+  });
   return true;
 }

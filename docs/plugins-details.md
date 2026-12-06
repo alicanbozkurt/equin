@@ -2050,6 +2050,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `change-feed-exclusion` "analytics_visit_members"
                   - `change-feed-exclusion` "analytics_visitor_links"
                   - `change-feed-exclusion` "analytics_visits"
+                  - `change-feed-exclusion` "analytics_visits_changed_days"
                   - `fork-data-keep` "analytics_daily"
                 - Uses:
                   - `apps/deploy/analytics/host-only.capBodySize`

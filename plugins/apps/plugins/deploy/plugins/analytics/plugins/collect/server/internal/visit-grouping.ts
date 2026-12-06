@@ -1,7 +1,9 @@
 /**
  * A visit is a run of activity from one daily visitor hash with no gap of
  * {@link VISIT_IDLE_TIMEOUT_MS} or more. Activity is a pageview, an event, or an
- * engagement beacon (the tab being hidden is proof someone was on it).
+ * engagement beacon (the tab being hidden is proof someone was on it) — a
+ * beacon only while the visit is live: an ended visit stays ended, and its
+ * page's late beacon records its numbers without reviving it.
  */
 export const VISIT_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 {
-  "id": "3163c6e0-0bee-48b6-8187-f2e136ae8cea",
-  "prevId": "6fc77dd8-71c1-4a3e-b03f-ec04c7761a77",
+  "id": "9ea7862d-a09e-405a-93c9-8d5f2b0341b1",
+  "prevId": "3163c6e0-0bee-48b6-8187-f2e136ae8cea",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1835,6 +1835,31 @@
           "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.analytics_visits_changed_days": {
+      "name": "analytics_visits_changed_days",
+      "schema": "",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "changed_xid": {
+          "name": "changed_xid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

@@ -96,6 +96,7 @@ import {
   analyticsConsentKeys,
   analyticsDaily,
   analyticsHits,
+  analyticsVisitsChangedDays,
   analyticsSalts,
   analyticsVisitMembers,
   analyticsVisitorLinks,
@@ -1650,6 +1651,146 @@ describe("the owner's own visits", () => {
       kind: "refused",
       reason: "audience-beyond-raw-window",
     });
+  });
+});
+
+describe("an ended visit stays ended; a late change re-rolls its day", () => {
+  // Days nothing else touches, each scenario rolled back after.
+  const day = "2026-09-15";
+  const later = addDays(day, 2);
+  const X = { ip: "203.0.113.20", ua: UA.chromeMac };
+  const send = (
+    dbx: Parameters<typeof recordCollect>[0],
+    body: z.input<typeof CollectBodySchema>,
+    now: Date,
+  ) =>
+    recordCollect(
+      dbx,
+      CollectBodySchema.parse(body),
+      { ip: X.ip, userAgent: X.ua, acceptLanguage: "en-US", now },
+      (ip) => countries.lookup(ip),
+    );
+  const visitsOfX = (dbx: Pick<TestDb["db"], "select">) =>
+    dbx
+      .select({
+        id: analyticsVisits.id,
+        day: analyticsVisits.day,
+        lastAt: analyticsVisits.lastAt,
+        engagedMs: analyticsVisits.engagedMs,
+      })
+      .from(analyticsVisits)
+      .where(sql`${analyticsVisits.day} IN (${day}, ${later})`)
+      .orderBy(analyticsVisits.startedAt);
+  const summary = async (dbx: AnalyticsReadDb, filters: AnalyticsFilter[]) => {
+    const result = await runAnalyticsQuery(
+      dbx,
+      { range: "7d", compare: false, audience: "visitors", filters },
+      at(later, "12:00"),
+    );
+    if (result.kind !== "report") throw new Error("expected a report");
+    return result.report.current.summary;
+  };
+
+  test("a beacon days later records its page but does not revive the visit: the next pageview opens a new one", async () => {
+    expect(
+      t.db.transaction(async (tx) => {
+        const first = pageviewId(
+          await send(
+            tx,
+            { kind: "pageview", host, path: "/" },
+            at(day, "10:00"),
+          ),
+        );
+        // The tab is reopened two days later: the tracker beacons the page it
+        // leaves, then sends the next pageview.
+        await send(
+          tx,
+          { kind: "engagement", pageviewId: first, engagedMs: 30_000 },
+          at(later, "10:00"),
+        );
+        await send(
+          tx,
+          { kind: "pageview", host, path: "/story" },
+          at(later, "10:00"),
+        );
+        const visits = await visitsOfX(tx);
+        expect(visits.map((v) => v.day)).toEqual([day, later]);
+        expect(visits[0]?.lastAt).toEqual(at(day, "10:00"));
+        expect(visits[0]?.engagedMs).toBe(30_000);
+        tx.rollback();
+      }),
+    ).rejects.toThrow(TransactionRollbackError);
+  });
+
+  test("a change to a rolled-up day marks it pending: read from raw rows until the nightly run re-sums it", async () => {
+    expect(
+      t.db.transaction(async (tx) => {
+        const first = pageviewId(
+          await send(
+            tx,
+            { kind: "pageview", host, path: "/" },
+            at(day, "23:50"),
+          ),
+        );
+        await runRollup(tx, at(addDays(day, 1), "00:15"));
+        await assertDaysRolledUp(tx, [day]);
+        const settled = await summary(tx, []);
+        // Days later, the page's late beacon lands on the ended visit.
+        await send(
+          tx,
+          { kind: "engagement", pageviewId: first, engagedMs: 90_000 },
+          at(later, "09:00"),
+        );
+        expect(
+          await tx
+            .select({ day: analyticsVisitsChangedDays.day })
+            .from(analyticsVisitsChangedDays),
+        ).toContainEqual({ day });
+        expect(assertDaysRolledUp(tx, [day])).rejects.toThrow(day);
+        const pending = await summary(tx, []);
+        expect(pending.durationMs).toBe(settled.durationMs + 90_000);
+        const { days } = await runRollup(tx, at(addDays(later, 1), "00:15"));
+        expect(days).toContain(day);
+        await assertDaysRolledUp(tx, [day]);
+        const stored = await dailyTotalsRows(tx, {
+          from: day,
+          to: day,
+          level: { kind: "unfiltered" },
+          dimensions: "total",
+        });
+        expect(stored[0]?.durationMs).toBe(pending.durationMs);
+        expect(await summary(tx, [])).toEqual(pending);
+        tx.rollback();
+      }),
+    ).rejects.toThrow(TransactionRollbackError);
+  });
+
+  test("a report the totals can answer reads a settled day from them, a pending day or stacked filters from raw rows", async () => {
+    expect(
+      t.db.transaction(async (tx) => {
+        await send(tx, { kind: "pageview", host, path: "/" }, at(day, "10:00"));
+        await runRollup(tx, at(addDays(day, 1), "00:15"));
+        const raw = await summary(tx, []);
+        // Tamper with the stored total: only a read of it can see this.
+        await tx
+          .update(analyticsDaily)
+          .set({ pageviews: sql`${analyticsDaily.pageviews} + 1000` })
+          .where(
+            sql`${analyticsDaily.day} = ${day} AND ${analyticsDaily.filterDim} = 'none' AND ${analyticsDaily.dimension} = 'total'`,
+          );
+        expect((await summary(tx, [])).pageviews).toBe(raw.pageviews + 1000);
+        const stacked: AnalyticsFilter[] = [
+          { dimension: "page", value: "/" },
+          { dimension: "device", value: "desktop" },
+        ];
+        expect((await summary(tx, stacked)).pageviews).toBeLessThan(1000);
+        await tx
+          .insert(analyticsVisitsChangedDays)
+          .values({ day, changedXid: 1 });
+        expect((await summary(tx, [])).pageviews).toBe(raw.pageviews);
+        tx.rollback();
+      }),
+    ).rejects.toThrow(TransactionRollbackError);
   });
 });
 

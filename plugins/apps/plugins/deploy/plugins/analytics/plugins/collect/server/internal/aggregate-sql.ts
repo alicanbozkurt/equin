@@ -1,4 +1,4 @@
-import { eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import {
@@ -17,6 +17,7 @@ import {
 import type { AnalyticsDb, AnalyticsReadDb } from "./collect";
 import {
   analyticsDaily,
+  analyticsVisitsChangedDays,
   analyticsVisitMembers,
   analyticsVisits,
 } from "./tables";
@@ -313,14 +314,30 @@ export function audienceCondition(audience: Audience): SQL {
 }
 
 /**
- * Over visit alias `v`: its day is rolled up. Memberships are the marker, not
- * the daily totals: the rollup writes every visit's memberships (the owner's
- * included) but sums visitors only, so a day whose only visits were the
- * owner's has memberships and no totals — and is still summed.
+ * Over a day expression: no visit of that day changed since the rollup last
+ * summed it (`analytics_visits_changed_days`). A stored total or membership of a
+ * pending day is never read: the day is read from raw rows instead, until the
+ * nightly run re-sums it.
  */
-const isRolledUp = sql`EXISTS (
-  SELECT 1 FROM analytics_visit_members s WHERE s.day = v.day
-)`;
+function isSettled(day: SQL): SQL {
+  return sql`NOT EXISTS (SELECT 1 FROM analytics_visits_changed_days rp WHERE rp.day = ${day})`;
+}
+
+/**
+ * Over a day expression: the day is rolled up — summed, and settled since.
+ * Memberships are the marker, not the daily totals: the rollup writes every
+ * visit's memberships (the owner's included) but sums visitors only, so a day
+ * whose only visits were the owner's has memberships and no totals — and is
+ * still summed.
+ */
+function isRolledUpDay(day: SQL): SQL {
+  return sql`(EXISTS (
+    SELECT 1 FROM analytics_visit_members s WHERE s.day = ${day}
+  ) AND ${isSettled(day)})`;
+}
+
+/** Over visit alias `v`: its day is rolled up ({@link isRolledUpDay}). */
+const isRolledUp = isRolledUpDay(sql`v.day`);
 
 /**
  * Raw per-day rows (every dimension plus `total`) for visits that started on
@@ -404,6 +421,7 @@ export async function dailyTotalsRows(
       FROM analytics_daily
       WHERE filter_dim = ${filterDim} AND filter_value = ${filterValue}
         AND day BETWEEN ${opts.from} AND ${opts.to}
+        AND ${isRolledUpDay(sql`analytics_daily.day`)}
         ${dimensionScope === null ? sql`` : sql`AND dimension = ${dimensionScope}`}`,
   });
 }
@@ -418,6 +436,13 @@ export async function dailyTotalsRows(
  */
 export async function rollupDay(dbx: AnalyticsDb, day: string): Promise<void> {
   await dbx.transaction(async (tx) => {
+    // Read before summing: a write landing from here on either is in the sums
+    // below or has restamped the day, so the delete at the end keeps it.
+    // (A write still in flight holds the row: the delete waits for it.)
+    const [pending] = await tx
+      .select({ changedXid: analyticsVisitsChangedDays.changedXid })
+      .from(analyticsVisitsChangedDays)
+      .where(eq(analyticsVisitsChangedDays.day, day));
     await tx.delete(analyticsDaily).where(eq(analyticsDaily.day, day));
     // sql-writes:hand-written — set-based INSERT … SELECT over the WITH aggregation of a day's raw visits
     await tx.execute(sql`
@@ -441,6 +466,15 @@ export async function rollupDay(dbx: AnalyticsDb, day: string): Promise<void> {
       SELECT DISTINCT mm.visit_id, b.day, b.visitor_id, b.owner, mm.dim, mm.value
       FROM m mm JOIN base b ON b.id = mm.visit_id
       WHERE mm.dim <> ${UNFILTERED_LEVEL}`);
+    if (pending)
+      await tx
+        .delete(analyticsVisitsChangedDays)
+        .where(
+          and(
+            eq(analyticsVisitsChangedDays.day, day),
+            eq(analyticsVisitsChangedDays.changedXid, pending.changedXid),
+          ),
+        );
   });
 }
 
@@ -522,7 +556,8 @@ export async function visitorCounts(
         mem AS (
           SELECT s.visit_id, s.day, NULL::timestamptz AS started_at, s.visitor_id, s.dim, s.value
           FROM analytics_visit_members s
-          WHERE s.day BETWEEN ${opts.from} AND ${opts.to} AND NOT s.owner${sql.join(storedKept, sql``)}
+          WHERE s.day BETWEEN ${opts.from} AND ${opts.to} AND NOT s.owner
+            AND ${isSettled(sql`s.day`)}${sql.join(storedKept, sql``)}
           UNION ALL ${rawArm}
         )`;
   const [key, dimScope] = visitorGrouping(opts.groupBy, opts.source);
@@ -577,16 +612,17 @@ function bucketKey(granularity: Granularity, source: MembershipSource): SQL {
 const DayRow = z.object({ day: z.string() });
 
 /**
- * Completed days (before `today`) that have visits but are not rolled up (no
- * memberships): a night the rollup did not run (or ran before memberships
- * existed). The rollup backfills them.
+ * Completed days (before `today`) that have visits but are not rolled up
+ * ({@link isRolledUpDay}): never summed (a night the rollup did not run), or
+ * changed since they were — yesterday's late visits, a hit days after its
+ * visit's day. The nightly run sums exactly these.
  */
-export async function daysMissingTotals(
+export async function daysToRollUp(
   dbx: AnalyticsReadDb,
   today: string,
 ): Promise<string[]> {
   const rows = await executeRows(dbx, {
-    label: "analytics.daysMissingTotals",
+    label: "analytics.daysToRollUp",
     row: DayRow,
     query: sql`
       SELECT DISTINCT v.day::text AS day FROM analytics_visits v
@@ -597,7 +633,7 @@ export async function daysMissingTotals(
   return rows.map((r) => r.day);
 }
 
-/** Which of `days` are rolled up (have their memberships; see {@link isRolledUp}). */
+/** Which of `days` are rolled up ({@link isRolledUpDay}: summed and settled since). */
 export async function rolledUpDays(
   dbx: AnalyticsReadDb,
   days: readonly string[],
@@ -611,7 +647,7 @@ export async function rolledUpDays(
       WHERE v.day IN (${sql.join(
           days.map((d) => sql`${d}`),
           sql`, `,
-        )})`,
+      )}) AND ${isSettled(sql`v.day`)}`,
   });
   return new Set(rows.map((r) => r.day));
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@plugins/database/server";
 import { defineJob } from "@plugins/infra/plugins/jobs/server";
 import { CONSENT_KEY_DAYS, addDays, utcDay } from "../../core";
-import { daysMissingTotals, rollupDay } from "./aggregate-sql";
+import { daysToRollUp, rollupDay } from "./aggregate-sql";
 import { firstIdentityDay, type AnalyticsDb } from "./collect";
 import {
   analyticsConsentKeys,
@@ -12,32 +12,22 @@ import {
 } from "./tables";
 
 /**
- * How many completed days every run recomputes, whether or not they already
- * have totals. A visit is attributed to the day it STARTED, and one that began
- * just before midnight can keep collecting hits after the 00:15 run — so the
- * next night sums that day again with those late hits in.
- */
-export const ROLLUP_RECOMPUTE_DAYS = 2;
-
-/**
- * One rollup run as of `now`: recompute the last {@link ROLLUP_RECOMPUTE_DAYS}
- * completed days, backfill any older completed day that has visits but no
- * totals or memberships, then delete every salt and hash → visitor link older
- * than the identity window, so a visitor absent that long can never be linked
- * again, and every consent key unused for `CONSENT_KEY_DAYS` (its browser has
- * forgotten it). Returns the days it summed.
+ * One rollup run as of `now`: sum every completed day that is not rolled up
+ * ({@link daysToRollUp}) — never summed, or changed since: a visit is
+ * attributed to the day it STARTED, so a visit running past midnight, or an
+ * engagement beacon landing days later, changes a day already summed, and
+ * marks it pending (`analytics_visits_changed_days`). Then delete every salt and
+ * hash → visitor link older than the identity window, so a visitor absent
+ * that long can never be linked again, and every consent key unused for
+ * `CONSENT_KEY_DAYS` (its browser has forgotten it). Returns the days it
+ * summed.
  */
 export async function runRollup(
   dbx: AnalyticsDb,
   now: Date,
 ): Promise<{ days: string[] }> {
   const today = utcDay(now);
-  const recent = Array.from({ length: ROLLUP_RECOMPUTE_DAYS }, (_, i) =>
-    addDays(today, -(i + 1)),
-  );
-  const days = [
-    ...new Set([...(await daysMissingTotals(dbx, today)), ...recent]),
-  ].sort();
+  const days = await daysToRollUp(dbx, today);
   for (const day of days) {
     await rollupDay(dbx, day);
   }
