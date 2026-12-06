@@ -7,10 +7,17 @@ import {
   releaseFacts,
   type DeliveryEvent,
 } from "./events";
-import { markConnected, markDelivered, repoSigning } from "./forwarders";
+import {
+  forwarderHooks,
+  markConnected,
+  markDelivered,
+  markHook,
+  repoSigning,
+} from "./forwarders";
 import { addFailedJob, deleteRelease, upsertRelease } from "./ingest";
 import { followJobRun, ingestRun } from "./job-run";
-import { catchUps, runningGh } from "./lifecycle";
+import { catchUps, githubEventsLog, runningGh } from "./lifecycle";
+import { unsignedDelivery } from "./refusal";
 
 function isDeliveryEvent(name: string | null): name is DeliveryEvent {
   return name !== null && (DELIVERY_EVENTS as string[]).includes(name);
@@ -20,15 +27,18 @@ function isDeliveryEvent(name: string | null): name is DeliveryEvent {
  * `POST /api/github-events/deliveries` — one GitHub delivery, posted by a
  * forwarder. The signature is checked over the raw bytes before anything is
  * parsed: a body no current forwarder signed is refused (401) and never
- * read. An event of a workflow or release nobody watches is dropped.
+ * read; the refusal names the hook that sent it (`./refusal`). An event of
+ * a workflow or release nobody watches is dropped.
  */
 export async function handleDelivery(req: Request): Promise<Response> {
   const body = new Uint8Array(await req.arrayBuffer());
   const repo = repoSigning(body, req.headers.get("x-hub-signature-256"));
-  if (repo === null)
-    return new Response("signature does not match any forwarder's secret\n", {
-      status: 401,
-    });
+  if (repo === null) {
+    const refusal = unsignedDelivery(req.headers, forwarderHooks());
+    githubEventsLog.publish(refusal.detail);
+    return new Response(refusal.body, { status: 401 });
+  }
+  markHook(repo, req.headers.get("x-github-hook-id"));
   const event = req.headers.get("x-github-event");
   if (!isDeliveryEvent(event))
     return new Response(`event ${event ?? "(none)"} is not forwarded\n`, {

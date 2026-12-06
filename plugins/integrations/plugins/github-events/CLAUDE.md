@@ -55,7 +55,14 @@ stamps a forwarded request a visitor (`x-forwarded-*`). Its authentication is
 `X-Hub-Signature-256`, checked over the raw bytes, constant-time, against each
 running forwarder's current secret — the one that verifies names the repo
 (and the payload must agree). Nothing is parsed before that; a bad signature is
-a 401.
+a 401 whose body (kept in main's `http-refusals` log) says why and names its
+sender (`machine/internal/refusal.ts`): event, `X-GitHub-Delivery`,
+`X-GitHub-Hook-ID` and the hook's target — and whether that hook is a current
+forwarder's (learnt from its ping or a delivery it signed: then the body
+changed on the way or the secret is wrong) or none (a forwarder start that is
+gone, or another webhook pointed here). The body echoes only the caller's own
+headers (the endpoint is public); the running forwarders' repos and hook ids go
+to the `github-events` log channel beside it.
 
 - **The ping is asked for, not awaited.** GitHub pings a hook once, when the
   extension creates it — before the extension has dialled GitHub's relay, so

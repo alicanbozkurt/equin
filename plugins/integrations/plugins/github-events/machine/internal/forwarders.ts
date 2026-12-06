@@ -23,6 +23,7 @@ import {
   pingForwarderHook,
   type GhTools,
 } from "./gh";
+import { hookIdOf, type ForwarderHook } from "./refusal";
 import { signatureMatches } from "./signature";
 
 /**
@@ -47,6 +48,12 @@ interface Forwarder {
   status: ForwarderStatus;
   /** The forwarder's last stderr line — what a death is explained with. */
   lastLine: string | null;
+  /**
+   * The current start's hook on GitHub, as its ping or a delivery it signed
+   * named it; `null` until then. A refused delivery is told apart by it
+   * (`./refusal`).
+   */
+  hookId: string | null;
 }
 
 type Setup =
@@ -172,6 +179,7 @@ export function startForwarders(
         since: new Date().toISOString(),
       },
       lastLine: null,
+      hookId: null,
     };
     forwarders.set(repo, forwarder);
     const instance = forwarderDaemon.spawnProcess({
@@ -181,6 +189,7 @@ export function startForwarders(
       argv: () => {
         forwarder.secret = randomBytes(32).toString("hex");
         forwarder.lastLine = null;
+        forwarder.hookId = null;
         return forwardArgv({
           tools,
           repo,
@@ -194,13 +203,19 @@ export function startForwarders(
         if (text !== "") forwarder.lastLine = text;
         // Its socket is open: ask for the ping the hook's creation may have
         // sent before anyone listened (`pingForwarderHook`).
-        if (text === FORWARDER_READY_LINE)
-          void pingForwarderHook(tools.gh, repo).catch((err: unknown) =>
+        if (text !== FORWARDER_READY_LINE) return;
+        const secret = forwarder.secret;
+        void pingForwarderHook(tools.gh, repo).then(
+          (hookId) => {
+            // Still this start's: a respawn mints a new secret first.
+            if (forwarder.secret === secret) forwarder.hookId = hookId;
+          },
+          (err: unknown) =>
             reportServerError({
               message: `[github-events] asking GitHub to ping ${repo}'s forwarder hook failed (it stays connecting until a delivery arrives): ${err instanceof Error ? err.message : String(err)}`,
               ...crashFieldsOf(err, `github-events:ping:${repo}`),
             }),
-          );
+        );
       },
       onState: (t) => onTransition(repo, t),
     });
@@ -217,6 +232,21 @@ export async function stopForwarders(): Promise<void> {
   await Promise.all(running.map((i) => i.stop()));
   setup = { kind: "off" };
   changed();
+}
+
+/**
+ * A delivery `repo`'s current forwarder signed came from hook `hookId`
+ * (its `X-GitHub-Hook-ID`): that is the current start's hook.
+ */
+export function markHook(repo: string, header: string | null): void {
+  const f = forwarders.get(repo);
+  const hookId = hookIdOf(header);
+  if (f !== undefined && hookId !== null) f.hookId = hookId;
+}
+
+/** Every running forwarder's repo and current hook, for a refusal to name. */
+export function forwarderHooks(): ForwarderHook[] {
+  return [...forwarders].map(([repo, f]) => ({ repo, hookId: f.hookId }));
 }
 
 /**

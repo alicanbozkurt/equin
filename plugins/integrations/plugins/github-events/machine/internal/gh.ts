@@ -135,12 +135,13 @@ const HookListSchema = z.array(
  * lands first GitHub's relay answers 404 and the ping is lost — GitHub never
  * sends it again, so the forwarder would stay `connecting` and owe its
  * catch-up until the next restart (2026-12-01, equinai/equin). Asked once the
- * extension says its socket is open, the ping has a listener.
+ * extension says its socket is open, the ping has a listener. Answers the
+ * pinged hook's id: the forwarder's current hook.
  */
 export async function pingForwarderHook(
   gh: string,
   repo: string,
-): Promise<void> {
+): Promise<string> {
   const hooks = await ghApi(gh, `repos/${repo}/hooks`, HookListSchema);
   const ids = hooks
     .filter((h) => h.config.url === FORWARDER_HOOK_URL)
@@ -153,4 +154,5 @@ export async function pingForwarderHook(
     [gh, "api", "-X", "POST", `repos/${repo}/hooks/${ids[0]}/pings`],
     { timeoutMs: GH_API_TIMEOUT_MS },
   );
+  return String(ids[0]);
 }

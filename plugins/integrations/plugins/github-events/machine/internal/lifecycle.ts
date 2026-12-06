@@ -17,10 +17,10 @@ import { defineLogSink } from "@plugins/primitives/plugins/log-channels/server";
 import { catchUp } from "./catch-up";
 import { createCatchUpLedger } from "./catch-up-owed";
 
-const githubEventsLog = defineLogSink({
+export const githubEventsLog = defineLogSink({
   id: "github-events",
   description:
-    "GitHub event forwarding on main: a catch-up a machine sleep cut off, and that it was run again.",
+    "GitHub event forwarding on main: a catch-up a machine sleep cut off, and that it was run again; a refused delivery with the running forwarders' repos and hook ids.",
 });
 
 /**
