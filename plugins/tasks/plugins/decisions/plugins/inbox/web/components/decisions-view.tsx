@@ -43,23 +43,52 @@ const decisionsSource = liveDataSource(decisionsList, {
 
 type DecisionsScope = ReturnType<typeof decisionsSource.scoped>;
 
-const SCOPES = {
-  needs: decisionsSource.scoped({ where: { tab: "needs" } }),
-  sent: decisionsSource.scoped({ where: { tab: "sent" } }),
-  fyi: decisionsSource.scoped({ where: { tab: "fyi" } }),
-  closed: decisionsSource.scoped({ where: { tab: "closed" } }),
-} satisfies Record<DecisionTab, DecisionsScope>;
+/**
+ * The inbox's sources, each a set of derived tabs. Inbox is every decision
+ * waiting on the user — Needs you and FYI together (an FYI still asks for a
+ * "Got it"); its view sorts Needs you first within each agent's group.
+ */
+const SOURCE_TABS = {
+  inbox: ["needs", "fyi"],
+  sent: ["sent"],
+  closed: ["closed"],
+} as const satisfies Record<string, readonly DecisionTab[]>;
 
-const EMPTY: Record<DecisionTab, string> = {
-  needs: "Nothing needs you.",
+type DecisionsSourceId = keyof typeof SOURCE_TABS;
+
+const SCOPES = {
+  inbox: decisionsSource.scoped({
+    where: { tab: { in: [...SOURCE_TABS.inbox] } },
+  }),
+  sent: decisionsSource.scoped({ where: { tab: "sent" } }),
+  closed: decisionsSource.scoped({ where: { tab: "closed" } }),
+} satisfies Record<DecisionsSourceId, DecisionsScope>;
+
+const EMPTY: Record<DecisionsSourceId, string> = {
+  inbox: "Nothing needs you.",
   sent: "Nothing sent: no answer is waiting on its agent.",
-  fyi: "Nothing to know about.",
   closed: "No decision closed yet.",
 };
 
+/** How many decisions a tab grouping puts in the Inbox: Needs you and FYI. */
+export function inboxCount(counts: ReadonlyMap<string, number>): number {
+  return countOf(counts, "inbox");
+}
+
+function countOf(
+  counts: ReadonlyMap<string, number>,
+  source: DecisionsSourceId,
+): number {
+  return SOURCE_TABS[source].reduce((n, tab) => n + (counts.get(tab) ?? 0), 0);
+}
+
+function isSourceId(id: string): id is DecisionsSourceId {
+  return Object.hasOwn(SOURCE_TABS, id);
+}
+
 /**
- * The Decisions inbox: every decision an agent opened, one view bar over the
- * four tabs, each grouped by the agent waiting on it (the authored views).
+ * The Decisions inbox: every decision an agent opened, one view bar over
+ * Inbox (Needs you and FYI), Sent and Closed, each grouped by the agent waiting on it (the authored views).
  */
 export function DecisionsView(hostProps: DecisionsHostProps): ReactElement {
   // Every tab's count, one grouping of the derived tab (as the sidebar's).
@@ -72,19 +101,21 @@ export function DecisionsView(hostProps: DecisionsHostProps): ReactElement {
     ready: (data) => new Map(data.map((g) => [g.value as string, g.count])),
   });
   const sourceCounts = (sourceId: string): number | undefined =>
-    counts === null ? undefined : (counts.get(sourceId) ?? 0);
+    counts === null || !isSourceId(sourceId)
+      ? undefined
+      : countOf(counts, sourceId);
   return (
     <DataViewSwitcher
       storageKey={DECISIONS_VIEW}
       sources={DecisionsSources}
       hostProps={hostProps}
-      defaultView="needs"
+      defaultView="inbox"
       sourceCounts={sourceCounts}
     />
   );
 }
 
-function sourceComponent(tab: DecisionTab) {
+function sourceComponent(tab: DecisionsSourceId) {
   return function DecisionsSource({
     hostProps,
     render,
@@ -131,9 +162,8 @@ function agentHeaderAction(
   );
 }
 
-export const NeedsSource = sourceComponent("needs");
+export const InboxSource = sourceComponent("inbox");
 export const SentSource = sourceComponent("sent");
-export const FyiSource = sourceComponent("fyi");
 export const ClosedSource = sourceComponent("closed");
 
 /** Where each field sits on a row: the state dot leads, the question is the title, the new mark after it. */

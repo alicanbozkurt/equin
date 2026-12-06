@@ -176,7 +176,7 @@ try {
     await page.getByRole("button", { name: "Open in Decisions" }).click();
     const inbox = await waitFor(
       () => page.locator("body").innerText(),
-      (t) => t.includes("Needs you") && t.includes(q1),
+      (t) => t.includes("Inbox") && t.includes(q1),
       { timeoutMs: 30_000 },
     );
     r.ok("Open in Decisions opens the inbox", inbox.ok, "");
