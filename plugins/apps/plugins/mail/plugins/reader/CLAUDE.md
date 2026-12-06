@@ -47,8 +47,17 @@ in the header (`ThreadReader`'s `tools`).
   inline-part routes are public — each URL carries this server's HMAC of what
   it names (`server/internal/sign.ts`, a key per process: a restart re-renders
   every open body). Only a URL the server wrote into a body it rendered is
-  served. The image proxy is SSRF-guarded (`infra/safe-fetch`), image types
-  only, 10 MB. It is the reader's `machine/` half (`safeFetch` resolves
+  served. The image proxy is SSRF-guarded (`infra/safe-fetch`), images
+  only, 10 MB: a declared `image/*` as declared, else the raster type its
+  bytes begin with (`machine/internal/sniff.ts` — hosts send real images as
+  `application/octet-stream` or with no type). Every failure is an
+  `ImageRefusal` (`unsigned`, `blocked` → 403; `upstream-status`,
+  `upstream-unreachable`, `upstream-not-image` — a 2xx JSON / HTML error
+  body —, `too-large` → 502), a 502 logged with the image's host in the
+  `mail-image-proxy` channel (a 502 is not in `http-refusals`; a 403 is) and answered
+  as a broken-image box (an SVG with no size of its own, filling the
+  `<img>`'s declared box — a 1×1 pixel stays 1×1, an undeclared one is
+  300×150), so the reader sees an image is missing. It is the reader's `machine/` half (`safeFetch` resolves
   through `node:dns`), declared `needsMachine` ("Loading remote images"), so
   the server half stays portable: a browser host (the website's demo) serves
   the thread, its `cid:` parts and attachments, and refuses the proxy.
