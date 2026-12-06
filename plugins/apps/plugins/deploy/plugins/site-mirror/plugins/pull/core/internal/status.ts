@@ -84,6 +84,12 @@ export const SiteMirrorStatusSchema = z.object({
   unservedTables: wholeList(z.string(), {
     reason: "tables of one mirror set — a handful",
   }),
+  /**
+   * How many times the sync under way started over because the site's
+   * writes kept running across it (0 between syncs). The copy stays as of
+   * its last finished sync meanwhile; a growing count is that, said.
+   */
+  passRestarts: z.number().int().nonnegative(),
   /** When the change stream last reached the box's present (ISO). */
   lastSyncedAt: z.string().nullable(),
   /** The box's own clock at the last applied page (ISO): what the copy is "as of". */

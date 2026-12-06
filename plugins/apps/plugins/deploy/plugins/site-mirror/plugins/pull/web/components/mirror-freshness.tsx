@@ -20,6 +20,13 @@ import {
   type SiteMirrorStatus,
 } from "../../core";
 
+/**
+ * A sync that started over this many times is shown as such: one or two
+ * restarts are a write that happened to straddle it, more is a set whose
+ * writers keep doing so.
+ */
+const RESTARTS_SHOWN = 3;
+
 const REDEPLOY =
   "Deploy it again (Deploy, at the top of this page) to sync it.";
 
@@ -224,6 +231,12 @@ function FreshnessLine({
         />
       )}
       {failure}
+      {row !== undefined && row.passRestarts >= RESTARTS_SHOWN && (
+        <HostQueryErrorState
+          title={`The sync keeps starting over: transactions on the site keep running across it. Its ${subject.reading} shows the last finished sync until one finishes.`}
+          detail={`Started over ${row.passRestarts} times in this sync.`}
+        />
+      )}
       {row !== undefined && row.unservedTables.length > 0 && (
         <Text variant="caption" tone="muted">
           {`The site's release differs from this app's: it does not serve ${row.unservedTables.join(", ")}. The rest of its ${subject.reading} stays synced; what needs ${row.unservedTables.length === 1 ? "that table" : "those tables"} shows once the site is deployed again, with nothing else to do.`}

@@ -83,6 +83,14 @@ export const tableMirrorReplicas = pgTable("table_mirror_replicas", {
    * from its floor (pull.ts, "A pass is one source moment").
    */
   pendingXids: parsedJson("pending_xids", z.array(Xid8Schema)),
+  /**
+   * How many times the current pass read its stream again from its floor (a
+   * transaction ran across it and the source could not answer its rows
+   * in-page). Reset where a pass ends or starts over; a number that keeps
+   * growing is a pass that never ends — the copy, its `source_now` and the
+   * NOTIFY frozen meanwhile — shown by the owner's status, never silent.
+   */
+  passRestarts: integer("pass_restarts").notNull().default(0),
   seq: integer("seq").notNull().default(0),
   /** The source's `now()` at the last applied page — the copy's "as of". */
   sourceNow: timestamp("source_now", { withTimezone: true, mode: "string" }),

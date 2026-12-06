@@ -21,7 +21,8 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
   deltas cannot be trusted), `progress` (`tables`: the table and last key
   done; `stream`: catching up from the pass's floor), the identity and
   fingerprints the pass was read under, the cursor (`floor`, `after`,
-  `pass_xmin` — the first stream page's xmin, the next floor once `done`),
+  `pass_xmin` — the first stream page's xmin, the next floor once `done`;
+  `pass_restarts`),
   `copied_at` (a whole copy was first in place — what readers wait for),
   `source_now` (the source's clock at the last applied page: the copy's "as
   of"), `unserved_tables` (see *Version skew*), `last_synced_at`,
@@ -53,14 +54,28 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
     snapshot's running xids (`inProgress`); those below the cursor are kept
     (`pending_xids`) and sent with every later request (`pending`); the
     source answers which of them committed rows of this set
-    (`pendingWrote`). Those rows lie behind the cursor, so the pass reads
-    again from its floor, keeping the staging (the re-read replaces it key
-    by key). A pending xid that ended without writing the set is forgotten,
-    so the cluster's other transactions never restart a pass (nor a list
-    past `MIRROR_PENDING_MAX`, which restarts it instead). Each restart
-    re-reads from the floor: a set whose writers straddled a page boundary
-    on every pass would never end one (none measured; the source could
-    answer such xids' rows in-page instead — follow-up). A source
+    (`pendingWrote`). Those rows lie behind the cursor. The source answers
+    them in the same page, from the same snapshot, FIRST (`pendingChanges`:
+    every log row of those xids, all or none, within the page's caps — the
+    stream's own rows get what they leave, its first row no longer forced
+    in; a row one of them wrote that a later transaction rewrote is under
+    the later xid, itself ahead or pending — it waited on their row lock);
+    the replica takes them with the page (one delivery per key) and the pass
+    goes on. When they cannot be answered (one transaction larger than a
+    page, or a source released before it), they stay pending and are asked
+    again with each later page; only the pass's LAST page failing to answer
+    them makes the pass read again from its floor, keeping the staging (the
+    re-read replaces it key by key). Before (5661feaf8b) every such write
+    restarted the pass, so a set whose writers straddled every pass would
+    never end one — the copy, `source_now` and the NOTIFY frozen while
+    staging grew. Now only a transaction larger than a page, straddling
+    every pass, can; and that shows (below). A pending xid that ended without
+    writing the set is forgotten, so the cluster's other transactions never
+    restart a pass (a list past `MIRROR_PENDING_MAX` restarts it). Every
+    restart is counted (`pass_restarts`, reset where a pass ends or starts
+    over; an overflow restart counts too), so a pass that keeps starting
+    over is a state its owner shows (site-mirror's freshness line from 3),
+    never a silent freeze. A source
     released before `inProgress` sends none, and this race goes unseen
     there.
   - Not staged: a first copy or a copy a rebuild emptied (no reader reads it
@@ -213,8 +228,9 @@ local index added / dropped followed in place with no row fetched,
 `source-older`, exact numeric / jsonb / bigint values, an unfinished first
 copy that stays unreadable through a reconcile, one source transaction over
 many pages and two tables reaching a reader whole with one NOTIFY, a
-transaction running behind the cursor that commits mid-pass (the pass is
-read again), version skew (a table the source does not serve skipped and
+transaction running behind the cursor that commits mid-pass (answered
+in-page, no restart; from a source that cannot answer, the pass read again
+and its restarts shown in `pass_restarts`), version skew (a table the source does not serve skipped and
 read as not-ready, the rest syncing; the site's deploy filling it by
 reconcile; a source serving an extra table; a rolled-back source; a source
 serving none), the custom sink's key index

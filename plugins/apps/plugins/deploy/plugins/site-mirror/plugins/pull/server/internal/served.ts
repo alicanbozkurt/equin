@@ -53,6 +53,7 @@ async function statusOf(deploymentId: string): Promise<SiteMirrorStatus[]> {
       progress: tableMirrorReplicas.progress,
       copiedAt: tableMirrorReplicas.copiedAt,
       unservedTables: tableMirrorReplicas.unservedTables,
+      passRestarts: tableMirrorReplicas.passRestarts,
       lastSyncedAt: tableMirrorReplicas.lastSyncedAt,
       sourceNow: tableMirrorReplicas.sourceNow,
       lastAttemptAt: tableMirrorReplicas.lastAttemptAt,
@@ -73,6 +74,7 @@ async function statusOf(deploymentId: string): Promise<SiteMirrorStatus[]> {
     progress: progressOf(r.progress),
     copied: r.copiedAt !== null,
     unservedTables: r.unservedTables ?? [],
+    passRestarts: r.passRestarts,
     lastSyncedAt: iso(r.lastSyncedAt),
     sourceNow:
       r.sourceNow === null ? null : new Date(r.sourceNow).toISOString(),

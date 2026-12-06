@@ -620,6 +620,81 @@ describe("a source transaction is never part-applied", () => {
     );
   }
 
+  async function restartsOf(): Promise<number> {
+    return (
+      await executeOne(db, {
+        query: sql`SELECT pass_restarts AS n FROM table_mirror_replicas WHERE id = ${id}`,
+        row: z.object({ n: z.number() }),
+      })
+    ).n;
+  }
+
+  interface Seen {
+    /** Pages that said a pending xid committed rows behind the cursor. */
+    wrote: number;
+    /** Of those, pages that carried its rows (`pendingChanges`). */
+    answered: number;
+  }
+
+  /** The source's readers, counting what the pages said of pending xids. */
+  const watching =
+    (strip: boolean) =>
+    (seen: Seen): MirrorFetch => ({
+      ...fetch,
+      async changes(req) {
+        const page = await fetch.changes(req);
+        if (page.kind !== "changes") return page;
+        if ((page.pendingWrote ?? []).length > 0) {
+          seen.wrote += 1;
+          if (page.pendingChanges !== undefined) seen.answered += 1;
+        }
+        if (!strip) return page;
+        const { pendingChanges: _dropped, ...rest } = page;
+        return rest;
+      },
+    });
+
+  /**
+   * A transaction X takes its xid and stays open while T commits above it;
+   * after the first page (the cursor past X), X commits, then a later one
+   * rewrites X's item — which travels under its own xid ahead of the cursor
+   * while X's total row lies behind it.
+   */
+  async function straddled(fetchOf: (seen: Seen) => MirrorFetch, n: number) {
+    // Two passes with nothing new move the floor up to now, so the pass
+    // below starts at X and its first page's cursor is past X.
+    await sync(id, ledgerSet, fetch);
+    await sync(id, ledgerSet, fetch);
+    const seen: Seen = { wrote: 0, answered: 0 };
+    const via = fetchOf(seen);
+    const other = new Client({ connectionString: t.connectionString });
+    await other.connect();
+    try {
+      await other.query(`BEGIN`);
+      await other.query(`INSERT INTO rp_items VALUES (${n}, 7)`);
+      await other.query(`INSERT INTO rp_total VALUES ('x${n}', 7)`);
+      await db.transaction(async (tx) => {
+        await tx.execute(
+          sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id BETWEEN 2 AND 20`),
+        );
+        await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t${n}', 19)`));
+      });
+      const r = await pullWatching(async (step) => {
+        if (step !== 1) return;
+        await other.query(`COMMIT`);
+        await db.transaction(async (tx) => {
+          await tx.execute(
+            sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id = ${n}`),
+          );
+          await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('u${n}', 1)`));
+        });
+      }, via);
+      return { ...r, seen };
+    } finally {
+      await other.end();
+    }
+  }
+
   /**
    * Pull one page at a time (4 rows a page) until synced, reading the copy
    * after every step — every state a reader could see — and counting the
@@ -627,11 +702,13 @@ describe("a source transaction is never part-applied", () => {
    */
   async function pullWatching(
     between?: (step: number) => Promise<void>,
-  ): Promise<{ steps: number; notified: number }> {
+    via: MirrorFetch = fetch,
+  ): Promise<{ steps: number; notified: number; maxRestarts: number }> {
     const listener = new Client({ connectionString: t.connectionString });
     await listener.connect();
     try {
       let notified = 0;
+      let maxRestarts = 0;
       listener.on("notification", (n) => {
         if (n.channel === REPLICA_CHANNEL) notified += 1;
       });
@@ -641,15 +718,16 @@ describe("a source transaction is never part-applied", () => {
           db,
           replicaId: id,
           set: ledgerSet,
-          fetch,
+          fetch: via,
           budget: { pages: 1 },
           bounds: { maxRows: 4 },
         });
         const sums = await copySums();
         expect(sums.items).toBe(sums.totals);
+        maxRestarts = Math.max(maxRestarts, await restartsOf());
         if (r.outcome.kind === "synced") {
           await listener.query(`SELECT 1`); // drains pending notifications
-          return { steps: step, notified };
+          return { steps: step, notified, maxRestarts };
         }
         await between?.(step);
       }
@@ -688,38 +766,24 @@ describe("a source transaction is never part-applied", () => {
     ).toEqual([]);
   });
 
-  test("a transaction running behind the cursor that commits mid-pass makes the pass read again", async () => {
-    const other = new Client({ connectionString: t.connectionString });
-    await other.connect();
-    try {
-      // X takes its xid first and stays open; T3 commits above it.
-      await other.query(`BEGIN`);
-      await other.query(`INSERT INTO rp_items VALUES (40, 7)`);
-      await other.query(`INSERT INTO rp_total VALUES ('x', 7)`);
-      await db.transaction(async (tx) => {
-        await tx.execute(
-          sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id BETWEEN 2 AND 20`),
-        );
-        await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t3', 19)`));
-      });
-      // After the first page (the cursor past X): X commits, then T4
-      // rewrites X's item, which travels under T4's xid ahead of the
-      // cursor while X's total row lies behind it.
-      const { notified } = await pullWatching(async (step) => {
-        if (step !== 1) return;
-        await other.query(`COMMIT`);
-        await db.transaction(async (tx) => {
-          await tx.execute(
-            sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id = 40`),
-          );
-          await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t4', 1)`));
-        });
-      });
-      expect(notified).toBe(1);
-      await expectLedgerMirrored();
-    } finally {
-      await other.end();
-    }
+  test("a transaction running behind the cursor that commits mid-pass: the source answers its rows in-page, and the pass goes on", async () => {
+    const r = await straddled(watching(false), 40);
+    // It did straddle the pass, and was answered in-page: no restart.
+    expect(r.seen.wrote).toBeGreaterThan(0);
+    expect(r.seen.answered).toBeGreaterThan(0);
+    expect(r.maxRestarts).toBe(0);
+    expect(r.notified).toBe(1);
+    await expectLedgerMirrored();
+  });
+
+  test("a source that cannot answer them in-page (an older release, or past the page's caps) makes the pass read again, and each restart shows in the replica's state", async () => {
+    const r = await straddled(watching(true), 41);
+    expect(r.seen.wrote).toBeGreaterThan(0);
+    expect(r.maxRestarts).toBeGreaterThan(0);
+    // Reset where the pass ended.
+    expect(await restartsOf()).toBe(0);
+    expect(r.notified).toBe(1);
+    await expectLedgerMirrored();
   });
 });
 

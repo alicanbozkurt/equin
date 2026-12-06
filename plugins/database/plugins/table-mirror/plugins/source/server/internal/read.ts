@@ -99,6 +99,8 @@ function boundedPage(
   len: string,
   maxRows: number,
   maxBytes: number,
+  /** Take the first row whatever its size (a page always moves on). */
+  takeFirst = true,
 ): string {
   return `SELECT * FROM (
     SELECT p.*,
@@ -108,7 +110,7 @@ function boundedPage(
     FROM (${inner} LIMIT ${maxRows + 1}) p
     WINDOW w AS (ORDER BY ${order} ROWS UNBOUNDED PRECEDING)
   ) s
-  WHERE s._rn <= ${maxRows} AND (s._running <= ${maxBytes} OR s._rn = 1)
+  WHERE s._rn <= ${maxRows} AND (s._running <= ${maxBytes}${takeFirst ? " OR s._rn = 1" : ""})
   ORDER BY s._rn`;
 }
 
@@ -151,6 +153,8 @@ function findTable(
 // ── The change stream ────────────────────────────────────────────────────────
 
 const ChangeRowSchema = BoundRowSchema.extend({
+  /** Bytes of the page up to and including this row (`boundedPage`'s running sum). */
+  _running: z.coerce.number(),
   xid: z.string(),
   tbl: z.string(),
   pk: z.record(z.string(), z.unknown()),
@@ -206,55 +210,6 @@ export async function readMirrorChanges(
       cursor.after === null
         ? ""
         : ` AND (l.xid, l.tbl, l.pk) > (${lit(cursor.after.xid)}::xid8, ${lit(cursor.after.tbl)}, ${lit(JSON.stringify(cursor.after.pk))}::jsonb)`;
-    // Each log row is joined to its table by key — one branch per table,
-    // evaluated only for that table's rows.
-    const content = `CASE WHEN l.deleted THEN NULL ELSE CASE l.tbl ${set.tables
-      .map(
-        (t) =>
-          `WHEN ${lit(t.name)} THEN (SELECT ${rowJson(t, "t", null)} FROM public.${ident(t.name)} t, ${typedKey(t, "l.pk")} k WHERE ${pkMatch(t, "t", "k")})`,
-      )
-      .join(" ")} END END`;
-    const inner = `SELECT l.xid, l.tbl, l.pk, l.deleted, ${content} AS row
-      FROM table_mirror_log l
-      WHERE l.set_id = ${lit(set.id)} AND l.xid >= ${lit(cursor.floor)}::xid8${after}
-      ORDER BY l.xid, l.tbl, l.pk`;
-    const paged = boundedPage(
-      inner,
-      "p.xid, p.tbl, p.pk",
-      "octet_length(p.pk::text) + coalesce(octet_length(p.row::text), 0)",
-      maxRows,
-      maxBytes,
-    );
-    const rows = await executeRows(tx, {
-      query: sql.raw(
-        `SELECT q.xid::text AS xid, q.tbl, q.pk, q.deleted, q.row::text AS row,
-                CASE WHEN q.row IS NULL THEN NULL ELSE ${rowHash("q.row")} END AS h,
-                q._rn, q._fetched
-         FROM (${paged}) q ORDER BY q._rn`,
-      ),
-      row: ChangeRowSchema,
-      label: "table-mirror: readMirrorChanges",
-    });
-    const changes = rows.map((r): MirrorChange => {
-      if (r.deleted)
-        return { kind: "tombstone", xid: r.xid, tbl: r.tbl, pk: r.pk };
-      if (r.row === null || r.h === null) {
-        // The trigger flips the log row in the transaction that deletes the
-        // table row, so an upsert always has its row in the same snapshot.
-        // Seeing none means a write bypassed the triggers.
-        throw new Error(
-          `table-mirror: log row ${r.tbl} ${JSON.stringify(r.pk)} (xid ${r.xid}) says upsert but the table has no such row — a write bypassed the change-log triggers`,
-        );
-      }
-      return {
-        kind: "upsert",
-        xid: r.xid,
-        tbl: r.tbl,
-        pk: r.pk,
-        h: r.h,
-        row: r.row,
-      };
-    });
     // A pending xid with a log row of this set in this snapshot committed
     // rows behind the replica's cursor. (A row it wrote that a later
     // transaction rewrote is logged under the later xid — itself ahead of
@@ -279,6 +234,51 @@ export async function readMirrorChanges(
               label: "table-mirror: pending xids that wrote the set",
             })
           ).map((r) => r.xid);
+    // Those xids' rows, from this same snapshot, FIRST, all or none, within
+    // the page's caps: the replica takes them in place of reading its pass
+    // again from the floor — which a set whose writers straddle every page
+    // boundary would do forever. They come before the stream's own rows, so
+    // a busy stream never crowds them out; the stream gets what they leave.
+    // Omitted only when they alone pass a page's caps (one transaction
+    // larger than a page): the replica asks again, and reads the pass again
+    // if its last page cannot answer either.
+    let pendingChanges: MirrorChange[] | undefined;
+    let usedRows = 0;
+    let usedBytes = 0;
+    if (pendingWrote.length > 0) {
+      const answer = await readLogRows(
+        tx,
+        set,
+        `l.xid = ANY(${lit(`{${pendingWrote.join(",")}}`)}::xid8[])`,
+        maxRows,
+        maxBytes,
+      );
+      const bytes = answer.rows.at(-1)?._running ?? 0;
+      if (isDone(answer.rows) && bytes <= maxBytes) {
+        pendingChanges = answer.changes;
+        usedRows = answer.rows.length;
+        usedBytes = bytes;
+      }
+    }
+    const roomRows = maxRows - usedRows;
+    const roomBytes = maxBytes - usedBytes;
+    // No room left for the stream: an empty page that is not done (the
+    // cursor stays), read on with the next request.
+    const page =
+      roomRows > 0 && roomBytes > 0
+        ? await readLogRows(
+            tx,
+            set,
+            `l.xid >= ${lit(cursor.floor)}::xid8${after}`,
+            roomRows,
+            roomBytes,
+            // After an answer, the page stays within its caps: the stream's
+            // first row is not forced in.
+            pendingChanges === undefined,
+          )
+        : null;
+    const changes = page?.changes ?? [];
+    const rows = page?.rows ?? [];
     const last = changes.at(-1);
     return {
       kind: "changes",
@@ -294,11 +294,87 @@ export async function readMirrorChanges(
             ? cursor.after
             : { xid: last.xid, tbl: last.tbl, pk: last.pk },
       },
-      done: isDone(rows),
+      // An answered page whose stream rows did not fit says nothing of the
+      // stream's end: not done (the next page, its xids answered, reads on).
+      done:
+        page !== null &&
+        (rows.length > 0 || pendingChanges === undefined) &&
+        isDone(rows),
       inProgress: header.inProgress,
       pendingWrote,
+      ...(pendingChanges === undefined ? {} : { pendingChanges }),
     };
   });
+}
+
+/**
+ * The log rows of `set` matching `where` (over log alias `l`), in log order,
+ * each joined to its table by key — an upsert with its current content and
+ * hash, or a tombstone — cut at `maxRows` and the running byte sum (the
+ * first row always taken; `_running` says what it cost).
+ */
+async function readLogRows(
+  tx: Tx,
+  set: MirrorSetDefinition,
+  where: string,
+  maxRows: number,
+  maxBytes: number,
+  takeFirst = true,
+): Promise<{
+  changes: MirrorChange[];
+  rows: z.infer<typeof ChangeRowSchema>[];
+}> {
+  // Each log row is joined to its table by key — one branch per table,
+  // evaluated only for that table's rows.
+  const content = `CASE WHEN l.deleted THEN NULL ELSE CASE l.tbl ${set.tables
+    .map(
+      (t) =>
+        `WHEN ${lit(t.name)} THEN (SELECT ${rowJson(t, "t", null)} FROM public.${ident(t.name)} t, ${typedKey(t, "l.pk")} k WHERE ${pkMatch(t, "t", "k")})`,
+    )
+    .join(" ")} END END`;
+  const inner = `SELECT l.xid, l.tbl, l.pk, l.deleted, ${content} AS row
+    FROM table_mirror_log l
+    WHERE l.set_id = ${lit(set.id)} AND ${where}
+    ORDER BY l.xid, l.tbl, l.pk`;
+  const paged = boundedPage(
+    inner,
+    "p.xid, p.tbl, p.pk",
+    "octet_length(p.pk::text) + coalesce(octet_length(p.row::text), 0)",
+    maxRows,
+    maxBytes,
+    takeFirst,
+  );
+  const rows = await executeRows(tx, {
+    query: sql.raw(
+      `SELECT q.xid::text AS xid, q.tbl, q.pk, q.deleted, q.row::text AS row,
+              CASE WHEN q.row IS NULL THEN NULL ELSE ${rowHash("q.row")} END AS h,
+              q._rn, q._fetched, q._running
+       FROM (${paged}) q ORDER BY q._rn`,
+    ),
+    row: ChangeRowSchema,
+    label: "table-mirror: readMirrorChanges",
+  });
+  const changes = rows.map((r): MirrorChange => {
+    if (r.deleted)
+      return { kind: "tombstone", xid: r.xid, tbl: r.tbl, pk: r.pk };
+    if (r.row === null || r.h === null) {
+      // The trigger flips the log row in the transaction that deletes the
+      // table row, so an upsert always has its row in the same snapshot.
+      // Seeing none means a write bypassed the triggers.
+      throw new Error(
+        `table-mirror: log row ${r.tbl} ${JSON.stringify(r.pk)} (xid ${r.xid}) says upsert but the table has no such row — a write bypassed the change-log triggers`,
+      );
+    }
+    return {
+      kind: "upsert",
+      xid: r.xid,
+      tbl: r.tbl,
+      pk: r.pk,
+      h: r.h,
+      row: r.row,
+    };
+  });
+  return { changes, rows };
 }
 
 // ── Table walks: copy, keys, rows ────────────────────────────────────────────

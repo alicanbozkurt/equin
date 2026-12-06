@@ -160,6 +160,15 @@ export const MirrorChangesPageSchema = PageHeaderSchema.extend({
    * ended without writing this set and is forgotten.
    */
   pendingWrote: z.array(Xid8Schema).optional(),
+  /**
+   * Every log row of the `pendingWrote` xids, read in this page's snapshot
+   * like `changes`, when they fit what the page left of its caps: the
+   * replica applies them in place of reading its pass again from the floor
+   * (a set whose writers straddle every page would otherwise restart its
+   * pass forever). Absent when they did not fit — the pass is read again —
+   * and from a source released before it.
+   */
+  pendingChanges: z.array(MirrorChangeSchema).optional(),
 });
 export type MirrorChangesPage = z.infer<typeof MirrorChangesPageSchema>;
 

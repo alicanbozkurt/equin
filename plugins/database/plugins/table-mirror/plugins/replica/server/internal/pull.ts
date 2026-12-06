@@ -410,6 +410,7 @@ export async function pullReplica(
         after: null,
         passXmin: null,
         pendingXids: null,
+        passRestarts: 0,
       },
       async (tx) => {
         // What a pass staged was read against the copy it starts over from.
@@ -686,7 +687,20 @@ export async function pullReplica(
         .filter((t) => !unserved.includes(t))
         .map((t) => [t, { upserts: [], deletes: [] }]),
     );
-    for (const c of page.changes) {
+    // The rows of transactions that ran across the pass and have committed
+    // behind the cursor (`pendingWrote`), when the source answered them in
+    // this page's snapshot: taken with the page instead of reading the pass
+    // again (below). One delivery per key, the page's own last.
+    const answered =
+      (page.pendingWrote ?? []).length > 0 && page.pendingChanges !== undefined;
+    const delivered = new Map<string, MirrorChangesPage["changes"][number]>();
+    for (const c of [
+      ...(answered ? (page.pendingChanges ?? []) : []),
+      ...page.changes,
+    ]) {
+      delivered.set(`${c.tbl}\u0000${keyText(c.pk)}`, c);
+    }
+    for (const c of delivered.values()) {
       // A table the source mirrors and this install does not (a newer
       // source), or one it was found not to serve: nothing here reads it.
       const b = byTable.get(c.tbl);
@@ -715,10 +729,24 @@ export async function pullReplica(
     const overflow =
       (from.pendingXids ?? []).length + (page.inProgress ?? []).length >
       MIRROR_PENDING_MAX;
-    if ((page.pendingWrote ?? []).length > 0 || overflow) {
+    // When the source answered their rows in-page (`pendingChanges`), they
+    // are in this batch and the pass goes on. When it could not (no room
+    // left in this page, or a release before it), they stay pending and are
+    // asked again with every later page, whose snapshot is newer anyway;
+    // only the pass's last page failing to answer them makes the pass read
+    // again. Each restart is counted (`pass_restarts`), so a pass that keeps
+    // starting over shows as such, never as a copy silently stuck.
+    const wrote = (page.pendingWrote ?? []).length > 0;
+    const unanswered = wrote && !answered ? (page.pendingWrote ?? []) : [];
+    if ((unanswered.length > 0 && page.done) || overflow) {
       const next = await commit(
         from,
-        { after: null, passXmin, pendingXids: null },
+        {
+          after: null,
+          passXmin,
+          pendingXids: null,
+          passRestarts: from.passRestarts + 1,
+        },
         staged ? stage(batch) : apply(batch, applyOpts),
         staged,
       );
@@ -730,10 +758,12 @@ export async function pullReplica(
         cursor === null
           ? []
           : [...running].filter((x) => BigInt(x) < BigInt(cursor.xid));
-      // A pending xid no longer running that wrote nothing here is done with.
+      // A pending xid no longer running is done with: it wrote nothing here,
+      // or its rows came in this page (`pendingChanges`).
       const pendingXids = [
         ...new Set([
           ...(from.pendingXids ?? []).filter((x) => running.has(x)),
+          ...unanswered,
           ...behind,
         ]),
       ];
@@ -771,6 +801,7 @@ export async function pullReplica(
         after: null,
         passXmin: null,
         pendingXids: null,
+        passRestarts: 0,
         phase: "live",
         progress: null,
         sourceNow: page.now,
