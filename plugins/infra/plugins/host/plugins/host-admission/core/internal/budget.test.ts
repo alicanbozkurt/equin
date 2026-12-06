@@ -1,6 +1,8 @@
 import { test, expect } from "bun:test";
 import {
   cpuBudget,
+  E2E_BROWSER_CORES,
+  hostPoolsFor,
   hostCpuCeiling,
   hostRamCeiling,
   PER_UNIT_BYTES,
@@ -85,5 +87,17 @@ test("a rigid share within the lane's static window fits", () => {
   );
   expect(rigidShareFit({ lane: "interactive", units: 2 }, mac16).fits).toBe(
     true,
+  );
+});
+
+// The e2e pool is one slot per browser's worth of cores (`E2E_BROWSER_CORES`),
+// never below 2: 3 on the 18-core Mac it was measured on, 2 on a small host.
+test("the e2e pool is sized from the cores a browser takes, at least 2", () => {
+  const ram = 64 * 1024 ** 3;
+  expect(hostPoolsFor({ cpus: 18, ramBytes: ram }).e2e.size).toBe(3);
+  expect(hostPoolsFor({ cpus: 8, ramBytes: ram }).e2e.size).toBe(2);
+  expect(hostPoolsFor({ cpus: 2, ramBytes: ram }).e2e.size).toBe(2);
+  expect(hostPoolsFor({ cpus: 24, ramBytes: ram }).e2e.size).toBe(
+    Math.floor(24 / E2E_BROWSER_CORES),
   );
 });

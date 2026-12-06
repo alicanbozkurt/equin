@@ -87,7 +87,7 @@ function makeHarness(
       }
     },
     withE2eGrant: async (o, fn) => {
-      events.push(`acquire-e2e:${o.lane}:${o.priority}:${o.max}`);
+      events.push(`acquire-e2e:${o.lane}:${o.priority}:${o.max}:${o.holder}`);
       try {
         return await fn(fakeGrant(1, o.lane));
       } finally {
@@ -223,11 +223,11 @@ describe("withDirectOp — top-level path", () => {
     expect(h.events.filter((e) => e === "marker:test:release")).toHaveLength(1);
   });
 
-  test("an e2e op takes the e2e pool, never a cpu grant", async () => {
+  test("an e2e op takes the e2e pool, never a cpu grant, held under its script and checkout", async () => {
     const h = makeHarness();
     const outcome = await withDirectOp(
       "e2e",
-      { max: 1 },
+      { max: 1, subject: "e2e/shot.ts" },
       async (grant) => {
         expect(grant.units).toBe(1);
         return "success";
@@ -235,7 +235,9 @@ describe("withDirectOp — top-level path", () => {
       h.deps,
     );
     expect(outcome).toBe("success");
-    expect(h.events).toContain("acquire-e2e:background:normal:1");
+    expect(h.events).toContain(
+      `acquire-e2e:background:normal:1:e2e e2e/shot.ts (wt-a)`,
+    );
     expect(h.events.some((e) => e.startsWith("acquire:"))).toBe(false);
   });
 
@@ -373,7 +375,9 @@ describe("withDirectOp — top-level path", () => {
     const h = makeHarness({ slug: MAIN_WORKTREE_NAME });
     await withDirectOp("e2e", { max: 1 }, async () => "success", h.deps);
     expect(h.events).toContain("lane:interactive");
-    expect(h.events).toContain("acquire-e2e:interactive:normal:1");
+    expect(h.events).toContain(
+      `acquire-e2e:interactive:normal:1:e2e (unnamed) (${MAIN_WORKTREE_NAME})`,
+    );
   });
 
   test("a failed body is stamped failed; a throwing body still writes its terminal, then releases", async () => {

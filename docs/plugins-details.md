@@ -43386,6 +43386,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `admissionWindowNow`
               - `cpuPool`
               - `defineHostPool`
+              - `e2eHoldersNow`
               - `e2ePool`
               - `hostOccupancy`
               - `inheritedGrant`
@@ -43408,6 +43409,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `AdmittedHolder`
               - `CpuBudget`
               - `CpuHolderMarker`
+              - `E2eHolderMarker`
               - `FleetAdmission`
               - `FleetMemoryReading`
               - `FleetMemoryUnmeasuredPayload`
@@ -43430,7 +43432,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `admittedSinceReading`
               - `cpuBudget`
               - `CpuHolderMarkerSchema`
+              - `describeE2eHolders`
               - `describeHolders`
+              - `E2E_HOLDER_MAX_CHARS`
+              - `E2eHolderMarkerSchema`
               - `FLEET_MEMORY_LEASE_MS`
               - `FLEET_MEMORY_UNMEASURED_KIND`
               - `fleetAdmission`
@@ -43471,7 +43476,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `framework/cli/test`
               - `framework/tooling/checks/type-check`
               - `framework/tooling/checks/type-check/backstop`
-              - `framework/tooling/e2e-harness`
               - `infra/host/host-read-pool`
               - `infra/jobs/supervised-job`
               - `infra/mcp/browser`
@@ -43481,7 +43485,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Exemptions:
             - Exempts itself from:
               - `host-pools-declared` — `server` (sanctioned)
-              - `boundaries/no-platform-api` — `core/internal/budget.ts`, `server/internal/pool.ts`, `server/internal/fleet-memory.ts`, `server/internal/holders.ts` (debt)
+              - `boundaries/no-platform-api` — `core/internal/budget.ts`, `server/internal/pool.ts`, `server/internal/fleet-memory.ts`, `server/internal/markers.ts` (debt)
               - `watcher-safety/no-raw-fs-watch` — `server/internal/fleet-memory.ts` (sanctioned)
         - **`host-read-pool`** — Shared host-wide budget for CPU/IO-heavy git/filesystem reads: withHeavyReadSlot admits at most a few heavy reads at once across all worktree servers.
           - Server:

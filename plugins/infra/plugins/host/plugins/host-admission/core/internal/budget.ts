@@ -158,6 +158,13 @@ export function hostRamCeiling(host: HostFacts = thisHost()): number {
   return host.ramBytes * 0.5;
 }
 
+/**
+ * Cores one headless Chromium takes at its heavy end — what sizes the `e2e`
+ * pool (`hostPoolsFor`): p90 5.7 cores of a browser among the host's top
+ * processes over 2026-11-06 → 12-06 (main's owner sampler), max 13.4.
+ */
+export const E2E_BROWSER_CORES = 6;
+
 /** One host pool's declared admission footprint. */
 export interface HostPoolEntry {
   /** Number of host-wide slots (flock files) — a pure function of host facts. */
@@ -220,16 +227,33 @@ export function hostPoolsFor(host: HostFacts) {
     // are ≤ ~10 GB (≤ ~12 GB by the maxRSS they were sized on).
     // A CONSTANT: the size names the slot files.
     "type-check-light": { size: 3 },
-    // One e2e script run (`./equin run plugins/…/e2e/x.ts`): one bun
-    // process driving one Chromium against a deployed app, held p50 21 s / p90
-    // 82 s. It used to take a 1-unit `cpu` grant, which put a 20 s screenshot in
-    // the same 6-slot background window as builds holding theirs for 30–60 min:
-    // over 2026-10-09..16, 23 % of 1,492 e2e runs waited ≥ 100 s for that grant
-    // (p95 755 s, worst 2,502 s), and 61 of the 64 agent screenshot calls that hit
-    // the 120 s Bash cap were grant-queue time, not work. Two covers 99 % of the
-    // measured concurrent-e2e time (3+ at once 1.1 %). A CONSTANT: a browser costs
-    // the same on every box, and the size names the slot files.
-    e2e: { size: 2 },
+    // One e2e script run (`./equin run plugins/…/e2e/x.ts`) or agent-browser
+    // call: one Chromium driving a deployed app. It used to take a 1-unit
+    // `cpu` grant, which put a 20 s screenshot in the same 6-slot background
+    // window as builds holding theirs for 30–60 min (2026-10-09..16: 23 % of
+    // 1,492 e2e runs waited ≥ 100 s, worst 2,502 s), hence a pool of its own.
+    //
+    // Sized from the CPU a browser takes, not a constant: one slot per
+    // `E2E_BROWSER_CORES` cores, at least 2. Measured on main's owner sampler
+    // (2026-11-06 → 12-06, 4,330 readings of a headless Chromium among the
+    // host's top processes): p50 0.2 cores, p90 5.7, max 13.4 (a film render
+    // rasterizing every frame) — so 6 cores a browser at its heavy end, 3 on
+    // this 18-core box. The memory side needs no cap here: an e2e run is an
+    // op, so its process tree is charged against the `cpu` window like any.
+    //
+    // Why 3, not the old constant 2: e2e holds now run p50 37 s but p99
+    // 727 s — film renders and screen sweeps held a slot up to 2 h
+    // (2026-11-22 → 12-06: 29 holds over 10 min, 10.2 of 48.9 slot-hours) —
+    // so one long holder left a single slot for every other browser. Replaying
+    // those 14 days of op-log requests: 2 slots → 55 waits over 60 s, 172 min
+    // waited in total (p99 115 s; observed p99 157 s); 3 slots → 2 waits over
+    // 60 s, 8 min in total. During the heaviest hours measured (load 25–74,
+    // 2026-11-30 → 12-04) 5–8 of 18 cores stood idle on average, so a third
+    // browser fits. The size names the slot files, so it is a pure function
+    // of the core count, identical in every backend.
+    e2e: {
+      size: Math.max(2, Math.floor(hostCpuCeiling(host) / E2E_BROWSER_CORES)),
+    },
     // One agent checkout being prepared (`worktree.prepare`'s supervised
     // child), held from BEFORE the child boots until it exits — its
     // `admission` pool. A child boots the whole plugin graph and opens database

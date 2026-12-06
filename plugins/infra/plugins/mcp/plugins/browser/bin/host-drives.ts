@@ -11,8 +11,10 @@ import type { HostToolResult } from "../shared/protocol";
  *
  * Per call, not per session: a session lives 10 idle minutes, and holding a
  * slot that long would starve every script. No op marker or op-log record: a
- * call is ~0.2 s, and would flood the banner. A call that queued says so in
- * its result, and the status counts what runs and waits.
+ * call is ~0.2 s, and would flood the banner. Its slot is held under the
+ * calling conversation's name (`withE2eGrant`'s holder marker), and a call
+ * that queued says so in its result, naming who held the slots when it
+ * queued; the status counts what runs and waits.
  */
 
 /** A wait shorter than this is the slot's own acquire, not a queue. */
@@ -35,17 +37,23 @@ export function drivesSnapshot(): AgentBrowserHostStatus["drives"] {
  * (`capturePair`).
  */
 export async function inDriveSlot<T>(
+  conversationId: string,
   call: () => Promise<T>,
-): Promise<{ result: T; waitedMs: number }> {
+): Promise<{ result: T; waitedMs: number; holders: string | null }> {
   let waitedMs = 0;
   let queued = false;
+  let holders: string | null = null;
   const result = await withE2eGrant(
     {
       lane: "background",
       // The host drives tabs for every agent session at once — no one track.
       priority: "normal",
       max: 1,
+      holder: `browser call of ${conversationId}`,
       hooks: {
+        onAdmissionWindow(text) {
+          holders = text;
+        },
         onWaitStart() {
           queued = true;
           drives.waiting++;
@@ -75,14 +83,15 @@ export async function inDriveSlot<T>(
       onChange();
     }
   });
-  return { result, waitedMs };
+  return { result, waitedMs, holders };
 }
 
 /** A tool call under a drive slot; a wait worth noticing is said in its result. */
 export async function withDriveSlot(
+  conversationId: string,
   call: () => Promise<HostToolResult>,
 ): Promise<HostToolResult> {
-  const { result, waitedMs } = await inDriveSlot(call);
+  const { result, waitedMs, holders } = await inDriveSlot(conversationId, call);
   if (waitedMs < SAY_WAIT_MS) return result;
   return {
     ...result,
@@ -90,7 +99,7 @@ export async function withDriveSlot(
       ...result.content,
       {
         type: "text",
-        text: `(Waited ${(waitedMs / 1000).toFixed(1)} s for a browser slot: the machine runs at most a few headless pages at once, e2e scripts included.)`,
+        text: `(Waited ${(waitedMs / 1000).toFixed(1)} s for a browser slot: the machine runs at most a few headless pages at once, e2e scripts included. When this call queued: ${holders ?? "holders unknown"}.)`,
       },
     ],
   };

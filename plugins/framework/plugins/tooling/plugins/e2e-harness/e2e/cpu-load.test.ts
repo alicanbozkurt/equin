@@ -7,7 +7,7 @@ import {
 } from "./cpu-load";
 
 describe("assertCpuLoadBounds", () => {
-  test("allows a third of the cores split over the e2e pool's runs", () => {
+  test("allows a sixth of the cores per run", () => {
     expect(() =>
       assertCpuLoadBounds({ spinners: 3, maxMs: 60_000 }, 18),
     ).not.toThrow();

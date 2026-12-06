@@ -186,6 +186,12 @@ export interface DirectOpOptions<K extends OpKind = OpKind> {
    */
   weightBytes?: number;
   /**
+   * What this op runs, in words — an e2e run's script path. Joined with the
+   * checkout as the words its `e2e` slot is held under (`withE2eGrant`'s
+   * `holder`), so a browser call or e2e run queued behind it names it.
+   */
+  subject?: string;
+  /**
    * Adopt a parent-supplied id rather than minting one. Nested-only by
    * contract (the check command's `--run-id`): a top-level op must mint its
    * own, because that id also names its op-log row, and adopting a parent's
@@ -216,8 +222,15 @@ export interface DirectOpOptions<K extends OpKind = OpKind> {
   flight?: DirectOpFlight<K>;
 }
 
-type GrantAcquire = <T>(
-  opts: { lane: Lane; priority: Priority; max: number; hooks?: GrantHooks },
+/** An `e2e` acquire: it names its holder, shown to whoever queues behind it. */
+type E2eGrantAcquire = <T>(
+  opts: {
+    lane: Lane;
+    priority: Priority;
+    max: number;
+    holder: string;
+    hooks?: GrantHooks;
+  },
   fn: (grant: Grant) => Promise<T>,
 ) => Promise<T>;
 
@@ -335,7 +348,7 @@ export interface DirectOpDeps {
   inheritedGrant: () => Grant | undefined;
   withHostGrant: CpuGrantAcquire;
   /** The `e2e` pool's grant — what an `e2e` op acquires instead of `cpu`. */
-  withE2eGrant: GrantAcquire;
+  withE2eGrant: E2eGrantAcquire;
   /**
    * What this op is queued behind, for the line printed when its grant wait
    * starts: the other ops in flight on the same pool. Read from the op log.
@@ -629,7 +642,13 @@ export async function withDirectOp<K extends OpKind>(
         hooks: grantHooks(admission.pool),
       };
       return admission.pool === "e2e"
-        ? await deps.withE2eGrant(acquireOpts, runUnder)
+        ? await deps.withE2eGrant(
+            {
+              ...acquireOpts,
+              holder: `${kind} ${opts.subject ?? "(unnamed)"} (${slug})`,
+            },
+            runUnder,
+          )
         : await deps.withHostGrant(
             {
               ...acquireOpts,

@@ -387,7 +387,7 @@ So `./equin run` spawns an e2e script under `withForegroundPriority` for as
 long as it holds its `e2e` slot (`cli/plugins/run`): the script and the
 Chromium it launches inherit the foreground, as the user's own browser runs,
 and every perf script measures the page with no flag to remember. The `e2e`
-pool bounds what is lifted to two runs host-wide.
+pool bounds what is lifted (`HOST_POOLS.e2e`: 3 runs host-wide here).
 
 `describeRenderEnv` / `renderEnvLines` print the tier READ from the process
 (`scheduling tier foreground`), and flag a `darwinbg` run's frame times as
@@ -539,9 +539,10 @@ A script that measures under host load (`--busy N`) loads the cores with
   `finish()`; a script killed outright (SIGKILL) leaves orphans that see their
   parent pid change and exit within milliseconds.
 - **a fraction of the host, in all**: at most `cpuLoadCap(cores)` per
-  process, every live load counted — a third of the cores split over the
-  `e2e` pool's two runs, so 3 per run and 6 host-wide on this 18-core Mac
-  (half its 12 efficiency cores, where darwinbg runs). Demotion alone is not
+  process, every live load counted — a sixth of the cores, so 3 per run on
+  this 18-core Mac and a third of the cores for two loaded runs at once (the
+  `e2e` pool, sized for browsers, may admit a third run; `--busy` runs are
+  rare). Demotion alone is not
   enough: the thread the 12-01 panic starved was darwinbg too, and a demoted
   load competes with every other darwinbg thread.
 - **bounded in time**: each ends itself after `maxMs` (at most 20 min).

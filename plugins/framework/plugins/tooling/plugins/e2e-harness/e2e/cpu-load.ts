@@ -24,10 +24,11 @@
  *    any of those (SIGKILL, a crash in native code), the spinner itself
  *    watches its parent pid and exits once it is reparented;
  *  - **a fraction of the host, in all** — this process runs at most
- *    `cpuLoadCap(cores)` spinners, every live load counted, and `./equin run`
- *    admits at most `HOST_POOLS.e2e.size` (2) e2e runs at once, so the whole
- *    host runs at most a third of its cores' worth (3 per run, 6 in all on
- *    this 18-core Mac: half its 12 efficiency cores, where darwinbg runs).
+ *    `cpuLoadCap(cores)` spinners, every live load counted: a sixth of the
+ *    cores (3 on this 18-core Mac), so two loaded runs at once hold a third
+ *    of the cores. The `e2e` pool may admit more runs than two
+ *    (`HOST_POOLS.e2e`, sized for browsers, not for loads), but a run under
+ *    `--busy` is rare and three at once have not been seen.
  *    Darwinbg spinners compete with every other darwinbg thread — the one
  *    the 12-01 panic starved was darwinbg too — so a demoted load must
  *    still leave that tier most of its cores;
@@ -40,15 +41,15 @@
 import { availableParallelism, tmpdir } from "node:os";
 import type { Subprocess } from "bun";
 import { backgroundArgv } from "@plugins/packages/plugins/spawn-priority/core";
-import { HOST_POOLS } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { onBeforeFinish } from "./report";
 
 /**
- * The most spinners one process may run, all its loads together: a third of
- * the cores, split over the e2e runs the host admits at once.
+ * The most spinners one process may run, all its loads together: a sixth of
+ * the cores, so two loaded runs at once hold a third. A function of `cores`
+ * alone — not of the `e2e` pool's size, which is sized for browsers.
  */
 export function cpuLoadCap(cores: number): number {
-  return Math.max(1, Math.floor(cores / (3 * HOST_POOLS.e2e.size)));
+  return Math.max(1, Math.floor(cores / 6));
 }
 
 /** Spinners of this process's loads not stopped yet. */
@@ -101,7 +102,7 @@ export function assertCpuLoadBounds(
     alreadySpinning + spinners > cap
   )
     throw new Error(
-      `startCpuLoad: at most ${cap} spinners per run on ${cores} cores (${HOST_POOLS.e2e.size} e2e runs at once), ${alreadySpinning} already spinning; got ${spinners}`,
+      `startCpuLoad: at most ${cap} spinners per run on ${cores} cores (a sixth of them), ${alreadySpinning} already spinning; got ${spinners}`,
     );
   if (!Number.isFinite(maxMs) || maxMs <= 0 || maxMs > MAX_CPU_LOAD_MS)
     throw new Error(

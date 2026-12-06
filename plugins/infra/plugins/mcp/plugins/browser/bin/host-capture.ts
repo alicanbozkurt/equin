@@ -32,7 +32,7 @@ export async function capturePair(
   const { conversationId } = body;
   return inCall(conversationId, async () => {
     const session = await getSession(conversationId, body.target);
-    const { result, waitedMs } = await inDriveSlot(async () => {
+    const { result, waitedMs } = await inDriveSlot(conversationId, async () => {
       const before = await withThrowawayPage(session, (page) =>
         captureOne(page, body.urls[0], body),
       );

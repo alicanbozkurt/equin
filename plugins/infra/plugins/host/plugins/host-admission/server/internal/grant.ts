@@ -5,7 +5,10 @@ import {
 import { createSemaphore } from "@plugins/packages/plugins/semaphore/core";
 import {
   cpuBudget,
+  describeE2eHolders,
   describeHolders,
+  E2E_HOLDER_MAX_CHARS,
+  E2eHolderMarkerSchema,
   FLEET_MEMORY_UNMEASURED_KIND,
   fleetMemoryUnmeasuredMessage,
   grantPriority,
@@ -31,6 +34,8 @@ import {
   readFleetAdmission,
 } from "./fleet-memory";
 import { publishCpuHolder } from "./holders";
+import { listMarkers, publishMarker } from "./markers";
+import { e2eHoldersDir } from "../../data-dirs";
 
 // The laned host CPU pool + the grant that subdivides it. This is where the fleet
 // ceiling `B` — host cores vs. how many worker-sized resident sets fit under the
@@ -378,32 +383,78 @@ export const e2ePool = defineHostPool({
 });
 
 /**
- * `withHostGrant`'s twin for an e2e script run: acquire ONE `e2e` slot, run
- * `fn`, release. Same signature, so a direct op picks the pool without
- * changing shape. The grant it hands `fn` carries one unit for the holder's own
- * fan-out but its shares carry **no env**: it holds no `cpu` units, so a child must not inherit
- * a `EQUIN_HOST_GRANT` claiming some — a `./equin check` an e2e
- * script spawns acquires its own `cpu` grant like any top-level op.
+ * Who holds the `e2e` slots NOW, in the words a waiter is shown
+ * (`describeE2eHolders`): each live holder's marker, longest-held first.
+ * `./equin await` shows it for an e2e wait still in progress, since the
+ * recorded reason is the holders of when it queued.
+ */
+export async function e2eHoldersNow(): Promise<string> {
+  return describeE2eHolders(
+    await listMarkers(e2eHoldersDir.path, E2eHolderMarkerSchema),
+    HOST_POOLS.e2e.size,
+    Date.now(),
+  );
+}
+
+/**
+ * `withHostGrant`'s twin for an e2e script run or an agent-browser call:
+ * acquire ONE `e2e` slot, run `fn`, release. Same shape, so a direct op picks
+ * the pool without changing shape. The grant it hands `fn` carries one unit
+ * for the holder's own fan-out but its shares carry **no env**: it holds no
+ * `cpu` units, so a child must not inherit a `EQUIN_HOST_GRANT` claiming some
+ * — a `./equin check` an e2e script spawns acquires its own `cpu` grant like
+ * any top-level op.
+ *
+ * **A holder names itself** (`holder`, required): published as its marker
+ * for the slot's life, so whoever queues behind it is told who holds the
+ * slots and for how long — `onAdmissionWindow` carries those words, read
+ * before the acquire (one readdir and a try-lock per held slot). An unnamed
+ * slot was the gap: browser calls waited up to 170 s for "a browser slot"
+ * while film renders held them for hours, and nothing said so.
  */
 export async function withE2eGrant<T>(
-  opts: { lane: Lane; priority: Priority; max: number; hooks?: GrantHooks },
+  opts: {
+    lane: Lane;
+    priority: Priority;
+    max: number;
+    /** What holds the slot, in words: `e2e <script> (<checkout>)`, `browser call of <conversation>`. */
+    holder: string;
+    hooks?: GrantHooks;
+  },
   fn: (grant: Grant) => Promise<T>,
 ): Promise<T> {
+  opts.hooks?.onAdmissionWindow?.(await e2eHoldersNow());
   const share = await e2ePool.acquireShare(1, {
     ...opts.hooks,
     priority: opts.priority,
   });
-  const sem = createSemaphore(1);
-  // Its shares carry no env: they hold no `cpu` units to hand down.
-  const unit: GrantShare = { units: 1, lane: opts.lane, env: () => ({}) };
-  const grant: Grant = {
-    units: 1,
-    lane: opts.lane,
-    run: (body, runOpts) =>
-      sem.run(() => body(unit), { weight: spendOf(runOpts?.units, 1) }),
-  };
   try {
-    return await fn(grant);
+    const held = await publishMarker(
+      e2eHoldersDir.path,
+      E2eHolderMarkerSchema,
+      {
+        v: 1,
+        pid: process.pid,
+        // Display words: cut rather than refused, so a long script path
+        // never fails the run it names.
+        holder: opts.holder.slice(0, E2E_HOLDER_MAX_CHARS),
+        since: Date.now(),
+      },
+    );
+    try {
+      const sem = createSemaphore(1);
+      // Its shares carry no env: they hold no `cpu` units to hand down.
+      const unit: GrantShare = { units: 1, lane: opts.lane, env: () => ({}) };
+      const grant: Grant = {
+        units: 1,
+        lane: opts.lane,
+        run: (body, runOpts) =>
+          sem.run(() => body(unit), { weight: spendOf(runOpts?.units, 1) }),
+      };
+      return await fn(grant);
+    } finally {
+      await held.release();
+    }
   } finally {
     await share.release();
   }

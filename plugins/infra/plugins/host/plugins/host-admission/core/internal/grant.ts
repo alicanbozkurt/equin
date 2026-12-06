@@ -128,10 +128,11 @@ export interface GrantHooks {
    */
   onPromoted?(): void;
   /**
-   * The fleet memory window this acquire is admitted against, in words — fired
-   * before the acquire, and again whenever the window moves while it waits
-   * (the latest is the one that holds). Only `withHostGrant` (the `cpu` pool)
-   * fires it; a caller that tells someone why it waits shows it with the wait.
+   * What this acquire is admitted against, in words — fired before the
+   * acquire. `withHostGrant` (the `cpu` pool): the fleet memory window, fired
+   * again whenever it moves while it waits (the latest is the one that
+   * holds). `withE2eGrant`: who holds the `e2e` slots and for how long. A
+   * caller that tells someone why it waits shows it with the wait.
    */
   onAdmissionWindow?(text: string): void;
   /**

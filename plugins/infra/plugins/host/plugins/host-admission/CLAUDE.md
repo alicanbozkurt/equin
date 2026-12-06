@@ -33,7 +33,7 @@ pool says can move any other pool's capacity:
 | `browser-fetch` | 2 | inherit | concurrent headless-Chromium page fetches |
 | `layout-geometry` | 1 | inherit | the geometry suite's Vite build + Chromium launch |
 | `push` | 1 | foreground | the global push mutex |
-| `e2e` | 2 | inherit | concurrent e2e script runs (`./equin run …/e2e/x.ts`) — their own cap, so a 20 s screenshot never queues in `cpu`'s background window behind 40-min builds |
+| `e2e` | `max(2, cpus/6)` = 3 | inherit | concurrent headless browsers: e2e script runs (`./equin run …/e2e/x.ts`) and agent-browser drive calls — their own cap, so a 20 s screenshot never queues in `cpu`'s background window behind 40-min builds; one slot per 6 cores (a browser's p90), see *Who holds the e2e slots* |
 | `type-check-worker` | 2 | foreground | live repo-program type-check workers (7–14 GB each); laned by its owner (`type-check/server`): background may hold 1 |
 | `type-check-light` | 3 | foreground | live SMALL type-check workers (every program ≤ 100 sources, ≤ 3.4 GB physical footprint measured; the worker refuses a larger one and is re-admitted above); laned: background may hold 2 |
 | `worktree-prepare` | 4 | inherit | booted `worktree.prepare` children (an agent checkout being made) — the job's `admission` pool, taken by the child BEFORE it boots and held until it exits, so a launch storm's queued checkouts hold no database connection (2026-10-28: twenty children at once ran pgbouncer out of `max_client_conn`) |
@@ -548,6 +548,29 @@ The obligation reaches checks through `CheckContext { grant }`
 `check.run(ctx)`, and the two heavy checks (`type-check`, `layout-geometry`)
 spend it per child instead of acquiring again.
 
+## Who holds the `e2e` slots (`server`)
+
+`withE2eGrant({ …, holder })` takes one `e2e` slot for an e2e script run or an
+agent-browser drive call. `holder` is required: the words naming it
+(`e2e <script> (<checkout>)`, `browser call of <conversation>`), published as
+a flocked marker in `locks/e2e-holders/` for the slot's life — the same
+marker mechanics as the `cpu` holders (`server/internal/markers.ts`). Before
+the acquire it reads them and hands `onAdmissionWindow` the words
+(`describeE2eHolders`, longest-held first): a queued e2e run prints them and
+the op log records them as its wait's reason, `./equin await` reads them live
+(`e2eHoldersNow`), and a browser call that waited says in its result who held
+the slots when it queued.
+
+Why: 2026-11-22 → 12-06, 121 e2e runs waited over 30 s (p99 157 s) and
+agents' browser calls up to 170 s, told only "waited for a browser slot". 67
+of those runs (65 % of the wait) queued behind a run holding its slot over 10
+minutes — film renders and screen sweeps holding one for up to 2 h. That is
+also why the pool is now sized from cores (one slot per `E2E_BROWSER_CORES` =
+6, a headless Chromium's p90 on main's owner sampler; max 13.4 cores for a
+film render): 3 here. Replaying those 14 days of requests, 2 slots → 55 waits
+over 60 s (172 min in total), 3 slots → 2 (8 min). Numbers and what was ruled
+out: [`research/2026-12-06-infra-host-load-drivers-and-e2e-slots.md`](../../../../../../research/2026-12-06-infra-host-load-drivers-and-e2e-slots.md).
+
 ## The push mutex (`server`)
 
 `pushPool = defineHostPool({ id: "push", size: 1, holder: "foreground" })` is the global push
@@ -605,6 +628,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `admissionWindowNow`
     - `cpuPool`
     - `defineHostPool`
+    - `e2eHoldersNow`
     - `e2ePool`
     - `hostOccupancy`
     - `inheritedGrant`
@@ -627,6 +651,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `AdmittedHolder`
     - `CpuBudget`
     - `CpuHolderMarker`
+    - `E2eHolderMarker`
     - `FleetAdmission`
     - `FleetMemoryReading`
     - `FleetMemoryUnmeasuredPayload`
@@ -649,7 +674,10 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `admittedSinceReading`
     - `cpuBudget`
     - `CpuHolderMarkerSchema`
+    - `describeE2eHolders`
     - `describeHolders`
+    - `E2E_HOLDER_MAX_CHARS`
+    - `E2eHolderMarkerSchema`
     - `FLEET_MEMORY_LEASE_MS`
     - `FLEET_MEMORY_UNMEASURED_KIND`
     - `fleetAdmission`
@@ -690,7 +718,6 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
     - `framework/cli/test`
     - `framework/tooling/checks/type-check`
     - `framework/tooling/checks/type-check/backstop`
-    - `framework/tooling/e2e-harness`
     - `infra/host/host-read-pool`
     - `infra/jobs/supervised-job`
     - `infra/mcp/browser`
@@ -700,7 +727,7 @@ See `research/2026-07-10-global-host-admission-unified-budget.md`.
 - Exemptions:
   - Exempts itself from:
     - `host-pools-declared` — `server` (sanctioned)
-    - `boundaries/no-platform-api` — `core/internal/budget.ts`, `server/internal/pool.ts`, `server/internal/fleet-memory.ts`, `server/internal/holders.ts` (debt)
+    - `boundaries/no-platform-api` — `core/internal/budget.ts`, `server/internal/pool.ts`, `server/internal/fleet-memory.ts`, `server/internal/markers.ts` (debt)
     - `watcher-safety/no-raw-fs-watch` — `server/internal/fleet-memory.ts` (sanctioned)
 
 <!-- AUTOGENERATED:END -->

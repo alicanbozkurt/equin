@@ -380,5 +380,7 @@ export function runTool<N extends BrowserToolName>(
     .object(browserToolSpecs[name].inputSchema)
     .parse(rawArgs ?? {}) as BrowserToolArgs<N>;
   const run = () => inCall(ctx.conversationId, () => impls[name](args, ctx));
-  return browserToolSpecs[name].cost === "drive" ? withDriveSlot(run) : run();
+  return browserToolSpecs[name].cost === "drive"
+    ? withDriveSlot(ctx.conversationId, run)
+    : run();
 }

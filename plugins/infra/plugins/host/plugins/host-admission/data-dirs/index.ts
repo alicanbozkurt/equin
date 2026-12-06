@@ -84,6 +84,21 @@ export const cpuHoldersDir = defineDataDir({
 });
 
 /**
+ * One marker per held `e2e` slot (`<pid>-<n>.json`: the holding process and
+ * what it is, in words), written by `withE2eGrant` and flocked for the slot's
+ * life — what a browser call or e2e run that queues names as the holders it
+ * waits behind.
+ */
+export const e2eHoldersDir = defineDataDir({
+  kind: "locks",
+  name: "e2e-holders",
+  owner: "infra/host/host-admission",
+  description:
+    "One flocked marker per held e2e slot (holding pid, what it is in words, since when) — what a queued browser call or e2e run names as the holders it waits behind",
+  reclaim: { kind: "restart" },
+});
+
+/**
  * The holder-peak ledger (`holder-peaks.jsonl` + rotations): per finished
  * `cpu` share, its kind of work, units and the largest footprint its process
  * tree was read at. What each work's reservation is derived from
@@ -105,5 +120,6 @@ export default [
   ...byId.values(),
   fleetMemoryDir,
   cpuHoldersDir,
+  e2eHoldersDir,
   holderPeaksLogDir,
 ];

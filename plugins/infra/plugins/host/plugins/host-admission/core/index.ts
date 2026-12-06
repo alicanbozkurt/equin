@@ -21,6 +21,12 @@ export {
 } from "./internal/budget";
 export type { Grant, GrantHooks, GrantShare } from "./internal/grant";
 export {
+  describeE2eHolders,
+  E2E_HOLDER_MAX_CHARS,
+  E2eHolderMarkerSchema,
+} from "./internal/e2e-holders";
+export type { E2eHolderMarker } from "./internal/e2e-holders";
+export {
   CpuHolderMarkerSchema,
   HOLDER_PEAK_WINDOW_MS,
   HolderPeakRecordSchema,

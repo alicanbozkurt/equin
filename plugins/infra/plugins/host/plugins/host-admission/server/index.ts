@@ -13,6 +13,7 @@ export {
   e2ePool,
   withHostGrant,
   withE2eGrant,
+  e2eHoldersNow,
   inheritedGrant,
   admissionWindowNow,
 } from "./internal/grant";

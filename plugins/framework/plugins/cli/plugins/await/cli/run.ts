@@ -44,7 +44,10 @@ import {
   type OpRecord,
 } from "@plugins/debug/plugins/profiling/plugins/op-log/core";
 import { isProcessAlive } from "@plugins/packages/plugins/process-alive/core";
-import { admissionWindowNow } from "@plugins/infra/plugins/host/plugins/host-admission/server";
+import {
+  admissionWindowNow,
+  e2eHoldersNow,
+} from "@plugins/infra/plugins/host/plugins/host-admission/server";
 
 /** The target that waits on main's deploy of a commit rather than an op here. */
 const MAIN_DEPLOY_TARGET = "main-deploy";
@@ -175,20 +178,18 @@ function progressReporter(): {
 }
 
 /**
- * The reason to show for a wait still in progress. A `cpu` host-grant wait
- * recorded the memory window it queued against; the window and its holders
- * move while it waits, so the line reads the window as it stands now
- * (host-admission's `admissionWindowNow`). Every other wait shows its own.
+ * The reason to show for a wait still in progress. A host-grant wait recorded
+ * what it queued against — a `cpu` wait the memory window, an `e2e` wait the
+ * slots' holders — and both move while it waits, so the line reads them as
+ * they stand now (host-admission's `admissionWindowNow` / `e2eHoldersNow`).
+ * Every other wait shows its own.
  */
 async function liveReason(
   parked: NonNullable<ReturnType<typeof readOpenWaitInLine>>,
 ): Promise<string | null> {
-  if (
-    parked.wait.kind !== "host-grant" ||
-    parked.op === null ||
-    parked.op.kind === "e2e"
-  )
+  if (parked.wait.kind !== "host-grant" || parked.op === null)
     return parked.wait.reason;
+  if (parked.op.kind === "e2e") return await e2eHoldersNow();
   return await admissionWindowNow(parked.op.lane ?? "background");
 }
 

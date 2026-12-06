@@ -188,7 +188,7 @@ const run: CliAction<[string, string[]], object> = async (script, args) => {
   if (tierNote !== null) console.error(tierNote);
   const opOptions =
     kind === "e2e"
-      ? { max: 1 }
+      ? { max: 1, subject: rel }
       : heavy === null
         ? { max: 1, admitted: false }
         : // One process as large as what it runs: it cannot narrow to a short

@@ -1,15 +1,8 @@
-import { wallNow } from "@plugins/packages/plugins/deadline/core";
-import {
-  type AppPath,
-  joinAppPath,
-} from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
-import { type FileHandle, mkdir, open, rename, rm } from "node:fs/promises";
-import { readdir, stat } from "@plugins/packages/plugins/timed-fs/core";
-import { flockTry } from "@plugins/packages/plugins/flock/server";
 import {
   defineFileSink,
   readHistory,
 } from "@plugins/infra/plugins/file-sink/core";
+import type { AppPath } from "@plugins/infra/plugins/host-fs/plugins/user-path/core";
 import {
   CpuHolderMarkerSchema,
   HolderPeakRecordSchema,
@@ -17,155 +10,52 @@ import {
   type HolderPeakRecord,
 } from "@plugins/infra/plugins/host/plugins/host-admission/core";
 import { cpuHoldersDir, holderPeaksLogDir } from "../../data-dirs";
+import { listMarkers, publishMarker, type HeldMarker } from "./markers";
 
 // Who holds the `cpu` pool, and what each holder has been measured to use.
 //
 // The pool's slots are bare flock files: they say how many are held, never by
 // whom, so a held slot could only be charged one fixed quantum. A holder now
 // publishes a marker beside them for its share's life — its pid (the process
-// tree it is measured on), its kind of work and its units — locked like an op
-// marker (`infra/worktree`'s worktree-op): the kernel drops the lock when the
-// holder dies, so a reader's successful try-lock means a dead holder, and no
-// pid is ever trusted for liveness.
+// tree it is measured on), its kind of work and its units — a flocked marker
+// (`./markers`): the lock is the liveness.
 
-const TMP_SUFFIX = ".tmp";
-// A temp file older than this was orphaned between create and rename.
-const STALE_TMP_MS = 60_000;
-
-let sequence = 0;
 // The last `since` this process published: a holder's identity in the fleet
 // reading is pid + since, so two shares of one process taken in the same
 // millisecond must not share it (the second would read as already measured).
 let lastSince = 0;
 
 /** A published holder marker; `release()` unlinks it and drops its lock. */
-export interface HeldCpuShare {
-  release(): Promise<void>;
-}
+export type HeldCpuShare = HeldMarker;
 
 /**
  * Publish this process's holder marker for one share and lock it until
- * `release()` (or death). Written to a temp file, locked, then renamed into
- * place, so a reader only ever sees a complete, locked marker.
+ * `release()` (or death).
  */
 export async function publishCpuHolder(
   marker: Omit<CpuHolderMarker, "v" | "pid">,
   dir: AppPath = cpuHoldersDir.path,
 ): Promise<HeldCpuShare> {
-  await mkdir(dir, { recursive: true });
-  const name = `${process.pid}-${sequence++}.json`;
-  const path = joinAppPath(dir, name);
-  const tmp = joinAppPath(dir, `${name}${TMP_SUFFIX}`);
-  const handle = await open(tmp, "w");
-  try {
-    if (!flockTry(handle.fd))
-      throw new Error(
-        `host-admission: could not lock a holder marker this process just created (${tmp})`,
-      );
-    await handle.writeFile(
-      JSON.stringify(
-        CpuHolderMarkerSchema.parse({
-          v: 1,
-          pid: process.pid,
-          ...marker,
-          since: (lastSince = Math.max(marker.since, lastSince + 1)),
-        }),
-      ),
-    );
-    await rename(tmp, path);
-  } catch (err) {
-    await handle.close();
-    await rm(tmp, { force: true });
-    throw err;
-  }
-  let released = false;
-  return {
-    release: async () => {
-      if (released) return;
-      released = true;
-      // Unlink first, then close: a reader that opened it before the unlink
-      // and locks it after the close only reaps an already-gone path. The
-      // close runs even if the unlink throws, so the lock never outlives
-      // the share in a long-lived process.
-      try {
-        await rm(path, { force: true });
-      } finally {
-        await handle.close();
-      }
-    },
-  };
+  return await publishMarker(dir, CpuHolderMarkerSchema, {
+    v: 1,
+    pid: process.pid,
+    ...marker,
+    since: (lastSince = Math.max(marker.since, lastSince + 1)),
+  });
 }
 
 /**
- * Every live holder on the host: one readdir, one try-lock per marker. A
- * marker whose lock is free belongs to a holder that died — reaped here.
- *
- * A live marker this code cannot read — written by a CLI of another version
- * (a work this one does not know, another marker version) — is left out:
- * its slots are then charged as unrecorded, a whole quantum each, the
- * conservative side. Throwing would stop main's sampler on every tick for as
- * long as that holder lives, and with it the fleet reading admission runs on.
+ * Every live holder on the host. A live marker this code cannot read —
+ * written by a CLI of another version (a work this one does not know,
+ * another marker version) — is left out: its slots are then charged as
+ * unrecorded, a whole quantum each, the conservative side. Throwing would
+ * stop main's sampler on every tick for as long as that holder lives, and
+ * with it the fleet reading admission runs on.
  */
 export async function listCpuHolders(
   dir: AppPath = cpuHoldersDir.path,
 ): Promise<CpuHolderMarker[]> {
-  let names: string[];
-  try {
-    names = await readdir(dir);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
-  const found = await Promise.all(
-    names.map(async (name): Promise<CpuHolderMarker | null> => {
-      const path = joinAppPath(dir, name);
-      if (name.endsWith(TMP_SUFFIX)) {
-        await reapIfStaleTmp(path);
-        return null;
-      }
-      return probeHolder(path);
-    }),
-  );
-  return found.filter((m): m is CpuHolderMarker => m !== null);
-}
-
-async function probeHolder(path: AppPath): Promise<CpuHolderMarker | null> {
-  let handle: FileHandle;
-  try {
-    handle = await open(path, "r");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
-  let reap = false;
-  try {
-    // Taking the lock ⇒ the holder is gone. Held until the unlink below.
-    if (flockTry(handle.fd)) {
-      reap = true;
-      return null;
-    }
-    // Renamed in whole, so the text is complete; whether this version can
-    // read it is another matter (see `listCpuHolders`).
-    const parsed = CpuHolderMarkerSchema.safeParse(
-      JSON.parse(await handle.readFile("utf8")),
-    );
-    return parsed.success ? parsed.data : null;
-  } finally {
-    if (reap) await rm(path, { force: true });
-    await handle.close();
-  }
-}
-
-async function reapIfStaleTmp(path: AppPath): Promise<void> {
-  try {
-    const s = await stat(path);
-    // Wall time: a live tmp exists only between one write and its rename, so
-    // an old one is a dead writer's leftover, not a sleeping writer's file.
-    if (wallNow("retention") - s.mtimeMs > STALE_TMP_MS)
-      await rm(path, { force: true });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-  }
+  return await listMarkers(dir, CpuHolderMarkerSchema);
 }
 
 const PEAKS_FILE = holderPeaksLogDir.file("holder-peaks.jsonl");
