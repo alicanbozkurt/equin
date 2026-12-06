@@ -15,6 +15,7 @@ import { z } from "zod";
 import { queryOne } from "@plugins/database/plugins/sql-rows/core";
 import {
   applyClusterSettings,
+  BUILD_DEPENDENT_CLUSTER_SETTINGS,
   CLUSTER_SESSION_SETTINGS,
   IDLE_IN_TRANSACTION_TIMEOUT_MS,
   RETIRED_CLUSTER_SETTINGS,
@@ -101,6 +102,32 @@ test("a new session carries every setting from the cluster's file — on a datab
         expect(row.source).toBe("configuration file");
       }
     });
+});
+
+test("a build-dependent setting is in the cluster's file where this server's build offers its value, and reported skipped where it does not", async () => {
+  const skipped = await withSession("postgres", applyClusterSettings);
+  await withSession(testDb, async (client) => {
+    for (const [name, value] of Object.entries(
+      BUILD_DEPENDENT_CLUSTER_SETTINGS,
+    )) {
+      const row = await queryOne(client, {
+        sql: "SELECT setting, enumvals, source FROM pg_settings WHERE name = $1",
+        params: [name],
+        row: z.object({
+          setting: z.string(),
+          enumvals: z.array(z.string()).nullable(),
+          source: z.string(),
+        }),
+      });
+      if (row.enumvals === null || row.enumvals.includes(value)) {
+        expect(row.setting).toBe(value);
+        expect(row.source).toBe("configuration file");
+        expect(skipped.map((s) => s.name)).not.toContain(name);
+      } else {
+        expect(skipped).toContainEqual({ name, value, offered: row.enumvals });
+      }
+    }
+  });
 });
 
 test("the idle-in-transaction timeout is the cluster's bound", () => {

@@ -31,11 +31,13 @@ export {
 } from "./internal/lifecycle-lock";
 export {
   applyClusterSettings,
+  BUILD_DEPENDENT_CLUSTER_SETTINGS,
   CLIENT_CONNECTION_CHECK_INTERVAL_MS,
   CLUSTER_SESSION_SETTINGS,
   IDLE_IN_TRANSACTION_TIMEOUT_MS,
   RETIRED_CLUSTER_SETTINGS,
   type ClusterSettingsClient,
+  type SkippedClusterSetting,
 } from "./internal/cluster-settings";
 export {
   clusterLogSettings,

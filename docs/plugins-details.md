@@ -28841,9 +28841,11 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ClusterLifecycleLock`
           - `ClusterSettingsClient`
           - `PendingServerSetting`
+          - `SkippedClusterSetting`
         - Exports (values):
           - `adoptClusterPointer`
           - `applyClusterSettings`
+          - `BUILD_DEPENDENT_CLUSTER_SETTINGS`
           - `CLIENT_CONNECTION_CHECK_INTERVAL_MS`
           - `CLUSTER_SESSION_SETTINGS`
           - `clusterDir`

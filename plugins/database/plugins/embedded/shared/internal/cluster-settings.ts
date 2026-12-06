@@ -72,6 +72,29 @@ export const LOG_CONNECTIONS = "receipt,setup_durations";
 export const IDLE_IN_TRANSACTION_TIMEOUT_MS = 5 * 60_000;
 
 /**
+ * How a full-page image is compressed before it goes into the WAL: the first
+ * change to a page after each checkpoint logs the whole 8 KB page.
+ *
+ * Why: the cluster wrote 87–127 GB of WAL a day in early December 2026, about
+ * half or more of it full-page images. Nearly all of it came from worktree copies
+ * and test databases sharing main's crash-safe cluster, not from main's own
+ * writes (task-1796483884-i5n3jt). lz4 is the cheap codec (a little CPU per
+ * logged page). Measured when it was turned on: research/2026-12-06-global-
+ * worktree-db-cluster-split.md.
+ *
+ * A stopgap the user approved (decision D43): it shrinks every image without
+ * changing why there are so many. The cause, copies logged in a cluster whose
+ * crash safety they do not need, is the move that doc plans.
+ *
+ * Set like the session settings (the backend that logs a page compresses it;
+ * superuser-settable), so it lives in the cluster's file and applies on
+ * reload, without a restart. Only where the server is built with lz4: the
+ * darwin `@embedded-postgres` builds are, the linux ones are not (checked
+ * 2026-12-06 on 18.7.0-beta.19), so it is a build-dependent setting.
+ */
+export const WAL_COMPRESSION = "lz4";
+
+/**
  * The session settings every session on every database of the cluster starts
  * with. A CLUSTER setting, owned by the one act that brings the cluster up:
  * set per database it would need a writer per database — and the writer was
@@ -88,6 +111,27 @@ export const CLUSTER_SESSION_SETTINGS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Cluster settings whose value only some Postgres builds offer (an enum value
+ * a compile option adds). Applied like `CLUSTER_SESSION_SETTINGS` where the
+ * running server lists the value among the setting's `enumvals`; elsewhere
+ * left as it is and returned by `applyClusterSettings` as skipped, for the
+ * start script to say. Never a fallback to another value: on a build without
+ * it the cluster keeps the default the user has not approved changing.
+ */
+export const BUILD_DEPENDENT_CLUSTER_SETTINGS: Readonly<
+  Record<string, string>
+> = {
+  wal_compression: WAL_COMPRESSION,
+};
+
+/** A build-dependent setting this server's build does not offer. */
+export interface SkippedClusterSetting {
+  name: string;
+  value: string;
+  offered: readonly string[];
+}
+
+/**
  * Settings this cluster once carried and must no longer: reset on every start,
  * in the cluster's file AND on every database still carrying its own copy.
  * None today.
@@ -98,7 +142,8 @@ export const RETIRED_CLUSTER_SETTINGS: readonly string[] = [];
 export type ClusterSettingsClient = SqlQueryable;
 
 /**
- * Write `CLUSTER_SESSION_SETTINGS` to the cluster's `postgresql.auto.conf`
+ * Write `CLUSTER_SESSION_SETTINGS` (and each `BUILD_DEPENDENT_CLUSTER_SETTINGS`
+ * entry this server's build offers) to the cluster's `postgresql.auto.conf`
  * (`ALTER SYSTEM`) and reload it, so every session — new ones, and existing
  * ones that never `SET` the name themselves — takes them without a restart.
  * Idempotent; run by the start script on every start, reattach included, so a
@@ -111,8 +156,9 @@ export type ClusterSettingsClient = SqlQueryable;
  */
 export async function applyClusterSettings(
   client: ClusterSettingsClient,
-): Promise<void> {
-  for (const [name, value] of Object.entries(CLUSTER_SESSION_SETTINGS)) {
+): Promise<SkippedClusterSetting[]> {
+  const { apply, skipped } = await offeredSettings(client);
+  for (const [name, value] of Object.entries(apply)) {
     await client.query(`ALTER SYSTEM SET ${name} = '${value}'`);
     // A per-database copy would override the cluster's value on that database:
     // the cluster owns it. (The first idle-in-transaction timeout was set per
@@ -124,6 +170,44 @@ export async function applyClusterSettings(
     await resetOnEveryDatabase(client, name);
   }
   await client.query("SELECT pg_reload_conf()");
+  return skipped;
+}
+
+/**
+ * `CLUSTER_SESSION_SETTINGS` plus the build-dependent settings whose value the
+ * running server's `enumvals` list, and the ones it does not. A setting that
+ * is not an enum (no `enumvals`) is applied as is, and so is a name the server
+ * does not know at all: ALTER SYSTEM fails loudly on it as on any wrong
+ * setting.
+ */
+async function offeredSettings(client: ClusterSettingsClient): Promise<{
+  apply: Record<string, string>;
+  skipped: SkippedClusterSetting[];
+}> {
+  const apply: Record<string, string> = { ...CLUSTER_SESSION_SETTINGS };
+  const skipped: SkippedClusterSetting[] = [];
+  const names = Object.keys(BUILD_DEPENDENT_CLUSTER_SETTINGS);
+  if (names.length === 0) return { apply, skipped };
+  const rows = await queryRows(client, {
+    sql: "SELECT name, enumvals FROM pg_settings WHERE name = ANY($1::text[])",
+    params: [names],
+    row: z.object({
+      name: z.string(),
+      enumvals: z.array(z.string()).nullable(),
+    }),
+  });
+  const offered = new Map(rows.map((r) => [r.name, r.enumvals]));
+  for (const [name, value] of Object.entries(
+    BUILD_DEPENDENT_CLUSTER_SETTINGS,
+  )) {
+    const values = offered.get(name);
+    if (values === undefined || values === null || values.includes(value)) {
+      apply[name] = value;
+    } else {
+      skipped.push({ name, value, offered: values });
+    }
+  }
+  return { apply, skipped };
 }
 
 /**

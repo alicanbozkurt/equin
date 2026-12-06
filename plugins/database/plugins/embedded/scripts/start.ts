@@ -570,7 +570,11 @@ async function ensureClusterState(): Promise<void> {
   await client.connect();
   try {
     await ensureBaseDatabase(client);
-    await applyClusterSettings(client);
+    for (const s of await applyClusterSettings(client)) {
+      console.log(
+        `pg: ${s.name} left as it is: this Postgres build does not offer '${s.value}' (it offers ${s.offered.join(", ")})`,
+      );
+    }
     // A reattached cluster keeps the server settings it started with: say
     // which differ, so a changed value is not mistaken for an applied one.
     for (const p of await pendingServerSettings(client, SERVER_SETTINGS)) {
