@@ -53,30 +53,37 @@ async function inSnapshot<T>(
   );
 }
 
-const HeaderRowSchema = z.object({ xmin: z.string(), now: z.string() });
+const HeaderRowSchema = z.object({
+  xmin: z.string(),
+  now: z.string(),
+  inProgress: z.array(z.string()),
+});
 
 interface Header {
   identity: SourceIdentity;
   fingerprints: TableFingerprints;
   xmin: string;
   now: string;
+  /** The snapshot's in-progress xids (`pg_snapshot_xip`). */
+  inProgress: string[];
   horizon: string;
 }
 
 async function readHeader(tx: Tx, set: MirrorSetDefinition): Promise<Header> {
   // First statement of the transaction: it takes the snapshot every later
   // read of the page shares, so `xmin` is that snapshot's.
-  const { xmin, now } = await executeOne(tx, {
+  const { xmin, now, inProgress } = await executeOne(tx, {
     query: sql.raw(
       `SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin,
-              to_jsonb(now()) #>> '{}' AS now`,
+              to_jsonb(now()) #>> '{}' AS now,
+              ARRAY(SELECT x::text FROM pg_snapshot_xip(pg_current_snapshot()) x ORDER BY x) AS "inProgress"`,
     ),
     row: HeaderRowSchema,
     label: "table-mirror: page header",
   });
   const { identity, horizon } = await readSourceIdentity(tx);
   const fingerprints = await readTableFingerprints(tx, "public", set.tables);
-  return { identity, fingerprints, xmin, now, horizon };
+  return { identity, fingerprints, xmin, now, inProgress, horizon };
 }
 
 /**
@@ -155,15 +162,25 @@ const ChangeRowSchema = BoundRowSchema.extend({
 export interface ReadMirrorChangesOptions {
   set: MirrorSetDefinition;
   cursor: MirrorCursor;
+  /** Xids the replica saw running below its cursor (core's `pending`). */
+  pending?: readonly string[];
   maxRows?: number;
   maxBytes?: number;
 }
+
+const XidRowSchema = z.object({ xid: z.string() });
 
 /**
  * One page of the change stream after `cursor`: for each log row in
  * `(xid, tbl, pk)` order, the row's current content and hash (an upsert) or
  * its key (a tombstone). A floor below the log horizon is refused with
  * `reconcile-required` — never a partial page.
+ *
+ * A page may end inside one source transaction, and a page boundary on an
+ * xid would not make it whole: the log keeps each key's NEWEST writer only,
+ * so a transaction's rows a later one rewrote travel under the later xid. A
+ * copy is whole only at the end of a pass — the replica keeps a readable
+ * copy's pages invisible until then (`table-mirror/replica`, pull.ts).
  */
 export async function readMirrorChanges(
   db: NodePgDatabase,
@@ -238,6 +255,30 @@ export async function readMirrorChanges(
         row: r.row,
       };
     });
+    // A pending xid with a log row of this set in this snapshot committed
+    // rows behind the replica's cursor. (A row it wrote that a later
+    // transaction rewrote is logged under the later xid — itself ahead of
+    // the cursor, or pending in turn.)
+    const pending = opts.pending ?? [];
+    for (const x of pending) {
+      if (!/^\d+$/.test(x)) {
+        throw new Error(`table-mirror: pending xid "${x}" is not an xid8`);
+      }
+    }
+    const pendingWrote =
+      pending.length === 0
+        ? []
+        : (
+            await executeRows(tx, {
+              query: sql.raw(
+                `SELECT DISTINCT l.xid::text AS xid FROM table_mirror_log l
+                 WHERE l.set_id = ${lit(set.id)}
+                   AND l.xid = ANY(${lit(`{${pending.join(",")}}`)}::xid8[])`,
+              ),
+              row: XidRowSchema,
+              label: "table-mirror: pending xids that wrote the set",
+            })
+          ).map((r) => r.xid);
     const last = changes.at(-1);
     return {
       kind: "changes",
@@ -254,6 +295,8 @@ export async function readMirrorChanges(
             : { xid: last.xid, tbl: last.tbl, pk: last.pk },
       },
       done: isDone(rows),
+      inProgress: header.inProgress,
+      pendingWrote,
     };
   });
 }

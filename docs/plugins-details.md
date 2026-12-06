@@ -29773,6 +29773,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `MIRROR_KEYS_MAX`
           - `MIRROR_PAGE_MAX_BYTES`
           - `MIRROR_PAGE_MAX_ROWS`
+          - `MIRROR_PENDING_MAX`
           - `MirrorChangeSchema`
           - `MirrorChangesPageSchema`
           - `MirrorChangesRequestSchema`
@@ -29794,13 +29795,15 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `TOMBSTONE_RETENTION_DAYS`
           - `Xid8Schema`
       - Plugins:
-        - **`replica`** — The table mirror's replica half: one Postgres schema per replica (tm_<set>_<hash>) holding tables LIKE the local install's own (unique constraints relaxed, no foreign keys), filled by pullReplica — a transport-agnostic, budgeted pull that applies each page together with its cursor in one transaction (NOTIFY table_mirror at commit): a first copy, then the delta stream; key + hash reconciliation (deleting keys the source no longer has, fetching only rows whose hash differs) when deltas cannot be trusted — reconcile-required, another source identity or epoch, a source fingerprint change, a table created or rebuilt locally (LIKE + INSERT … SELECT + swap); a custom sink in place of the schema, backed by the content-free key index table_mirror_keys; withReplicaSchema runs the owner's own SQL on the copy (search_path = the replica's schema, pg_catalog); onReplicaApplied is the change signal; replicas and their schemas are left out of worktree forks.
+        - **`replica`** — The table mirror's replica half: one Postgres schema per replica (tm_<set>_<hash>) holding tables LIKE the local install's own (unique constraints relaxed, no foreign keys), filled by pullReplica — a transport-agnostic, budgeted pull, each page committed with its cursor in one transaction: a first copy, then the delta stream; while a copy is readable a pass's pages are staged (table_mirror_staged) and applied to it at once where the pass ends (NOTIFY table_mirror once), so a reader never sees part of a source transaction — a transaction running behind the cursor that commits mid-pass makes the pass read again; key + hash reconciliation (deleting keys the source no longer has, fetching only rows whose hash differs) when deltas cannot be trusted — reconcile-required, another source identity or epoch, a source fingerprint change, a table created or rebuilt locally (LIKE + INSERT … SELECT + swap); a custom sink in place of the schema, backed by the content-free key index table_mirror_keys; withReplicaSchema runs the owner's own SQL on the copy (search_path = the replica's schema, pg_catalog); onReplicaApplied is the change signal; replicas and their schemas are left out of worktree forks.
           - Server:
             - Contributes:
               - `fork-data-exclusion` "table_mirror_keys"
               - `fork-data-exclusion` "table_mirror_replicas"
+              - `fork-data-exclusion` "table_mirror_staged"
               - `fork-schema-data-exclusion` "tm_*"
               - `change-feed-exclusion` "table_mirror_keys"
+              - `change-feed-exclusion` "table_mirror_staged"
             - Uses:
               - `database.DatabaseDriver`
               - `database.ListenSession`

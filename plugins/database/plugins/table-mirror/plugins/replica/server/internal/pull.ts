@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
   MIRROR_PAGE_MAX_ROWS,
+  MIRROR_PENDING_MAX,
   type MirrorChangesPage,
   type MirrorChangesRequest,
   type MirrorCopyPage,
@@ -23,6 +24,7 @@ import type {
 import { keyText, type Exec, type KeyHash, type ReplicaTx } from "./exec";
 import { applyToKeyIndex, keyIndexHashes, pruneKeyIndex } from "./key-index";
 import { REPLICA_CHANNEL, type ReplicaNotice } from "./notify";
+import { clearStaged, flushStaged, hasStaged, stageBatch } from "./staging";
 import {
   applyToSchema,
   mirrorColumns,
@@ -268,6 +270,32 @@ type Step =
  * and row hash, fetching only the rows that differ and deleting the keys the
  * source no longer has. The outcome is recorded on the replica row; a
  * refusal or transport failure is an outcome, never a throw.
+ *
+ * **A pass is one source moment.** Each page is read in its own snapshot, and
+ * the log keeps each key's newest writer only, so no page boundary — not even
+ * one on an xid — makes a source transaction whole: its rows a later
+ * transaction rewrote travel under the later xid. The copy matches the source
+ * only where a pass ends (the stream's `done`). So while a schema copy is
+ * readable, every page of a pass (reconcile and stream alike) is staged in
+ * `table_mirror_staged` — the cursor moves, the copy, `source_now` and the
+ * NOTIFY do not — and the step that ends the pass applies the staged changes
+ * and its own page in ONE transaction with ONE NOTIFY. A pass that ends on
+ * its first page stages nothing. Memory stays a page's: pages keep their
+ * row/byte caps, and the final apply reads the staging back in page-sized
+ * chunks; a transaction larger than any cap simply spans pages, all staged.
+ *
+ * Ending at `done` is not enough on its own: a transaction still running at
+ * an earlier page, with an xid below the cursor then, commits rows the rest
+ * of the pass never reads. Each page carries its snapshot's running xids; the
+ * ones below the cursor are kept (`pending_xids`) and sent with every later
+ * request; the source answers which of them committed rows of this set
+ * (`pendingWrote`). Such a page makes the pass read again from its floor
+ * (staged changes are kept — the re-read replaces them key by key); one that
+ * ended without writing this set is forgotten, so a busy cluster's other
+ * transactions never restart a pass. One still running at `done` is
+ * invisible in that page's snapshot too, so the copy is that snapshot; the
+ * next pass, from this one's first xmin, reads it. Only a writer of this set
+ * straddling a page boundary restarts a pass, once per such writer.
  */
 export async function pullReplica(
   opts: PullReplicaOptions,
@@ -285,8 +313,12 @@ export async function pullReplica(
   let pages = 0;
   let caughtUp = false;
 
-  const commit = (from: ReplicaRow, patch: ReplicaPatch, work?: StepWork) =>
-    commitStep(db, set.id, from, patch, work);
+  const commit = (
+    from: ReplicaRow,
+    patch: ReplicaPatch,
+    work?: StepWork,
+    staged = false,
+  ) => commitStep(db, set.id, from, patch, work, staged);
 
   /** The sink applying `batch`: the copy changed when the batch holds a row or a delete. */
   const apply =
@@ -301,30 +333,78 @@ export async function pullReplica(
       };
     };
 
+  /**
+   * Whether a step's changes are staged rather than applied: a schema copy
+   * readers already read (see "A pass is one source moment" below). A copy
+   * nobody reads yet (a first copy, or one a rebuild emptied) is filled as
+   * pages arrive; a custom sink is a change stream its owner reduces at its
+   * own pace, handed each page as it comes.
+   */
+  const stagesFor = (from: ReplicaRow) =>
+    from.sink === "schema" && from.copiedAt !== null;
+
+  /** Stage `batch`: readers see nothing of it until the pass ends. */
+  const stage =
+    (batch: readonly MirrorSinkBatch[]): StepWork =>
+    async (tx) => {
+      await stageBatch(tx, replicaId, batch);
+      return { copyChanged: false };
+    };
+
+  /**
+   * End a pass that staged: every staged change, then `batch` on top, applied
+   * to the copy in this one transaction (staged changes are one row per key,
+   * so `batch` is staged first and the latest version of each key wins).
+   */
+  const applyPass =
+    (
+      batch: readonly MirrorSinkBatch[],
+      applyOpts: { reconciling: boolean; firstCopy: boolean },
+    ): StepWork =>
+    async (tx) => {
+      if (!(await hasStaged(tx, replicaId))) {
+        return apply(batch, applyOpts)(tx);
+      }
+      await stageBatch(tx, replicaId, batch);
+      await flushStaged(tx, replicaId, tables, (b) =>
+        sink.apply(tx, [b], applyOpts),
+      );
+      return { copyChanged: true };
+    };
+
   const startTables = (
     from: ReplicaRow,
     phase: "copying" | "reconciling",
     reason: ReconcileReason | null,
   ) =>
-    commit(from, {
-      phase,
-      progress: {
-        stage: "tables",
-        table: tables[0]!,
-        afterPk: null,
-        tablesDone: 0,
-        total: tables.length,
-        rows: 0,
-        deleted: 0,
-        reason,
+    commit(
+      from,
+      {
+        phase,
+        progress: {
+          stage: "tables",
+          table: tables[0]!,
+          afterPk: null,
+          tablesDone: 0,
+          total: tables.length,
+          rows: 0,
+          deleted: 0,
+          reason,
+        },
+        localTables: tables,
+        sourceIdentity: null,
+        fingerprints: null,
+        floor: null,
+        after: null,
+        passXmin: null,
+        pendingXids: null,
       },
-      localTables: tables,
-      sourceIdentity: null,
-      fingerprints: null,
-      floor: null,
-      after: null,
-      passXmin: null,
-    });
+      async (tx) => {
+        // What a pass staged was read against the copy it starts over from.
+        await clearStaged(tx, replicaId);
+        return { copyChanged: false };
+      },
+    );
   const reconcile = (from: ReplicaRow, reason: ReconcileReason) =>
     startTables(from, "reconciling", reason);
 
@@ -474,6 +554,8 @@ export async function pullReplica(
       deletes.push(...answer.missing);
       queue.unshift(...answer.remaining);
     }
+    const staged = stagesFor(from);
+    const batch = [{ table: t.name, upserts, deletes }];
     const next = await commit(
       from,
       {
@@ -485,12 +567,13 @@ export async function pullReplica(
           upserts.length,
           deletes.length,
         ),
-        sourceNow: page.now,
+        // A staged page is not in the copy: its "as of" stays the last one applied.
+        ...(staged ? {} : { sourceNow: page.now }),
       },
-      apply([{ table: t.name, upserts, deletes }], {
-        reconciling: true,
-        firstCopy: false,
-      }),
+      staged
+        ? stage(batch)
+        : apply(batch, { reconciling: true, firstCopy: false }),
+      staged,
     );
     return { kind: "continue", row: next };
   }
@@ -505,6 +588,7 @@ export async function pullReplica(
       await fetch.changes({
         setId: set.id,
         cursor: { floor: from.floor, after: from.after },
+        pending: from.pendingXids ?? [],
         maxRows: bounds.maxRows,
         maxBytes: bounds.maxBytes,
       }),
@@ -541,32 +625,78 @@ export async function pullReplica(
       .filter(([, b]) => b.upserts.length + b.deletes.length > 0)
       .map(([table, b]) => ({ table, ...b }));
     const passXmin = from.passXmin ?? page.xmin;
-    const patch: ReplicaPatch = page.done
-      ? {
-          floor: passXmin,
-          after: null,
-          passXmin: null,
-          phase: "live",
-          progress: null,
-          sourceNow: page.now,
-          lastSyncedAt: new Date(),
-          // The copy is whole from here on: readers may read it.
-          copiedAt: from.copiedAt ?? new Date(),
-        }
-      : { after: page.next.after, passXmin, sourceNow: page.now };
+    const applyOpts = {
+      reconciling: from.phase === "reconciling",
+      firstCopy: from.phase === "copying",
+    };
+    const staged = stagesFor(from);
+    const running = new Set(page.inProgress ?? []);
+    // A transaction running at an earlier page, below the cursor then, that
+    // has since committed rows of this set: they lie behind the cursor,
+    // unread. Read the pass again from its floor (staged changes kept: the
+    // re-read replaces them key by key) — the copy must not end the pass
+    // holding part of it.
+    // A pending list past what one request may carry (a cluster with that
+    // many transactions running at once) restarts the pass the same way —
+    // never a request the source would refuse on every pull after.
+    const overflow =
+      (from.pendingXids ?? []).length + (page.inProgress ?? []).length >
+      MIRROR_PENDING_MAX;
+    if ((page.pendingWrote ?? []).length > 0 || overflow) {
+      const next = await commit(
+        from,
+        { after: null, passXmin, pendingXids: null },
+        staged ? stage(batch) : apply(batch, applyOpts),
+        staged,
+      );
+      return { kind: "continue", row: next };
+    }
+    if (!page.done) {
+      const cursor = page.next.after;
+      const behind =
+        cursor === null
+          ? []
+          : [...running].filter((x) => BigInt(x) < BigInt(cursor.xid));
+      // A pending xid no longer running that wrote nothing here is done with.
+      const pendingXids = [
+        ...new Set([
+          ...(from.pendingXids ?? []).filter((x) => running.has(x)),
+          ...behind,
+        ]),
+      ];
+      const next = await commit(
+        from,
+        staged
+          ? { after: page.next.after, passXmin, pendingXids }
+          : {
+              after: page.next.after,
+              passXmin,
+              pendingXids,
+              sourceNow: page.now,
+            },
+        staged ? stage(batch) : apply(batch, applyOpts),
+        staged,
+      );
+      return { kind: "continue", row: next };
+    }
     const next = await commit(
       from,
-      patch,
-      apply(batch, {
-        reconciling: from.phase === "reconciling",
-        firstCopy: from.phase === "copying",
-      }),
+      {
+        floor: passXmin,
+        after: null,
+        passXmin: null,
+        pendingXids: null,
+        phase: "live",
+        progress: null,
+        sourceNow: page.now,
+        lastSyncedAt: new Date(),
+        // The copy is whole from here on: readers may read it.
+        copiedAt: from.copiedAt ?? new Date(),
+      },
+      applyPass(batch, applyOpts),
     );
-    if (page.done) {
-      caughtUp = true;
-      return { kind: "stop", row: next, outcome: { kind: "synced" } };
-    }
-    return { kind: "continue", row: next };
+    caughtUp = true;
+    return { kind: "stop", row: next, outcome: { kind: "synced" } };
   }
 
   let outcome: ReplicaOutcome = { kind: "stopped" };
@@ -703,7 +833,8 @@ async function commitStep(
   setId: string,
   from: ReplicaRow,
   patch: ReplicaPatch,
-  work?: StepWork,
+  work: StepWork | undefined,
+  staged: boolean,
 ): Promise<ReplicaRow> {
   return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`SET LOCAL TimeZone = 'UTC'`));
@@ -719,6 +850,9 @@ async function commitStep(
       .returning();
     if (next === undefined) throw new ConcurrentPullError(from.id);
     const done = work === undefined ? null : await work(tx);
+    // A staging step moved only the pass's cursor: nothing a reader of the
+    // copy reads (its rows, `source_now`, `copied_at`) changed.
+    if (staged) return next;
     if (Object.keys(patch).length === 0 && done?.copyChanged !== true) {
       return next;
     }

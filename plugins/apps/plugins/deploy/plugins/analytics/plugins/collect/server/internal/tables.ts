@@ -272,14 +272,8 @@ export const analyticsDaily = pgTable(
  * counts as rolled up only with its memberships AND no row here
  * (`isRolledUpDay`), so a report reads a changed day from raw rows, and the
  * nightly run re-sums every changed day — a hit landing days after its visit's
- * day included.
- *
- * The name sorts after `analytics_daily` and `analytics_visit_members` on
- * purpose (code point and linguistic order alike): table-mirror streams one
- * source transaction's rows ordered by table name and may cut a page inside
- * it, so a rollup's delete of this row reaches a copy after its totals and
- * memberships — never a moment where the copy reads half a rollup as settled
- * (pinned in `mirror.test.ts`).
+ * day included. A copy (table-mirror) never holds part of a rollup: its
+ * replica applies a pass's pages to readers at once.
  */
 export const analyticsVisitsChangedDays = pgTable(
   "analytics_visits_changed_days",

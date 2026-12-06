@@ -69,6 +69,7 @@ deployments or analytics. The design and its decisions:
     - `MIRROR_KEYS_MAX`
     - `MIRROR_PAGE_MAX_BYTES`
     - `MIRROR_PAGE_MAX_ROWS`
+    - `MIRROR_PENDING_MAX`
     - `MirrorChangeSchema`
     - `MirrorChangesPageSchema`
     - `MirrorChangesRequestSchema`

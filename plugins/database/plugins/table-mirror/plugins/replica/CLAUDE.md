@@ -34,6 +34,38 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
   local-side check that finds nothing to do commits silently, since every
   NOTIFY recomputes each served answer over the copy. A killed pull resumes
   where it stopped.
+- **A copy never holds part of a source transaction** (pull.ts, "A pass is
+  one source moment"). No page boundary could give that, not even one on an
+  xid: each page reads its own snapshot and the log keeps a key's newest
+  writer only, so a transaction's rows a later one rewrote travel under the
+  later xid. The copy matches the source only where a pass ends (the
+  stream's `done`). So while a schema copy is readable (`copied_at` set),
+  every page of a pass — reconcile and stream — is **staged** in
+  `table_mirror_staged` (one row per key, the latest delivery winning; the
+  cursor moves, the copy, `source_now` and the NOTIFY do not), and the step
+  that ends the pass applies the staging and its own page in ONE
+  transaction with ONE NOTIFY. A pass that ends on its first page (the usual
+  pull) stages nothing. Memory stays a page's whatever a transaction's size:
+  pages keep their caps, and the final apply reads the staging back in
+  page-sized chunks. A pass that restarts (`startTables`) clears it.
+  - **A transaction running across the pass**: each changes page carries its
+    snapshot's running xids (`inProgress`); those below the cursor are kept
+    (`pending_xids`) and sent with every later request (`pending`); the
+    source answers which of them committed rows of this set
+    (`pendingWrote`). Those rows lie behind the cursor, so the pass reads
+    again from its floor, keeping the staging (the re-read replaces it key
+    by key). A pending xid that ended without writing the set is forgotten,
+    so the cluster's other transactions never restart a pass (nor a list
+    past `MIRROR_PENDING_MAX`, which restarts it instead). Each restart
+    re-reads from the floor: a set whose writers straddled a page boundary
+    on every pass would never end one (none measured; the source could
+    answer such xids' rows in-page instead — follow-up). A source
+    released before `inProgress` sends none, and this race goes unseen
+    there.
+  - Not staged: a first copy or a copy a rebuild emptied (no reader reads it
+    until `copied_at`), and a **custom sink** — a change stream its owner
+    reduces at its own pace, handed each page as it comes (site-reports'
+    sink refuses more than its pace's rows in one call).
 - **The schema sink** (default): schema `tm_<set>_<hash of id>` (≤ 60 chars),
   one table per mirrored table, `CREATE TABLE … (LIKE public.<t> INCLUDING
   DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)` minus omitted columns.
@@ -116,7 +148,7 @@ const stop = await onReplicaApplied("analytics", (replicaId) => served.notify())
   `sweepOrphanReplicaSchemas` drops every `tm_*` schema no row names (the
   `tm_` schema namespace is this plugin's) — schemas listed before rows, so a
   replica created meanwhile is never swept.
-- **Forks**: `table_mirror_replicas` and `table_mirror_keys` are
+- **Forks**: `table_mirror_replicas`, `table_mirror_keys` and `table_mirror_staged` are
   `ExcludeFromFork`, `tm_*` is `ExcludeSchemaDataFromFork` with `keep: []`:
   a fork has empty `tm_*` schemas and no replicas, pulls its own copy on open,
   and the sweep drops the empty schemas.
@@ -134,7 +166,10 @@ rows fetched), an epoch change, an in-flight write, the NOTIFY, concurrent
 pulls, a local rebuild fetching only rows whose new column differs, a
 local index added / dropped followed in place with no row fetched,
 `source-older`, exact numeric / jsonb / bigint values, an unfinished first
-copy that stays unreadable through a reconcile, the custom sink's key index
+copy that stays unreadable through a reconcile, one source transaction over
+many pages and two tables reaching a reader whole with one NOTIFY, a
+transaction running behind the cursor that commits mid-pass (the pass is
+read again), the custom sink's key index
 (and re-deliveries never handed to it),
 drop and sweep.
 
@@ -142,13 +177,15 @@ drop and sweep.
 
 ## Plugin reference
 
-- Description: The table mirror's replica half: one Postgres schema per replica (tm_<set>_<hash>) holding tables LIKE the local install's own (unique constraints relaxed, no foreign keys), filled by pullReplica — a transport-agnostic, budgeted pull that applies each page together with its cursor in one transaction (NOTIFY table_mirror at commit): a first copy, then the delta stream; key + hash reconciliation (deleting keys the source no longer has, fetching only rows whose hash differs) when deltas cannot be trusted — reconcile-required, another source identity or epoch, a source fingerprint change, a table created or rebuilt locally (LIKE + INSERT … SELECT + swap); a custom sink in place of the schema, backed by the content-free key index table_mirror_keys; withReplicaSchema runs the owner's own SQL on the copy (search_path = the replica's schema, pg_catalog); onReplicaApplied is the change signal; replicas and their schemas are left out of worktree forks.
+- Description: The table mirror's replica half: one Postgres schema per replica (tm_<set>_<hash>) holding tables LIKE the local install's own (unique constraints relaxed, no foreign keys), filled by pullReplica — a transport-agnostic, budgeted pull, each page committed with its cursor in one transaction: a first copy, then the delta stream; while a copy is readable a pass's pages are staged (table_mirror_staged) and applied to it at once where the pass ends (NOTIFY table_mirror once), so a reader never sees part of a source transaction — a transaction running behind the cursor that commits mid-pass makes the pass read again; key + hash reconciliation (deleting keys the source no longer has, fetching only rows whose hash differs) when deltas cannot be trusted — reconcile-required, another source identity or epoch, a source fingerprint change, a table created or rebuilt locally (LIKE + INSERT … SELECT + swap); a custom sink in place of the schema, backed by the content-free key index table_mirror_keys; withReplicaSchema runs the owner's own SQL on the copy (search_path = the replica's schema, pg_catalog); onReplicaApplied is the change signal; replicas and their schemas are left out of worktree forks.
 - Server:
   - Contributes:
     - `fork-data-exclusion` "table_mirror_keys"
     - `fork-data-exclusion` "table_mirror_replicas"
+    - `fork-data-exclusion` "table_mirror_staged"
     - `fork-schema-data-exclusion` "tm_*"
     - `change-feed-exclusion` "table_mirror_keys"
+    - `change-feed-exclusion` "table_mirror_staged"
   - Uses:
     - `database.DatabaseDriver`
     - `database.ListenSession`

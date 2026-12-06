@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   customType,
   foreignKey,
   integer,
@@ -18,6 +19,7 @@ import {
   RowHashSchema,
   SourceIdentitySchema,
   TableFingerprintsSchema,
+  Xid8Schema,
 } from "@plugins/database/plugins/table-mirror/core";
 import {
   ReplicaAfterSchema,
@@ -64,6 +66,13 @@ export const tableMirrorReplicas = pgTable("table_mirror_replicas", {
   after: parsedJson("after", ReplicaAfterSchema),
   /** The xmin of the current stream pass's first page: the next floor once it is done. */
   passXmin: xid8("pass_xmin"),
+  /**
+   * Xids in progress at an earlier page of the current stream pass and below
+   * its cursor then: rows they commit lie behind the cursor. If one is no
+   * longer in progress when the pass reaches `done`, the pass is read again
+   * from its floor (pull.ts, "A pass is one source moment").
+   */
+  pendingXids: parsedJson("pending_xids", z.array(Xid8Schema)),
   seq: integer("seq").notNull().default(0),
   /** The source's `now()` at the last applied page — the copy's "as of". */
   sourceNow: timestamp("source_now", { withTimezone: true, mode: "string" }),
@@ -93,6 +102,35 @@ export const tableMirrorKeys = pgTable(
     tbl: text("tbl").notNull(),
     pk: parsedJson("pk", z.record(z.string(), z.unknown())).notNull(),
     h: parsedText("h", RowHashSchema).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.replicaId, t.tbl, t.pk] }),
+    foreignKey({
+      columns: [t.replicaId],
+      foreignColumns: [tableMirrorReplicas.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * A schema replica's staged changes: the pages of a pass not yet visible to
+ * readers, one row per key (the latest delivery wins). While a whole copy is
+ * readable, every page of a multi-page pass lands here, and the step that
+ * ends the pass applies them all to the copy with its own page in ONE
+ * transaction — so a reader never sees part of a source transaction (pull.ts,
+ * "A pass is one source moment"). Cleared when a pass restarts.
+ */
+export const tableMirrorStaged = pgTable(
+  "table_mirror_staged",
+  {
+    replicaId: text("replica_id").notNull(),
+    tbl: text("tbl").notNull(),
+    pk: parsedJson("pk", z.record(z.string(), z.unknown())).notNull(),
+    deleted: boolean("deleted").notNull(),
+    /** The row's hash; null for a delete. */
+    h: parsedText("h", RowHashSchema),
+    /** The row's jsonb text, exactly as the source sent it; null for a delete. */
+    row: text("row"),
   },
   (t) => [
     primaryKey({ columns: [t.replicaId, t.tbl, t.pk] }),

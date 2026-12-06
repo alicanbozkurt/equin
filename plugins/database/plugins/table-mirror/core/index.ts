@@ -3,6 +3,7 @@ export {
   MIRROR_PAGE_MAX_ROWS,
   MIRROR_PAGE_MAX_BYTES,
   MIRROR_KEYS_MAX,
+  MIRROR_PENDING_MAX,
   Xid8Schema,
   MirrorPkSchema,
   MirrorRowSchema,

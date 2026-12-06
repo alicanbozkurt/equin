@@ -44,9 +44,7 @@ deploy UI, or any particular site.
   to a visit goes through `writingVisits` (`collect.ts`), which stamps each
   day it touched last in the same transaction (in day order: the day's row is
   every hit's last lock); `rollupDay` deletes the row only if the stamp did
-  not move while it summed. Its name sorts after `analytics_daily` and
-  `analytics_visit_members` because table-mirror streams a transaction's rows
-  in table-name order and may cut a page inside it (`tables.ts`). A day is **rolled up** only with memberships and no row
+  not move while it summed. A day is **rolled up** only with memberships and no row
   here (`isRolledUpDay`), so a pending day's stored totals are never read and
   the nightly run re-sums exactly the pending days.
 - `analytics_daily` — forever. One row per (day, filter level, dimension, value),

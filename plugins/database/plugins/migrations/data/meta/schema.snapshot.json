@@ -1,6 +1,6 @@
 {
-  "id": "f038cdda-04b0-45ec-9fa2-4814e706a172",
-  "prevId": "cdd4c996-dcc5-4335-8a8c-98c62e714d5c",
+  "id": "a8db57f3-b9ed-4feb-87b5-5284c6bf665d",
+  "prevId": "f038cdda-04b0-45ec-9fa2-4814e706a172",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12263,6 +12263,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pending_xids": {
+          "name": "pending_xids",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "seq": {
           "name": "seq",
           "type": "integer",
@@ -12320,6 +12326,78 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.table_mirror_staged": {
+      "name": "table_mirror_staged",
+      "schema": "",
+      "columns": {
+        "replica_id": {
+          "name": "replica_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tbl": {
+          "name": "tbl",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pk": {
+          "name": "pk",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "h": {
+          "name": "h",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "row": {
+          "name": "row",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "table_mirror_staged_replica_id_table_mirror_replicas_id_fk": {
+          "name": "table_mirror_staged_replica_id_table_mirror_replicas_id_fk",
+          "tableFrom": "table_mirror_staged",
+          "tableTo": "table_mirror_replicas",
+          "columnsFrom": [
+            "replica_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "table_mirror_staged_replica_id_tbl_pk_pk": {
+          "name": "table_mirror_staged_replica_id_tbl_pk_pk",
+          "columns": [
+            "replica_id",
+            "tbl",
+            "pk"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

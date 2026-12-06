@@ -26,6 +26,7 @@ export const handleMirrorChanges = hostOnly(
     return readMirrorChanges(db, {
       set,
       cursor: q.cursor,
+      pending: q.pending,
       maxRows: q.maxRows,
       maxBytes: q.maxBytes,
     });

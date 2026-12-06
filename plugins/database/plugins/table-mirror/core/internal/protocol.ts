@@ -22,6 +22,11 @@ export const TOMBSTONE_RETENTION_DAYS = 30;
  */
 export const MIRROR_PAGE_MAX_ROWS = 10_000;
 export const MIRROR_PAGE_MAX_BYTES = 4 * 1024 * 1024;
+/**
+ * Bound of a changes request's `pending` xids: transactions running at once
+ * on the source cluster, so its connection limit bounds it far below this.
+ */
+export const MIRROR_PENDING_MAX = 1_000;
 /** Default bound of one key + hash page (about 40 bytes per key). */
 export const MIRROR_KEYS_MAX = 20_000;
 
@@ -140,6 +145,21 @@ export const MirrorChangesPageSchema = PageHeaderSchema.extend({
   next: MirrorCursorSchema,
   /** No log row is left past `next` in this snapshot. */
   done: z.boolean(),
+  /**
+   * The xids in progress in the page's snapshot (`pg_snapshot_xip`). One of
+   * them below the cursor writes rows the rest of the pass skips, so the
+   * replica keeps it (its `pending`) and asks about it on every later page
+   * (pull.ts, "A pass is one source moment"). Absent from a source released
+   * before it: the replica then cannot see that race (it never could before).
+   */
+  inProgress: z.array(Xid8Schema).optional(),
+  /**
+   * Of the request's `pending` xids, those whose rows of this set are in the
+   * page's snapshot: they committed behind the cursor, so the pass must read
+   * again from its floor. A pending xid neither here nor in `inProgress`
+   * ended without writing this set and is forgotten.
+   */
+  pendingWrote: z.array(Xid8Schema).optional(),
 });
 export type MirrorChangesPage = z.infer<typeof MirrorChangesPageSchema>;
 
@@ -225,6 +245,12 @@ const PageBoundsSchema = z.object({
 export const MirrorChangesRequestSchema = PageBoundsSchema.extend({
   setId: z.string(),
   cursor: MirrorCursorSchema,
+  /**
+   * Xids that were running below the cursor at an earlier page of this pass
+   * (the page's `pendingWrote` answers which of them since wrote this set).
+   * At most the running transactions of one cluster.
+   */
+  pending: z.array(Xid8Schema).max(MIRROR_PENDING_MAX).optional(),
 });
 export type MirrorChangesRequest = z.infer<typeof MirrorChangesRequestSchema>;
 

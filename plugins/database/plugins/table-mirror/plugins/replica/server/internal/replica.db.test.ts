@@ -98,6 +98,18 @@ const rpReserved = pgTable("user", {
   select: text("select"),
 });
 
+// A ledger: every source transaction moves `rp_items` and adds its own
+// `rp_total` row by the same amount, so sum(items.v) = sum(total.amount) in
+// every committed state of the source — and must be in every state of a copy.
+const rpItems = pgTable("rp_items", {
+  id: integer("id").primaryKey(),
+  v: integer("v").notNull(),
+});
+const rpTotal = pgTable("rp_total", {
+  name: text("name").primaryKey(),
+  amount: integer("amount").notNull(),
+});
+
 const mainSet = defineMirrorSet({
   id: "rp_main",
   tables: [rpParent, rpChild, rpPair],
@@ -105,6 +117,10 @@ const mainSet = defineMirrorSet({
 });
 const wideSet = defineMirrorSet({ id: "rp_wide", tables: [rpWide] });
 const kvSet = defineMirrorSet({ id: "rp_kv", tables: [rpKv] });
+const ledgerSet = defineMirrorSet({
+  id: "rp_ledger",
+  tables: [rpItems, rpTotal],
+});
 const numSet = defineMirrorSet({ id: "rp_num", tables: [rpNum] });
 const reservedSet = defineMirrorSet({
   id: "rp_reserved",
@@ -132,13 +148,15 @@ beforeAll(async () => {
     CREATE TABLE rp_pair (day date NOT NULL, hash text NOT NULL, v int NOT NULL, PRIMARY KEY (day, hash));
     CREATE TABLE rp_wide (id int PRIMARY KEY, label text NOT NULL);
     CREATE TABLE rp_kv (k text PRIMARY KEY, v text NOT NULL);
+    CREATE TABLE rp_items (id int PRIMARY KEY, v int NOT NULL);
+    CREATE TABLE rp_total (name text PRIMARY KEY, amount int NOT NULL);
     CREATE TABLE rp_num (id int PRIMARY KEY, amount numeric, doc jsonb, big bigint, at timestamptz);
     CREATE TABLE "user" ("order" text PRIMARY KEY, "returning" boolean NOT NULL, "select" text);
   `),
   );
   await installMirrorSource(
     db,
-    [mainSet, wideSet, kvSet, numSet, reservedSet],
+    [mainSet, wideSet, kvSet, numSet, reservedSet, ledgerSet],
     [],
   );
 });
@@ -231,11 +249,17 @@ async function expectMirrored(replicaId: string): Promise<void> {
 }
 
 let markAt = Date.now() - 400 * 24 * 3600 * 1000;
-/** Move the source's horizon past everything logged so far (a 30-day absence). */
+/**
+ * Move the source's horizon past everything logged so far (a 30-day absence).
+ * The mark is the snapshot's xmax — above every xid assigned yet — not its
+ * xmin: the xmin is the CLUSTER's oldest running transaction, so any session
+ * open on the shared test cluster (another suite, a build) held it below the
+ * replica's floor and the horizon never passed it (report-1795448016-0h1b0e).
+ */
 async function pastTheHorizon(): Promise<void> {
   const { xmin } = await executeOne(db, {
     query: sql.raw(
-      `SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin`,
+      `SELECT pg_snapshot_xmax(pg_current_snapshot())::text AS xmin`,
     ),
     row: z.object({ xmin: z.string() }),
   });
@@ -540,6 +564,138 @@ describe("a schema replica", () => {
         expect(r.reason).toBeInstanceOf(ConcurrentPullError);
     }
     expect(results.some((r) => r.status === "fulfilled")).toBe(true);
+  });
+});
+
+describe("a source transaction is never part-applied", () => {
+  const id = "rp-ledger-1";
+  const { fetch } = directFetch(ledgerSet);
+
+  /** The copy's two sums, as a reader of it reads them. */
+  async function copySums(): Promise<{ items: number; totals: number }> {
+    const read = await withReplicaSchema(db, id, (tx) =>
+      executeOne(tx, {
+        query: sql.raw(
+          `SELECT (SELECT coalesce(sum(v), 0) FROM rp_items)::int AS items,
+                  (SELECT coalesce(sum(amount), 0) FROM rp_total)::int AS totals`,
+        ),
+        row: z.object({ items: z.number(), totals: z.number() }),
+      }),
+    );
+    if (!read.ready) throw new Error("the ledger copy is not readable");
+    return read.value;
+  }
+
+  async function expectLedgerMirrored(): Promise<void> {
+    const s = await schemaOf(id);
+    expect(await rowsOf(s, "rp_items", "id, v")).toEqual(
+      await rowsOf("public", "rp_items", "id, v"),
+    );
+    expect(await rowsOf(s, "rp_total", "name, amount")).toEqual(
+      await rowsOf("public", "rp_total", "name, amount"),
+    );
+  }
+
+  /**
+   * Pull one page at a time (4 rows a page) until synced, reading the copy
+   * after every step — every state a reader could see — and counting the
+   * NOTIFYs. Answers how many steps the pull took and the NOTIFYs heard.
+   */
+  async function pullWatching(
+    between?: (step: number) => Promise<void>,
+  ): Promise<{ steps: number; notified: number }> {
+    const listener = new Client({ connectionString: t.connectionString });
+    await listener.connect();
+    try {
+      let notified = 0;
+      listener.on("notification", (n) => {
+        if (n.channel === REPLICA_CHANNEL) notified += 1;
+      });
+      await listener.query(`LISTEN ${REPLICA_CHANNEL}`);
+      for (let step = 1; step <= 200; step++) {
+        const r = await pullReplica({
+          db,
+          replicaId: id,
+          set: ledgerSet,
+          fetch,
+          budget: { pages: 1 },
+          bounds: { maxRows: 4 },
+        });
+        const sums = await copySums();
+        expect(sums.items).toBe(sums.totals);
+        if (r.outcome.kind === "synced") {
+          await listener.query(`SELECT 1`); // drains pending notifications
+          return { steps: step, notified };
+        }
+        await between?.(step);
+      }
+      throw new Error("the ledger pull did not settle");
+    } finally {
+      await listener.end();
+    }
+  }
+
+  test("one transaction over many pages and two tables reaches readers whole, with one NOTIFY", async () => {
+    await db.execute(
+      sql.raw(`INSERT INTO rp_items SELECT g, 0 FROM generate_series(1, 30) g`),
+    );
+    await ensureReplica(db, { id, set: ledgerSet });
+    expect((await sync(id, ledgerSet, fetch)).outcome.kind).toBe("synced");
+
+    // T1 spans 31 log rows (8 pages of 4); T2 rewrites one of T1's rows, so
+    // that row travels under T2's xid — a page cut on an xid would not help.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`UPDATE rp_items SET v = v + 1`));
+      await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t1', 30)`));
+    });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`UPDATE rp_items SET v = v + 5 WHERE id = 1`));
+      await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t2', 5)`));
+    });
+    const { steps, notified } = await pullWatching();
+    expect(steps).toBeGreaterThan(5);
+    expect(notified).toBe(1);
+    await expectLedgerMirrored();
+    expect(
+      await executeRows(db, {
+        query: sql`SELECT 1 AS one FROM table_mirror_staged WHERE replica_id = ${id}`,
+        row: z.object({ one: z.number() }),
+      }),
+    ).toEqual([]);
+  });
+
+  test("a transaction running behind the cursor that commits mid-pass makes the pass read again", async () => {
+    const other = new Client({ connectionString: t.connectionString });
+    await other.connect();
+    try {
+      // X takes its xid first and stays open; T3 commits above it.
+      await other.query(`BEGIN`);
+      await other.query(`INSERT INTO rp_items VALUES (40, 7)`);
+      await other.query(`INSERT INTO rp_total VALUES ('x', 7)`);
+      await db.transaction(async (tx) => {
+        await tx.execute(
+          sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id BETWEEN 2 AND 20`),
+        );
+        await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t3', 19)`));
+      });
+      // After the first page (the cursor past X): X commits, then T4
+      // rewrites X's item, which travels under T4's xid ahead of the
+      // cursor while X's total row lies behind it.
+      const { notified } = await pullWatching(async (step) => {
+        if (step !== 1) return;
+        await other.query(`COMMIT`);
+        await db.transaction(async (tx) => {
+          await tx.execute(
+            sql.raw(`UPDATE rp_items SET v = v + 1 WHERE id = 40`),
+          );
+          await tx.execute(sql.raw(`INSERT INTO rp_total VALUES ('t4', 1)`));
+        });
+      });
+      expect(notified).toBe(1);
+      await expectLedgerMirrored();
+    } finally {
+      await other.end();
+    }
   });
 });
 
