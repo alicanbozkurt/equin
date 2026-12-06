@@ -10,6 +10,6 @@ export interface DecisionsHostProps {
 
 /**
  * The Decisions inbox's sources: one view bar over the same decisions, sliced
- * by their derived tab — Needs you, Sent, FYI, Closed.
+ * by their derived tab — Needs you, Answered, FYI, Closed.
  */
 export const DecisionsSources = defineDataViewSources<DecisionsHostProps>();

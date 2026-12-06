@@ -9,7 +9,7 @@ import { DECISION_CHIP_SURFACES } from "../core";
 import {
   ClosedSource,
   InboxSource,
-  SentSource,
+  AnsweredSource,
 } from "./components/decisions-view";
 import { NeedsYouCount } from "./components/needs-count";
 import { useDecisionPane, useDecisionReferent } from "./internal/presenter";
@@ -21,7 +21,7 @@ export { decisionDetailPane, decisionsPane } from "./panes";
 
 export default {
   description:
-    "The Decisions inbox in the agent manager: the Decisions sidebar entry with the count of decisions waiting on the user (Needs you and FYI, a grouping of the derived tab), the decisions pane — one view bar over the Inbox / Sent / Closed tabs (DecisionsSources, each the decisions.list window scoped by its derived tabs — Inbox holds Needs you and FYI together, Needs you first in each agent's group — each tab chip counting its own), grouped by the agent waiting on it (its task, labelled by the task's title), each row the state dot, question, new mark, label and the drafted answer, with the SubmitBar at its foot — and the decision detail beside it (the agent, then DecisionCard answered in place, 1–9 picking an option; opening it marks it seen). A `dec-…` id in a transcript is a chip opening that pane.",
+    "The Decisions inbox in the agent manager: the Decisions sidebar entry with the count of decisions waiting on the user (Needs you and FYI, a grouping of the derived tab), the decisions pane — one view bar over the Inbox / Answered / Closed tabs (DecisionsSources, each the decisions.list window scoped by its derived tabs — Inbox holds Needs you and FYI together, Needs you first in each agent's group — each tab chip counting its own), grouped by the agent waiting on it (its task, labelled by the task's title), each row the state dot, question, new mark, label and the drafted answer, with the SubmitBar at its foot — and the decision detail beside it (the agent, then DecisionCard answered in place, 1–9 picking an option; opening it marks it seen). A `dec-…` id in a transcript is a chip opening that pane.",
   contributions: [
     decisionTaskPresentation,
     Pane.Register({ pane: decisionsPane }),
@@ -41,11 +41,11 @@ export default {
       component: InboxSource,
     }),
     DecisionsSources({
-      id: "sent",
-      title: "Sent",
+      id: "answered",
+      title: "Answered",
       icon: symbol("send"),
       views: ["list"],
-      component: SentSource,
+      component: AnsweredSource,
     }),
     DecisionsSources({
       id: "closed",

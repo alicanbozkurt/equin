@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@plugins/database/server";
 import { defineHistorySource } from "@plugins/history/plugins/engine/server";
 import {
@@ -64,6 +64,9 @@ export const decisionHistorySource = defineHistorySource({
     // A restore that closes the decision is a close like any other: its
     // `decision.closed` commits with it (the side chat ends on it).
     const closing = row.state !== "closed" && s.state === "closed";
+    // A restore that reopens it asks the user again, as update_decision's
+    // reopen does: back in Needs you.
+    const reopening = row.state === "closed" && s.state !== "closed";
     await db.transaction(async (tx) => {
       await tx
         .update(_decisions)
@@ -76,6 +79,7 @@ export const decisionHistorySource = defineHistorySource({
         options: s.options,
         outcome: s.outcome,
           closedAt: s.closedAt === null ? null : new Date(s.closedAt),
+          ...(reopening ? { handedBackAt: sql`clock_timestamp()` } : {}),
         })
         .where(eq(_decisions.id, id));
       // Same PgTransaction ⇄ EmitTx cast as repo.ts's emit.

@@ -65,6 +65,8 @@ export type DecisionRefusalReason =
   | "outcome-without-close"
   | "closed-edit"
   | "no-pending-question"
+  | "reply-needs-hand-back"
+  | "hand-back-invalid"
   | "nothing-to-update"
   | "edit-invalid"
   | "edit-no-match"
@@ -338,9 +340,16 @@ export interface UpdateDecisionInput {
   outcome?: string;
   /**
    * Answers the user's oldest note the agent has not replied to. On an open
-   * decision, without a close, it hands it back to the user (Needs you).
+   * decision without a close it needs `handBack`: whether the reply asks the
+   * user something (back to Needs you) or not (it stays Answered).
    */
   reply?: string;
+  /**
+   * Hands the decision back to the user: it reads Needs you until they answer
+   * again. Without it a decision the user answered stays Answered (with the
+   * agent) until it closes. Required with a `reply` on an open decision.
+   */
+  handBack?: boolean;
   /** A note in the thread, on an open or a closed decision. */
   update?: string;
 }
@@ -382,10 +391,14 @@ export type UpdateDecisionResult =
  *   other field is refused unless the same call sets a non-closed `state`,
  *   which reopens it (`closedAt` and `outcome` cleared — the old outcome is
  *   kept in its version history).
- * - Any update consumes the answers the user sent it (ends "Sent").
+ * - Any update consumes the answers the user sent it (the stop gate's "act").
  * - A close answers every note the user sent that waits for a reply (the
  *   oldest with `reply` if given, the rest with the outcome): a note that
  *   decided it is settled by closing, not by a reply that hands it back.
+ * - Where it stands for the user is derived (`decisionTabSql`): an answer of
+ *   theirs reads Answered until `handBack: true` (stamped `handedBackAt`) or
+ *   a reopen hands it back, or a close ends it. A reply on an open decision
+ *   says which (`handBack` true or false), so no reply leaves it ambiguous.
  */
 export async function updateDecision(
   exec: DbExecutor,
@@ -400,11 +413,12 @@ export async function updateDecision(
   if (
     edits.length === 0 &&
     input.reply === undefined &&
-    input.update === undefined
+    input.update === undefined &&
+    input.handBack !== true
   )
     return refuse(
       "nothing-to-update",
-      "Nothing to update: pass `edits` or a field to change, `reply`, or `update`.",
+      "Nothing to update: pass `edits` or a field to change, `reply`, `handBack`, or `update`.",
     );
   const row = await resolve(exec, caller, input.decision, { forUpdate: true });
   if (row === null)
@@ -478,10 +492,10 @@ export async function updateDecision(
   }
 
   // The user's notes not answered yet, oldest first. A reply fills the
-  // oldest and hands the decision back to the user; a close settles them all
+  // oldest (a hand-back needs it first); a close settles them all
   // (the outcome is the answer: a note that decided it needs no reply first).
   const pendingQuestions =
-    input.reply !== undefined || closing
+    input.reply !== undefined || closing || input.handBack === true
       ? await exec
           .select({ id: _decisionExchanges.id })
           .from(_decisionExchanges)
@@ -503,6 +517,28 @@ export async function updateDecision(
       "no-pending-question",
       `${row.label} has no question from the user waiting for a reply. To add a note, use \`update\`.`,
     );
+  const staysOpen = state !== "closed";
+  if (input.handBack === true && !staysOpen)
+    return refuse(
+      "hand-back-invalid",
+      `\`handBack\` hands an open decision back to the user; ${row.label} ${closing ? "is being closed" : "is closed (reopen it with a non-closed `state` — a reopen hands it back)"}.`,
+    );
+  if (input.reply !== undefined && staysOpen && input.handBack === undefined)
+    return refuse(
+      "reply-needs-hand-back",
+      `Say what your reply does to ${row.label}: \`handBack: true\` if it asks the user something or needs their decision (it reads Needs you again), \`handBack: false\` if it only answers them (it stays Answered, with you, until you close it). If their note settled it, close it instead (\`state: "closed"\`, \`outcome\`).`,
+    );
+  if (
+    input.handBack === true &&
+    input.reply === undefined &&
+    pendingQuestions.length > 0
+  )
+    return refuse(
+      "hand-back-invalid",
+      `The user's note on ${row.label} waits for your reply: hand it back with that reply (\`reply\` and \`handBack: true\` in one call).`,
+    );
+  // A reopen asks the user again, as an explicit hand-back does.
+  const handingBack = (input.handBack === true && staysOpen) || reopening;
   const answered = (
     closing ? pendingQuestions : pendingQuestions.slice(0, 1)
   ).map((q, i) => ({
@@ -536,10 +572,13 @@ export async function updateDecision(
       consumed: { answers: 0, questions: answered.length },
     };
 
-  if (edits.length > 0) {
+  if (edits.length > 0 || handingBack) {
     await exec
       .update(_decisions)
       .set({
+        // After the row lock (`resolve` … forUpdate), as an answer's
+        // `createdAt` is: the two compare in the order they took the lock.
+        ...(handingBack ? { handedBackAt: sql`clock_timestamp()` } : {}),
         ...(text.question !== undefined ? { question: text.question } : {}),
         ...(text.body !== undefined ? { body: text.body } : {}),
         ...(options !== undefined ? { options } : {}),
@@ -784,9 +823,8 @@ export async function listTaskDecisions(
   const d = _decisions;
   const f = _decisionExchangeFacts;
   const x = _decisionExchanges;
-  const tab = decisionTabSql(sql`${d.state}`, {
-    unconsumedAnswers: sql`COALESCE(${f.unconsumedAnswers}, 0)`,
-    pendingQuestions: sql`COALESCE(${f.pendingQuestions}, 0)`,
+  const tab = decisionTabSql(sql`${d.state}`, sql`${d.handedBackAt}`, {
+    latestUserAt: sql`${f.latestUserAt}`,
   });
   const rows = await executeRows(exec, {
     row: ListedSchema,

@@ -69,6 +69,10 @@ export type DecisionOption = z.infer<typeof DecisionOptionSchema>;
  * - `fromDecisionId` — lineage: the decision this one comes from (any task).
  *   "Split into" is derived from it (decisions whose `from` points here).
  * - `seenAt` — when the user last opened it (the "new" mark's baseline).
+ * - `handedBackAt` — when the agent last handed it back to the user
+ *   (`update_decision({ handBack: true })`, or a reopen): an answer of the
+ *   user's after it reads Answered, none reads Needs you
+ *   (`server/internal/facts.ts`' `decisionTabSql`).
  */
 export const decisionFields = {
   id: idKindField(decisionIdKind),
@@ -89,6 +93,7 @@ export const decisionFields = {
   closedAt: nullable(dateField({ label: "Closed" })),
   updatedAt: dateField({ label: "Updated" }),
   seenAt: nullable(dateField({ label: "Seen" })),
+  handedBackAt: nullable(dateField({ label: "Handed back" })),
 } satisfies FieldsRecord;
 
 export const decisionsEntityRef = entityRef("decisions", decisionFields);
@@ -117,7 +122,7 @@ export type ExchangeKind = (typeof EXCHANGE_KINDS)[number];
  * are ordinary rows.
  *
  * - `consumedAt` — an `answer`: when the agent next updated the decision,
- *   which ends "Sent".
+ *   which ends what the stop gate calls an answer to act on.
  * - `turnId` — the event turn that delivered it (phase 3's delivery).
  */
 export const decisionExchangeFields = {

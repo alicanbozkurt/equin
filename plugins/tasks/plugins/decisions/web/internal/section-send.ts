@@ -8,7 +8,7 @@ import {
   decisionsList,
   type SubmitAnswersResponse,
 } from "../../core";
-import { isAnswerable, useDecisionDrafts } from "./drafts";
+import { awaitsUser, useDecisionDrafts } from "./drafts";
 
 /**
  * What a Submit's answer says once it came back: answers recorded but not
@@ -71,7 +71,7 @@ export function useSendAnsweredSection(taskId: TaskId): () => void {
     ready: (rows) =>
       open.status === "ready" && open.canGrow
         ? null
-        : rows.filter(isAnswerable).map((r) => r.id),
+        : rows.filter(awaitsUser).map((r) => r.id),
   });
   const toasts = useSubmitToasts();
   return useCallback(() => {

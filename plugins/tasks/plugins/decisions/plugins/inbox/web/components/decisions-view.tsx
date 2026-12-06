@@ -50,7 +50,7 @@ type DecisionsScope = ReturnType<typeof decisionsSource.scoped>;
  */
 const SOURCE_TABS = {
   inbox: ["needs", "fyi"],
-  sent: ["sent"],
+  answered: ["answered"],
   closed: ["closed"],
 } as const satisfies Record<string, readonly DecisionTab[]>;
 
@@ -60,13 +60,13 @@ const SCOPES = {
   inbox: decisionsSource.scoped({
     where: { tab: { in: [...SOURCE_TABS.inbox] } },
   }),
-  sent: decisionsSource.scoped({ where: { tab: "sent" } }),
+  answered: decisionsSource.scoped({ where: { tab: "answered" } }),
   closed: decisionsSource.scoped({ where: { tab: "closed" } }),
 } satisfies Record<DecisionsSourceId, DecisionsScope>;
 
 const EMPTY: Record<DecisionsSourceId, string> = {
   inbox: "Nothing needs you.",
-  sent: "Nothing sent: no answer is waiting on its agent.",
+  answered: "Nothing answered: no answer of yours is waiting on its agent.",
   closed: "No decision closed yet.",
 };
 
@@ -88,7 +88,7 @@ function isSourceId(id: string): id is DecisionsSourceId {
 
 /**
  * The Decisions inbox: every decision an agent opened, one view bar over
- * Inbox (Needs you and FYI), Sent and Closed, each grouped by the agent waiting on it (the authored views).
+ * Inbox (Needs you and FYI), Answered and Closed, each grouped by the agent waiting on it (the authored views).
  */
 export function DecisionsView(hostProps: DecisionsHostProps): ReactElement {
   // Every tab's count, one grouping of the derived tab (as the sidebar's).
@@ -163,7 +163,7 @@ function agentHeaderAction(
 }
 
 export const InboxSource = sourceComponent("inbox");
-export const SentSource = sourceComponent("sent");
+export const AnsweredSource = sourceComponent("answered");
 export const ClosedSource = sourceComponent("closed");
 
 /** Where each field sits on a row: the state dot leads, the question is the title, the new mark after it. */

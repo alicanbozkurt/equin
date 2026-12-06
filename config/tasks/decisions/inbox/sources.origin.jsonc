@@ -1,4 +1,4 @@
-// @hash 4f5f923d9dd1
+// @hash 7e87082b7159
 {
   // Item: "<key>" (terse; <key> is "<pluginId>:<id>")
   // Hide: { "item": "<key>", "hidden": true }
@@ -8,7 +8,7 @@
   // Overflow (⋯ menu): { "type": "overflow", "id": "<unique-id>", "items": [ "<key>", … ] }
   "items": [
     "tasks.decisions.inbox:inbox",
-    "tasks.decisions.inbox:sent",
+    "tasks.decisions.inbox:answered",
     "tasks.decisions.inbox:closed"
   ]
 }

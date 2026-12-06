@@ -76,7 +76,7 @@ const closedSource = liveDataSource(decisionsList, {
 interface Counts {
   needs: number;
   fyi: number;
-  /** Not closed: Needs you, Sent and FYI. */
+  /** Not closed: Needs you, Answered and FYI. */
   open: number;
   closed: number;
 }
@@ -100,7 +100,7 @@ export interface DecisionsBeside {
  * to the task.
  *
  * `whenSettled`: `"hide"` draws nothing while no decision waits on the user
- * — none in Needs you or FYI (the tray: nothing to answer; a Sent one waits
+ * — none in Needs you or FYI (the tray: nothing to answer; an Answered one waits
  * on the agent); `"show"` draws the panel whatever it holds (the page block).
  *
  * `beside`: the header's side-pane toggle (the tray's — the decisions shown
@@ -127,8 +127,8 @@ export function TaskDecisionsPanel({
   if (counts.status === "loading")
     return whenSettled === "hide" ? null : <Loading variant="rows" count={2} />;
   if (counts.status === "error") return <CountsError counts={counts} />;
-  // Sent decisions wait on the agent: the tray stays away until the agent
-  // acts on them (an update or a reply brings one back to Needs you).
+  // Answered decisions wait on the agent: the tray stays away until the
+  // agent hands one back (Needs you again) or closes it.
   if (whenSettled === "hide" && counts.data.needs + counts.data.fyi === 0)
     return null;
   const { triggerProps, contentProps } = collapsible;
@@ -238,7 +238,7 @@ function useTaskDecisionCounts(taskId: TaskId): ResourceResult<Counts> {
     return {
       needs: countOf("needs"),
       fyi: countOf("fyi"),
-      open: countOf("needs") + countOf("sent") + countOf("fyi"),
+      open: countOf("needs") + countOf("answered") + countOf("fyi"),
       closed: countOf("closed"),
     };
   });
@@ -409,7 +409,7 @@ const CLOSED_LIST_OPTIONS = {
 /**
  * Where an open decision stands in the queue of what the user still has to
  * answer (`ListDetailControls.openNext`'s rank): an undrafted Needs you first,
- * then an undrafted FYI (it waits for its Got it); a drafted one or a Sent one
+ * then an undrafted FYI (it waits for its Got it); a drafted one or an Answered one
  * is skipped — nothing is asked of the user there.
  */
 function awaitingRank(
@@ -423,7 +423,7 @@ function awaitingRank(
   return null;
 }
 
-/** The task's open decisions — Needs you first, then Sent and FYI. */
+/** The task's open decisions — Needs you first, then Answered and FYI. */
 function OpenDecisions({ taskId }: { taskId: TaskId }): ReactElement {
   const { drafts } = useDecisionDrafts();
   const fields = useMemo(

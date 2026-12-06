@@ -12,4 +12,5 @@ export const _decisionExchangeFacts = pgTable(DECISION_EXCHANGE_FACTS_TABLE, {
   pendingQuestions: integer("pending_questions").notNull(),
   unconsumedAnswers: integer("unconsumed_answers").notNull(),
   latestAgentAt: timestamp("latest_agent_at", { withTimezone: true }),
+  latestUserAt: timestamp("latest_user_at", { withTimezone: true }),
 });

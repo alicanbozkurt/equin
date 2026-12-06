@@ -20,7 +20,7 @@ any task in full by its id — what a page's excerpt points to — in the same
 draw: a header ("N decisions need you", folding the panel on click,
 kept per task) with Open in Decisions (`inboxLink`, the caller's: this plugin
 names no pane); the open decisions as a DataView list (`tasks.decisions.panel-open`,
-Needs you → Sent → FYI, newest first) whose rows expand inline into
+Needs you → Answered → FYI, newest first) whose rows expand inline into
 `DecisionCard` (the list's `detail` + `detailOnActivate`; shown ⇒ marked
 seen); a collapsed "N closed" row over the closed ones
 (`tasks.decisions.panel-closed`, each line its outcome); the SubmitBar
@@ -29,7 +29,7 @@ opening the decisions in a pane beside; while it is open the panel is its
 header alone ("… · shown beside"), so the decisions are drawn once.
 `TaskDecisions` is the same body unframed, what that pane draws.
 `whenSettled: "hide"` (the tray) draws nothing while no
-decision waits on the user (none in Needs you or FYI: a Sent one waits on the agent). Decisions are never drawn inline in the transcript: the
+decision waits on the user (none in Needs you or FYI: an Answered one waits on the agent). Decisions are never drawn inline in the transcript: the
 agent edits them after opening them, so they are shown live here.
 
 The row fields every decision list shares — the state dot and the drafted
@@ -42,7 +42,9 @@ answer — are `web/internal/row-fields.tsx`.
   `label` is unique per task (`D<n>` by default). `state` is `decision` /
   `action` / `fyi` / `other` (with `state_label`) / `closed` (with `outcome`
   and `closed_at`) — CHECKs hold those pairs. `updated_at` is derived (what
-  the decision says; `seen_at` does not count).
+  the decision says; `seen_at` does not count). `handed_back_at` is when the
+  agent last handed it back to the user (`update_decision({ handBack: true })`
+  or a reopen).
 - **`decision_exchanges`** — the thread: `answer` (a pick), `question` (a note
   without a pick, answered by the agent's `reply`), `update` (an agent note,
   also after closing), `recorded` (an answer kept, not delivered). Append-only
@@ -56,16 +58,25 @@ answer — are `web/internal/row-fields.tsx`.
 There is no `decisions_v` view: a live collection is served from a table,
 never a view. The thread's facts are a `materializeJoin` per decision
 (`decision_exchange_facts`: pending questions, unconsumed answers, the agent's
-latest text — `server/internal/facts.ts`), and the tab is ONE SQL definition,
+latest text, the user's latest answer — `server/internal/facts.ts`), and the tab is ONE SQL definition,
 `decisionTabSql`, rendered by both the `decisions.list` window (an `expr`
 field, so it filters, sorts and groups like a column) and `list_decisions`.
 
 | tab | when |
 |---|---|
 | `closed` | `state = closed` |
-| `sent` | an answer not consumed yet, a question not replied to, or `state = other` |
+| `answered` | an answer of the user's (`answer`, `question`, `recorded`) newer than `handed_back_at`, or `state = other` |
 | `fyi` | `state = fyi` |
 | `needs` | otherwise |
+
+**Answered is derived, never set**: any answer moves a decision out of Needs
+you, and it stays Answered (with the agent) until the agent closes it or hands
+it back — `handBack: true` on `update_decision` (required, true or false, with
+a `reply` on an open decision, so a reply is never ambiguous) or a reopen. The
+agent never has to move it out of Needs you. The card still answers an
+Answered decision the agent has acted on (the user may change their mind:
+`isAnswerable`); a section is complete once its Needs you and FYI decisions
+hold a draft (`awaitsUser`).
 
 ## Live reads
 
@@ -102,7 +113,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   refused. `read_decision` (by id, or a label of the caller's task) shows the
   current text first. `options` whole is how options are added, removed or
   re-recommended.
-- Any successful update consumes the answers the user sent (ends Sent).
+- Any successful update consumes the answers the user sent (what the stop gate's `act` waits for); the decision stays Answered until closed or handed back.
 - **History**: the `decision` history source (`history/engine`) records a
   version after every edit, never coalesced (`coalesce: false`: each write is
   a deliberate tool call, so every state the user may have read is kept);
@@ -179,14 +190,15 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
   `deliverEventTurn`; the exchanges commit in the transaction that records
   the turn (`onRecorded`), the turn id derived from the submission, the
   task and what it says, so a resent request records nothing twice.
-  - A pick (+ note) → an `answer` exchange: the decision is **Sent** until
-    the agent's next `update_decision` consumes it.
+  - A pick (+ note) → an `answer` exchange: the decision is **Answered**;
+    the agent's next `update_decision` consumes the answer (the stop gate
+    waits for that), and it stays Answered until closed or handed back.
   - A note alone → a `question` (the user's answer or question — the turn
-    says so and names both ways out): the decision is **Sent** until the
+    says so and names both ways out): the decision is **Answered** until the
     agent either closes it (the note decided it — a close fills every
     waiting note, with `reply` or `Closed: <outcome>`) or replies
-    (`update_decision({ reply })`), which hands an open decision back to
-    **Needs you**.
+    (`update_decision({ reply, handBack })`): `handBack: true` puts it back
+    in **Needs you**, `false` keeps it Answered.
   - Closed means decided: the turn, the stop gate and the tools tell the
     agent to close as soon as the user has decided, never to keep a decision
     open while its follow-through (a push, a build) runs — an open decision
@@ -226,7 +238,7 @@ one). Every refusal is a discriminated `{ ok: false, reason, message }`.
 
 ## Plugin reference
 
-- Description: Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / sent / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one; the decision.closed trigger event, emitted in the transaction of every close (update_decision's, and an answer's).
+- Description: Agent decisions, web half: registers the dec and dex id kinds, and the pieces every decision surface shares — DecisionCard (one decision in full: label, state pill, new mark, lineage, question, outcome or Split into, markdown body, one-sentence options with a muted Recommended, the latest exchange with earlier ones folded), decisionPresentation (the pill a state wears) and useMarkDecisionSeen; answering — the drafted answers (decisionDrafts: one browser-only kept work entry keyed by decision, shared by every surface; useDecisionDrafts' part(id) and submit), each agent's section sent on its own the moment all its open decisions are answered (useSendAnsweredSection: a pick, Enter in the note, Got it), DecisionCard answered in place given a draft (options pick, a note or a question, Got it on an FYI, Close on a finished agent's decision, which says its answer will be kept, not sent), SubmitBar — the one sticky Submit (⌘↵) sending every drafted answer, N of M answered, how many go to agents and how many are only kept — and TaskDecisionsPanel, one task's decisions as the conversation tray and the page block draw them (a header folding it, open rows expanding inline into their card, a collapsed N closed row, the Submit scoped to the task; given a side pane's toggle, an icon opening the decisions beside, the panel folding to its header while they are) and TaskDecisions, the same decisions unframed for a pane; the row fields every decision list shares (the state dot, the drafted answer). The surfaces (the inbox, the conversation tray, the page block) are its sub-plugins. Agent decisions, the record: the decisions table (one per question an agent asks the user, owned by its task, labelled D<n>, in state decision / action / fyi / other / closed with an outcome) and its append-only thread (decision_exchanges: answers, questions and the agent's replies, notes); each decision's thread facts materialized per decision (decision_exchange_facts), from which the decisions.list window derives the inbox tab (needs / answered / fyi / closed) and the new mark; decisions.exchanges, one decision's thread; the decision history source (every edit a version, the closed version pinned before a reopen); and the open_decision / update_decision / list_decisions MCP tools, granted by decisions.open — a supervisor's root only (update_decision edits a decision's question, body and option texts with Edit-style old_string/new_string edits, or rewrites a field whole; a closed decision accepts only notes and replies unless the call reopens it), and read_decision (any agent: one decision of any task in full — body, options, thread — by its id, or a label of the caller's task; what a page's <task-decisions> excerpt points to and what an agent reads before editing); POST /api/decisions/:decisionId/seen stamps seen_at when the user opens one; the decision.closed trigger event, emitted in the transaction of every close (update_decision's, and an answer's).
 - Web:
   - Slots:
     - `DecisionCardSlots.AboveAnswer`

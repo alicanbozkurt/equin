@@ -64,8 +64,8 @@ describe("decisionLines: one decision in full (read_decision)", () => {
     );
     expect(closed).toContain('outcome="Shipped." closed="2026-11-25T10:00Z"');
     const [other] = decisionLines(
-      decision({ state: "other", stateLabel: "Watching", tab: "sent" }),
+      decision({ state: "other", stateLabel: "Watching", tab: "answered" }),
     );
-    expect(other).toContain('state="other: Watching" where="Sent"');
+    expect(other).toContain('state="other: Watching" where="Answered"');
   });
 });

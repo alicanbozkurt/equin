@@ -26,7 +26,7 @@ decisions. Design: `research/2026-11-24-agent-decisions.md` §7.
   conversation):
   - another agent reads the task's decisions BOUNDED, read-only, as the
     tag's derived body (`decisions="4 open, 3 closed"`, `shown="excerpts — …"`):
-    the open ones most pressing first (Needs you, Sent, FYI; then the oldest)
+    the open ones most pressing first (Needs you, Answered, FYI; then the oldest)
     as a `<decision …>` line (id, label, state, where it stands, opened,
     question, from, `thread="N"`), its body cut to one quoted line of
     `BODY_EXCERPT_CHARS` (240), its options (`<option key="A" text="…"

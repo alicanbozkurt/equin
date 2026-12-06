@@ -122,7 +122,7 @@ const refusalText = (r: DecisionRefusal) =>
 export const openDecisionTool = Mcp.tool({
   name: "open_decision",
   when: granted(decisionsOpen),
-  description: `Open a decision: something only the user can settle, recorded where they answer it. The decision belongs to your task; the user sees every decision that needs them in the Decisions inbox, and their answer comes back to you as an event turn naming it. Keep its text current with \`update_decision\` as your understanding changes, and close it with its outcome as soon as the user has decided: closed means decided — the follow-through (a push, a build) is your task's work, never a reason to keep it open, since an open decision reads as waiting on the user.
+  description: `Open a decision: something only the user can settle, recorded where they answer it. The decision belongs to your task; the user sees every decision that needs them in the Decisions inbox, and their answer comes back to you as an event turn naming it. Once they answer (a pick or a note) it reads "Answered" — with you — until you close it or hand it back to them (\`update_decision({ handBack: true })\`); you never have to move it out of "Needs you" yourself. Keep its text current with \`update_decision\` as your understanding changes, and close it with its outcome as soon as the user has decided: closed means decided — the follow-through (a push, a build) is your task's work, never a reason to keep it open, since an open decision reads as waiting on the user.
 
 States: \`decision\` (pick an option or say what instead), \`action\` (something only the user can do), \`fyi\` (nothing to decide, they should know), \`other\` (your own word, \`stateLabel\`).`,
   inputSchema: {
@@ -163,7 +163,9 @@ export const updateDecisionTool = Mcp.tool({
 - Rewrite a field whole: \`question\`, \`body\`, \`options\` (the whole list — how you add, remove or reorder options, or move \`recommended\`). A field is either rewritten or edited in one call, not both.
 - Change where it stands: \`state\` (\`stateLabel\` with \`other\`), \`label\`.
 - Close it once the user has decided: \`state: "closed"\` with \`outcome\` (what was decided). Closed means decided — do not keep it open while the follow-through (a push, a build) runs; that is your task's work. A close also answers any note of the user's still waiting (\`reply\` in the same call answers the oldest in your words; \`reply\` needs such a note). A closed decision keeps its text; set a non-closed \`state\` in the same call to reopen and edit it.
-- The user's note (free text, no pick) is their answer OR their question. If it settles the decision, close it as above. If it asks something or leaves it open, \`reply\` (fills their oldest unanswered note) — a reply without a close hands the decision back to the user: it reads "Needs you" again.
+- Where it stands for the user is derived, never yours to keep: once they answer (a pick or a note) it reads "Answered" until you close it or hand it back.
+- The user's note (free text, no pick) is their answer OR their question. If it settles the decision, close it as above. Otherwise \`reply\` (fills their oldest unanswered note) with \`handBack\`: \`true\` when your reply asks them something or needs their decision (it reads "Needs you" again), \`false\` when it only answers them (it stays "Answered", with you).
+- Hand it back without a note to reply to: \`handBack: true\` — e.g. after reworking its options, when you need a new answer. A reopen hands it back too.
 - Add a note to its thread: \`update\` ("pushed a1b2c3") — for events, not for changing what it says. Accepted on a closed decision too.
 
 Any update counts as acting on the answers the user sent it.`,
@@ -198,7 +200,13 @@ Any update counts as acting on the answers the user sent it.`,
       .max(4_000)
       .optional()
       .describe(
-        "Your answer to the user's oldest unanswered note on it. On an open decision, without a close in the same call, it hands the decision back to the user (Needs you). Refused when no note of theirs waits.",
+        "Your answer to the user's oldest unanswered note on it. On an open decision without a close in the same call, `handBack` is required: whether it goes back to the user. Refused when no note of theirs waits.",
+      ),
+    handBack: z
+      .boolean()
+      .optional()
+      .describe(
+        'true: hand it back to the user — it reads "Needs you" until they answer again. false (with a `reply` only): your reply answers them and it stays "Answered", with you. Leave it out otherwise: an answered decision stays Answered until you close it.',
       ),
     update: z
       .string()
@@ -237,7 +245,10 @@ Any update counts as acting on the answers the user sent it.`,
       out.transition === "closed" ? "closed" : null,
       out.transition === "reopened" ? "reopened" : null,
       out.consumed.questions > 0 && out.state !== "closed"
-        ? "replied to the user's note (back with the user)"
+        ? "replied to the user's note"
+        : null,
+      input.handBack === true || out.transition === "reopened"
+        ? "handed back to the user (Needs you)"
         : null,
       out.consumed.questions > 0 &&
       out.state === "closed" &&

@@ -54,6 +54,7 @@ const decisionsEntity = defineEntity(decisionsEntityRef, {
       openedAt: false,
       closedAt: true,
       seenAt: false,
+      handedBackAt: true,
     },
   },
   indexes: (t) => [

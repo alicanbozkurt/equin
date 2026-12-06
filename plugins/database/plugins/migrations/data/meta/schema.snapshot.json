@@ -1,6 +1,6 @@
 {
-  "id": "9ea7862d-a09e-405a-93c9-8d5f2b0341b1",
-  "prevId": "3163c6e0-0bee-48b6-8187-f2e136ae8cea",
+  "id": "cdd4c996-dcc5-4335-8a8c-98c62e714d5c",
+  "prevId": "9ea7862d-a09e-405a-93c9-8d5f2b0341b1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20104,6 +20104,12 @@
         },
         "seen_at": {
           "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handed_back_at": {
+          "name": "handed_back_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

@@ -17,10 +17,11 @@ export const ANSWER_NOTE_MAX = 16_000;
  * One drafted answer, as Submit sends it:
  *
  * - `pick` (+ an optional `note`) — the user's choice: delivered to the agent,
- *   the decision Sent until the agent acts on it;
+ *   the decision Answered until the agent closes it or hands it back
+ *   (`update_decision({ handBack: true })`, Needs you);
  * - `note` alone — the user's answer or question: delivered, the decision
- *   Sent until the agent closes it (the note decided it) or replies with
- *   `update_decision({ reply })`, which hands it back (Needs you);
+ *   Answered until the agent closes it (the note decided it) or hands it back
+ *   (a `reply` with `handBack: true`);
  * - `close` — settle it without telling the agent: "Got it" on an FYI, or a
  *   decision whose agent has finished (a note with it is kept on the record,
  *   not sent).
@@ -66,7 +67,7 @@ export const SubmitAnswersResponseSchema = z.object({
       turnId: z.string(),
       decisions: cappedList(z.string(), { max: ANSWERS_PER_SUBMIT_MAX }),
       /**
-       * The answers are recorded (the decisions read Sent) but typing the
+       * The answers are recorded (the decisions read Answered) but typing the
        * turn into the agent failed — its ledger row is `failed`, retried from
        * the conversation. `null` when it was typed (or held while starting).
        */

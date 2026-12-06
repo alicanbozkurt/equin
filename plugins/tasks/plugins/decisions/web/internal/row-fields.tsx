@@ -4,11 +4,11 @@ import type { DecisionRow } from "../../core";
 import { decisionPresentation } from "./presentation";
 import { isAnswerable, type DecisionDraft } from "./drafts";
 
-type Pill = "decision" | "action" | "fyi" | "other" | "sent" | "closed";
+type Pill = "decision" | "action" | "fyi" | "other" | "answered" | "closed";
 
-// The server's derived tab says Sent; an `other` decision sits there too but keeps its own state.
+// The server's derived tab says Answered; an `other` decision sits there too but keeps its own state.
 const pillOf = (r: DecisionRow): Pill =>
-  r.tab === "sent" && r.state !== "other" ? "sent" : r.state;
+  r.tab === "answered" && r.state !== "other" ? "answered" : r.state;
 
 // The pills with one label each. An `other` decision's pill is its own word
 // (`stateLabel`), so it has no option: its row draws its own dot (`cell`).
@@ -17,21 +17,21 @@ const PILL_OPTIONS = (
     ["decision", "decision"],
     ["action", "action"],
     ["fyi", "fyi"],
-    ["sent", "decision"],
+    ["answered", "decision"],
     ["closed", "closed"],
   ] as const
 ).map(([value, state]) => {
   const p = decisionPresentation({
     state,
     stateLabel: null,
-    unconsumedAnswers: value === "sent" ? 1 : 0,
+    tab: value === "answered" ? "answered" : "needs",
   });
   return { value, label: p.label, variant: p.variant };
 });
 
 /**
  * The state pill as a row's leading dot — computed from the state and the
- * thread (an answer not acted on reads Sent), so it is drawn only. Every list
+ * thread (one the user answered reads Answered), so it is drawn only. Every list
  * of decisions (the inbox, a task's panel) leads with it.
  */
 export const decisionPillField: FieldDef<DecisionRow> = {

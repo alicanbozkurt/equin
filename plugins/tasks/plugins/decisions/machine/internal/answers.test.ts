@@ -184,7 +184,7 @@ describe("decisions: submitting answers", () => {
         agents.turns[0]!.turn.id,
       ]);
       expect((await exchangesOf(tx, a2))[0]?.kind).toBe("question");
-      // The pick is Sent until the agent acts on it; the question keeps the
+      // The pick is owed until the agent acts on it; the question keeps the
       // decision the user's — and both are owed by the agent now.
       const owed = await owedDecisions(tx, a.taskId);
       expect(owed.map((o) => [o.label, o.owes]).sort()).toEqual([
@@ -200,6 +200,7 @@ describe("decisions: submitting answers", () => {
       await updateDecision(tx, a, {
         decision: "D2",
         reply: "Because of the lock.",
+        handBack: true,
       });
       expect(await owedDecisions(tx, a.taskId)).toEqual([]);
     });

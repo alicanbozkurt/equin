@@ -8,15 +8,22 @@ export interface DecisionPresentation {
 }
 
 /**
- * The pill a decision wears, from its state and its thread: an answer the agent
- * has not acted on yet reads "Sent" whatever the state (the ball is with the
- * agent), an `other` its own state label.
+ * The pill a decision wears, from its derived tab and its state: one the user
+ * answered reads "Answered" whatever the state (the ball is with the agent
+ * until it closes it or hands it back), an `other` its own state label.
  */
 export function decisionPresentation(
-  d: Pick<DecisionRow, "state" | "stateLabel" | "unconsumedAnswers">,
+  d: Pick<DecisionRow, "state" | "stateLabel" | "tab">,
 ): DecisionPresentation {
-  if (d.state !== "closed" && d.unconsumedAnswers > 0)
-    return { label: "Sent", variant: "muted" };
+  if (d.tab === "answered" && d.state !== "other")
+    return { label: "Answered", variant: "muted" };
+  return statePresentation(d);
+}
+
+/** The pill a state wears alone — a past version's, whose tab is not known. */
+export function statePresentation(
+  d: Pick<DecisionRow, "state" | "stateLabel">,
+): DecisionPresentation {
   switch (d.state) {
     case "decision":
       return { label: "Decision needed", variant: "attention" };

@@ -39,6 +39,14 @@ export const decisionExchangeFacts = materializeJoin(
         decoder: _decisionExchangeFacts.latestAgentAt,
         sqlType: "timestamp with time zone",
       }),
+      // The user's latest answer of any kind: a pick, a note, a kept one.
+      latestUserAt: aggregate(
+        sql`max(${c.facts.createdAt}) FILTER (WHERE ${c.facts.kind} <> 'update')`,
+        {
+          decoder: _decisionExchangeFacts.latestUserAt,
+          sqlType: "timestamp with time zone",
+        },
+      ),
     }),
   }),
   { host: _decisions, table: _decisionExchangeFacts },
@@ -49,18 +57,27 @@ type SqlOperand =
   SQLWrapper | ColumnRef | AggregateRef<string, string, unknown>;
 
 /**
- * The inbox tab (`DECISION_TABS`, core) of a decision in `state` whose thread
- * holds `unconsumedAnswers` answers the agent has not acted on and
- * `pendingQuestions` notes it has not replied to — the ONE definition: the
- * live window's `tab` and `list_decisions` both render it.
+ * The inbox tab (`DECISION_TABS`, core) of a decision in `state`, last handed
+ * back to the user at `handedBackAt`, whose thread's latest answer of the
+ * user's is `latestUserAt` — the ONE definition: the live window's `tab` and
+ * `list_decisions` both render it.
+ *
+ * Answered is derived from what the user and the agent did, never set: any
+ * answer (a pick, a note, a kept one) after the agent's latest hand-back
+ * (`update_decision({ handBack: true })`, or a reopen) reads Answered until
+ * the agent hands it back again or closes it. An `other` decision is the
+ * agent's to hold (its own word, "Watching"), so it sits there too.
  */
 export function decisionTabSql(
   state: SqlOperand,
-  facts: { unconsumedAnswers: SqlOperand; pendingQuestions: SqlOperand },
+  handedBackAt: SqlOperand,
+  facts: { latestUserAt: SqlOperand },
 ): SQL {
   return sql`(CASE
     WHEN ${state} = 'closed' THEN 'closed'
-    WHEN ${facts.unconsumedAnswers} > 0 OR ${facts.pendingQuestions} > 0 OR ${state} = 'other' THEN 'sent'
+    WHEN ${state} = 'other'
+      OR (${facts.latestUserAt} IS NOT NULL
+          AND (${handedBackAt} IS NULL OR ${facts.latestUserAt} > ${handedBackAt})) THEN 'answered'
     WHEN ${state} = 'fyi' THEN 'fyi'
     ELSE 'needs' END)`;
 }

@@ -8,7 +8,7 @@ an agent opened (`tasks/decisions`). Design:
   (Needs you + FYI) — one `useLive(decisionsList, { groupBy: "tab" })`. The
   only attention signal (no bell).
 - **`decisionsPane`** (`/agents/decisions`): a `DataViewSwitcher` over
-  `DecisionsSources` — **Inbox**, Sent, Closed — each the `decisions.list`
+  `DecisionsSources` — **Inbox**, Answered, Closed — each the `decisions.list`
   window scoped by its derived tabs (`SOURCE_TABS`, `decisions-view.tsx`).
   Inbox is everything waiting on the user, Needs you and FYI in one list
   (an FYI still asks for a Got it), sorted by `tab` so Needs you leads each
@@ -42,7 +42,7 @@ an agent opened (`tasks/decisions`). Design:
 
 ## Plugin reference
 
-- Description: The Decisions inbox in the agent manager: the Decisions sidebar entry with the count of decisions waiting on the user (Needs you and FYI, a grouping of the derived tab), the decisions pane — one view bar over the Inbox / Sent / Closed tabs (DecisionsSources, each the decisions.list window scoped by its derived tabs — Inbox holds Needs you and FYI together, Needs you first in each agent's group — each tab chip counting its own), grouped by the agent waiting on it (its task, labelled by the task's title), each row the state dot, question, new mark, label and the drafted answer, with the SubmitBar at its foot — and the decision detail beside it (the agent, then DecisionCard answered in place, 1–9 picking an option; opening it marks it seen). A `dec-…` id in a transcript is a chip opening that pane. The decision id chip's server half (idChipServer): resolves a `dec-…` to its label and question for the id registry and for model-read text.
+- Description: The Decisions inbox in the agent manager: the Decisions sidebar entry with the count of decisions waiting on the user (Needs you and FYI, a grouping of the derived tab), the decisions pane — one view bar over the Inbox / Answered / Closed tabs (DecisionsSources, each the decisions.list window scoped by its derived tabs — Inbox holds Needs you and FYI together, Needs you first in each agent's group — each tab chip counting its own), grouped by the agent waiting on it (its task, labelled by the task's title), each row the state dot, question, new mark, label and the drafted answer, with the SubmitBar at its foot — and the decision detail beside it (the agent, then DecisionCard answered in place, 1–9 picking an option; opening it marks it seen). A `dec-…` id in a transcript is a chip opening that pane. The decision id chip's server half (idChipServer): resolves a `dec-…` to its label and question for the id registry and for model-read text.
 - Web:
   - Slots:
     - `decisionsPane.Actions`
@@ -58,7 +58,7 @@ an agent opened (`tasks/decisions`). Design:
     - `Pane.Register` "decisions"
     - `Shell.Sidebar` "Decisions"
     - `sources` "Inbox" → `DecisionsSource`
-    - `sources` "Sent" → `DecisionsSource`
+    - `sources` "Answered" → `DecisionsSource`
     - `sources` "Closed" → `DecisionsSource`
     - `IdKinds.Presenter` "dec"
     - `InlineChip.Tag` "dec" → `GenericIdChip`

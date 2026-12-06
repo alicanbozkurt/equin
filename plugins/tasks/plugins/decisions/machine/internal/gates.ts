@@ -80,7 +80,7 @@ export const decisionsExitGate = ExitClean.Precondition({
         ? `${waiting.slice(0, 10).join(", ")} and more`
         : waiting.join(", ");
     return {
-      message: `${labels} still ${waiting.length === 1 ? "waits" : "wait"} on the user: an answer after you exit would only be kept, never sent to you. Close what no longer needs them (update_decision({ decision, state: "closed", outcome })), or raise a flag (flag_raise) to wait for the user.`,
+      message: `${labels} ${waiting.length === 1 ? "is" : "are"} still open — waiting on the user, or answered and not closed: an answer after you exit would only be kept, never sent to you. Close what the user decided or no longer needs them (update_decision({ decision, state: "closed", outcome })), or raise a flag (flag_raise) to wait for the user.`,
     };
   },
 });

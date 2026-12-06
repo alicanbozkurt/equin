@@ -40,6 +40,7 @@ import {
 import { NewMark } from "./decision-state";
 import {
   decisionPresentation,
+  statePresentation,
   type DecisionPresentation,
 } from "../internal/presentation";
 import {
@@ -151,10 +152,7 @@ export function DecisionCard({
       <PastVersion decisionId={decision.id} versionId={viewing}>
         {(past, at) => (
           <Stack gap="md">
-            {header(
-              decisionPresentation({ ...past, unconsumedAnswers: 0 }),
-              false,
-            )}
+            {header(statePresentation(past), false)}
             <Stack direction="row" gap="sm" align="center" wrap>
               <Text variant="caption" tone="muted">
                 Earlier version, from <RelativeTime date={at} />
@@ -204,9 +202,11 @@ export function DecisionCard({
           />
         ) : null}
         <Thread key={decision.id} decision={decision} seenBefore={seenBefore} />
-        {decision.state !== "closed" && decision.unconsumedAnswers > 0 ? (
+        {decision.tab === "answered" && decision.state !== "other" ? (
           <Text variant="caption" tone="muted">
-            {`Sent to ${decision.taskTitle}. Waiting for it to act on your answer.`}
+            {decision.unconsumedAnswers > 0 || decision.pendingQuestions > 0
+              ? `Answered — sent to ${decision.taskTitle}, waiting for it to act on your answer.`
+              : `Answered — with ${decision.taskTitle} until it closes it or asks you again.`}
           </Text>
         ) : null}
         {draft !== undefined ? (

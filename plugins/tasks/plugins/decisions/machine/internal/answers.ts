@@ -172,11 +172,11 @@ export function answerTurnText(
   const how: string[] = [];
   if (picks > 0)
     how.push(
-      "Each pick is the user's decision: close it now with update_decision({ decision, state: \"closed\", outcome }) and carry it out — closed means decided; the follow-through (a push, a build) is your task's, not a reason to keep it open. If the pick needs the user again, update it instead.",
+      "Each pick is the user's decision: close it now with update_decision({ decision, state: \"closed\", outcome }) and carry it out — closed means decided; the follow-through (a push, a build) is your task's, not a reason to keep it open. It reads Answered (with you) until you close it; if the pick needs the user again, hand it back with update_decision({ decision, handBack: true }).",
     );
   if (questions > 0)
     how.push(
-      'Each note is the user\'s answer or their question. If it settles the decision, close it now with update_decision({ decision, state: "closed", outcome }) (a reply to the note may go with it) and carry it out — closed means decided. If it asks something or leaves it open, answer with update_decision({ decision, reply }), which hands the decision back to the user.',
+      'Each note is the user\'s answer or their question. If it settles the decision, close it now with update_decision({ decision, state: "closed", outcome }) (a reply to the note may go with it) and carry it out — closed means decided. Otherwise answer with update_decision({ decision, reply, handBack }): handBack true if your reply asks them something or needs their decision (it reads Needs you again), false if it only answers them (it stays Answered, with you).',
     );
   return `${head}\n\n${lines.join("\n\n")}\n\n${how.join(" ")}`;
 }
@@ -264,7 +264,7 @@ async function checkAnswers(
 /**
  * Lock a decision for the write and refuse it when it closed or its thread is
  * full — and, for an answer about to be SENT, when the agent already holds
- * one it has not acted on (Sent), or the same question waits for a reply: a
+ * one it has not acted on, or the same question waits for a reply: a
  * second Submit of one draft (another tab, a double ⌘↵) sends nothing twice.
  */
 async function lockOpen(
@@ -359,6 +359,9 @@ async function recordAnswers(
         agentAt: null,
         turnId: null,
         consumedAt: null,
+        // Stamped after the row lock, as a hand-back is (repo.ts): the
+        // answered / handed-back order is the order the writes took the lock.
+        createdAt: sql`clock_timestamp()`,
       });
     const outcome = closingOutcome(a, finished);
     if (outcome !== null) {
@@ -405,6 +408,10 @@ async function writeDelivered(
       agentAt: null,
       turnId,
       consumedAt: null,
+      // After the row lock (`lockOpen`), never the transaction's start: a
+      // hand-back committed while this Submit waited for the lock must read
+      // as older than this answer (`decisionTabSql` compares the two).
+      createdAt: sql`clock_timestamp()`,
     });
   }
 }

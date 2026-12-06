@@ -92,7 +92,7 @@ export function owedMessage(
   const parts: string[] = [];
   if (reply.length > 0)
     parts.push(
-      `the user wrote on ${named(reply)} and is waiting for you — if their note settles it, close it (update_decision({ decision, state: "closed", outcome })); if it asks something, answer with update_decision({ decision, reply }), which hands it back to them`,
+      `the user wrote on ${named(reply)} and is waiting for you — if their note settles it, close it (update_decision({ decision, state: "closed", outcome })); otherwise answer with update_decision({ decision, reply, handBack }) — handBack true if it asks them something (back to Needs you), false if it only answers them`,
     );
   if (act.length > 0)
     parts.push(

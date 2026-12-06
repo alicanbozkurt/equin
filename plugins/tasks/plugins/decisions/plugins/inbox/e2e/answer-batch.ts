@@ -13,7 +13,7 @@
  *  4. the SubmitBar says "2 of N answered" and Submit sends them;
  *  5. one event turn per agent is recorded (two turns), the first decision
  *     carries an `answer`, the second a `question`, and both leave Needs you
- *     for Sent (the ball is with the agent until it acts or replies);
+ *     for Answered (the ball is with the agent until it closes or hands it back);
  *  6. screenshots the inbox (`<out>-before.png`, `<out>-after.png`).
  *
  * The seeds are deleted at the end (also on failure). Refuses main.
@@ -236,13 +236,16 @@ try {
       !cleared.includes("Submit 2"),
       cleared,
     );
-    await page.getByRole("button", { name: /^Sent/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Answered/ })
+      .first()
+      .click();
     const sent = await waitFor(
       () => bodyText(page),
       (t) => t.includes(one.question) && t.includes(two.question),
       { timeoutMs: 30_000 },
     );
-    r.ok("the pick and the question are in Sent", sent.ok, "");
+    r.ok("the pick and the question are in Answered", sent.ok, "");
     await snap(page, OUT, "after");
     await page.close();
     await r.finish();

@@ -126,8 +126,11 @@ describe("decisions: the inbox tab", () => {
           "recorded",
         ] as const) {
           const expected: DecisionTab =
-            state === "other" || kind === "answer" || kind === "question"
-              ? "sent"
+            state === "other" ||
+            kind === "answer" ||
+            kind === "question" ||
+            kind === "recorded"
+              ? "answered"
               : state === "fyi"
                 ? "fyi"
                 : "needs";
@@ -148,22 +151,34 @@ describe("decisions: the inbox tab", () => {
     });
   });
 
-  test("a consumed answer leaves Sent; a closed decision is Closed whatever its thread", async () => {
+  test("an answer stays Answered until the agent hands it back; a closed decision is Closed whatever its thread", async () => {
     await worktreeDbScenario(async (tx) => {
       const c = await caller(tx);
       const d = await open(tx, c);
       await exchange(tx, d.id, "answer");
       await exchange(tx, d.id, "question");
-      expect((await tabOf(tx, c, d.id)).tab).toBe("sent");
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
       expect((await tabOf(tx, c, d.id)).pendingQuestions).toBe(1);
+      // Acting on it (a note, an edit) leaves it Answered: nothing to remember.
+      const noted = await updateDecision(tx, c, {
+        decision: d.label,
+        update: "on it",
+      });
+      expect(noted.ok && noted.consumed).toEqual({ answers: 1, questions: 0 });
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
       const r = await updateDecision(tx, c, {
         decision: d.label,
         reply: "Because.",
+        handBack: true,
       });
-      expect(r.ok && r.consumed).toEqual({ answers: 1, questions: 1 });
+      expect(r.ok && r.consumed).toEqual({ answers: 0, questions: 1 });
       const after = await tabOf(tx, c, d.id);
       expect([after.tab, after.pendingQuestions]).toEqual(["needs", 0]);
-      await exchange(tx, d.id, "answer");
+      // A later answer is Answered again (a later transaction in real life).
+      await exchange(tx, d.id, "answer", {
+        createdAt: new Date(Date.now() + 60_000),
+      });
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
       const closed = await updateDecision(tx, c, {
         decision: d.id,
         state: "closed",
@@ -374,7 +389,11 @@ describe("decisions: update rules", () => {
         userText: "second",
         createdAt: new Date(2),
       });
-      await updateDecision(tx, c, { decision: d.label, reply: "to first" });
+      await updateDecision(tx, c, {
+        decision: d.label,
+        reply: "to first",
+        handBack: false,
+      });
       const thread = await tx
         .select()
         .from(_decisionExchanges)
@@ -398,7 +417,7 @@ describe("decisions: update rules", () => {
         userText: "and tell me when",
         createdAt: new Date(2),
       });
-      expect((await tabOf(tx, c, d.id)).tab).toBe("sent");
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
       const closed = await updateDecision(tx, c, {
         decision: d.label,
         state: "closed",
@@ -422,17 +441,80 @@ describe("decisions: update rules", () => {
     });
   });
 
-  test("a reply alone hands the decision back to the user", async () => {
+  test("a reply on an open decision says whether it hands it back", async () => {
     await worktreeDbScenario(async (tx) => {
       const c = await caller(tx);
       const d = await open(tx, c);
-      await exchange(tx, d.id, "question");
-      expect((await tabOf(tx, c, d.id)).tab).toBe("sent");
-      const reply = await updateDecision(tx, c, {
+      await exchange(tx, d.id, "question", { createdAt: new Date(1) });
+      await exchange(tx, d.id, "question", { createdAt: new Date(2) });
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
+      const unsaid = await updateDecision(tx, c, {
         decision: d.label,
         reply: "B means a nightly job.",
       });
-      expect(reply.ok && reply.consumed.questions).toBe(1);
+      expect(!unsaid.ok && unsaid.reason).toBe("reply-needs-hand-back");
+      const kept = await updateDecision(tx, c, {
+        decision: d.label,
+        reply: "Noted, doing it.",
+        handBack: false,
+      });
+      expect(kept.ok && kept.consumed.questions).toBe(1);
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
+      // A hand-back while a note still waits needs that reply with it.
+      const bare = await updateDecision(tx, c, {
+        decision: d.label,
+        handBack: true,
+      });
+      expect(!bare.ok && bare.reason).toBe("hand-back-invalid");
+      const back = await updateDecision(tx, c, {
+        decision: d.label,
+        reply: "B means a nightly job — which one?",
+        handBack: true,
+      });
+      expect(back.ok && back.consumed.questions).toBe(1);
+      expect((await tabOf(tx, c, d.id)).tab).toBe("needs");
+      // Refused on a close.
+      const closing = await updateDecision(tx, c, {
+        decision: d.label,
+        state: "closed",
+        outcome: "B",
+        handBack: true,
+      });
+      expect(!closing.ok && closing.reason).toBe("hand-back-invalid");
+    });
+  });
+
+  test("handBack alone hands an answered decision back; a reopen does too", async () => {
+    await worktreeDbScenario(async (tx) => {
+      const c = await caller(tx);
+      const d = await open(tx, c);
+      await exchange(tx, d.id, "answer");
+      expect((await tabOf(tx, c, d.id)).tab).toBe("answered");
+      const back = await updateDecision(tx, c, {
+        decision: d.label,
+        options: [{ key: "C", text: "A third way." }],
+        handBack: true,
+      });
+      expect(back.ok && back.consumed.answers).toBe(1);
+      expect((await tabOf(tx, c, d.id)).tab).toBe("needs");
+      await exchange(tx, d.id, "answer", {
+        pick: "C",
+        createdAt: new Date(Date.now() + 60_000),
+      });
+      await updateDecision(tx, c, {
+        decision: d.label,
+        state: "closed",
+        outcome: "C",
+      });
+      // Reopened in a later transaction than the answer: Needs you again.
+      await tx.execute(
+        sql`UPDATE decision_exchanges SET created_at = now() - interval '1 minute' WHERE decision_id = ${d.id}`,
+      );
+      const reopened = await updateDecision(tx, c, {
+        decision: d.label,
+        state: "decision",
+      });
+      expect(reopened.ok && reopened.transition).toBe("reopened");
       expect((await tabOf(tx, c, d.id)).tab).toBe("needs");
     });
   });
@@ -447,6 +529,7 @@ describe("decisions: update rules", () => {
         outcome: "A: cache 10 s",
       });
       expect(closed.ok).toBe(true);
+      // A closed decision takes a reply without saying handBack.
       const note = await updateDecision(tx, c, {
         decision: d.label,
         update: "Pushed a1b2c3",
@@ -754,7 +837,7 @@ describe("decisions: list_decisions", () => {
     });
     expect(text).toContain("D1 (dec-");
     expect(text).toContain(
-      '· decision · Sent — Cache the homepage? · user last picked A: "keep it short"',
+      '· decision · Answered — Cache the homepage? · user last picked A: "keep it short"',
     );
     expect(text).not.toContain("D2");
     expect(text).toContain("+1 closed");
@@ -775,7 +858,7 @@ describe("decisions: read_decision's read", () => {
     });
     expect(full?.taskId).toBe(taskId);
     expect(full?.body).toBe("Context.");
-    expect(full?.tab).toBe("sent");
+    expect(full?.tab).toBe("answered");
     expect(full?.exchanges.map((e) => e.userText)).toEqual(["keep it short"]);
     expect(missing).toBeNull();
   });

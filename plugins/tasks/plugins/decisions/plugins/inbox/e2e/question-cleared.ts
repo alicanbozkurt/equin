@@ -184,7 +184,7 @@ try {
       LINES.join("\n"),
     );
 
-    // Three: as with a live agent, the decision turns Sent (its note box
+    // Three: as with a live agent, the decision turns Answered (its note box
     // unmounts) while Submit's answer is still on its way; the agent's reply
     // brings it back.
     await openDecision(page, three);
@@ -212,7 +212,11 @@ try {
       (n) => n === 0,
       { timeoutMs: 10_000 },
     );
-    r.ok("Sent: the note box is gone before the answer lands", noteGone.ok, "");
+    r.ok(
+      "Answered: the note box is gone before the answer lands",
+      noteGone.ok,
+      "",
+    );
     r.ok("three: the answer lands", (await threeLanded).ok(), "");
     await db.query(
       `UPDATE decision_exchanges SET agent_text = 'Noted.', agent_at = now() WHERE id = $1`,

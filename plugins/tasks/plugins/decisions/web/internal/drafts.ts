@@ -84,10 +84,32 @@ export function answerOf(id: string, d: DecisionDraft): DecisionAnswer | null {
 }
 
 /**
- * Whether a decision takes an answer now: open, and not Sent (an answer the
- * agent has not acted on yet). A draft on any other is left out of a Submit.
+ * Whether a decision takes an answer now: open, not the agent's own `other`,
+ * and nothing of the user's waiting on the agent (an answer it has not acted
+ * on, a note it has not replied to). An Answered decision the agent acted on
+ * still takes one — the user may change their mind. A draft on any other is
+ * left out of a Submit.
  */
-export function isAnswerable(d: Pick<DecisionRow, "tab">): boolean {
+export function isAnswerable(
+  d: Pick<
+    DecisionRow,
+    "tab" | "state" | "unconsumedAnswers" | "pendingQuestions"
+  >,
+): boolean {
+  return (
+    d.tab !== "closed" &&
+    d.state !== "other" &&
+    d.unconsumedAnswers === 0 &&
+    d.pendingQuestions === 0
+  );
+}
+
+/**
+ * Whether a decision waits on the user: Needs you or FYI. An agent's section
+ * is answered once each of these holds a draft; an Answered one is with the
+ * agent.
+ */
+export function awaitsUser(d: Pick<DecisionRow, "tab">): boolean {
   return d.tab === "needs" || d.tab === "fyi";
 }
 

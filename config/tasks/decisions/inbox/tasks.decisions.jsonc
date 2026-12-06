@@ -6,7 +6,7 @@
 {
   "views": [
     { "id": "inbox", "name": "Inbox", "icon": "inbox", "source": "inbox", "view": { "type": "list", "groupBy": { "fieldId": "taskId", "groupingId": "value" }, "sort": [{ "fieldId": "tab", "direction": "asc" }, { "fieldId": "openedAt", "direction": "desc" }] } },
-    { "id": "sent", "name": "Sent", "icon": "send", "source": "sent", "view": { "type": "list", "groupBy": { "fieldId": "taskId", "groupingId": "value" }, "sort": [{ "fieldId": "openedAt", "direction": "desc" }] } },
+    { "id": "answered", "name": "Answered", "icon": "send", "source": "answered", "view": { "type": "list", "groupBy": { "fieldId": "taskId", "groupingId": "value" }, "sort": [{ "fieldId": "openedAt", "direction": "desc" }] } },
     { "id": "closed", "name": "Closed", "icon": "check-circle", "source": "closed", "view": { "type": "list", "groupBy": { "fieldId": "taskId", "groupingId": "value" }, "sort": [{ "fieldId": "closedAt", "direction": "desc" }] } }
   ]
 }

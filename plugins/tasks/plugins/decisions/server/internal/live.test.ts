@@ -103,8 +103,9 @@ describe("decisions.list", () => {
     };
     const [bare, answered, seen, seenQuiet] = rows.ids;
     expect(pick(bare!)).toEqual(["needs", 0, 0, true, "The agent"]);
-    expect(pick(answered!)).toEqual(["sent", 1, 0, true, "The agent"]);
-    expect(pick(seen!)).toEqual(["needs", 0, 0, true, "The agent"]);
+    expect(pick(answered!)).toEqual(["answered", 1, 0, true, "The agent"]);
+    // A replied note not handed back stays Answered (with the agent).
+    expect(pick(seen!)).toEqual(["answered", 0, 0, true, "The agent"]);
     expect(pick(seenQuiet!)).toEqual(["needs", 0, 0, false, "The agent"]);
   });
 });

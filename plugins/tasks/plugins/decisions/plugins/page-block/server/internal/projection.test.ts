@@ -126,7 +126,7 @@ describe("<task-decisions> projection", () => {
     const body = decisionsBody([
       open(1, "fyi"),
       open(2, "needs"),
-      open(3, "sent"),
+      open(3, "answered"),
       ...Array.from({ length: 8 }, (_, i) => closed(i)),
     ]);
     const ids = body
@@ -157,7 +157,7 @@ describe("<task-decisions> projection", () => {
         label: `D${i}`.padEnd(32, "x"),
         state: i % 2 === 0 ? "other" : "closed",
         stateLabel: i % 2 === 0 ? long(40) : null,
-        tab: i % 2 === 0 ? "sent" : "closed",
+        tab: i % 2 === 0 ? "answered" : "closed",
         question: '"'.repeat(300),
         body: `${"word ".repeat(3_999)}\n`.slice(0, 20_000),
         options: Array.from({ length: DECISION_OPTIONS_MAX }, (_, k) => ({

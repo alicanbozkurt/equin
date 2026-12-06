@@ -1,6 +1,6 @@
 // @hash 6ec84829688d
 // A task's open decisions in its panel (the conversation tray, the page block):
-// what needs the user first (the tab's declared order: Needs you, Sent, FYI),
+// what needs the user first (the tab's declared order: Needs you, Answered, FYI),
 // newest first within it.
 {
   "views": [
