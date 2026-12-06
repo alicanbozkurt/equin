@@ -64,6 +64,9 @@ function memoryStorage(start: HostStorage["databaseStart"]): HostStorage & {
     kind: "memory",
     databaseDir: undefined,
     databaseStart: start,
+    watchConnection: () => {
+      throw new Error("no IndexedDB in this test");
+    },
     store: () => {
       throw new Error("no host stores in this test");
     },

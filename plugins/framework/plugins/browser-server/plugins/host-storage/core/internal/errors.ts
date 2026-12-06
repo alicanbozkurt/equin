@@ -15,15 +15,35 @@ export class StorageNewerThanCodeError extends HostRefusedError {
 }
 
 /**
- * The browser closed a connection this worker held and never closed itself
- * (`idb.ts`'s `idbConnect` says when). Not a fault of this code: the browser
- * reclaimed it — WebKit's storage process gone under a backgrounded page, a
- * versionchange reaching a suspended one, the site's data cleared.
+ * How the browser took a connection away from this worker:
+ * - `closed` — it closed it (the IndexedDB spec's "forcibly close"): WebKit
+ *   does when the storage process serving it goes away (iOS reclaims it from
+ *   a backgrounded page: "Connection to Indexed Database server lost") and
+ *   when a versionchange reaches a suspended page; any engine may when the
+ *   site's data is cleared.
+ * - `versionchange` — another context asked to delete or upgrade the
+ *   database (the site's data cleared, a page's wipe): the connection is
+ *   given up at once (`idb.ts`'s `watchConnection`), so that context is not
+ *   blocked by it.
+ */
+export type ConnectionLoss = "closed" | "versionchange";
+
+/**
+ * The browser took away a connection this worker held and never closed
+ * itself (`idb.ts`'s `watchConnection` says when, for every connection the
+ * storage holds — the stores' and PGlite's IDBFS one). Not a fault of this
+ * code: the browser reclaimed it.
  */
 export class ConnectionClosedByBrowserError extends Error {
-  constructor(database: string, cause: unknown) {
+  constructor(
+    readonly database: string,
+    readonly loss: ConnectionLoss,
+    cause: unknown,
+  ) {
     super(
-      `[host-storage] the browser closed IndexedDB ${database} under this worker (it was never closed here)`,
+      loss === "closed"
+        ? `[host-storage] the browser closed IndexedDB ${database} under this worker (it was never closed here)`
+        : `[host-storage] another context asked to delete or upgrade IndexedDB ${database}, so this worker gave its connection up`,
     );
     this.name = "ConnectionClosedByBrowserError";
     this.cause = cause;
@@ -41,6 +61,27 @@ export function isClosedByBrowser(err: unknown): boolean {
   return false;
 }
 
+/** Longest interruption text the page is told (and reports). */
+const MAX_INTERRUPTION_CHARS = 300;
+
+/**
+ * What cut the boot short, in words the page reports: the browser's close
+ * (which database, and how) when it was one, else the error's own message
+ * (a suspension abort's).
+ */
+function interruptionOf(err: unknown): string {
+  const seen = new Set<unknown>();
+  for (let e: unknown = err; e != null && !seen.has(e);) {
+    if (e instanceof ConnectionClosedByBrowserError) return e.message;
+    seen.add(e);
+    e = typeof e === "object" && "cause" in e ? e.cause : null;
+  }
+  const text = err instanceof Error ? err.message : String(err);
+  return text.length > MAX_INTERRUPTION_CHARS
+    ? `${text.slice(0, MAX_INTERRUPTION_CHARS)}…`
+    : text;
+}
+
 /**
  * The boot was cut short by the browser — it suspended the page
  * (`isSuspensionAbort`), or closed the storage's connection under it
@@ -52,9 +93,17 @@ export function isClosedByBrowser(err: unknown): boolean {
  * cut, as after a tab closed mid-write.
  */
 export class BootInterruptedError extends HostRefusedError {
-  constructor(cause: unknown) {
+  /**
+   * `lost`: the connection the browser took away, when the storage knew —
+   * what the page is told, since the boot's own error may not say (a request
+   * in flight fails `AbortError`).
+   */
+  constructor(
+    cause: unknown,
+    lost: ConnectionClosedByBrowserError | null = null,
+  ) {
     super(
-      { kind: "interrupted" },
+      { kind: "interrupted", cause: interruptionOf(lost ?? cause) },
       "the browser cut the storage's IndexedDB work short (it suspended the page — back/forward cache, a background tab — or closed the connection under it)",
     );
     this.name = "BootInterruptedError";

@@ -964,7 +964,11 @@ describe("<DemoScope>", () => {
                 boots += 1;
                 if (boots === 1) {
                   throw new HostRefusedError(
-                    { kind: "interrupted" },
+                    {
+                      kind: "interrupted",
+                      cause:
+                        "Version change transaction on cached page is aborted to unblock other connections",
+                    },
                     "the browser aborted an IndexedDB upgrade while the page was suspended",
                   );
                 }

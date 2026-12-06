@@ -147,7 +147,7 @@ describe("idb opens", () => {
   test("a refused open is a StorageUnavailableError naming the database", async () => {
     answer = () => diskRefusal();
     expect(idbProbeOpen("x")).rejects.toBeInstanceOf(StorageUnavailableError);
-    expect(idbConnect("y", ["entries"])).rejects.toThrow(
+    expect(idbConnect("y", ["entries"], () => {})).rejects.toThrow(
       "the browser would not open IndexedDB y: UnknownError: Unable to open database file on disk",
     );
   });

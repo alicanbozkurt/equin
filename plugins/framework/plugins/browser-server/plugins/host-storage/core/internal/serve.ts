@@ -148,10 +148,38 @@ export function serveBrowserHost(opts: {
     );
     declareHostStorage(storage);
     const openedMs = Math.round(performance.now() - opening);
+    const opened = storage;
     try {
-      const host = await opts.boot(storage);
+      // The browser taking a connection away ends the boot at once: work on
+      // the lost storage may never settle (Chromium fails its requests and
+      // never aborts their transactions), and nothing it wrote can be kept.
+      const booting = opts.boot(opened);
+      const first = await Promise.race([
+        booting.then((host) => ({ kind: "booted" as const, host })),
+        opened.lost.then((err) => ({ kind: "lost" as const, err })),
+      ]);
+      if (first.kind === "lost") {
+        // The boot left behind still settles, failing on the lost storage
+        // (or, in Chromium, never): that end is the loss's, thrown below.
+        booting.then(
+          () => {},
+          (late: unknown) =>
+            console.warn(
+              "[host-storage] the boot left behind on a lost storage ended:",
+              late,
+            ),
+        );
+        throw first.err;
+      }
+      const { host } = first;
       await storage.booted();
-      const { memoryOnly, leftover } = storage;
+      // The browser may take a connection away while the host serves (iOS
+      // reclaims a backgrounded page's storage process; the site's data
+      // cleared): nothing it writes from then on can be kept, so it stops
+      // serving — `storage-lost`, which its pages follow to a fresh worker,
+      // opening the storage again. Taken away mid-boot, it ends at once.
+      void opened.lost.then(() => served.end("storage-lost"));
+      const { memoryOnly, leftover } = opened;
       // What this worker's storage has to say beside the host's own errors:
       // the browser's refusal is not a fault of this code, nor is a database
       // it kept without its record, but a visitor who loses their changes is
@@ -234,8 +262,15 @@ export function serveBrowserHost(opts: {
         // page mid-boot (an upgrade, a transaction aborted), or closed the
         // storage's connection under it: not a fault — the page boots a
         // fresh worker, which opens a connection of its own.
-        if (isSuspensionAbort(err) || isClosedByBrowser(err)) {
-          throw new BootInterruptedError(err);
+        // A failure while the storage is lost is the loss's, whatever the
+        // browser failed it with (a request in flight fails `AbortError`,
+        // which says nothing of why).
+        if (
+          isSuspensionAbort(err) ||
+          isClosedByBrowser(err) ||
+          storage?.lostError != null
+        ) {
+          throw new BootInterruptedError(err, storage?.lostError ?? null);
         }
         throw err;
       }
@@ -260,6 +295,16 @@ export function serveBrowserHost(opts: {
               // Everything flushed, then the lock released: the next worker
               // opens what this one wrote.
               await storage?.close();
+            } catch (err) {
+              // A storage the browser took away cannot be flushed: what it
+              // last kept is what the next worker opens. Already said (the
+              // host ended `storage-lost`, its pages reported it).
+              if (!isClosedByBrowser(err) && storage?.lostError == null)
+                throw err;
+              console.warn(
+                "[host-storage] closing the storage after the browser took it away:",
+                err,
+              );
             } finally {
               scope.close();
             }

@@ -89,7 +89,16 @@ export type HostEndReason =
    * sockets are open there — so it serves nothing on that port. The page
    * connects again, to the instance now running.
    */
-  | "restarted";
+  | "restarted"
+  /**
+   * The browser took away the host's storage while it served (host-storage's
+   * `ConnectionClosedByBrowserError`: WebKit closing an IndexedDB connection
+   * of a backgrounded page, the site's data cleared): nothing it writes can
+   * be kept any more, so it stopped. The page starts a fresh host — past
+   * this one's generation, as after a retirement — which opens the storage
+   * again, on what it last kept.
+   */
+  | "storage-lost";
 
 /**
  * Why a host declined to boot for a page — on purpose, not a crash. Each arm
@@ -114,9 +123,11 @@ export type HostRefusal =
    * (WebKit's storage process gone under a backgrounded page — host-storage's
    * `ConnectionClosedByBrowserError`).
    * Nothing failed: the page starts the host again, on a fresh worker, once
-   * it runs again.
+   * it runs again. `cause` says what cut it short (which connection the
+   * browser closed, or its abort's message), for the page to report: how
+   * often browsers do this stays counted.
    */
-  | { kind: "interrupted" };
+  | { kind: "interrupted"; cause: string };
 
 /** Page → worker. */
 export type ToHost =

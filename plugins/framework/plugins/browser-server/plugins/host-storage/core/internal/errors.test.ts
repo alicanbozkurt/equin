@@ -9,7 +9,8 @@ describe("BootInterruptedError", () => {
     );
     const err = new BootInterruptedError(cause);
     expect(err).toBeInstanceOf(HostRefusedError);
-    expect(err.refusal).toEqual({ kind: "interrupted" });
+    // The page reports what cut it short.
+    expect(err.refusal).toEqual({ kind: "interrupted", cause: cause.message });
     expect(err.cause).toBe(cause);
   });
 });

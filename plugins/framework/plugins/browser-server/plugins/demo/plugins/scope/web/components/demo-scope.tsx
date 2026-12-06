@@ -170,7 +170,7 @@ interface ScopeStart {
   /** The host will not serve this page (it declined, or another took its data): show why. */
   onStopped(why: StopReason): void;
   /** It ended under this page in a way the page follows (a Reset, a retirement, a worker restart): start again. */
-  onFollow(why: "reset" | "retired" | "restarted"): void;
+  onFollow(why: "reset" | "retired" | "restarted" | "storage-lost"): void;
   onFailed(err: unknown): void;
   /** How far its boot has come, until it is ready. */
   onProgress(progress: HostProgress): void;
@@ -233,6 +233,19 @@ function startScopeServer(
   report: ScopeStart,
 ): () => void {
   let ended = false;
+  /**
+   * Report what the browser did to the host's storage, once per occurrence,
+   * as a server error of the host (`errorType` names the kind): not a fault
+   * of the code, and handled — but a visit it costs a reboot, so how often
+   * browsers do it stays counted. Telemetry, like the host's own errors.
+   */
+  const reportStorageEvent = (errorType: string, message: string): void => {
+    if (!telemetry) return;
+    hostServerErrorSink.emit({
+      host: scenario.id,
+      error: { message, stack: null, errorType, scope: null },
+    });
+  };
   let stopEnd: (() => void) | null = null;
   let served: BrowserServer | null = null;
   let detachFrames: (() => void) | null = null;
@@ -315,6 +328,10 @@ function startScopeServer(
             console.info(
               `[demo-scope] ${scenario.id}: the browser cut the host's boot short (a suspended page, or its storage connection closed) — starting it again`,
             );
+            reportStorageEvent(
+              "HostBootInterrupted",
+              `[demo-scope] ${scenario.id}: the browser cut the host's boot short, so a fresh host boots: ${refusal.cause}`,
+            );
             generations.advance(connected.generation);
             continue;
           case "outdated":
@@ -356,6 +373,18 @@ function startScopeServer(
           // either way); then follow to the next host, on the same data or
           // the fresh one.
           generations.advance(generation);
+          if (!ended) report.onFollow(why);
+          return;
+        case "storage-lost":
+          // The browser took the host's storage away while it served (an
+          // IndexedDB connection closed under it): it stopped, and goes.
+          // Past its generation, as after a retirement, to a fresh host that
+          // opens the storage again.
+          generations.advance(generation);
+          reportStorageEvent(
+            "HostStorageLost",
+            `[demo-scope] ${scenario.id}: the browser took the host's storage away while it served (an IndexedDB connection closed under it), so a fresh host boots on what it last kept`,
+          );
           if (!ended) report.onFollow(why);
           return;
         case "restarted":

@@ -11,6 +11,7 @@ import { executeRows } from "@plugins/database/plugins/sql-rows/core";
 import { sql } from "drizzle-orm";
 import type { DatabaseDriverImpl, Db } from "@plugins/database/server";
 import type { HostStorage } from "@plugins/framework/plugins/browser-server/plugins/host-storage/core";
+import { WatchedIdbFs } from "./watched-idb-fs";
 import { WriteTrackedFs } from "./write-tracked-fs";
 
 // A channel is spliced into the LISTEN statement as an identifier.
@@ -155,18 +156,27 @@ async function shiftClock(pglite: PGlite, ms: number): Promise<void> {
 
 /**
  * Where a persistent data dir lives, as PGlite options. IndexedDB (`idb://`,
- * a browser host) goes through a filesystem that writes back only what
- * changed: PGlite syncs after every query, reads included, and IDBFS's sync
+ * a browser host) goes through a filesystem whose connections the storage
+ * watches, and that writes back only what changed: PGlite syncs after every query, reads included, and IDBFS's sync
  * walks the whole data dir and every stored key to find out
  * (`WriteTrackedFs`). Any other dir (a disk path — a test's `nodefs`) writes
  * through to the disk and its sync does nothing, so PGlite picks it itself.
  */
 function persistentFs(
   dir: string,
+  storage: HostStorage,
 ): { fs: WriteTrackedFs } | { dataDir: string } {
   const IDB = "idb://";
+  // Every IndexedDB connection IDBFS opens is the storage's to watch
+  // (`WatchedIdbFs`): the browser taking it away is the storage's loss.
   return dir.startsWith(IDB)
-    ? { fs: new WriteTrackedFs(new IdbFs(dir.slice(IDB.length))) }
+    ? {
+        fs: new WriteTrackedFs(
+          new WatchedIdbFs(new IdbFs(dir.slice(IDB.length)), (db, name) =>
+            storage.watchConnection(db, name),
+          ),
+        ),
+      }
     : { dataDir: dir };
 }
 
@@ -202,7 +212,7 @@ export function createPgliteDriver(
       dir === undefined
         ? new PGlite(load)
         : new PGlite({
-            ...persistentFs(dir),
+            ...persistentFs(dir, storage),
             relaxedDurability: true,
             ...load,
           });
@@ -235,8 +245,12 @@ export function createPgliteDriver(
       async close() {
         if (!(await opened)) {
           // Its filesystem may have got as far as opening PGlite's IndexedDB
-          // database (IDBFS keeps that connection until closed): closed here,
-          // so a later delete of it is not blocked while this worker lives.
+          // database (IDBFS keeps that connection until closed). PGlite
+          // 0.5.12's `closeFs` looks it up under the data dir, while IDBFS
+          // caches it under the mount point (`/pglite/<dir>`), so it does
+          // not close it; what keeps a later delete from being blocked while
+          // this worker lives is the storage's watch (`WatchedIdbFs`), which
+          // gives the connection up on that delete's versionchange.
           await pglite.fs?.closeFs();
           return;
         }

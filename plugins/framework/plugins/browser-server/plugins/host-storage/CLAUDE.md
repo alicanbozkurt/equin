@@ -179,17 +179,33 @@ serveBrowserHost({
   past its generation (`demo/scope`). What it left is what a fresh open
   handles: no database, a lifecycle record still `seeding` (wiped), or a
   booted storage short of the cut write (as after a tab closed mid-write).
-  The browser may also CLOSE the stores' connection under the worker
-  (the spec's "forcibly close"): WebKit does when the storage process serving
-  it goes away (iOS reclaims it from a backgrounded page) or a versionchange
-  reaches a suspended page; any engine may when the site's data is cleared.
-  The connection is close-pending at once, so the next `transaction()` throws
-  `InvalidStateError` "The database connection is closing"
-  (report-1795442130-96l08u, at open and in a store's first write during
-  boot). `idb.ts`'s `idbConnect` is the only way `open.ts` holds a
-  connection: one that throws so without having been closed here throws
-  `ConnectionClosedByBrowserError`, which `serveBrowserHost` declines as
-  `interrupted` too — the fresh worker opens a connection of its own.
+  The browser may also take a connection away from the worker
+  (`ConnectionLoss`): CLOSE it (the spec's "forcibly close": WebKit does when
+  the storage process serving it goes away — iOS reclaims it from a
+  backgrounded page — or a versionchange reaches a suspended page; any engine
+  when the site's data is cleared), or another context asks to delete or
+  upgrade it (a `versionchange`). Every connection the storage holds is
+  watched for it (`idb.ts`'s `watchConnection`): the stores' (`idbConnect`)
+  and PGlite's IDBFS one, which `database/pglite`'s `WatchedIdbFs` hands to
+  `HostStorage.watchConnection` as IDBFS opens it — IDBFS caches its
+  connection and hears none of its events, so before, its next sync threw
+  the bare `InvalidStateError` "The database connection is closing" and the
+  demo's boot crashed (report-1796577235-yiii8t; the stores' one:
+  report-1795442130-96l08u). A versionchange is answered by giving the
+  connection up at once (the other context is not blocked); a close makes
+  the next `transaction()` throw `ConnectionClosedByBrowserError`. Either
+  way the storage's `lost` resolves at the first sign, and: during the open
+  or the boot, the boot ends at once as `interrupted` (`serveBrowserHost`
+  races it — Chromium fails a lost connection's pending requests
+  `AbortError` and never fires their transaction's `abort`, so work on it
+  may never settle; `idbDone` rejects at the first failed request for the
+  same reason); while serving, the host ends `storage-lost`, its close
+  flushes nothing it adopted (it cannot), and the pages follow to a fresh
+  worker, which opens the storage again on what it last kept. The page
+  reports each once (`demo/scope`: `HostBootInterrupted` with the refusal's
+  `cause`, `HostStorageLost`). Proven in Chromium by
+  `apps/website/landing/screenshot`'s `e2e/storage-closed.ts` (a forced close
+  mid-boot and while serving, a delete from another page).
   Not reproducible in Playwright's WebKit, which neither keeps pages in the
   back/forward cache nor suspends processes.
   `hostDataStored` (the page's gate) never creates the database: an open

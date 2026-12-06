@@ -88,9 +88,13 @@ seed — so the unchanged app reads demo data through `useLive` /
 - **A boot the browser interrupted starts again.** A host declining
   `{ kind: "interrupted" }` (WebKit cut its IndexedDB work short while the
   page was suspended — back/forward cache, a background tab — or the browser
-  closed the storage's IndexedDB connection under the boot — `host-storage`) is neither a failure
-  nor reported: the scope advances past that worker's generation and
-  connects again, booting a fresh host.
+  closed the storage's IndexedDB connection under the boot — `host-storage`) is not a failure:
+  the scope advances past that worker's generation and connects again,
+  booting a fresh host, and reports it once (`HostBootInterrupted`, naming
+  the refusal's `cause`) when the scope reports telemetry. A host that ends
+  `storage-lost` (the browser took its storage away while it served) is
+  followed the same way, past its generation, and reported once
+  (`HostStorageLost`).
 - **When the host will not serve this page**, the cause decides the message
   (`StopReason`, an exhaustive map): `updated` — equin was updated in another
   tab (another build took the data, or the data is from newer code) — or

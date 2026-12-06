@@ -12,6 +12,7 @@
 import {
   assertStoreValue,
   declareHostStorage,
+  refuseConnection,
   type BlobFree,
   type HostStoreOptions,
   type HostStorage,
@@ -39,6 +40,7 @@ export async function takeHostSnapshot(opts: {
     kind: "memory",
     databaseDir: undefined,
     databaseStart: { from: "initialized", dataDir: opts.cluster },
+    watchConnection: refuseConnection,
     store<V>(
       name: string,
       _options: HostStoreOptions<V>,
@@ -97,6 +99,7 @@ export function declareInitializedMemoryStorage(cluster: Blob): void {
     kind: "memory",
     databaseDir: undefined,
     databaseStart: { from: "initialized", dataDir: cluster },
+    watchConnection: refuseConnection,
     store: <V>() => noStore as HostStore<V>,
     adopt: () => {},
   });

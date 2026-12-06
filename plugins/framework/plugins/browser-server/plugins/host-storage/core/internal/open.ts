@@ -70,8 +70,19 @@ import {
   reportDataProgress,
   type HostMemoryOnly,
 } from "@plugins/framework/plugins/browser-server/core";
-import { idbConnect, idbDone, idbProbeOpen, idbRequest } from "./idb";
-import { StorageNewerThanCodeError, StorageUnavailableError } from "./errors";
+import {
+  idbConnect,
+  idbDone,
+  idbProbeOpen,
+  idbRequest,
+  watchConnection,
+} from "./idb";
+import {
+  BootInterruptedError,
+  StorageNewerThanCodeError,
+  StorageUnavailableError,
+  type ConnectionClosedByBrowserError,
+} from "./errors";
 import type {
   DatabaseStart,
   HostStoreOptions,
@@ -80,7 +91,11 @@ import type {
   HostStore,
   BlobFree,
 } from "./host-storage";
-import { assertStoreValue, memoryHostStorage } from "./host-storage";
+import {
+  assertStoreValue,
+  memoryHostStorage,
+  refuseConnection,
+} from "./host-storage";
 import {
   acquireOwnership,
   type OwnerIdentity,
@@ -154,6 +169,16 @@ export interface OpenedHostStorage extends HostStorage {
    * it, was gone. `null`: none — the usual case.
    */
   readonly leftover: { database: string } | null;
+  /**
+   * Resolves once the browser took away one of the storage's IndexedDB
+   * connections (`idb.ts`'s `watchConnection`: the stores', or one handed
+   * to `watchConnection` — PGlite's): nothing more it writes can be kept,
+   * so whoever serves on it ends (`serve.ts`), and a fresh worker opens the
+   * storage again. Never resolves for a storage kept in memory.
+   */
+  readonly lost: Promise<ConnectionClosedByBrowserError>;
+  /** What `lost` resolved with, read synchronously: `null` while every connection holds. */
+  readonly lostError: ConnectionClosedByBrowserError | null;
   /** The host booted on it (and, when fresh, filled it): record it as ready. */
   booted(): Promise<void>;
   /** Flush and close it, and everything it adopted; nothing writes after. */
@@ -161,6 +186,9 @@ export interface OpenedHostStorage extends HostStorage {
   /** Close it, then delete everything it holds. */
   wipe(): Promise<void>;
 }
+
+/** The `lost` of a storage that holds no IndexedDB connection. */
+const NEVER_LOST = new Promise<ConnectionClosedByBrowserError>(() => {});
 
 export async function openHostStorage(
   spec: HostStorageSpec,
@@ -171,6 +199,8 @@ export async function openHostStorage(
       origin: { kind: "empty" },
       memoryOnly: null,
       leftover: null,
+      lost: NEVER_LOST,
+      lostError: null,
       booted: () => Promise.resolve(),
       close: () => Promise.resolve(),
       wipe: () => Promise.resolve(),
@@ -235,7 +265,17 @@ async function openPersistent(
   const pgliteDb = pgliteDbName(name);
   const pgliteStored = await idbProbeOpen(pgliteDb);
   let leftover: { database: string } | null = null;
-  let db = await idbConnect(storesName, [ENTRIES_STORE, META_STORE]);
+  // The first connection the browser takes away, whichever it is.
+  let lostError: ConnectionClosedByBrowserError | null = null;
+  let resolveLost!: (err: ConnectionClosedByBrowserError) => void;
+  const lost = new Promise<ConnectionClosedByBrowserError>(
+    (resolve) => (resolveLost = resolve),
+  );
+  const onLost = (err: ConnectionClosedByBrowserError): void => {
+    lostError ??= err;
+    resolveLost(err);
+  };
+  let db = await idbConnect(storesName, [ENTRIES_STORE, META_STORE], onLost);
 
   const readLifecycle = async (): Promise<Lifecycle | undefined> =>
     (await idbRequest(
@@ -245,7 +285,7 @@ async function openPersistent(
   const wipeStored = async (): Promise<void> => {
     db.close();
     await deleteStorageDatabases(name);
-    db = await idbConnect(storesName, [ENTRIES_STORE, META_STORE]);
+    db = await idbConnect(storesName, [ENTRIES_STORE, META_STORE], onLost);
   };
   const loadSnapshot = (ref: HostSnapshotRef): Promise<HostSnapshot> =>
     loadCheckedSnapshot(name, migrations, ref);
@@ -393,6 +433,10 @@ async function openPersistent(
     // Nothing holds the stores' connection after a failed open: a later wipe
     // or open of it would be blocked by this one.
     db.close();
+    // Failed because the browser took a connection away (a request in
+    // flight then fails `AbortError`, which says nothing of why): the open
+    // was interrupted, not broken — the page starts a fresh worker.
+    if (lostError !== null) throw new BootInterruptedError(err, lostError);
     throw err;
   }
 
@@ -420,6 +464,16 @@ async function openPersistent(
     void done
       .finally(() => pending.delete(done))
       .catch((err: unknown) => {
+        // A write the browser cut short by taking the connection away is
+        // the loss's (handled: the host ends, the page reports it once),
+        // not a write failure of this code.
+        if (lostError !== null) {
+          console.warn(
+            `[host-storage] ${name}: a write in flight when the browser took the storage away did not land`,
+            err,
+          );
+          return;
+        }
         writeFailure ??= err;
         console.error(`[host-storage] ${name}: a write failed`, err);
         throw err;
@@ -447,7 +501,17 @@ async function openPersistent(
       ownership.closing();
       closed = true;
       try {
-        for (const r of resources) await r.close();
+        // What the storage adopted writes to IndexedDB: once the browser
+        // took a connection away, a flush can only fail (or, in Chromium,
+        // wait on requests it will never answer) — what was last kept is
+        // what the next worker opens. Released with the worker instead.
+        if (lostError === null) {
+          for (const r of resources) await r.close();
+        } else {
+          console.warn(
+            `[host-storage] ${name}: closing without flushing what it adopted — ${lostError.message}`,
+          );
+        }
       } finally {
         await Promise.allSettled([...pending]);
         db.close();
@@ -469,6 +533,12 @@ async function openPersistent(
     origin,
     memoryOnly: null,
     leftover,
+    lost,
+    get lostError() {
+      return lostError;
+    },
+    watchConnection: (connection, connectionName) =>
+      watchConnection(connection, connectionName, onLost),
     store<V>(
       storeName: string,
       options: HostStoreOptions<V>,
@@ -606,6 +676,9 @@ async function openInMemory(
         : { kind: "snapshot", replacedOutdated: false },
     memoryOnly,
     leftover: null,
+    lost: NEVER_LOST,
+    lostError: null,
+    watchConnection: refuseConnection,
     store<V>(
       storeName: string,
       options: HostStoreOptions<V>,

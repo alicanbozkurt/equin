@@ -126,6 +126,14 @@ export interface HostStorage {
   ): HostStore<V>;
   /** Close `resource` with the storage (before it is wiped or handed to another worker). */
   adopt(resource: HostStorageResource): void;
+  /**
+   * Watch an IndexedDB connection held on the storage's behalf by someone
+   * else (PGlite's IDBFS): the browser taking it away — closing it, or a
+   * versionchange — is the storage's loss (`OpenedHostStorage.lost`), and a
+   * transaction on it then throws `ConnectionClosedByBrowserError`, as on the
+   * storage's own. Only a persistent storage holds any.
+   */
+  watchConnection(db: IDBDatabase, name: string): void;
 }
 
 let declared: HostStorage | undefined;
@@ -172,7 +180,15 @@ const MEMORY: HostStorage = {
   databaseStart: { from: "stored-or-empty" },
   store: <V>() => noStore as HostStore<V>,
   adopt() {},
+  watchConnection: refuseConnection,
 };
+
+/** A memory storage's `watchConnection`: it opens nothing in IndexedDB, so nothing may hand it a connection. */
+export function refuseConnection(_db: IDBDatabase, name: string): never {
+  throw new Error(
+    `[host-storage] a storage kept in memory was handed IndexedDB connection ${name} to watch — its database lives in memory, so nothing of it opens IndexedDB`,
+  );
+}
 
 /**
  * State held in memory only: every store opens empty and its writes go nowhere
