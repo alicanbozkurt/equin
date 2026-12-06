@@ -3,6 +3,7 @@ import { FieldPresentation as FieldPresentationSlots } from "./internal/field-pr
 import { ClientFields as ClientFieldsSlots } from "./internal/client-fields";
 
 export { useLive } from "./internal/use-live";
+export { LiveRowScope, LiveRowsHost } from "./internal/row-batch";
 export { useLiveReader } from "./internal/use-live-reader";
 export { useClockParam, useClockPin } from "./internal/use-clock";
 export type { LiveAnswer, LiveReader } from "./internal/use-live-reader";

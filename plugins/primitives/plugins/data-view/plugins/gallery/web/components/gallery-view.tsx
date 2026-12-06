@@ -1,3 +1,4 @@
+import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import { activationProps } from "@plugins/primitives/plugins/link-gesture/web";
 import { useMemo, type ReactNode } from "react";
 import {
@@ -212,7 +213,12 @@ export function GalleryView(props: DataViewRenderProps<unknown>): ReactNode {
   // the card it enters and the one it leaves, never the grid.
   const renderCell = (cell: GalleryCell): ReactNode => (
     <HoveredCell hover={hover} id={cell.key}>
-      {(hovered) => renderCard(cell, hovered)}
+      {(hovered) => (
+        // The card's reads follow it onto and off the screen (`LiveRowScope`).
+        <LiveRowScope rowKey={cell.key}>
+          {renderCard(cell, hovered)}
+        </LiveRowScope>
+      )}
     </HoveredCell>
   );
   const renderCard = (

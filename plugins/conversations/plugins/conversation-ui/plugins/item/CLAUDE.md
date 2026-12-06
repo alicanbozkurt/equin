@@ -58,11 +58,12 @@ directly — it is no longer re-exported here.)
     - `Item.Chips` ← `tasks.decisions.item-count`
     - `Item.Avatar` ← `conversations.agents`
     - `Item.Avatar` ← `conversations.conversation-category`
-  - Uses: 21 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 22 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/css/fill` ×2
     - `primitives/css/status-dot` ×2
     - `primitives/css/ui-kit` ×2
     - `primitives/slot-render` ×2
+    - `network/live/live-state.useRowReadScope`
     - `primitives/avatar.Avatar`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`

@@ -1,3 +1,4 @@
+import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import {
   createContext,
   use,
@@ -392,8 +393,17 @@ function useNestedRowDecoration(
     // Everything in the row reads its controls, as inside a `RowChrome`:
     // the trailing cluster, and any cell or item action asking
     // `useOptionalRowControls`.
+    // …and every live read in it follows the row onto and off the screen
+    // (`LiveRowScope`) — an alias's reads follow no row of its own: it is
+    // a second drawing of a row the real node draws.
     provide: (content) => (
-      <RowControlsProvider value={controls}>{content}</RowControlsProvider>
+      <RowControlsProvider value={controls}>
+        {node.alias ? (
+          content
+        ) : (
+          <LiveRowScope rowKey={node.id}>{content}</LiveRowScope>
+        )}
+      </RowControlsProvider>
     ),
     overlay: (
       <>

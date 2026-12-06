@@ -1219,6 +1219,22 @@ useLive(appUsageSummary, { today: useClockParam(APP_USAGE_TODAY) });
   renderings agree on every row; sort / filter / grouping by the field with
   an in-flight row; refusals).
 
+## Reads in a list row — `LiveRowsHost` / `LiveRowScope`
+
+A list draws each row under `<LiveRowScope rowKey>` inside one
+`<LiveRowsHost onScreen onReaders>` (data-view does it for every view:
+its CLAUDE.md, *Per-row reads*). Every read in a row is held while the row is
+off screen (live-state's `RowReadScope`), and a row's `useLive(c, { id })` is
+a member of the host's batch (`web/internal/row-batch.tsx`): ONE
+`useLive(c, { ids })` per collection over the ids wanted by rows on screen
+(chunked at `maxIds`), each member handed its row as its own `{ id }` read
+would be (`[row]` → found, `[]` → not found; predictions drawn once, by the
+`{ ids }` read). The set follows the screen; an id answered before keeps its
+answer while a new set loads, and a member held off screen keeps the last
+answer it drew. `onReaders` fires once a read is drawn in a row (the list
+starts measuring then). Outside a host a `LiveRowScope` is a pass-through.
+Pinned by `web/__tests__/row-scope.test.tsx`.
+
 ## Values — `liveValue` / `serveValue` / `useLive(value)`
 
 ONE payload per params tuple, pushed whole on change (a count, a status, a
@@ -1724,21 +1740,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
   - Slot contributors: 48 contributors — full list in [REFERENCE.md](./REFERENCE.md)
     - `FieldPresentation.Register` ×44
     - `ClientFields.Resolve` ×4
-  - Uses:
-    - `network/live/live-state.assertRowCount`
-    - `network/live/live-state.dateAwareReplaceEqualDeep`
-    - `network/live/live-state.LoadWait`
-    - `network/live/live-state.PagedResourceResult`
-    - `network/live/live-state.ResourceDerivation`
-    - `network/live/live-state.ResourceDescriptor`
-    - `network/live/live-state.ResourceError`
-    - `network/live/live-state.ResourceErrorInline`
-    - `network/live/live-state.ResourceResult`
-    - `network/live/live-state.ResourceTupleResult`
-    - `network/live/live-state.ResourceUnavailable`
-    - `network/live/live-state.useNotificationsClient`
-    - `network/live/live-state.useResource`
-    - `network/live/live-state.useResources`
+  - Uses: 23 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live/live-state` ×18
     - `primitives/dom/reload-readiness.holdReload`
     - `primitives/loading.Loading`
     - `primitives/log-channels.clientLog`
@@ -1792,6 +1795,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `collectionPresentationKey`
     - `enqueueOnSendLane`
     - `FieldPresentation`
+    - `LiveRowScope`
+    - `LiveRowsHost`
     - `mapRow`
     - `mintVisibleRange`
     - `optimisticDivergenceReportSink`
@@ -2125,7 +2130,7 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `sliceRange`
     - `windowAppPreload`
 - Cross-plugin:
-  - Imported by: 389 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 393 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `apps` ×105
     - `conversations` ×76
     - `debug` ×36
@@ -2133,8 +2138,8 @@ handler — declare it live and use `useLiveReader`. The rule is `noDebt`
     - `infra` ×25
     - `page` ×15
     - `active-data` ×14
+    - `primitives` ×12
     - `build` ×10
-    - `primitives` ×8
     - `stats` ×6
     - `integrations` ×5
     - `auth` ×4

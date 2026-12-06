@@ -217,13 +217,14 @@ see `data-view/CLAUDE.md` ("The rail") and `data-table/CLAUDE.md`.
 - Description: Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
 - Web:
   - Contributes: `DataViewSlots.View` "Table" → `TableView`
-  - Uses: 96 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 97 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×47
     - `primitives/tree` ×20
     - `primitives/data-table` ×7
     - `primitives/latest-ref` ×4
     - `primitives/css/text` ×3
     - `primitives/rank-reorder` ×3
+    - `network/live.LiveRowScope`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
     - `primitives/css/clip.Clip`

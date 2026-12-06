@@ -37,6 +37,7 @@ import { createTxAckRegistry } from "./tx-ack-registry";
 import { slowResourceReportSink } from "./slow-resource-reporter";
 import { notePendingMount } from "./pending-mount-tracker";
 import { useOnScreen } from "./on-screen";
+import { useReadsHeld } from "./row-read-scope";
 import { dateAwareReplaceEqualDeep } from "./internal/structural-sharing";
 import { installCoalescedNotify } from "./internal/coalesced-notify";
 import { toResourceError } from "./resource-error";
@@ -757,6 +758,11 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   const key = resource.key;
   const origin = resource.origin;
   const skipped = params === null;
+  // Under a list row off screen (`RowReadScope`): subscribed to nothing, read
+  // over HTTP by nothing, counted as pending by nothing — the read keeps what
+  // it last had (its query and cached value stay), and subscribes again once
+  // its row is back on screen.
+  const held = useReadsHeld();
   // Canonical: one logical read is one tuple on every path it takes (the sub,
   // the HTTP fallback URL, the prime, the query key) — see `canonicalParams`.
   const p = useCanonicalParams(params, resource.optionalParams);
@@ -775,7 +781,7 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   // their params object.
   const keyOf = resource.keyed?.keyOf;
   useEffect(() => {
-    if (skipped) return;
+    if (skipped || held) return;
     startRef.current = performance.now();
     notifications.observe(
       key,
@@ -795,6 +801,7 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
     patches,
     keyOf,
     skipped,
+    held,
     p,
   ]);
 
@@ -827,7 +834,13 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   const q = useQuery({
     queryKey,
     queryFn: tuple?.queryFn ?? skipToken,
-    ...(tuple?.enabled ? { enabled: tuple.enabled } : {}),
+    // A held read fetches nothing: no on-demand read, no refetch after an
+    // invalidate (its row is off screen; its sub, when it comes back, answers).
+    ...(held
+      ? { enabled: false }
+      : tuple?.enabled
+        ? { enabled: tuple.enabled }
+        : {}),
     structuralSharing: dateAwareReplaceEqualDeep,
     ...(tuple?.gcTime !== undefined ? { gcTime: tuple.gcTime } : {}),
     // With a selector (or a settled gate), narrow re-renders to the selected
@@ -867,9 +880,9 @@ export function useResource<T, S, P extends ResourceParams = ResourceParams>(
   const refused = answeredWithoutValue(q.error, skipped);
   const onScreen = useOnScreen();
   useEffect(() => {
-    if (hasValue || refused || skipped || !onScreen) return;
+    if (hasValue || refused || skipped || held || !onScreen) return;
     return notePendingMount(key);
-  }, [hasValue, refused, skipped, onScreen, key, keyStr]);
+  }, [hasValue, refused, skipped, held, onScreen, key, keyStr]);
 
   // Report the mount→settle duration once, the first time this resource leaves
   // `pending` (`reportTupleSettled`).
@@ -1083,13 +1096,19 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
       ),
     [derive, resource.optionalParams],
   );
+  // Under a list row off screen (`RowReadScope`, as in `useResource`): no
+  // tuple is observed — those observed are released — and each keeps what it
+  // last had.
+  const held = useReadsHeld();
   useEffect(() => {
-    const next = new Map(list.map((p, i) => [tupleKeys[i]!, p]));
+    const next = held
+      ? new Map<string, ResourceParams>()
+      : new Map(list.map((p, i) => [tupleKeys[i]!, p]));
     const prev = observedRef.current;
     const entered = new Set<string>();
     list.forEach((p, i) => {
       const k = tupleKeys[i]!;
-      if (prev.has(k) || entered.has(k)) return;
+      if (held || prev.has(k) || entered.has(k)) return;
       entered.add(k);
       if (!startedRef.current.has(k))
         startedRef.current.set(k, performance.now());
@@ -1114,6 +1133,7 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
     keyOf,
     list,
     tupleKeys,
+    held,
     release,
     derivations,
     refusals,
@@ -1138,7 +1158,10 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
     [tupleKeys],
   );
   const byTuple = useQueries({
-    queries: list.map((p) => tupleQueryOptions(notifications, resource, p)),
+    queries: list.map((p) => {
+      const options = tupleQueryOptions(notifications, resource, p);
+      return held ? { ...options, enabled: false } : options;
+    }),
     combine,
   });
   const states = useMemo(
@@ -1154,6 +1177,7 @@ export function useResources<T, P extends ResourceParams = ResourceParams>(
     tupleKeys.filter(
       (_, i) =>
         onScreen &&
+        !held &&
         states[i]?.hasValue !== true &&
         !answeredWithoutValue(states[i]?.error ?? null, false),
     ),

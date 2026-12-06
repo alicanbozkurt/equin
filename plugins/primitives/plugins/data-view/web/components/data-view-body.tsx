@@ -396,7 +396,11 @@ function CollectBodyFields<TRow>(props: {
   );
 }
 
-/** The measurement's reads when only a row read asks for it (no paged read). */
+/**
+ * The measurement's reads when no paged read asks for it, only the rows' own
+ * reads (`rowRead` fields, and every live read drawn inside a row —
+ * `LiveRowScope`), which follow the rows on screen.
+ */
 const ROW_READS_ONLY: readonly (readonly string[])[] = [];
 
 /** A live origin holds no rows here: its client fields are refused at derivation. */
@@ -1594,13 +1598,19 @@ function DataViewBodyInner<TRow>(
   );
   // …and how much room each row takes (its advance), which a placeholder of
   // released rows is sized by.
-  // A field's per-row read (`FieldDef.rowRead`) is made for the rows on
-  // screen, so the same measurement runs for it — with no paged read behind
-  // it, over no read's keys: no epoch to wait for, only the rows drawn.
+  // A row's own reads — a field's `rowRead`, and every live read drawn
+  // inside the row (`LiveRowScope`: a `renderRow`'s, a chip's, a cell's) —
+  // are made for the rows on screen, so the same measurement runs for them,
+  // with no paged read behind it, over no read's keys: no epoch to wait for,
+  // only the rows drawn. A row's live read says so once it is drawn
+  // (`RowReadsHost`'s `onReaders`): a list whose rows read nothing watches
+  // nothing.
   const readsRows = useMemo(
     () => fields.some((f) => f.rowRead !== undefined),
     [fields],
   );
+  const [rowsHoldReads, setRowsHoldReads] = useState(false);
+  const onRowReaders = useCallback(() => setRowsHoldReads(true), []);
   // The active view's fold rows, as the rows they stand for
   // (`DataViewRenderProps.reportFoldedRows`) — filed under the view that
   // reported them, so a view switched away from holds nothing.
@@ -1631,7 +1641,7 @@ function DataViewBodyInner<TRow>(
     rowPitch,
   } = useVisibleRowKeys(
     rowsHost,
-    viewportReads ?? (readsRows ? ROW_READS_ONLY : null),
+    viewportReads ?? (readsRows || rowsHoldReads ? ROW_READS_ONLY : null),
     away,
   );
   // The rows a row read reads: the last settled measurement, held while the
@@ -2111,6 +2121,7 @@ function DataViewBodyInner<TRow>(
                           rowKey as (row: unknown, index: number) => string
                         }
                         onScreen={rowsOnScreen}
+                        onReaders={onRowReaders}
                       >
                         {/* A live page that could not refresh keeps its rows on
                       screen; its notice sits above them, naming where. */}

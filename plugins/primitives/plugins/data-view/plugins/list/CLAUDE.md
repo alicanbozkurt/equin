@@ -391,7 +391,7 @@ conditional hook.
 - Description: List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
 - Web:
   - Contributes: `DataViewSlots.View` "List" → `ListView`
-  - Uses: 109 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses: 110 symbols — full list in [REFERENCE.md](./REFERENCE.md)
     - `primitives/data-view` ×57
     - `primitives/rank-reorder` ×9
     - `primitives/multi-select` ×7
@@ -400,6 +400,7 @@ conditional hook.
     - `primitives/collapsible` ×2
     - `primitives/css/spacing` ×2
     - `primitives/latest-ref` ×2
+    - `network/live.LiveRowScope`
     - `primitives/css/badge.Badge`
     - `primitives/css/center.Center`
     - `primitives/css/clip.clipClasses`

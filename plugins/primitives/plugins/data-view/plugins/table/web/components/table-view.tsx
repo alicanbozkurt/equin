@@ -1,3 +1,4 @@
+import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import { createContext, use, useMemo, type ReactNode } from "react";
 import {
   DataTable,
@@ -372,7 +373,7 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
   } = props;
   const hasChildrenOf = (row: unknown): boolean =>
     hasChildren?.(rowKey(row, 0)) ?? false;
-  const columns: ColumnDef<unknown>[] = thumb
+  const unscopedColumns: ColumnDef<unknown>[] = thumb
     ? [
         {
           id: COVER_COLUMN_ID,
@@ -393,16 +394,37 @@ function FlatTableView(props: DataViewRenderProps<unknown>): ReactNode {
         ...fieldColumns,
       ]
     : fieldColumns;
+  // Every cell's reads follow its row onto and off the screen
+  // (`LiveRowScope`): the flat table's one per-row seam (`useRowDecoration`)
+  // is the drag's, so the scope is per cell — each the row's.
+  const columns = unscopedColumns.map((c): ColumnDef<unknown> => {
+    const cell = c.cell;
+    if (cell === undefined) return c;
+    return {
+      ...c,
+      cell: (row: unknown) => (
+        <LiveRowScope rowKey={rowKey(row, 0)}>{cell(row)}</LiveRowScope>
+      ),
+    };
+  });
 
   const actionProps = (row: unknown, key: string) => ({
     row,
     hasChildren: hasChildren?.(key) ?? false,
   });
   const rowActions = revealed
-    ? (row: unknown, key: string) => revealed(actionProps(row, key))
+    ? (row: unknown, key: string) => (
+        <LiveRowScope rowKey={key}>
+          {revealed(actionProps(row, key))}
+        </LiveRowScope>
+      )
     : undefined;
   const rowPersistentActions = persistent
-    ? (row: unknown, key: string) => persistent(actionProps(row, key))
+    ? (row: unknown, key: string) => (
+        <LiveRowScope rowKey={key}>
+          {persistent(actionProps(row, key))}
+        </LiveRowScope>
+      )
     : undefined;
 
   const shared = {

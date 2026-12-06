@@ -2531,6 +2531,38 @@ a `ResourceResult<Row | null>`, `undefined` off screen):
   rejects a `cell` / `token` that calls `useLive` or renders a same-file
   component that does.
 
+**Every other live read in a row follows the screen too** (`LiveRowScope`,
+`network/live`; task-1795743274-oyeezx). What a row draws beyond its fields —
+a `renderRow`, a slot contribution inside it (the conversation item's chips),
+an item action, an avatar — reads `useLive` itself, so each view draws every
+row under `<LiveRowScope rowKey>` and the body hosts them
+(`RowReadsHost` → `LiveRowsHost`, over the same `useVisibleRowKeys`
+measurement):
+
+- **Held off screen**: any read under a row off screen subscribes nothing
+  (live-state's `RowReadScope`) and keeps the answer it last drew (`loading`
+  if it never had one); back on screen it subscribes again. Until the first
+  measurement every row is held.
+- **Batched on screen**: a row's `useLive(c, { id })` is a member of ONE
+  `useLive(c, { ids })` per collection over the ids the rows on screen ask
+  for (`row-batch.tsx`): 20 rows × 3 chips reading rows of 3 collections hold
+  3 subscriptions. Other reads (a value, a `where` count) are one per row on
+  screen.
+- **Measured only once a row reads**: the body measures rows on screen when
+  a field declares `rowRead` or a live read is first drawn in a row
+  (`onReaders`); a list whose rows read nothing watches nothing. A list
+  measured for its rows alone (no paged read) publishes its first
+  measurement as soon as every row has its first entry (no fling to settle
+  at mount); later changes settle as above. Under a paged read the first
+  measurement settles too (its pages follow it), and a row inserted at the
+  head (a new epoch) reads once the next measurement settles (250 ms–1 s).
+- A row's open `detail` is not the row's (it is on screen while its row may
+  not be) and an alias row of a nested table reads unscoped (its real row is
+  the one measured). A view drawn without its body (a unit test) reads as any
+  subtree.
+- Why: 438 of the /agents tab's 574 replayed subscriptions were six per-row
+  chip reads × 73 sidebar rows, 22% of them on screen (2026-11-27).
+
 **A field's own read: `pending` and `readError`, never a stand-in value.**
 
 - `pending: true` while loading with nothing held → cells draw loading, and a view
@@ -2588,7 +2620,8 @@ is a new child plugin with zero consumer changes.
      `options`, `emptyState`, … and applies its own processing (`useFlatRows`).
    - Re-cast from `unknown` at the component boundary.
 3. Obligations:
-   - stamp `data-row-key` on rows;
+   - stamp `data-row-key` on rows, and draw each row under
+     `<LiveRowScope rowKey>` (`network/live` web) with the same key;
    - answer `useItemActionZones`' two flags;
    - add a `paged-conformance.test.tsx`;
    - render grouped sections through `GroupedSections` / `SectionBody`.
@@ -2997,8 +3030,8 @@ restyled 20.6k elements before, 10.4k after (`fullscreen-budget` cases unchanged
     - `DataViewSlots.Control` ×4
     - `DataViewSlots.Setting` ×4
     - `IdKinds.Kind` ×2
-  - Uses: 177 symbols — full list in [REFERENCE.md](./REFERENCE.md)
-    - `network/live` ×25
+  - Uses: 178 symbols — full list in [REFERENCE.md](./REFERENCE.md)
+    - `network/live` ×26
     - `primitives/css/ui-kit` ×20
     - `primitives/data-view/view-core` ×11
     - `primitives/slot-render` ×8

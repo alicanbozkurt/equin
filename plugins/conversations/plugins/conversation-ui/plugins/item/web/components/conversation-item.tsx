@@ -26,34 +26,52 @@ import { useRef, type Ref } from "react";
 import { useNear } from "@plugins/primitives/plugins/dom/plugins/in-view/web";
 import { findScrollParent } from "@plugins/primitives/plugins/dom/plugins/auto-scroll/web";
 import { Item } from "../slots";
+import { useRowReadScope } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { convStatusDot } from "./conv-status-dot";
 
 function ChipsSlot({ conv }: { conv: ConversationItemConv }) {
   const items = Item.Chips.useContributions();
-  const box = useRef<HTMLElement>(null);
-  // The chips mount only while the row is near the screen. Each chip reads its
-  // own live data by this row's id (progress, decisions, blocked count,
-  // preprompt, the supervisor check), so a list that mounts every row held
-  // about 6 subscriptions per row, on screen or not: 438 of the /agents tab's
-  // 574, with 22% of the sidebar on screen (2026-11-27,
-  // task-1795742359-a0a1us). A chip shows nothing while its read loads, so a
-  // row off screen looks the same.
-  // Compensates for: a row's live reads are the row's own `useLive` calls,
-  // which no list can bound (the DataView's `rowRead` bounds a field's, not a
-  // slot's) — task-1795743274-oyeezx.
-  const near = useNear(box, { scrollRoot: findScrollParent });
+  // In a list row (a DataView's `LiveRowScope`) the chips' reads follow the
+  // row: held while it is off screen, their rows by id batched per list.
+  const inListRow = useRowReadScope() !== null;
   if (items.length === 0) return null;
   // The chips are a single-line GROUP: a render slot adds no container of its own,
   // so without an explicit nowrap row the chips wrap. <Inline> (a non-wrapping
   // inline-flex row) keeps them on one line — the group-wrap axis is owned by
   // container choice, independent of the per-leaf single-line context.
+  return inListRow ? (
+    <Inline gap="xs">
+      <Chips conv={conv} />
+    </Inline>
+  ) : (
+    <NearChips conv={conv} />
+  );
+}
+
+function Chips({ conv }: { conv: ConversationItemConv }) {
+  return (
+    <Item.Chips.Render>
+      {(item) => <item.component conv={conv} />}
+    </Item.Chips.Render>
+  );
+}
+
+/**
+ * The chips of an item drawn outside a list row (a conversation chip inline
+ * in a transcript, a task's conversations): mounted only while the item is
+ * near the screen. Each chip reads its own live data by this item's id
+ * (progress, decisions, blocked count, preprompt, the supervisor check), and
+ * a transcript can name many conversations.
+ * Compensates for: an item outside a list has no row read scope to hold its
+ * reads off screen (`LiveRowScope` is a list row's) — a transcript's event
+ * rows know they are on screen (`OnScreenScope`) but do not hold reads by it.
+ */
+function NearChips({ conv }: { conv: ConversationItemConv }) {
+  const box = useRef<HTMLElement>(null);
+  const near = useNear(box, { scrollRoot: findScrollParent });
   return (
     <Inline ref={box} gap="xs">
-      {near ? (
-        <Item.Chips.Render>
-          {(item) => <item.component conv={conv} />}
-        </Item.Chips.Render>
-      ) : null}
+      {near ? <Chips conv={conv} /> : null}
     </Inline>
   );
 }

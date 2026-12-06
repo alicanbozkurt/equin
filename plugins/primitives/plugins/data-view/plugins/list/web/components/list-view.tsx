@@ -1,3 +1,4 @@
+import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import {
   memo,
   useCallback,
@@ -1978,7 +1979,11 @@ function listRowNode(
     config.labelClassName?.(row),
   );
   if (config.rowChrome === "tree") {
-    return renderTreeChromeRow(props, toneClass, presentation);
+    return (
+      <LiveRowScope rowKey={key}>
+        {renderTreeChromeRow(props, toneClass, presentation)}
+      </LiveRowScope>
+    );
   }
   const itemActionNodes = config.revealed?.({
     row,
@@ -2245,18 +2250,25 @@ function listRowNode(
   ) : (
     plainRow
   );
-  const withPrimary =
-    thumbnail && config.primary ? (
-      <PrimaryOverThumbnail
-        primary={config.primary}
-        row={row}
-        hasChildren={props.hasChildren}
-      >
-        {rowNode}
-      </PrimaryOverThumbnail>
-    ) : (
-      rowNode
-    );
+  // Everything the row draws — its body (`renderRow` or the placed fields),
+  // its glyph, its actions — reads while the row is on screen, its rows by id
+  // in the list's one read per collection (`LiveRowScope`). Its open detail
+  // is not the row's: it is drawn below it, on screen while the row may not be.
+  const withPrimary = (
+    <LiveRowScope rowKey={key}>
+      {thumbnail && config.primary ? (
+        <PrimaryOverThumbnail
+          primary={config.primary}
+          row={row}
+          hasChildren={props.hasChildren}
+        >
+          {rowNode}
+        </PrimaryOverThumbnail>
+      ) : (
+        rowNode
+      )}
+    </LiveRowScope>
+  );
   if (config.frame !== undefined)
     return (
       <CardFrame

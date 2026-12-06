@@ -1071,6 +1071,7 @@ describe("rowRead over a collection row", () => {
     render(
       <PluginProvider plugins={[]}>
         <RowReadsHost
+          onReaders={() => {}}
           fields={[parentField] as FieldDef<unknown>[]}
           rows={rowsShown}
           rowKey={(r) => (r as Node).id}
@@ -1115,6 +1116,7 @@ describe("rowRead over a collection row", () => {
     render(
       <PluginProvider plugins={[]}>
         <RowReadsHost
+          onReaders={() => {}}
           fields={withRowReadCells([declared]) as FieldDef<unknown>[]}
           rows={rowsShown}
           rowKey={(r) => (r as Node).id}
@@ -1157,6 +1159,7 @@ describe("rowRead over a collection row", () => {
     expect(() =>
       render(
         <RowReadsHost
+          onReaders={() => {}}
           fields={[]}
           rows={[]}
           rowKey={(r) => (r as Node).id}

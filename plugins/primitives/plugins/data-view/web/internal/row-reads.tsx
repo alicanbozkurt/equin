@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import {
+  LiveRowsHost,
   useLive,
   type LiveValueListOptions,
   type LiveValueTupleRead,
@@ -171,8 +172,12 @@ export function RowReadCell<TRow>(props: {
 
 /**
  * Read every `rowRead` field for the rows on screen, and provide the reads
- * to their cells. `onScreen` is the set of row keys the view has on screen
- * (`null`: not measured yet — nothing is read); `rows` are the view's rows,
+ * to their cells; and host every live read drawn inside a row
+ * (`LiveRowsHost`: a view draws each row under `LiveRowScope`), held while
+ * its row is off screen and batched per collection. `onScreen` is the set of
+ * row keys the view has on screen (`null`: not measured yet — nothing is
+ * read); `onReaders` is called once a live read is drawn in a row (the body
+ * measures the rows on screen from then on); `rows` are the view's rows,
  * keyed by `rowKey`.
  */
 export function RowReadsHost(props: {
@@ -180,9 +185,10 @@ export function RowReadsHost(props: {
   rows: readonly unknown[];
   rowKey: (row: unknown, index: number) => string;
   onScreen: ReadonlySet<string> | null;
+  onReaders: () => void;
   children: ReactNode;
 }): ReactNode {
-  const { fields, rows, rowKey, onScreen, children } = props;
+  const { fields, rows, rowKey, onScreen, onReaders, children } = props;
   const reading = useMemo(
     () => fields.filter((f) => f.rowRead !== undefined),
     [fields],
@@ -205,16 +211,21 @@ export function RowReadsHost(props: {
     return out;
   }, [byKey, onScreen]);
   const keyOf = useMemo(() => (row: unknown) => rowKey(row, 0), [rowKey]);
-  if (reading.length === 0) return children;
   return (
-    <ReadFields
-      fields={reading}
-      visible={visible}
-      reads={NO_READS}
-      rowKey={keyOf}
-    >
-      {children}
-    </ReadFields>
+    <LiveRowsHost onScreen={onScreen} onReaders={onReaders}>
+      {reading.length === 0 ? (
+        children
+      ) : (
+        <ReadFields
+          fields={reading}
+          visible={visible}
+          reads={NO_READS}
+          rowKey={keyOf}
+        >
+          {children}
+        </ReadFields>
+      )}
+    </LiveRowsHost>
   );
 }
 

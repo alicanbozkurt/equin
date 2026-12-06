@@ -5,6 +5,7 @@ import {
   assertRowCount,
   useResource,
   useResources,
+  useRowReadScope,
   type PagedResourceResult,
   type ResourceDescriptor,
   type ResourceError,
@@ -64,6 +65,7 @@ import {
   type WithAncestors,
 } from "./use-pages";
 import { useRowAncestors } from "./use-ancestors";
+import { useBatchedRow, useRowBatch } from "./row-batch";
 import { overlayRows, useRowPatches } from "./row-overlay";
 import type { LivePagesQuery } from "./page-source";
 import { useClockPin } from "./use-clock";
@@ -1949,16 +1951,33 @@ function useRow<Row>(
   id: string | null,
 ): LiveRowResult<CollectionRow<Row>> {
   const absent = id === null || !isPointId(id);
-  const idsKey = absent ? null : collection.rows.point.encode([id]).ids;
+  // Inside a list row (`LiveRowScope`): a member of the list's batch — one
+  // `{ ids }` read per collection over the rows on screen (`./row-batch`),
+  // never a subscription of its own. A row scope's reads are held while the
+  // row is off screen; held, the member wants nothing and keeps its answer.
+  const scope = useRowReadScope();
+  const batch = useRowBatch();
+  const batched = scope !== null && batch !== null;
+  const idsKey =
+    absent || batched ? null : collection.rows.point.encode([id]).ids;
   const params = useMemo(
     () => (idsKey === null ? null : { ids: idsKey }),
     [idsKey],
   );
-  const served = useResource(collection.rows, params);
+  const own = useResource(collection.rows, params);
+  const member = useBatchedRow(
+    batched ? batch : null,
+    collection,
+    absent ? null : id,
+    batched && !scope.held,
+  );
+  const served = (batched ? member : own) as typeof own;
   // The writes predicted on the row (`./row-overlay`).
   const patches = useRowPatches(collection.key);
   const result = useMemo((): typeof served => {
-    if (patches.length === 0) return served;
+    // A batch member's row is its batch's `{ ids }` read's: drawn with the
+    // predictions already (applied twice, an acked one would miss its stamp).
+    if (batched || patches.length === 0) return served;
     if (served.status === "loading" || served.status === "error") return served;
     const data = overlayRows(
       patches,
@@ -1967,7 +1986,7 @@ function useRow<Row>(
       null,
     );
     return data === served.data ? served : { ...served, data: data as never };
-  }, [served, patches, collection]);
+  }, [served, patches, collection, batched]);
   // The result keeps its identity until what it is built from changes, like
   // the list result: consumers memoize on it. `useResource`'s own result
   // changes only with its status / data / error / stale.

@@ -128,6 +128,15 @@ export function useVisibleRowKeys(
     let timer: ReturnType<typeof setTimeout> | null = null;
     /** When the oldest change not yet published happened. */
     let pendingSince: number | null = null;
+    /**
+     * Whether the next change settles before it is published. A list
+     * measured only for its rows' own reads (no paged read: `reads` empty)
+     * publishes its FIRST measurement as soon as every row has its first
+     * entry — a list just mounted is not being flung past, and every row read
+     * waits on it. A paged read's viewport always settles (its pages follow
+     * it).
+     */
+    let published = (readsRef.current?.length ?? 0) > 0;
     const publish = () => {
       timer = null;
       for (const el of unmeasured) if (!el.isConnected) unmeasured.delete(el);
@@ -138,6 +147,7 @@ export function useVisibleRowKeys(
       // Nothing drawn: nothing to say about the rows (not "none of them").
       if (container.querySelector(ROW_SELECTOR) === null) return;
       pendingSince = null;
+      published = true;
       const next = new Set<string>();
       const held = new Set<string>();
       for (const el of intersecting) {
@@ -178,7 +188,9 @@ export function useVisibleRowKeys(
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(
         publish,
-        Math.max(0, Math.min(SETTLE_MS, pendingSince + MAX_WAIT_MS - now)),
+        published
+          ? Math.max(0, Math.min(SETTLE_MS, pendingSince + MAX_WAIT_MS - now))
+          : 0,
       );
     };
     const watcher = createInViewWatcher((entries) => {

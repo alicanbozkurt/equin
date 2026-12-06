@@ -152,6 +152,34 @@ describe("useVisibleRowKeys", () => {
     ]);
   });
 
+  it("measured for its rows' own reads alone (no paged read), the first measurement publishes at once — then changes settle", async () => {
+    const published: string[][] = [];
+    render(
+      <Rows
+        keys={["a", "b", "c", "d"]}
+        reads={[]}
+        onKeys={(k) => {
+          if (k !== "measuring") published.push([...k].sort());
+        }}
+      />,
+    );
+    const io = FakeIntersectionObserver.live!;
+    act(() => io.show(["a", "b"]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(published).toEqual([["a", "b"]]);
+    act(() => io.show(["c"]));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(published).toEqual([["a", "b"]]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(published).toEqual([["a", "b"], ["c"]]);
+  });
+
   it("a fling settles once: changes inside the window publish only the last", async () => {
     const published: string[][] = [];
     render(

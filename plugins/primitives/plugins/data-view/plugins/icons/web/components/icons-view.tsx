@@ -1,3 +1,4 @@
+import { LiveRowScope } from "@plugins/network/plugins/live/web";
 import {
   useMemo,
   useRef,
@@ -524,7 +525,12 @@ export function IconsView(props: DataViewRenderProps<unknown>): ReactNode {
     entry: DataViewRowEntry<unknown>,
     group: string | null,
   ): ReactNode => {
-    const tile = renderTile(entry.row, entry.key);
+    // The tile's reads follow it onto and off the screen (`LiveRowScope`).
+    const tile = (
+      <LiveRowScope rowKey={entry.key}>
+        {renderTile(entry.row, entry.key)}
+      </LiveRowScope>
+    );
     const rank = manualOrder?.getRank(entry.row);
     if (rank == null) return <div key={entry.key}>{tile}</div>;
     return (

@@ -22076,11 +22076,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Item.Chips` ← `tasks.decisions.item-count`
               - `Item.Avatar` ← `conversations.agents`
               - `Item.Avatar` ← `conversations.conversation-category`
-            - Uses: 21 symbols — full list in [`plugins/conversations/plugins/conversation-ui/plugins/item/REFERENCE.md`](../plugins/conversations/plugins/conversation-ui/plugins/item/REFERENCE.md)
+            - Uses: 22 symbols — full list in [`plugins/conversations/plugins/conversation-ui/plugins/item/REFERENCE.md`](../plugins/conversations/plugins/conversation-ui/plugins/item/REFERENCE.md)
               - `primitives/css/fill` ×2
               - `primitives/css/status-dot` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/slot-render` ×2
+              - `network/live/live-state.useRowReadScope`
               - `primitives/avatar.Avatar`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
@@ -48474,21 +48475,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Slot contributors: 48 contributors — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `FieldPresentation.Register` ×44
           - `ClientFields.Resolve` ×4
-        - Uses:
-          - `network/live/live-state.assertRowCount`
-          - `network/live/live-state.dateAwareReplaceEqualDeep`
-          - `network/live/live-state.LoadWait`
-          - `network/live/live-state.PagedResourceResult`
-          - `network/live/live-state.ResourceDerivation`
-          - `network/live/live-state.ResourceDescriptor`
-          - `network/live/live-state.ResourceError`
-          - `network/live/live-state.ResourceErrorInline`
-          - `network/live/live-state.ResourceResult`
-          - `network/live/live-state.ResourceTupleResult`
-          - `network/live/live-state.ResourceUnavailable`
-          - `network/live/live-state.useNotificationsClient`
-          - `network/live/live-state.useResource`
-          - `network/live/live-state.useResources`
+        - Uses: 23 symbols — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+          - `network/live/live-state` ×18
           - `primitives/dom/reload-readiness.holdReload`
           - `primitives/loading.Loading`
           - `primitives/log-channels.clientLog`
@@ -48542,6 +48530,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `collectionPresentationKey`
           - `enqueueOnSendLane`
           - `FieldPresentation`
+          - `LiveRowScope`
+          - `LiveRowsHost`
           - `mapRow`
           - `mintVisibleRange`
           - `optimisticDivergenceReportSink`
@@ -48875,7 +48865,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `sliceRange`
           - `windowAppPreload`
       - Cross-plugin:
-        - Imported by: 389 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
+        - Imported by: 393 plugins — full list in [`plugins/network/plugins/live/REFERENCE.md`](../plugins/network/plugins/live/REFERENCE.md)
           - `apps` ×105
           - `conversations` ×76
           - `debug` ×36
@@ -48883,8 +48873,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `infra` ×25
           - `page` ×15
           - `active-data` ×14
+          - `primitives` ×12
           - `build` ×10
-          - `primitives` ×8
           - `stats` ×6
           - `integrations` ×5
           - `auth` ×4
@@ -49219,6 +49209,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ResourceTupleResult`
               - `ResourceUnavailable`
               - `ResourceViewProps`
+              - `RowReadGate`
+              - `RowReadScopeState`
               - `SlowResourceInfo`
               - `StalledResource`
               - `TransportInfo`
@@ -49232,6 +49224,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `assertRowCount`
               - `cachedQuery`
               - `combineResources`
+              - `createRowReadGate`
               - `dateAwareReplaceEqualDeep`
               - `describeUnansweredTrail`
               - `ensureNotificationsClient`
@@ -49255,6 +49248,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `resourceErrorReportSink`
               - `ResourceStaleReadError`
               - `ResourceView`
+              - `RowReadScope`
               - `slowResourceReportSink`
               - `subscribePendingMounts`
               - `unansweredSubReportSink`
@@ -49269,10 +49263,12 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `useNotificationsStatus`
               - `useOnScreen`
               - `useQueryResource`
+              - `useReadsHeld`
               - `useResource`
               - `useResourceAcks`
               - `useResourceContractMismatches`
               - `useResources`
+              - `useRowReadScope`
           - Core:
             - Uses: `packages/zod-introspect.fallbackTo`
             - Exports (types):
@@ -49306,9 +49302,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `unresolved`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/color-palette --destructive`
-            - Imported by: 346 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
+            - Imported by: 347 plugins — full list in [`plugins/network/plugins/live/plugins/live-state/REFERENCE.md`](../plugins/network/plugins/live/plugins/live-state/REFERENCE.md)
               - `apps` ×96
-              - `conversations` ×49
+              - `conversations` ×50
               - `debug` ×31
               - `tasks` ×30
               - `ui` ×27
@@ -59056,8 +59052,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DataViewSlots.Control` ×4
           - `DataViewSlots.Setting` ×4
           - `IdKinds.Kind` ×2
-        - Uses: 177 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
-          - `network/live` ×25
+        - Uses: 178 symbols — full list in [`plugins/primitives/plugins/data-view/REFERENCE.md`](../plugins/primitives/plugins/data-view/REFERENCE.md)
+          - `network/live` ×26
           - `primitives/css/ui-kit` ×20
           - `primitives/data-view/view-core` ×11
           - `primitives/slot-render` ×8
@@ -59798,12 +59794,13 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`gallery`** — Gallery view child for the data-view primitive: a responsive grid of cover cards — the cover is the card, its fields three fixed lines under it, its actions on the cover.
           - Web:
             - Contributes: `DataViewSlots.View` "Gallery" → `GalleryView`
-            - Uses: 51 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
+            - Uses: 52 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/gallery/REFERENCE.md)
               - `primitives/data-view` ×28
               - `primitives/css/ui-kit` ×3
               - `primitives/css/spacing` ×2
               - `primitives/link-gesture` ×2
               - `primitives/row-actions` ×2
+              - `network/live.LiveRowScope`
               - `primitives/avatar.Avatar`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
@@ -59832,13 +59829,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`icons`** — Icons view child for the data-view primitive: a centred launcher grid of fixed-size tiles (the row's leading avatar filling a squircle) with the name underneath, drag-to-reorder in manual order.
           - Web:
             - Contributes: `DataViewSlots.View` "Icons" → `IconsView`
-            - Uses: 40 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md)
+            - Uses: 41 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/icons/REFERENCE.md)
               - `primitives/data-view` ×20
               - `primitives/avatar` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/link-gesture` ×2
               - `primitives/rank-reorder` ×2
               - `primitives/row-actions` ×2
+              - `network/live.LiveRowScope`
               - `primitives/css/center.Center`
               - `primitives/css/grid.Grid`
               - `primitives/css/motion.useFlowMotion`
@@ -59873,7 +59871,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`list`** — List view child for the data-view primitive: a compact single-row-per-item list (Row primitive) with field-driven label/subtitle/trailing, active-row highlight, and hover item actions. j / k step the rows (`stepKeys`); with a stepper (`defineListStepper`) the step is published to the rest of the surface (`useListStepper`) — a reader pane's Done opening the next item.
           - Web:
             - Contributes: `DataViewSlots.View` "List" → `ListView`
-            - Uses: 109 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
+            - Uses: 110 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/list/REFERENCE.md)
               - `primitives/data-view` ×57
               - `primitives/rank-reorder` ×9
               - `primitives/multi-select` ×7
@@ -59882,6 +59880,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/collapsible` ×2
               - `primitives/css/spacing` ×2
               - `primitives/latest-ref` ×2
+              - `network/live.LiveRowScope`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.clipClasses`
@@ -59961,13 +59960,14 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - **`table`** — Table view for data-view: maps the typed field schema to data-table columns with host-controlled sort, and nests its rows (a tree is a table with no columns) when the source has a hierarchy.
           - Web:
             - Contributes: `DataViewSlots.View` "Table" → `TableView`
-            - Uses: 96 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
+            - Uses: 97 symbols — full list in [`plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md`](../plugins/primitives/plugins/data-view/plugins/table/REFERENCE.md)
               - `primitives/data-view` ×47
               - `primitives/tree` ×20
               - `primitives/data-table` ×7
               - `primitives/latest-ref` ×4
               - `primitives/css/text` ×3
               - `primitives/rank-reorder` ×3
+              - `network/live.LiveRowScope`
               - `primitives/css/badge.Badge`
               - `primitives/css/center.Center`
               - `primitives/css/clip.Clip`
