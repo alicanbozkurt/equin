@@ -197,10 +197,11 @@ const density = densityGroup.fragment(
     galleryCardMin: "15.625rem",
     galleryGapX: "1.625rem",
     galleryGapY: "1.875rem",
-    // The gallery mock's `--inset`: one pane-relative edge for the pane
-    // header, the toolbar and the content (PaneChrome `inset="content"`) —
+    // The gallery mock's `--inset`: one pane-relative edge for the toolbar
+    // and the content of the app's `fill` panes (the gallery) —
     // 4% of the pane between 16 and 56px, centring a 1560px column beyond.
     contentInset: "max(clamp(16px, 4cqi, 56px), calc((100cqi - 1560px) / 2))",
+    contentInsetContainer: "inline-size",
     // The mock's split header (`.phead`): a 48px row with no rule under it.
     // Only the bar headers (the gallery, the Trash) have one; the detail
     // pane's card header never did. The card row (`header="card"`, the canvas

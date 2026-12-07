@@ -105,8 +105,8 @@ export const densityGroup = defineTokenGroup("density", {
   // sub-theme) sets them to give the page its own margins.
   //
   // `documentPadX` is also THE pane edge: every pane header's inline inset
-  // (`px-chrome-pane`, its lead glyph hung onto it), a `PaneChrome
-  // inset="document"` body's rail, and the floor a DataView's bands follow in
+  // (`px-chrome-pane`, its lead glyph hung onto it), a pane part's body text
+  // edge (`partPanePadX`'s default), and the floor a DataView's bands follow in
   // any pane (`--pane-inset`). One token, so no two panes can put their header
   // on different edges; a theme moves every pane's edge at once.
   documentPadTop: { default: "var(--space-md)", label: "Document padding top" },
@@ -153,15 +153,26 @@ export const densityGroup = defineTokenGroup("density", {
     label: "Pane title family",
     values: PICK_FAMILIES,
   },
-  // The inline inset a `PaneChrome inset="content"` pane shares between a
-  // DataView's toolbar and its content (`--pane-inset`, read as
-  // `rail-follow`'s floor; the pane header stays on the pane edge,
-  // `documentPadX`). A length relative to the
-  // pane (`cqi`, the pane is its inline-size container), e.g.
+  // The inline inset the bands of a `fill` pane stand on (a DataView's
+  // toolbar and its content: `--pane-inset`, `rail-follow`'s floor), for
+  // every `<PaneChrome layout="fill">` of the app; the pane header stays on
+  // the pane edge, `documentPadX`. Default `initial` = UNSET: the floor is the
+  // pane edge. A length relative to the pane, e.g.
   // `max(clamp(16px, 3cqi, 40px), calc((100cqi - 1520px) / 2))` for an inset
-  // that also caps the content width. Default `initial` = UNSET: no pane
-  // overrides the pane edge and every rail falls back to `documentPadX`.
+  // that also caps the content width, needs the pane to be its container:
+  // set `contentInsetContainer` with it.
   contentInset: { default: "initial", label: "Pane content inset" },
+  // What a `cqi` in `contentInset` is a fraction of. `inline-size` makes each
+  // `fill` pane of the app an inline-size container, so it is the PANE's
+  // width. Default `normal`: no container, as in every app that sets no inset (a
+  // container is the containing block of an un-portaled `position: fixed`
+  // descendant and the nearest container of any unnamed `@container` / `cq*`
+  // inside it).
+  contentInsetContainer: {
+    default: "normal",
+    label: "Pane content inset container",
+    values: ["normal", "inline-size"],
+  },
   // A tree row (`TreeRowChrome`): its minimum height. Default = the old
   // `min-h-7`.
   // On touch: 44px, a finger's target.

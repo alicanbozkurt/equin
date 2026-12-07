@@ -58581,10 +58581,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `PartStateProps`
             - Exports (values): `Part`
           - Cross-plugin:
-            - Uses tokens: 37 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Uses tokens: 40 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `ui/tokens/surface-parts` ×25
+              - `ui/tokens/density` ×9
               - `ui/tokens/color-palette` ×6
-              - `ui/tokens/density` ×6
             - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
               - `apps` ×6

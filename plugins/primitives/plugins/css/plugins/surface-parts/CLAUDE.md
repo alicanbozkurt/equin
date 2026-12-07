@@ -334,10 +334,10 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `PartStateProps`
   - Exports (values): `Part`
 - Cross-plugin:
-  - Uses tokens: 37 vars — full list in [REFERENCE.md](./REFERENCE.md)
+  - Uses tokens: 40 vars — full list in [REFERENCE.md](./REFERENCE.md)
     - `ui/tokens/surface-parts` ×25
+    - `ui/tokens/density` ×9
     - `ui/tokens/color-palette` ×6
-    - `ui/tokens/density` ×6
   - Imported by: 29 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
     - `apps` ×6

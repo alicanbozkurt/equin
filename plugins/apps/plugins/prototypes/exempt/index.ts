@@ -16,6 +16,6 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      'Files that still state their own insets. No Prototypes pane is on the pane part yet (rollout batch 5): the gallery and its column pane need the theme\'s pane-relative content inset (PaneChrome inset="content"), the canvas pane a card header (header="card"), and the present page draws no PaneChrome; each excludes `layout`. These files are the canvas pane\'s missing state, the present stage, and content floating over the canvas (frame boxes, the options pill, the size chip, the version list). The rest of the app is linted.',
+      'Files that still state their own insets. The gallery and its column pane are on the pane part (layout="fill", the theme\'s content inset); the canvas pane keeps a card header (header="card", no `layout`), and the present page draws no PaneChrome. These files are the canvas pane\'s missing state, the present stage, and content floating over the canvas (frame boxes, the options pill, the size chip, the version list). The rest of the app is linted.',
   },
 ] satisfies Exemptions;

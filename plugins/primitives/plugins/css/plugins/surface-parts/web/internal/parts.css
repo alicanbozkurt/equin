@@ -405,6 +405,16 @@
 .part-stand-in {
   display: contents;
 }
+/* A `fill` pane's floor is the app's: the theme's content inset (density
+   `contentInset`) where it sets one, else the pane edge the pane root already
+   publishes. Stated against the pane's width (`cqi`), it needs the pane as
+   its container, which the theme turns on with the inset
+   (density `contentInsetContainer`). The pane header is outside this box and stays
+   on the pane edge. */
+.part-pane[data-layout="fill"] {
+  container-type: var(--content-inset-container, normal);
+  --pane-inset: var(--content-inset, var(--document-pad-x));
+}
 .part-pane[data-layout="fill"] > .part-body > .part-scroll > .part-region,
 .part-pane > .part-body > .part-scroll > .part-region:has(> .part-stand-in),
 .part-panel[data-layout="fill"] > .part-scroll > .part-region,
