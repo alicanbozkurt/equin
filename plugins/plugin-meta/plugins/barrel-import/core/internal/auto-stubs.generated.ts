@@ -162,6 +162,7 @@ export function registerAutoStubs(build: BuildModule): void {
       useGridRef: noop,
       useGroupCallbackRef: noop,
       useGroupRef: noop,
+      useIsResizing: noop,
       usePanelCallbackRef: noop,
       usePanelRef: noop,
       useParentGrid: noop,

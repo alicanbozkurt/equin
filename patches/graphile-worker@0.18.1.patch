@@ -1,8 +1,8 @@
 diff --git a/dist/main.js b/dist/main.js
-index 9be05a0..8a687f4 100644
+index 7f90c1a..1c87c10 100644
 --- a/dist/main.js
 +++ b/dist/main.js
-@@ -1061,7 +1061,6 @@ function batch(opName, delay, rawCallback, errorHandler, retryOptions) {
+@@ -1064,7 +1064,6 @@ function batch(opName, delay, rawCallback, errorHandler, retryOptions) {
                      // Tell other callers to wait until we're successful again (i.e. apply backpressure)
                      holdup();
                      lastError = coerceError(e);
@@ -11,25 +11,26 @@ index 9be05a0..8a687f4 100644
              }
              throw (lastError ??
 diff --git a/dist/sql/completeJobs.js b/dist/sql/completeJobs.js
-index d8f277f..d31d441 100644
+index 28361a4..4308dff 100644
 --- a/dist/sql/completeJobs.js
 +++ b/dist/sql/completeJobs.js
-@@ -1,5 +1,14 @@
+@@ -1,6 +1,15 @@
  const manualPrepare = false;
- export async function batchCompleteJobs(compiledSharedOptions, withPgClient, poolId, jobs) {
+ export async function batchCompleteJobs(compiledSharedOptions, withPgClient, workerPool, jobs) {
+     const poolId = workerPool.id;
 +    // equin patch: one row per transaction. A multi-row DELETE holds each row it
 +    // has reached while waiting on the next, so it deadlocks against cron's
 +    // multi-row transaction, which takes the same rows in another order.
 +    if (jobs.length > 1) {
 +        for (const job of jobs) {
-+            await batchCompleteJobs(compiledSharedOptions, withPgClient, poolId, [job]);
++            await batchCompleteJobs(compiledSharedOptions, withPgClient, workerPool, [job]);
 +        }
 +        return;
 +    }
      const { escapedWorkerSchema, workerSchema, resolvedPreset: { worker: { preparedStatements }, }, } = compiledSharedOptions;
      const jobIdsWithoutQueue = [];
      const jobIdsWithQueue = [];
-@@ -61,5 +70,11 @@ where id = n`,
+@@ -62,6 +71,12 @@ where id = n`,
              }));
          }
      }
@@ -39,28 +40,29 @@ index d8f277f..d31d441 100644
 +    for (const job of jobs) {
 +        compiledSharedOptions.events.emit("equin:outcomeWritten", { job, failed: false });
 +    }
- }
- //# sourceMappingURL=completeJobs.js.map
-\ No newline at end of file
+     // Avoid slow drain of named queues by nudging now lock is released
+     if (jobIdsWithQueue.length > 0) {
+         workerPool.nudge(jobIdsWithQueue.length);
 diff --git a/dist/sql/failJobs.js b/dist/sql/failJobs.js
-index 45b180e..38bc483 100644
+index 384de21..8b5606c 100644
 --- a/dist/sql/failJobs.js
 +++ b/dist/sql/failJobs.js
-@@ -1,4 +1,11 @@
- export async function batchFailJobs(compiledSharedOptions, withPgClient, poolId, specs) {
+@@ -1,5 +1,12 @@
+ export async function batchFailJobs(compiledSharedOptions, withPgClient, workerPool, specs) {
+     const poolId = workerPool.id;
 +    // equin patch: one row per transaction, for the same reason as batchCompleteJobs.
 +    if (specs.length > 1) {
 +        for (const spec of specs) {
-+            await batchFailJobs(compiledSharedOptions, withPgClient, poolId, [spec]);
++            await batchFailJobs(compiledSharedOptions, withPgClient, workerPool, [spec]);
 +        }
 +        return;
 +    }
      const { escapedWorkerSchema, workerSchema, resolvedPreset: { worker: { preparedStatements }, }, } = compiledSharedOptions;
      const specsWithQueues = [];
      const specsWithoutQueues = [];
-@@ -63,6 +70,11 @@ where id = (el->>'jobId')::bigint and locked_by = $1::text;`,
-             name: !preparedStatements ? undefined : `fail_job/${workerSchema}`,
-         }));
+@@ -68,6 +75,11 @@ where id = (el->>'jobId')::bigint and locked_by = $1::text;`,
+     if (specsWithQueues.length > 0) {
+         workerPool.nudge(specsWithQueues.length);
      }
 +    // equin patch: announce each outcome once it is in the database, as
 +    // batchCompleteJobs does — the row is unlocked for its retry, or dead.
