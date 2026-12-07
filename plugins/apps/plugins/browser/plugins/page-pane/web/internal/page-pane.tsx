@@ -70,7 +70,7 @@ function WebPagePaneBody() {
     <BrowserTabsStore.Provider initial={() => singlePageTabs({ key, url })}>
       <PublishPageTitle pageKey={key} />
       <ClosePagesWithPane />
-      <PaneChrome pane={webPagePane}>
+      <PaneChrome pane={webPagePane} layout="fill">
         <WebPageView />
       </PaneChrome>
     </BrowserTabsStore.Provider>
