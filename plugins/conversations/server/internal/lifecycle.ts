@@ -102,6 +102,8 @@ import { getTaskWorkspace } from "@plugins/conversations/plugins/workspace/plugi
 import type { EffortLevel } from "@plugins/conversations/plugins/effort-provider/core";
 import { setTaskCategory } from "@plugins/tasks/plugins/task-category/server";
 import { spawnSystemPrompt } from "./spawn-system-prompt";
+import { databaseForkedAt } from "@plugins/database/plugins/fork-point/server";
+import { isOwnConversation } from "./conversation-ownership";
 import type {
   ResumeBlocked,
   ResumeBlockedReason,
@@ -765,6 +767,23 @@ async function workspaceOf(row: Conversation): Promise<WorkspaceAt> {
   return found.row;
 }
 
+// A fork's copy of the database it was forked from's conversation is not this
+// backend's to run: its session is the source's, whose backend runs its agent.
+// An agent started here would `--resume` that same session beside it, writing
+// into the source's transcript, with this backend as its MCP server for as
+// long as it lives (report-1796627527-065iw9: opening main's hibernated
+// conversation in a worktree's UI resumed it there, and its MCP listen stream
+// held the worktree's backend up for 6 h). The rule the status reconciler and
+// the turn-emitter follow (`isOwnConversation`). `null` when the row is ours.
+async function refuseNotOwn(row: Conversation): Promise<ResumeBlocked | null> {
+  if (isOwnConversation(row, await databaseForkedAt())) return null;
+  return {
+    kind: "blocked",
+    reason: "not-own",
+    message: `Conversation ${row.id} was copied into this database when it was forked; its agent runs on the instance it was forked from, never here.`,
+  };
+}
+
 // Everything that must be true before a conversation can be handed to
 // `claude --resume`. Side-effect free ON PURPOSE (it reads, and at most asks
 // Claude Code again whether it is signed in): a refusal has to leave the
@@ -777,6 +796,8 @@ async function preflightResume(
   row: Conversation,
   workspace: WorkspaceAt,
 ): Promise<{ kind: "ok" } | ResumeBlocked> {
+  const notOwn = await refuseNotOwn(row);
+  if (notOwn) return notOwn;
   if (!row.claudeSessionId) {
     return {
       kind: "blocked",
@@ -1204,6 +1225,9 @@ export async function ensureResumed(id: string): Promise<ResumeOutcome> {
   const row = await getConversation(id);
   if (!row) throw new Error(`Conversation ${id} not found`);
   if (!row.hibernatedAt) return { kind: "not-hibernated" };
+  // Before anything asks the runtime: a copied row's agent is never ours.
+  const notOwn = await refuseNotOwn(row);
+  if (notOwn) return notOwn;
 
   // The stamp says "no process"; a live agent says otherwise, and respawning
   // would kill it mid-turn (its background sub-agents with it). It came back

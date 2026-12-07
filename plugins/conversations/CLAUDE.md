@@ -29,7 +29,13 @@ is the pure `planConversationUpdate` (`plan-update.ts`).
   never forked) — never by namespace. A worktree's fork holds copies of main's
   rows, whose agents it cannot see, and leaves them alone; the conversations it
   launched itself it hibernates / settles / sweeps like main does its own. The
-  turn-emitter follows the same rule.
+  turn-emitter follows the same rule, and so does every agent start: a copied
+  row is never resumed here (`preflightResume` / `ensureResumed` answer
+  `not-own` before anything is stopped or written), and the registered
+  runtime's `create` refuses one as the backstop (`refuseNotOwnCreate`). An
+  agent resumed in a worktree was a second `--resume` of main's session,
+  writing into main's transcript, its MCP server the worktree's backend, whose
+  listen stream held that backend up for 6 h (report-1796627527-065iw9).
 - **A `starting` row with no session is decided by whether its launch is
   still coming, never by its age.** Two facts, read before the runtimes are
   asked: its `conversations.spawn` job is in flight (`inFlight`: a queue row

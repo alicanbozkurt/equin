@@ -36,6 +36,11 @@ export function useMarkConversationViewed(): (
           return;
         case "ok":
           if (result.value.kind !== "blocked") return;
+          // A copy the fork brought over (a worktree's view of main's
+          // conversation): its agent is main's, never this backend's, and
+          // its transcript renders without one. Expected, not a failure —
+          // a turn typed into it is refused with the same message.
+          if (result.value.reason === "not-own") return;
           toast({
             type: "conversation-resume-blocked",
             category: "conversations",

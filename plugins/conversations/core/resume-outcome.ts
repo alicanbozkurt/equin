@@ -12,11 +12,17 @@ import { z } from "zod";
  * - `claude-code-unavailable` — Claude Code is not installed or not signed in
  *   on this machine, so no session can run. Repairable from a terminal; the
  *   message carries the command.
+ * - `not-own` — the row is a copy the fork that made this database brought
+ *   over (created before `databaseForkedAt`): its session belongs to the
+ *   instance it was forked from, which runs its agent. A worktree's backend
+ *   never resumes one (`isOwnConversation`, the rule the status reconciler and
+ *   turn-emitter follow too).
  */
 export const ResumeBlockedReasonSchema = z.enum([
   "workspace-missing",
   "no-session",
   "claude-code-unavailable",
+  "not-own",
 ]);
 export type ResumeBlockedReason = z.infer<typeof ResumeBlockedReasonSchema>;
 

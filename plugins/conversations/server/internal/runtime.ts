@@ -10,6 +10,8 @@ import type { LaunchFragment } from "@plugins/conversations/plugins/workspace/se
 import { resolveConversationTranscriptPaths } from "@plugins/conversations/plugins/transcript-watcher/server";
 import { readTurnsFromChain, type Turn } from "./claude-transcript";
 import { createKeyedMutex } from "@plugins/packages/plugins/keyed-mutex/core";
+import { databaseForkedAt } from "@plugins/database/plugins/fork-point/server";
+import { isOwnConversation } from "./conversation-ownership";
 import type { ConversationRuntimeId } from "@plugins/conversations/plugins/runtime-catalog/core";
 import type { PartialMessage } from "../../core";
 
@@ -290,6 +292,44 @@ export function serializeLifecycle(
   };
 }
 
+/**
+ * Refuses, loudly, to start an agent for a conversation this database did not
+ * create: a fork's copy of a row of the database it was forked from (main's,
+ * in a worktree). Its session belongs to the source, whose backend runs its
+ * agent; one started here would `--resume` that session beside it, writing
+ * into the source's transcript, with this backend as its MCP server for as
+ * long as it lived (report-1796627527-065iw9: a worktree resumed main's
+ * hibernated conversation when its pane opened, and the agent's MCP listen
+ * stream held the worktree's backend up for 6 h).
+ *
+ * The resume paths refuse such a row first, read-only (`preflightResume`'s
+ * `not-own`), before they stop or rewrite anything; this is the backstop at
+ * the one place every agent start passes, so a path added later cannot miss
+ * it. No flaw: ownership is a fact of the database (its fork point), not of
+ * the call, so no caller's API can carry it.
+ */
+export function refuseNotOwnCreate(
+  runtime: ConversationRuntime,
+): ConversationRuntime {
+  return {
+    ...runtime,
+    create: async (id, ...rest) => {
+      const row = await getConversationRuntime(id);
+      if (!row) {
+        throw new Error(
+          `Refusing to start an agent for conversation ${id}: no such conversation in this database`,
+        );
+      }
+      if (!isOwnConversation(row, await databaseForkedAt())) {
+        throw new Error(
+          `Refusing to start an agent for conversation ${id}: it was copied into this database when it was forked, and its agent runs on the instance it was forked from`,
+        );
+      }
+      return runtime.create(id, ...rest);
+    },
+  };
+}
+
 export const Runtime = {
   /**
    * Returns a {@link Registration} token. The actual `registry.set` (and the
@@ -298,7 +338,8 @@ export const Runtime = {
    * array on `ServerPluginDefinition`.
    *
    * The registered runtime's lifecycle methods are serialized per
-   * conversation (`serializeLifecycle`).
+   * conversation (`serializeLifecycle`), and it never starts an agent for a
+   * conversation this database did not create (`refuseNotOwnCreate`).
    */
   define(runtime: ConversationRuntime): Registration {
     return {
@@ -306,7 +347,10 @@ export const Runtime = {
         if (registry.has(runtime.id)) {
           throw new Error(`Runtime "${runtime.id}" already registered`);
         }
-        registry.set(runtime.id, serializeLifecycle(runtime));
+        registry.set(
+          runtime.id,
+          serializeLifecycle(refuseNotOwnCreate(runtime)),
+        );
       },
     };
   },
