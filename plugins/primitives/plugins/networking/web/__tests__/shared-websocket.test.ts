@@ -530,10 +530,11 @@ describe("SharedWebSocket", () => {
     });
   });
   describe("the worker failing to load", () => {
-    // A worker whose script never loaded: its error is fired by the test.
-    function failingThenReal(): {
+    // The first `failing` workers' scripts never load: each one's error is
+    // fired by the test (`failNext`); the ones after are real.
+    function failingThenReal(failing = 1): {
       names: string[];
-      failFirst: () => void;
+      failNext: () => void;
       hooks: {
         makeSharedWorker: (name: string) => {
           port: FakeMessagePort;
@@ -547,20 +548,20 @@ describe("SharedWebSocket", () => {
       const locks = new FakeLockManager();
       const host = createSharedWsHost({ makeWebSocket: server.connect, locks });
       const names: string[] = [];
-      let first: { onerror: ((ev: ErrorEvent) => void) | null } | null = null;
+      const failed: { onerror: ((ev: ErrorEvent) => void) | null }[] = [];
       return {
         names,
         server,
         locks,
-        failFirst: () => first!.onerror!(new ErrorEvent("error")),
+        failNext: () => failed.shift()!.onerror!(new ErrorEvent("error")),
         hooks: {
           makeSharedWorker: (name) => {
             names.push(name);
             const [tabPort, workerPort] = FakeMessagePort.pair();
-            if (names.length === 1) {
+            if (names.length <= failing) {
               workerPort.onmessage = () => {}; // nothing runs behind it
               const w = { port: tabPort, onerror: null };
-              first = w;
+              failed.push(w);
               return w; // never connected: the script did not load
             }
             host.connect(workerPort);
@@ -570,24 +571,65 @@ describe("SharedWebSocket", () => {
       };
     }
 
-    test("after the device slept mid-load, the tab attaches again on a freshly named worker", async () => {
-      const w = failingThenReal();
-      const sws = track(
+    // The page's host, asked whether it answers (web-sdk's askPageHost: a
+    // HEAD of the origin's root) once a worker fails with no loss of reach.
+    let hostAnswers: boolean;
+    let asked: number;
+    beforeEach(() => {
+      hostAnswers = true;
+      asked = 0;
+      vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+        asked++;
+        expect(init?.method).toBe("HEAD");
+        return hostAnswers
+          ? Promise.resolve(new Response(null, { status: 200 }))
+          : Promise.reject(new TypeError("Failed to fetch"));
+      });
+    });
+
+    function open(w: ReturnType<typeof failingThenReal>): SharedWebSocket {
+      return track(
         new SharedWebSocket(URL_PATH, {
           makeSharedWorker: w.hooks.makeSharedWorker,
           locks: w.locks,
           pageLifecycle: null,
         }),
       );
+    }
+
+    test("after the device slept mid-load, the tab attaches again on a freshly named worker", async () => {
+      const w = failingThenReal();
+      const sws = open(w);
       const c = counter(sws);
       await flush();
       // The lid closes: the wall clock runs on, the performance timeline pauses.
       vi.setSystemTime(Date.now() + 39 * 60_000);
-      expect(() => w.failFirst()).not.toThrow();
+      expect(() => w.failNext()).not.toThrow();
       expect(sws.status).toBe("connecting");
       await flush();
       // Firefox hands a same-named SharedWorker made right after the error to
       // the dying instance: the relaunch names its worker afresh.
+      expect(w.names).toHaveLength(2);
+      expect(w.names[1]).toBe(`${w.names[0]}#relaunch-1`);
+      expect(asked).toBe(0);
+      w.server.all()[0]!.open();
+      await flush();
+      expect(sws.status).toBe("open");
+      expect(c.opens).toBe(1);
+    });
+
+    // equin.ai/, Windows Edge (report-1796659491-r8w8xz): a network blip with
+    // no event failed the page's imports and its worker at once; the imports
+    // asked the host, which answered, and loaded on their retry.
+    test("while the page kept its reach and its host answers, it is started again once", async () => {
+      const w = failingThenReal();
+      const sws = open(w);
+      const c = counter(sws);
+      await flush();
+      expect(() => w.failNext()).not.toThrow();
+      expect(sws.status).toBe("connecting");
+      await flush();
+      expect(asked).toBe(1);
       expect(w.names).toHaveLength(2);
       expect(w.names[1]).toBe(`${w.names[0]}#relaunch-1`);
       w.server.all()[0]!.open();
@@ -596,21 +638,39 @@ describe("SharedWebSocket", () => {
       expect(c.opens).toBe(1);
     });
 
-    test("while the page kept its reach, it fails loudly", async () => {
-      const w = failingThenReal();
-      track(
-        new SharedWebSocket(URL_PATH, {
-          makeSharedWorker: w.hooks.makeSharedWorker,
-          locks: w.locks,
-          pageLifecycle: null,
-        }),
-      );
+    test("failing again with its host answering, it fails loudly", async () => {
+      const w = failingThenReal(2);
+      const sws = open(w);
       await flush();
-      expect(() => w.failFirst()).toThrow(
+      w.failNext();
+      await flush();
+      expect(w.names).toHaveLength(2);
+      w.failNext();
+      await expect(flush()).rejects.toThrow(
         /the shared-ws worker failed to load or crashed/,
       );
+      expect(sws.status).toBe("closed");
+      expect(asked).toBe(2);
+      expect(w.names).toHaveLength(2);
+    });
+
+    test("while its host answers nothing, it waits for the next sign of reach", async () => {
+      const w = failingThenReal();
+      const sws = open(w);
       await flush();
+      hostAnswers = false;
+      w.failNext();
+      await flush();
+      expect(asked).toBe(1);
       expect(w.names).toHaveLength(1);
+      expect(sws.status).toBe("connecting");
+      hostAnswers = true;
+      window.dispatchEvent(new Event("pointerdown"));
+      await flush();
+      expect(w.names).toHaveLength(2);
+      w.server.all()[0]!.open();
+      await flush();
+      expect(sws.status).toBe("open");
     });
   });
 });

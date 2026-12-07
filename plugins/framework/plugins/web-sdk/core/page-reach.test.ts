@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
+  createWorkerRelaunch,
   isCancelledByNavigation,
   loadAcrossReachLoss,
   pageReachRetries,
@@ -195,5 +196,64 @@ describe("loadAcrossReachLoss with the host probe", () => {
     ).rejects.toThrow("is not found");
     await new Promise((r) => setTimeout(r, 20));
     expect(asked).toBe(0);
+  });
+});
+
+describe("createWorkerRelaunch", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  // A worker's `error` carries no detail: with no loss of reach seen, the
+  // host is asked as for an import (report-1796659491-r8w8xz: Edge, a blip
+  // with no event, the imports' retry loaded and the watchdog's was reported).
+  test("the host answers: started again once on a new generation, then a second error fails", async () => {
+    answers = ["answered", "answered"];
+    asked = 0;
+    const r = createWorkerRelaunch("test");
+    const first = r.launch();
+    expect(first.retryWithHostUp).toBe(false);
+    let retry: ReturnType<typeof r.launch> | null = null;
+    let failed = 0;
+    r.recover(first, {
+      relaunch: () => {
+        retry = r.launch();
+      },
+      fail: () => failed++,
+    });
+    // A launch made while the host is asked (a bfcache restore) is already
+    // named afresh, never the failed one's name.
+    expect(r.launch().generation).toBe(first.generation + 1);
+    await settle();
+    expect(asked).toBe(1);
+    expect(retry).not.toBeNull();
+    expect(retry!.generation).toBe(first.generation + 1);
+    expect(retry!.retryWithHostUp).toBe(true);
+    // A launch made outside the retry is a first try again.
+    expect(r.launch().retryWithHostUp).toBe(false);
+    r.recover(retry!, {
+      relaunch: () => {
+        throw new Error("not relaunched");
+      },
+      fail: () => failed++,
+    });
+    await settle();
+    expect(failed).toBe(1);
+    expect(asked).toBe(2);
+  });
+
+  test("no answer from the host: started again at the next sign of reach, never failed", async () => {
+    answers = ["no-answer"];
+    const r = createWorkerRelaunch("test");
+    let relaunched = 0;
+    let failed = 0;
+    r.recover(r.launch(), {
+      relaunch: () => relaunched++,
+      fail: () => failed++,
+    });
+    await settle();
+    expect(relaunched).toBe(0);
+    win.dispatchEvent(new Event("pointerdown"));
+    await settle();
+    expect(relaunched).toBe(1);
+    expect(failed).toBe(0);
   });
 });

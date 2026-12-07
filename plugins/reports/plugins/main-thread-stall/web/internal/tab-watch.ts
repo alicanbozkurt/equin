@@ -71,8 +71,10 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
   const driversSent = new Set<string>();
   let disposed = false;
   // A watchdog that failed to load while the page lost its reach (a sleep
-  // mid-boot) is the visitor's network, not ours: started again once the page
-  // is back, on a fresh name (web-sdk's createWorkerRelaunch).
+  // mid-boot), or while its host answered no request, is the visitor's
+  // network, not ours: started again once the page can fetch, on a fresh name;
+  // one that failed with the host answering is started again once, then
+  // reported (web-sdk's createWorkerRelaunch).
   const relaunch = createWorkerRelaunch("main-thread-stall");
   const lockHere = webLocks();
   const locks = lockHere.kind === "supported" ? lockHere.locks : null;
@@ -165,15 +167,20 @@ export function installStallWatch(readTab: () => StallTab): StallWatch {
     worker.onerror = () => {
       if (s !== session) return;
       detach();
-      const verdict = relaunch.recover(s.launch, () => {
-        // Detached meanwhile for its own reason (disposed, a bfcache restore
-        // already re-attached): nothing to start.
-        if (session === null && !disposed) attach();
+      relaunch.recover(s.launch, {
+        relaunch: () => {
+          // Detached meanwhile for its own reason (disposed, a bfcache
+          // restore already re-attached): nothing to start.
+          if (session === null && !disposed) attach();
+        },
+        fail: () => {
+          // Disposed while the error was judged: the watch is gone.
+          if (disposed) return;
+          throw new Error(
+            "main-thread-stall: the watchdog SharedWorker failed to load or crashed",
+          );
+        },
       });
-      if (verdict === "relaunching") return;
-      throw new Error(
-        "main-thread-stall: the watchdog SharedWorker failed to load or crashed",
-      );
     };
     // Marked like any entry point: LoAF has blamed this very handler for a
     // freeze (106 s, 2026-11-06) — if the detector's own work ever freezes a

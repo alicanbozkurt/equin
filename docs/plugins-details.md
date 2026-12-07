@@ -40039,6 +40039,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `SlotOptions`
           - `SlotReadDetail`
           - `WorkerLaunch`
+          - `WorkerRecovery`
           - `WorkerRelaunch`
         - Exports (values):
           - `APP_CODE_HOSTS`

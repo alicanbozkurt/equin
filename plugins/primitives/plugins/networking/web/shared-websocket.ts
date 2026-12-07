@@ -656,20 +656,26 @@ export class SharedWebSocket {
   private onWorkerError(session: PortSession): void {
     if (session !== this.session) return;
     this.detach();
-    const verdict = this.relaunch.recover(session.launch, () => {
-      if (this.closed || this.session !== null) return;
-      runMarked("networking", step("attach"), () => this.attach());
+    // Connecting while the error is judged and the worker started again; closed
+    // only once it is judged ours.
+    this.boundConn = null;
+    this.readyState = SharedWebSocket.CONNECTING;
+    this.setStatus("connecting");
+    this.relaunch.recover(session.launch, {
+      relaunch: () => {
+        if (this.closed || this.session !== null) return;
+        runMarked("networking", step("attach"), () => this.attach());
+      },
+      fail: () => {
+        // Closed by its consumer while the error was judged: nobody to tell.
+        if (this.closed) return;
+        this.readyState = SharedWebSocket.CLOSED;
+        this.setStatus("closed");
+        throw new Error(
+          `SharedWebSocket ${this.url}: the shared-ws worker failed to load or crashed`,
+        );
+      },
     });
-    if (verdict === "relaunching") {
-      this.boundConn = null;
-      this.readyState = SharedWebSocket.CONNECTING;
-      this.setStatus("connecting");
-      return;
-    }
-    this.setStatus("closed");
-    throw new Error(
-      `SharedWebSocket ${this.url}: the shared-ws worker failed to load or crashed`,
-    );
   }
 
   /** A throwing consumer listener must not break the transport. */

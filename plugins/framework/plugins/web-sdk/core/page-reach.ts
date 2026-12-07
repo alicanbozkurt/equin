@@ -359,8 +359,23 @@ export async function loadAcrossReachLoss<T>(
 // reads exactly like a script the server failed to serve or a worker that
 // crashed. `loadAcrossReachLoss` cannot wrap it (a worker is not a promise:
 // it errors through an event, and a relaunch is a new worker), so each
-// SharedWorker a page starts goes through a `WorkerRelaunch` instead: every
-// launch is marked, and the launch's error is judged against that mark.
+// SharedWorker a page starts goes through a `WorkerRelaunch` instead, which
+// judges the launch's error by the same rule `loadAcrossReachLoss` judges an
+// import's: every launch is marked; an error after the page lost its reach
+// since starts the worker again once the page is back; an error the page saw
+// no loss for asks the page's host whether it answers (`askPageHost`) — no
+// answer waits for the next sign of reach, an answer starts it again ONCE,
+// and a second error with the host answering fails loudly. A worker's `error`
+// carries no detail at all (no fetch / evaluation distinction), so the one
+// retry is what tells a dropped request from a script that cannot load.
+//
+// That second half is what a network blip with no event needed: equin.ai/,
+// Windows Edge, 12-07 16:03:45 UTC: two of the page's imports failed to fetch
+// at once, the page visible and online, and asked the host (two HEAD / in the
+// edge log, both answered) and loaded on their retry — while the watchdog
+// SharedWorker that failed in the same instant was judged at once and
+// reported as our crash (report-1796659491-r8w8xz). Its script was served
+// fine (200, no imports).
 //
 // A relaunch takes a new generation, which the caller puts in the worker's
 // name: Firefox hands a SharedWorker made with the failed one's name within a
@@ -371,39 +386,103 @@ export async function loadAcrossReachLoss<T>(
 
 /** One start of a worker: the generation its name carries, and the page's reach then. */
 export interface WorkerLaunch {
-  /** 0 for the first launch, +1 per relaunch after a reach loss. */
+  /** 0 for the first launch, +1 per relaunch. */
   readonly generation: number;
   readonly reach: ReachMark;
+  /**
+   * This launch is the one retry after an error while the page's host
+   * answered: another such error fails.
+   */
+  readonly retryWithHostUp: boolean;
+}
+
+/** What the caller does with a failed launch's verdict. */
+export interface WorkerRecovery {
+  /**
+   * Start the worker again — the next `launch()`, on a new generation. Called
+   * later (once the page can fetch, or after the host probe), so it decides
+   * for itself whether it is still wanted (the caller may have closed
+   * meanwhile), and launches synchronously if it is.
+   */
+  relaunch(): void;
+  /**
+   * The worker failed while the page kept its reach and its host answered,
+   * after its one retry: fail loudly (throw). Called on a task of its own,
+   * so its throw is an uncaught error, as a throw from the worker's `error`
+   * handler was — the page's crash collector files it.
+   */
+  fail(): void;
 }
 
 export interface WorkerRelaunch {
   /** Mark a launch, just before the worker is constructed (name it by `generation`). */
   launch(): WorkerLaunch;
-  /**
-   * `launch`'s worker failed to load or crashed. After the page lost its reach
-   * since that launch, `relaunch` runs once the page can fetch again — the next
-   * `launch()` on a new generation — and the answer is `"relaunching"`. A
-   * failure while the page kept its reach is `"failed"`: the caller fails
-   * loudly. `relaunch` decides for itself whether it is still wanted (the
-   * caller may have closed meanwhile).
-   */
-  recover(launch: WorkerLaunch, relaunch: () => void): "relaunching" | "failed";
+  /** `launch`'s worker failed to load or crashed: judge it (see the header) and recover or fail. */
+  recover(launch: WorkerLaunch, recovery: WorkerRecovery): void;
+}
+
+/** Runs a recovery's `fail` on a task of its own: its throw reaches the page's error handler, never a promise chain. */
+function failOnItsOwnTask(fail: () => void): void {
+  setTimeout(fail, 0);
 }
 
 /** A relaunch policy for one worker the page starts (`what` names it in the warning). */
 export function createWorkerRelaunch(what: string): WorkerRelaunch {
   let generation = 0;
+  // Set only while `relaunch` runs after a host-up error: the launch it makes
+  // is that error's one retry.
+  let relaunchingWithHostUp = false;
+  const again = (hostUp: boolean, relaunch: () => void): void => {
+    relaunchingWithHostUp = hostUp;
+    try {
+      relaunch();
+    } finally {
+      relaunchingWithHostUp = false;
+    }
+  };
   return {
-    launch: () => ({ generation, reach: markPageReach() }),
-    recover(launch, relaunch) {
-      if (!pageReachLostSince(launch.reach)) return "failed";
-      console.warn(
-        `${what}: the worker failed to load while the page was hidden, offline, asleep or leaving — starting it again once the page is back`,
-      );
+    launch: () => ({
+      generation,
+      reach: markPageReach(),
+      retryWithHostUp: relaunchingWithHostUp,
+    }),
+    recover(launch, { relaunch, fail }) {
+      // At once, not when the verdict is in: any launch from here on (a
+      // bfcache restore re-attaching during the host probe) takes a new name,
+      // never the failed one's (Firefox would hand it the dying instance).
       generation = Math.max(generation, launch.generation + 1);
-      reachRetries++;
-      void whenPageCanFetch().then(relaunch);
-      return "relaunching";
+      if (pageReachLostSince(launch.reach)) {
+        console.warn(
+          `${what}: the worker failed to load while the page was hidden, offline, asleep or leaving — starting it again once the page is back`,
+        );
+        reachRetries++;
+        void whenPageCanFetch().then(() => again(false, relaunch));
+        return;
+      }
+      void askPageHost().then(async (answer) => {
+        if (answer === null) {
+          failOnItsOwnTask(fail);
+          return;
+        }
+        if (answer === "no-answer" || pageReachLostSince(launch.reach)) {
+          console.warn(
+            `${what}: the worker failed to load while the page could not reach its host (a navigation under way, or the network) — starting it again at the next sign the page can fetch`,
+          );
+          reachRetries++;
+          await whenReachMayReturn();
+          again(false, relaunch);
+          return;
+        }
+        if (launch.retryWithHostUp) {
+          failOnItsOwnTask(fail);
+          return;
+        }
+        console.warn(
+          `${what}: the worker failed to load while the page kept its reach and its host answers — starting it again once`,
+        );
+        reachRetries++;
+        again(true, relaunch);
+      });
     },
   };
 }

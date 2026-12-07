@@ -107,7 +107,10 @@ others — there is no leader to lose. Design:
   a worker that failed to load after the page lost its reach while it loaded
   (hidden, offline, asleep, leaving — web-sdk's `page-reach`): the script's
   request died with the visitor's network, so the tab attaches again once the
-  page is back, on a worker named afresh (`#relaunch-<n>`). Firefox hands a
+  page is back, on a worker named afresh (`#relaunch-<n>`). With no loss
+  seen, the page's host is asked (web-sdk's `createWorkerRelaunch`, the rule
+  imports follow): no answer waits for the next sign of reach, an answer
+  starts the worker again once, and a second error throws. Firefox hands a
   same-named SharedWorker made within a few ms of the failure to the dying
   instance, which never loads, errors or answers.
 
