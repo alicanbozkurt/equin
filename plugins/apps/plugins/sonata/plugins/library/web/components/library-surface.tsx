@@ -5,7 +5,7 @@ import { Sonata } from "@plugins/apps/plugins/sonata/plugins/shell/web";
  * library plugin contributes its gallery to `Sonata.Home`; this surface just
  * paints it. Rendered inside `PaneChrome` (which owns the "Library" title and the
  * single body scroll), so this returns the `Sonata.Home` content directly — its
- * own `DataView` fills and scrolls under the chrome's `PaneScroll`. Renders blank
+ * own `DataView` fills and scrolls in the part's scroller. Renders blank
  * if nothing is contributed yet.
  */
 export function SonataLibrarySurface() {

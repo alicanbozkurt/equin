@@ -43,7 +43,7 @@ export default [
     kind: "debt",
     task: "task-1795999952-4462c1",
     reason:
-      "Files that still state their own insets: content inside the player, its header bands and popovers, the library's sections and onboarding, the sources' loaders and settings. The player's and the song peek's state arms are on the pane part (layout flow, rollout batch 5); the library pane (PaneChrome inset=\"content\"), the immersive player and the ready song peek (their own header bands, no PaneChrome) are not. The rest of the app is linted.",
+      "Files that still state their own insets: content inside the player, its header bands and popovers, the library's sections and onboarding, the sources' loaders and settings. The library pane (layout fill, the theme's content inset) and the player's and the song peek's state arms (layout flow) are on the pane part; the immersive player and the ready song peek (their own header bands, no PaneChrome) are not. The rest of the app is linted.",
   },
   {
     rule: "surface-parts:no-spacing-in-feature-css",

@@ -96,7 +96,7 @@ import { takePlayOnOpen } from "./play-on-open";
  * The library index pane — Sonata's landing surface at bare `/sonata`.
  * `appIndex` marks it as the app's index pane (the empty route resolves here
  * via `useIndexMatch`). Standard chrome with a "Library" title; the
- * `Sonata.Home` gallery owns its scroll inside the chrome's single `PaneScroll`.
+ * `Sonata.Home` gallery scrolls in the part's scroller (`layout="fill"`).
  */
 export const sonataLibraryPane = Pane.define({
   title: "Library",
@@ -108,7 +108,7 @@ export const sonataLibraryPane = Pane.define({
 
 function SonataLibraryBody(): ReactElement {
   return (
-    <PaneChrome pane={sonataLibraryPane} inset="content">
+    <PaneChrome pane={sonataLibraryPane} layout="fill">
       <SonataLibrarySurface />
     </PaneChrome>
   );

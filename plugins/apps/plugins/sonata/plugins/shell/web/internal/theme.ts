@@ -207,6 +207,7 @@ const density = densityGroup.fragment(
     chromePaneTitleRole: "subheading",
     chromePaneTitleEmphasis: "bold",
     contentInset: "max(clamp(16px, 3cqi, 40px), calc((100cqi - 1520px) / 2))",
+    contentInsetContainer: "inline-size",
     // The Sonata settings card (proto-1792907625-p861lr, `.sheet`): 440px
     // wide, its content 18px in — this inset plus the 8px row pad.
     popoverWidthSettings: "27.5rem",
