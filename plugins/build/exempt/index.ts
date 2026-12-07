@@ -29,4 +29,15 @@ export default [
     reason:
       "Breaks one plugin's chunk on purpose: the subject is how a stale tab handles a plugin that really fails to load (the Reload offer), which no forced read can stage.",
   },
+  {
+    rule: "rail/no-rail-in-feature",
+    paths: [
+      "plugins/deployment/web/internal/deployment-chain.tsx",
+      "web/components/build-popover-content.tsx",
+    ],
+    kind: "debt",
+    task: "task-1796601557-bo8xit",
+    reason:
+      "Its host (a popover, a dialog or a companion panel) is not a `Part.Panel` yet, so a strip or a list inside it still reaches or follows the host's rail by hand. Goes when the host stands on the panel part.",
+  },
 ] satisfies Exemptions;

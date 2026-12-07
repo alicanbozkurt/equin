@@ -13,7 +13,7 @@ import type {
   CheckResult,
 } from "@plugins/framework/plugins/tooling/core";
 import { addedExemptions, heldExemptions } from "./debt";
-import { SPACING_RULES } from "./rules";
+import { RATCHETED_RULES } from "./rules";
 
 // Wedge-breaker for metadata-only git reads; see format/core's
 // `GIT_TIMEOUT_MS` for why it is generous.
@@ -56,16 +56,24 @@ export function manifestsAbove(target: string): string[] {
 
 /**
  * The exemptions the ratchet holds that could cover one of `targets`, as the
- * manifests declared them at commit `base`. Each manifest is evaluated, not
- * text-scanned: it is plain data whose only imports are types. A manifest the
- * base lacks contributes nothing; any other failure to read one throws.
+ * manifests declared them at commit `base`, and the ratcheted rules those
+ * manifests name. Each manifest is evaluated, not text-scanned: it is plain
+ * data whose only imports are types. A manifest the base lacks contributes
+ * nothing; any other failure to read one throws.
+ *
+ * A rule none of them names has no baseline at that base: the commit that
+ * adds a rule also adds its first entries. Once that commit is on main a
+ * later base names the rule for as long as the umbrellas that own the
+ * vocabulary (primitives, ui) keep their sanctioned entry, which is among
+ * today's targets; deleting that entry turns the lint on over the whole
+ * umbrella, so it is not a quiet way to drop the baseline.
  */
 async function heldAtBase(
   root: string,
   base: string,
   dir: string,
   targets: readonly string[],
-): Promise<ResolvedExemption[]> {
+): Promise<{ held: ResolvedExemption[]; baselined: Set<string> }> {
   const candidates = [...new Set(targets.flatMap(manifestsAbove))].sort();
   // One listing: which of the candidates exist at the base.
   const manifests = (
@@ -73,26 +81,31 @@ async function heldAtBase(
   )
     .split("\n")
     .filter((line) => line.length > 0);
-  const out: ResolvedExemption[] = [];
+  const held: ResolvedExemption[] = [];
+  const baselined = new Set<string>();
   for (const manifest of manifests) {
     const text = await git(root, ["show", `${base}:${manifest}`]);
-    // Cheap pre-filter: a manifest naming neither rule holds nothing of ours.
-    if (![...SPACING_RULES].some((rule) => text.includes(rule))) continue;
+    // Cheap pre-filter: a manifest naming none of the rules holds nothing of ours.
+    if (![...RATCHETED_RULES].some((rule) => text.includes(rule))) continue;
     const plugin = pluginOf(manifest);
     const file = join(dir, `${plugin.replace(/[^a-z0-9]+/gi, "_")}.ts`);
     await writeFile(file, text);
     const mod = (await import(file)) as { default: unknown };
-    out.push(
-      ...heldExemptions(resolveManifest(plugin, mod.default), SPACING_RULES),
+    const entries = heldExemptions(
+      resolveManifest(plugin, mod.default),
+      RATCHETED_RULES,
     );
+    for (const e of entries) baselined.add(e.rule);
+    held.push(...entries);
   }
-  return out;
+  return { held, baselined };
 }
 
 /**
- * `surface-parts:debt-only-shrinks` — an exemption from the spacing rules
- * (`kind: "debt"` or `"sanctioned"`) covers nothing the merge base with `main`
- * did not already exempt.
+ * `surface-parts:debt-only-shrinks` — an exemption from the spacing rules or
+ * from `rail/no-rail-in-feature` (`kind: "debt"` or `"sanctioned"`) covers
+ * nothing the merge base with `main` did not already exempt, rule by rule.
+ * For the rail rule a `local-part` entry is held too.
  *
  * The debt entries were generated once, one per app that hand-picks spacing
  * today; the sanctioned ones are the two umbrellas that own spacing. They are
@@ -112,7 +125,7 @@ async function heldAtBase(
 export const debtOnlyShrinks: Check = {
   id: "surface-parts:debt-only-shrinks",
   description:
-    "no new exemption from the surface-parts spacing rules: a debt or sanctioned entry must be covered by one at the merge base with main",
+    "no new exemption from the surface-parts spacing rules or rail/no-rail-in-feature: a debt or sanctioned entry must be covered by one at the merge base with main",
 
   // The verdict reads `git merge-base`, a ref read the working-tree hash does
   // not cover: main advancing must re-run this. Same shape as
@@ -135,31 +148,31 @@ export const debtOnlyShrinks: Check = {
 
   async run(ctx): Promise<CheckResult> {
     const repo = await ctx.repo();
-    const now = heldExemptions(await loadExemptions(repo), SPACING_RULES);
-    if (now.length === 0) return { ok: true };
-
     const root = repo.root;
     const base = (await git(root, ["merge-base", "HEAD", "main"])).trim();
     if (base.length === 0) {
       throw new Error(`git merge-base HEAD main produced no sha in ${root}`);
     }
+    const now = heldExemptions(await loadExemptions(repo), RATCHETED_RULES);
+    if (now.length === 0) return { ok: true };
 
     const dir = await mkdtemp(join(tmpdir(), "surface-parts-debt-"));
     try {
+      const { held, baselined } = await heldAtBase(
+        root,
+        base,
+        dir,
+        now.map((e) => e.target),
+      );
       const added = addedExemptions(
-        now,
-        await heldAtBase(
-          root,
-          base,
-          dir,
-          now.map((e) => e.target),
-        ),
+        now.filter((e) => baselined.has(e.rule)),
+        held,
       );
       if (added.length === 0) return { ok: true };
       return {
         ok: false,
-        message: `${added.length} exemption(s) from the surface-parts spacing rules cover what the merge base ${base.slice(0, 10)} did not exempt:\n    ${added.map(describeExemption).join("\n    ")}`,
-        hint: 'These exemptions only shrink: an entry may be narrowed or deleted, never added or widened. New feature code states no inset: put it in a surface (PaneChrome layout, Part.Panel, Part.Card), or declare the one component that needs its own spacing a local part (`kind: "local-part"`, `part: "<Name>"`, its file) in the plugin\'s exempt/index.ts. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.',
+        message: `${added.length} exemption(s) from the spacing and rail rules cover what the merge base ${base.slice(0, 10)} did not exempt:\n    ${added.map(describeExemption).join("\n    ")}`,
+        hint: 'These exemptions only shrink: an entry may be narrowed or deleted, never added or widened. New feature code states no inset and no rail class: put it in a surface (PaneChrome layout, Part.Panel, Part.Card), or declare the one component that needs its own spacing a local part (`kind: "local-part"`, `part: "<Name>"`, its file) in the plugin\'s exempt/index.ts. A local part is for padding only: for rail/no-rail-in-feature no new entry of any kind is accepted. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.',
       };
     } finally {
       await rm(dir, { recursive: true, force: true });

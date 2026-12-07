@@ -1463,6 +1463,36 @@ An independent agent reviewed the diff against the merge base: no blocking findi
 
 Not in a `PaneChrome` at all, so outside a surfaces rollout: Home, Isle, Desktop, Keyboard Party, Places' map, Sonata's player, Mail's reading panes. About 55 sites in all; without Website and Mail, what is left waits on three things: the user's answer on the held panes, a way to say `inset="content"` on the part, and the part's overlay layer.
 
+## Note 2026-12-07: the rail is refused in feature code by its own rule (task-1796601579-lt81k3)
+
+Asked by the user (D17 = A: "remove rail uses from feature code"; target end state one system, the rail deleted). Census: [`2026-12-05-global-edge-spacing-census.md`](2026-12-05-global-edge-spacing-census.md), its task 11. Plan this feeds: [`2026-12-07-global-one-spacing-system-rail-deletion.md`](2026-12-07-global-one-spacing-system-rail-deletion.md), its task 9.
+
+**Result in short.** Feature code is not rail-free and cannot be made so today without moving pixels or adding parts: 6 of 45 class tokens went, 39 remain in 28 files, each now named in a debt list of its own with what its surface is missing. What changed is that the list can no longer grow and is no longer hidden inside the spacing lint's debt.
+
+**Recount** (at `e7c733d847`, class tokens in code, comments excluded; feature = outside `plugins/primitives` and `plugins/ui`, tests, e2e, lint, check and exhibits excluded): 45 tokens in 34 files (`rail-follow` 23, `rail-x-<step>` 11, `rail-bleed` 6, `rail-md`, `rail-sm`, `rail-rows`, `rail-document`, `rail-x-none` 5). The census's "about 48 in about 33" counted with a looser pattern. Disables of the rail's lints: 71 (`no-adhoc-band` 65, `no-unowned-overlay` 6), unchanged.
+
+**What the parts could say, with no prop and no local part** (6 tokens, 6 files, no pixel moved):
+
+- A state in a list's place in a `fill` pane, written `<div className="rail-follow">` around a `Placeholder` or a `Loading`: it is a `PaneMessage` (the pane's text edge, the same number in a `fill` body). Debug's MCP tools and Icons (unavailable arm), the profiling pane's runtime section (loading), Background activity's central-runtime strip.
+- `rail-bleed` on the two tree stacks of plugin-view's Sub-plugins and Depends on / Used by sections: the class moved the stack's own box to the card edge and padded it back, so its rows stood where they stand without it. Deleted.
+
+**What they cannot say** (39 tokens, 28 files), by what unblocks each. These are the debt entries of `rail/no-rail-in-feature` (`./equin exempt list --rule rail/no-rail-in-feature`):
+
+| Group | Files | Tokens | Unblocked by |
+|---|---|---|---|
+| 1. Inside a popover, a dialog or a companion panel: quick-find, notifications (2), version history, the Build popover's strip and deployment chain (5), the menu-bar app grid | 6 | 11 | the host stands on `Part.Panel` (the popover pilot, task-1796601557-bo8xit, and its rollout) |
+| 2. Inside the app sidebar (the rail's owing region): Pages' search and nav row, the conversations sidebar frame | 3 | 3 | the sidebar is a `fill` panel (the plan's task 7) |
+| 3. A strip in or beside a DataView that must pay the list's gutter: Deploy's sessions toolbar, Mail's toolbar (2), the commit diff's notice, Plugin Studio's compositions strips (3), Sonata's library notices, Tasks' decisions submit bar and closed-decisions row | 7 | 10 | DataView pays for its own slots, or a `text` placement that keeps the strip's block padding (the plan's tasks 3 and 4) |
+| 4. A region opened at a distance that is not the surface's, which children read: the file browser (8px), the running-agents band (2px), the attempt pane's row host (2), Deploy's site card body, Debug's boot summary, `GanttMessage`, the two config diffs, the shell output state, the recovery view (3), Sonata's icon rail, reorder's divider | 12 | 15 | the box becomes a surface (a card, a pane layout: pixels move), or the parts export a region placement |
+
+Not replaced by `<Inset>`: where the children are a `Placeholder` or a text `Loading` the pixels would be the same today, but a padder publishes nothing, so a follower placed inside later pays the pane edge a second time (the plan's trap 1b). `Part.State` was not used for group 3 or 4: it adds 8px above and under and its own colour.
+
+**The rule.** `rail/no-rail-in-feature` (`css/rail/lint`): a `rail-*` class token or `railClass()` outside primitives and ui, which exempt themselves. It is a rule of its own because the spacing lint's debt entries cover whole files of content padding, and a rail class in one of them was hidden with it; the spacing lint no longer matches `rail-*`. The 28 files carry per-file debt entries naming their group and the task that removes them. `surface-parts:debt-only-shrinks` now holds this rule too, `local-part` entries included (a local part is no way to keep a rail class), so no new file can write one. Five spacing debt entries whose only content was a rail class are gone with it (those files are now linted for padding).
+
+**Not done, and why.** The 65 `no-adhoc-band` disables stay (decided by the supervisor): they sit on hand-rolled `border-b px-* py-*` strips, moving them onto pane bars moves pixels on about 40 screens, and scoping the rule to primitives has no conforming spelling (a lint contribution can only put file categories out of scope; a path list in `lint/` is refused by `exempt/no-path-allowlist`). They go with the plan's step that deletes the rule. The 6 `no-unowned-overlay` disables go with the overlay hosts.
+
+**Visual result.** Main against the build, 1400x900, by measurement (`surface-shots` / `surface-diff`) and by an independent agent by eye. Nothing moved. Plugin view with its sections open, for `primitives` (also scrolled 500px) and `tasks`: 0 boxes moved, screenshots byte-identical (ba-1796604454-1ty3p5, ba-1796604455-99l3mo). Background activity with the central catalog forced to loading and to failed: the strip's box is the same (x 272, y 40) (ba-1796604457-pmb4ki, ba-1796604458-i5rd1i). Profiling with the runtime profile forced to loading, scrolled to its end: the line's box is the same (x 296, y 835) (ba-1796604460-rm6000). Not compared: the unavailable arms of MCP tools, Icons and Background (a forced read can be loading or failed, not unavailable; read from the stylesheet: `rail-follow` and `rail-x-pane` both pay `--pane-inset` in a `fill` body, and no child follows the rail); phone width; light theme. Behaviour: no scroller, focus target or kept-scroll owner was touched; the scrolled capture of the plugin view matches main's.
+
 ## Migration
 
 1. **Build the parts, change no app.** The reset in the padding utilities and scroller primitives; Pane slots and layouts, Panel, Card, the content parts; the rail compatibility exhibit (an unmigrated DataView and `Loading` on both placements); the unmeasured cases of "Two mechanisms, measured"; one exhibit per recipe; the lint rule with generated debt entries. The four requirements of the held-out section run here.

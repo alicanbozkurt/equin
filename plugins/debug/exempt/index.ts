@@ -7,14 +7,12 @@ export default [
       "plugins/boot-profile/web/components/boot-profile-detail.tsx",
       "plugins/boot-profile/web/components/boot-profile-gantt.tsx",
       "plugins/boot-profile/web/components/boot-profile-live.tsx",
-      "plugins/boot-profile/web/components/boot-summary.tsx",
       "plugins/broadcasts/web/components/broadcasts-panel.tsx",
       "plugins/browser-recordings/web/components/recording-footer.tsx",
       "plugins/browser-recordings/web/components/recordings-section.tsx",
       "plugins/browser-recordings/web/components/run-strip.tsx",
       "plugins/config-orphans/web/components/config-orphans-panel.tsx",
       "plugins/config-orphans/web/components/stranded-config-notice.tsx",
-      "plugins/icons/web/components/icons-page.tsx",
       "plugins/live-state-health/web/components/live-state-health.tsx",
       "plugins/logs/web/components/log-reader.tsx",
       "plugins/logs/web/components/worktree-picker.tsx",
@@ -22,7 +20,6 @@ export default [
       "plugins/memory/web/components/memory-panel.tsx",
       "plugins/profiling/plugins/boot/web/components/boot-section.tsx",
       "plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx",
-      "plugins/profiling/plugins/ops/web/components/gantt-message.tsx",
       "plugins/profiling/plugins/ops/web/components/op-detail.tsx",
       "plugins/profiling/plugins/runtime/web/components/runtime-section.tsx",
       "plugins/profiling/web/components/gantt-container.tsx",
@@ -59,5 +56,16 @@ export default [
     task: "task-1795999952-4462c1",
     reason:
       "Thirty-nine panes are on the pane part (20 layout fill, 19 layout flow: rollout batches 3 and 4). No pane body listed by those batches pads itself any more. What these files still state is content inside a pane: strips above a list, rows, cards, a Gantt's own geometry. The rest of Debug is linted.",
+  },
+  {
+    rule: "rail/no-rail-in-feature",
+    paths: [
+      "plugins/boot-profile/web/components/boot-summary.tsx",
+      "plugins/profiling/plugins/ops/web/components/gantt-message.tsx",
+    ],
+    kind: "debt",
+    task: "task-1796601568-etl7n6",
+    reason:
+      "Opens a region of its own at a distance that is not its surface's, which its children read (rows that follow, a state on a hand-padded edge, a table that bleeds). No surface part states that distance; a padding class in its place would double a follower placed inside. Goes when the box is a surface (a card, a pane layout) or the parts export a region placement.",
   },
 ] satisfies Exemptions;

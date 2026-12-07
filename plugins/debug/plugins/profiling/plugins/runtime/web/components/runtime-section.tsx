@@ -6,6 +6,7 @@ import {
   foldResource,
   ResourceErrorInline,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
   DataView,
@@ -291,11 +292,11 @@ export function RuntimeSection(): ReactElement {
   }, [data]);
 
   if (profile.status === "loading") {
-    // In the DataView's place: on the edge its row bands follow.
+    // In the DataView's place, on the pane's text edge (where its rows stand).
     return (
-      <div className="rail-follow">
+      <PaneMessage>
         <Loading variant="spinner" label="Reading the runtime profile…" />
-      </div>
+      </PaneMessage>
     );
   }
   if (profile.status === "error") {

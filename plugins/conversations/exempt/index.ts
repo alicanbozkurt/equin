@@ -87,7 +87,6 @@ export default [
       "plugins/conversation-view/plugins/user-message/web/components/user-message.tsx",
       "plugins/conversation-view/web/components/conversation-view.tsx",
       "plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx",
-      "plugins/conversations-view/plugins/data-view/web/components/sidebar-frame.tsx",
       "plugins/launch-timeline/web/internal/launches-section.tsx",
       "plugins/prompt-snippets/web/components/snippet-editor.tsx",
       "plugins/recover/web/components/recovery-view.tsx",
@@ -101,5 +100,27 @@ export default [
     task: "task-1795999952-4462c1",
     reason:
       "Sixteen panes are on the pane part: ten on layout fill (the conversation, all conversations, before/after, app preview, push profiling, commits graph, file tree, file peek, shell output, sub-agent report), three on layout page (the agent detail, system agent and agent side panes) and three on layout flow (the agents list, the conversation summary, the workflow node: rollout batch 4). No pane body listed by the rollout batches pads itself any more; agents/web/panes.tsx still states a view card's own p-lg. The rest is content inside a pane, a card, a popover or the transcript. The rest of the plugin is linted.",
+  },
+  {
+    rule: "rail/no-rail-in-feature",
+    paths: [
+      "plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx",
+      "plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx",
+      "plugins/recover/web/components/recovery-view.tsx",
+    ],
+    kind: "debt",
+    task: "task-1796601568-etl7n6",
+    reason:
+      "Opens a region of its own at a distance that is not its surface's, which its children read (rows that follow, a state on a hand-padded edge, a table that bleeds). No surface part states that distance; a padding class in its place would double a follower placed inside. Goes when the box is a surface (a card, a pane layout) or the parts export a region placement.",
+  },
+  {
+    rule: "rail/no-rail-in-feature",
+    paths: [
+      "plugins/conversations-view/plugins/data-view/web/components/sidebar-frame.tsx",
+    ],
+    kind: "debt",
+    task: "task-1796601568-etl7n6",
+    reason:
+      "Inside the app sidebar, which is the rail's owing region (it publishes its inset and each band pays it) and not a panel part: a strip of its own must follow by hand. Goes when the sidebar is a `fill` panel.",
   },
 ] satisfies Exemptions;

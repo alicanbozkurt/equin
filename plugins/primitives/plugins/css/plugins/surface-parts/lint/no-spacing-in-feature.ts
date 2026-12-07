@@ -18,8 +18,7 @@ const createRule = lintRuleCreator(import.meta.url);
  *     `p-card`, `px-chrome`);
  *   - no margin class (`m-*`, `mx-auto`, `-mt-2`, the `my-flow-*` roles) and
  *     no `space-x-*` / `space-y-*`;
- *   - no `rail-*` class: the rail is a private detail of primitives;
- *   - no `<Inset>`, no `insetClass()` / `railClass()`;
+ *   - no `<Inset>`, no `insetClass()`;
  *   - no `padding*` / `margin*` key in a `style` object.
  *
  * NOT seen, each a known way an inset still gets written: a class that pads
@@ -29,6 +28,10 @@ const createRule = lintRuleCreator(import.meta.url);
  * parts); a `style` object that is not written inline; a class built from a
  * template. A per-site `eslint-disable` of this rule is not counted anywhere
  * either.
+ *
+ * A `rail-*` class and `railClass()` are refused by a rule of their own,
+ * `rail/no-rail-in-feature`, with its own debt list: a debt entry of this
+ * rule (a file of hand-written content padding) does not let a rail class in.
  *
  * `gap` is not spacing in this sense: it has one owner by construction (the
  * container) and stays (`<Stack gap>`, `gap-*`).
@@ -52,18 +55,16 @@ const MARGIN = /^-?m(?:[xytrblse]|bs|be)?-./;
 /** An arbitrary property: `[padding:4px]`, `[margin-inline:auto]`. */
 const ARBITRARY = /(?:^|:)\[(?:padding|margin)[a-z-]*:/;
 const SPACE = /^-?space-[xy]-./;
-const RAIL = /^rail-./;
 
 /** `padding`, `paddingInline`, `marginTop`, `padding-left`, … as an object key. */
 const STYLE_KEY = /^(?:padding|margin)(?:$|[A-Z-])/;
 
-const SPACING_CALLS = new Set(["insetClass", "railClass"]);
+const SPACING_CALLS = new Set(["insetClass"]);
 
 function kindOf(token: string): string | null {
   if (PAD.test(token)) return "a padding class";
   if (MARGIN.test(token)) return "a margin class";
   if (SPACE.test(token)) return "a space-between class";
-  if (RAIL.test(token)) return "a rail class";
   return null;
 }
 
@@ -85,7 +86,7 @@ export default function buildRule({
       type: "problem",
       docs: {
         description:
-          "Feature code states no inset: no padding or margin class, no rail-* class, no <Inset>, no insetClass()/railClass(), no padding/margin in a style object. A surface (primitives/css/surface-parts) owns its edge; a component that needs its own inset is a declared local part.",
+          "Feature code states no inset: no padding or margin class, no <Inset>, no insetClass(), no padding/margin in a style object. A surface (primitives/css/surface-parts) owns its edge; a component that needs its own inset is a declared local part.",
       },
       schema: [],
       messages: {
@@ -98,7 +99,7 @@ export default function buildRule({
           "Inside a surface, content lands on the text edge by doing nothing, and the space between blocks is the container's `gap` (`<Stack gap>`). " +
           "There are no shared content parts: content is written by the app, and a component that needs an inset of its own (a row, a note, a tile) is a local part: " +
           'a file of its own, declared in this plugin\'s exempt/index.ts (`kind: "local-part"`, `part: "<Name>"`). ' +
-          "Do not write a `rail-*` class to get the inset back: the rail is private to primitives. " +
+          "Do not write a `rail-*` class to get the inset back: the rail is private to primitives (rail/no-rail-in-feature). " +
           "Recipes to copy: the `surface-parts/recipe-*` exhibits. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.",
       },
     },

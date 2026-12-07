@@ -20,8 +20,6 @@ watchers (`infra/file-watcher/background-arm`) and long-lived processes
 ## Plugin reference
 
 - Description: Umbrella for what the app runs on its own: the catalog every background mechanism reports into, and the page that lists it.
-- Exemptions:
-  - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/catalog/web/components/background-view.tsx` (debt)
 - Sub-plugins:
   - **`catalog`** — Background activity catalog, browser half: the live read of one entry across both halves of the catalog, the countdown to its next run, and the catalog list (a DataView grouped by kind, with status…
   - **`timer`** [exempt] — defineTimer (server): the one sanctioned in-process interval for a worktree backend — each tick a timer:<name> span, recorded in memory (last run, failures, a recent ring), a failing tick rethrown…

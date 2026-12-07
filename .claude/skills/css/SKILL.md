@@ -82,7 +82,7 @@ floats over the label.
 
 ## Who owns the inset: the surface
 
-**Feature code states no inset.** The edge of a surface is the surface's, and a surface is a part ([`css/surface-parts`](../../../plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md)). No padding class, no margin, no `<Inset>`, and **no `rail-*` class**: lint `surface-parts/no-spacing-in-feature`.
+**Feature code states no inset.** The edge of a surface is the surface's, and a surface is a part ([`css/surface-parts`](../../../plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md)). No padding class, no margin, no `<Inset>`, and **no `rail-*` class**: lints `surface-parts/no-spacing-in-feature` and `rail/no-rail-in-feature`.
 
 - **A pane** is `<PaneChrome layout="flow | page | fill" toolbar footer>`. `flow`: cards, a form, a detail. `page`: one centred column whose max width and insets are the app theme's. `fill`: one DataView, a canvas, an editor. `PaneChrome` renders the pane part itself: never write `<Part.Pane>` (lint `surface-parts/no-part-pane-in-feature`).
 - **The body of a popover, menu, sidebar or floating card** is a `Part.Panel`; **a card** is a `Part.Card` (`SectionCard` and `detail-sections` draw one).
@@ -105,7 +105,7 @@ floats over the label.
 </PaneChrome>
 ```
 
-The rail (`rail-<step>`, `rail-follow`, `rail-bleed`, `--rail-*`) is what the shared primitives are built on, and the parts publish it for them. It is private to `plugins/primitives` and `plugins/ui`: read [`css/rail`](../../../plugins/primitives/plugins/css/plugins/rail/CLAUDE.md) only when writing or debugging a primitive.
+The rail (`rail-<step>`, `rail-follow`, `rail-bleed`, `--rail-*`) is what the shared primitives are built on, and the parts publish it for them. It is private to `plugins/primitives` and `plugins/ui`: read [`css/rail`](../../../plugins/primitives/plugins/css/plugins/rail/CLAUDE.md) only when writing or debugging a primitive (lint `rail/no-rail-in-feature`; a state in a list's place in a `fill` pane is a `PaneMessage`, not a `rail-follow` box).
 
 ## Layout primitives
 

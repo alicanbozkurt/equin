@@ -108,7 +108,7 @@ function DependencySection({
   }
 
   return (
-    <Stack direction="col" gap="none" className="rail-bleed">
+    <Stack direction="col" gap="none">
       {tree.roots.map((root, i) => (
         <DepRow key={`${root.id}-${i}`} node={root} depth={0} />
       ))}

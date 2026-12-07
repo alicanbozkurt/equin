@@ -1,6 +1,7 @@
 import noAdhocBand from "./no-adhoc-band";
 import noPadUnderOwner from "./no-pad-under-owner";
 import noPanelBleed from "./no-panel-bleed";
+import noRailInFeature from "./no-rail-in-feature";
 import noUnownedOverlay from "./no-unowned-overlay";
 
 /**
@@ -18,6 +19,11 @@ import noUnownedOverlay from "./no-unowned-overlay";
  * (a `padding="none"` overlay → a step + header/footer/Band), `no-adhoc-band`
  * (a `border-b px-* py-*` strip → header/footer/Band), `no-pad-under-owner`
  * (padding on content a region owner already insets → delete it).
+ *
+ * `no-rail-in-feature` keeps the rail private: outside `plugins/primitives`
+ * and `plugins/ui` (which exempt themselves) no file writes a `rail-*` class.
+ * The feature files that still do carry one debt entry each, and
+ * `surface-parts:debt-only-shrinks` refuses a new one.
  */
 export default {
   name: "rail",
@@ -31,5 +37,6 @@ export default {
     "no-panel-bleed": noPanelBleed,
     "no-adhoc-band": noAdhocBand,
     "no-pad-under-owner": noPadUnderOwner,
+    "no-rail-in-feature": noRailInFeature,
   },
 };

@@ -2038,7 +2038,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `apps/deploy/site-feeds/syndication`
           - `apps/deploy/site-messages/inbox`
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/analytics/plugins/dashboard/web/components/ranked-panel.tsx`, `plugins/analytics/plugins/sessions/web/components/replay-player.tsx`, `plugins/analytics/plugins/sessions/web/components/session-lane.tsx`, `plugins/analytics/plugins/sessions/web/components/session-timeline.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-section.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx`, `plugins/box-link/plugins/site-row/exhibits/internal/site-row-exhibit.tsx`, `plugins/box-link/plugins/site-row/web/components/site-row.tsx`, `plugins/deploy-history/web/components/activity-page.tsx`, `plugins/deployments/web/components/site-banner.tsx`, `plugins/deployments/web/components/site-card.tsx`, `plugins/deployments/web/components/site-overview.tsx`, `plugins/deployments/web/components/site-page.tsx`, `plugins/deployments/web/components/sites-index.tsx`, `plugins/health/web/components/verify-connection.tsx`, `plugins/remote-deploy/web/components/site-parts.tsx`, `plugins/servers/web/components/delete-server-dialog.tsx`, `plugins/servers/web/components/server-create-form.tsx`, `plugins/servers/web/components/server-header.tsx`, `plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx`, `plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx`, `plugins/ssh-setup/web/components/generate-key-step.tsx` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `plugins/analytics/plugins/dashboard/web/components/ranked-panel.tsx`, `plugins/analytics/plugins/sessions/web/components/replay-player.tsx`, `plugins/analytics/plugins/sessions/web/components/session-lane.tsx`, `plugins/analytics/plugins/sessions/web/components/session-timeline.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-section.tsx`, `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx`, `plugins/box-link/plugins/site-row/exhibits/internal/site-row-exhibit.tsx`, `plugins/box-link/plugins/site-row/web/components/site-row.tsx`, `plugins/deploy-history/web/components/activity-page.tsx`, `plugins/deployments/web/components/site-banner.tsx`, `plugins/deployments/web/components/site-card.tsx`, `plugins/deployments/web/components/site-overview.tsx`, `plugins/deployments/web/components/site-page.tsx`, `plugins/deployments/web/components/sites-index.tsx`, `plugins/health/web/components/verify-connection.tsx`, `plugins/remote-deploy/web/components/site-parts.tsx`, `plugins/servers/web/components/delete-server-dialog.tsx`, `plugins/servers/web/components/server-create-form.tsx`, `plugins/servers/web/components/server-header.tsx`, `plugins/site-feeds/plugins/editor/web/components/feeds-page.tsx`, `plugins/site-messages/plugins/mail-flow/exhibits/internal/email-row-exhibit.tsx`, `plugins/ssh-setup/web/components/generate-key-step.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/analytics/plugins/sessions/web/components/sessions-toolbar.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/deployments/web/components/site-card.tsx` (debt)
       - Core:
         - Exports (values): `DEPLOY_CATEGORY_ID`
       - Plugins:
@@ -6581,7 +6584,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
                   - `urlSourceConfigFields`
     - **`file-explorer`** — File explorer app.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/browser/web/components/file-browser-header.tsx`, `plugins/browser/web/components/file-browser.tsx`, `plugins/browser/web/components/file-tree.tsx`, `plugins/places/web/components/places-sidebar.tsx`, `plugins/places/web/components/storage-meter.tsx` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `plugins/browser/web/components/file-browser-header.tsx`, `plugins/browser/web/components/file-browser.tsx`, `plugins/browser/web/components/file-tree.tsx`, `plugins/places/web/components/places-sidebar.tsx`, `plugins/places/web/components/storage-meter.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/browser/web/components/file-browser.tsx` (debt)
       - Plugins:
         - **`attachment-preview`** — An attachment previewed as a side pane through the Files preview (every file-viewer tab, Open with default app, size and age): the attachment/:id pane, homed in Files and opened beside any surface, and the file chip's opener, so clicking an attached file in a prompt opens it there.
           - Web:
@@ -7674,7 +7679,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Imported by: `apps/keyboard-party/isle-building`
     - **`mail`** — Mail (rebuild) — umbrella for the new Mail app: the provider-neutral mail contract, its providers (Gmail first), the cache, the shell and the threads list.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `rail/no-rail-in-feature` — `plugins/threads/web/components/mail-toolbar.tsx` (debt)
       - Plugins:
         - **`avatars`** — Mail's sender pictures, web half: SenderAvatar — a sender's Google contact photo or their domain's BIMI brand logo in the caller's round box, the initials in its place while not known, when there is none or when it would not load (an address never asked for is asked for once, batched per tick); and the contacts scopes' requirement in Settings → Accounts (under Google), so the Accounts pane offers the grant. Mail's sender pictures, server half: the mail_avatars table (one row per sender address Mail has drawn: its picture's attachment and source — people or bimi — and when it was resolved, null while wanted), mail_avatar_domains (each sender domain's BIMI logo, resolved once), mail_avatar_contacts (the People index: every contact address with a photo of its own) and mail_avatar_sync (the contacts sync's last outcome), the mail_avatars_attachments link (each address to its picture, so the attachments' orphan sweep keeps it), and mail.avatars served lookup-only by address.
           - Web:
@@ -9367,7 +9374,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/type-scale --font-weight-semibold`
     - **`pages`** — Notion-like pages app.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/content-search/web/components/pages-search.tsx`, `plugins/history/web/components/edited-history-action.tsx`, `plugins/history/web/components/page-version-preview.tsx`, `plugins/page-author/web/components/page-kind-control.tsx`, `plugins/page-tags/web/components/header-tags.tsx`, `plugins/page-tree/web/components/backlinks-section.tsx`, `plugins/page-tree/web/components/change-cover-popover.tsx`, `plugins/page-tree/web/components/page-cover.tsx`, `plugins/page-tree/web/components/page-header.tsx`, `plugins/page-tree/web/components/pages-sidebar.tsx`, `plugins/page-tree/web/components/trashed-page.tsx`, `plugins/page-tree/web/panes.tsx`, `plugins/shell/web/components/pages-sidebar-row.tsx`, `plugins/welcome/plugins/quick-create/web/components/quick-create-section.tsx`, `plugins/welcome/plugins/recent-pages/web/components/recent-pages-section.tsx` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `plugins/content-search/web/components/pages-search.tsx`, `plugins/history/web/components/edited-history-action.tsx`, `plugins/history/web/components/page-version-preview.tsx`, `plugins/page-author/web/components/page-kind-control.tsx`, `plugins/page-tags/web/components/header-tags.tsx`, `plugins/page-tree/web/components/backlinks-section.tsx`, `plugins/page-tree/web/components/change-cover-popover.tsx`, `plugins/page-tree/web/components/page-cover.tsx`, `plugins/page-tree/web/components/page-header.tsx`, `plugins/page-tree/web/components/pages-sidebar.tsx`, `plugins/page-tree/web/components/trashed-page.tsx`, `plugins/page-tree/web/panes.tsx`, `plugins/shell/web/components/pages-sidebar-row.tsx`, `plugins/welcome/plugins/quick-create/web/components/quick-create-section.tsx`, `plugins/welcome/plugins/recent-pages/web/components/recent-pages-section.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/content-search/web/components/pages-search.tsx`, `plugins/shell/web/components/pages-sidebar-row.tsx` (debt)
       - Plugins:
         - **`agent-origin`** — Agent-origin provenance for pages: presents the exposed `origin` field (Private / Scratch) of the Pages sidebar DataView, so pages written by an automated session land in their own Scratch section of the sidebar. Agent-origin provenance for pages (page_blocks_ext_origin): a create-hook contributor stamps every page written by an automated session (the origin header set to agent) with the script that minted it, the marker's presence is exposed as the `origin` field (agent | user) of every list whose rows are blocks — the Pages sidebar's Private / Scratch sections — and a 24h retention sweep trashes the marked pages.
           - Web:
@@ -10547,7 +10556,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places/places-map`
     - **`plugin-studio`** — Plugin inspection and visualization; home for the plugin graph and contribution tables.
       - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/compositions/plugins/release/plugins/release-logs/web/components/release-log-section.tsx`, `plugins/compositions/web/components/compositions-list.tsx`, `plugins/compositions/web/components/diff-delta.tsx`, `plugins/contributions/web/components/contributions-view.tsx`, `plugins/explorer/web/components/explorer-view.tsx`, `plugins/graph/web/components/graph-view.tsx` (debt)
+        - Exempts itself from:
+          - `surface-parts/no-spacing-in-feature` — `plugins/compositions/plugins/release/plugins/release-logs/web/components/release-log-section.tsx`, `plugins/compositions/web/components/compositions-list.tsx`, `plugins/compositions/web/components/diff-delta.tsx`, `plugins/contributions/web/components/contributions-view.tsx`, `plugins/explorer/web/components/explorer-view.tsx`, `plugins/graph/web/components/graph-view.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/compositions/web/components/compositions-list.tsx` (debt)
       - Plugins:
         - **`compositions`** — Compositions pane: list named compositions and open a composition's detail pane, whose sections (draft, closure, release) are contributed by sub-plugins.
           - Web:
@@ -12268,6 +12279,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/notation/web/components/notation.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+          - `rail/no-rail-in-feature` — `plugins/library/web/components/section-pane.tsx` (debt)
+          - `rail/no-rail-in-feature` — `plugins/library/web/components/song-library.tsx` (debt)
       - Plugins:
         - **`audio`** — Audio playback umbrella for Sonata: engine + instruments.
           - Plugins:
@@ -18730,6 +18743,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `page-hosts-on-demand` — `web/index.ts` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `exhibits/internal/update-pill.tsx`, `plugins/build-logs/web/components/build-log-section.tsx`, `plugins/deployment/web/internal/deployment-chain.tsx`, `web/components/build-button.tsx`, `web/components/build-popover-content.tsx` (debt)
       - `e2e-harness/no-request-interception` — `e2e/stale-tab-reload.ts` (sanctioned)
+      - `rail/no-rail-in-feature` — `plugins/deployment/web/internal/deployment-chain.tsx`, `web/components/build-popover-content.tsx` (debt)
   - Plugins:
     - **`build-commits`** — Commits included since the previous build, shown in the build detail pane.
       - Web:
@@ -19448,6 +19462,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `boundaries/no-platform-api` — `server/internal/checkout-root.ts`, `server/internal/commit-values.ts`, `server/internal/contained-path.ts`, `server/internal/checkout-raw.ts`, `server/internal/resolve-worktree-path.ts` (debt)
       - `surface-parts/no-spacing-in-feature` — `plugins/commit-detail/web/components/commit-diff-view.tsx`, `plugins/commit-detail/web/components/commit-message.tsx`, `plugins/file-resolve/web/internal/file-disambiguation.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/commit-detail/web/components/commit-diff-view.tsx` (debt)
   - Plugins:
     - **`code-api`** — Typed contracts for the worktree code reads: the code.* live values (file, file-diff, dir, commit-info, commit-files, push-files). A leaf library so both code-explorer (routes, handlers, explorer UI) and the conversation file-pane/commits-graph/docs-button consumers import the contracts without forming a code-explorer ⇄ file-pane import cycle.
       - Core:
@@ -20038,6 +20053,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Exempts itself from:
           - `gateway-port:no-port-literal` — `rust/src/gateway.rs` (sanctioned)
           - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `rail/no-rail-in-feature` — `plugins/app-grid/web/components/app-grid.tsx` (debt)
       - Plugins:
         - **`app-grid`** — The menu-bar panel's app grid (MenuBar.Section 'apps'): every Apps.App but the current app and the home app (the desktop included: its URL is its base path as a route prefix) — as the icons DataView over the installedApp row kind, laid out as a menu's grid (viewOptions.icons.menu: four cells sharing the panel's width) (the tile and name Home and the launcher draw), each tile wearing its app's badge. Scrolling past four rows; drag moves the app in the one app order every list of apps shares (useAppManualOrder, the rail's layout). A tile opens its app in its own OS window through the helper (launchApp) — every app has its shim, kept by the helper ahead of any click (useNativeApps, the helper's installed set); in the default browser (openUrl) only for an app with no shim (a helper that keeps no apps); in this tab when the panel is not inside the helper. On hover a tile offers a pin (AppGridActions 'pin'): keeps the app in the Dock / GNOME dash through the helper's bridge (pinApp — a device power, never the server's) — hidden once pinned (re-read on each panel open, so it follows the Dock itself) or where the helper cannot pin, a spinner while pending, an error mark when the pin failed.
           - Web:
@@ -20486,6 +20502,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `relocate:moved-plugins-unnamed` — `core/internal/merge/merge-corpus.json` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `plugins/auto-merge/web/components/auto-merge-banner.tsx`, `plugins/auto-merge/web/components/auto-merge-nav.tsx`, `plugins/config-link/web/components/config-popover-header.tsx`, `plugins/settings/exhibits/internal/field-gallery.tsx`, `plugins/settings/web/components/config-detail.tsx`, `plugins/settings/web/components/conflict-diff.tsx`, `plugins/settings/web/components/invalid-diff.tsx` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+      - `rail/no-rail-in-feature` — `plugins/settings/web/components/conflict-diff.tsx`, `plugins/settings/web/components/invalid-diff.tsx` (debt)
   - Test helpers:
     - Server: `@plugins/config_v2/server/testing`
       - `diskConfigGitLayer` — The committed config layer a browser host bundles (`config_v2/bundled-layer`, which reads it through vite's `import.meta.glob` — absent under `bun test`), provided from the same files read off disk: for a suite booting a portable graph without the computer.
@@ -21201,7 +21218,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `ids:pk-declared` — `server/internal/tables-turn-completed-event.ts` (debt)
       - `boundaries/no-platform-api` — `server/internal/lifecycle.ts`, `server/internal/locate-cut.ts`, `server/internal/status-reconciler.ts` (debt)
-      - `surface-parts/no-spacing-in-feature` — `plugins/agent-thread/web/components/agent-thread-view.tsx`, `plugins/agent-thread/web/components/agent-thread.tsx`, `plugins/agent-thread/web/components/composer.tsx`, `plugins/agents/web/components/system-folder.tsx`, `plugins/agents/web/panes.tsx`, `plugins/before-after/web/components/artifacts-section.tsx`, `plugins/before-after/web/components/full-screen.tsx`, `plugins/before-after/web/components/pair-viewer.tsx`, `plugins/before-after/web/components/tool-view.tsx`, `plugins/before-after/web/panes.tsx`, `plugins/conversation-preprompt/web/components/preprompt-chip.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/screenshot/web/components/screenshot-section.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/skill/web/components/skill-section.tsx`, `plugins/conversation-view/plugins/artifacts/web/components/artifact-section.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-chip.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-graph-body.tsx`, `plugins/conversation-view/plugins/dependencies/web/components/dep-section.tsx`, `plugins/conversation-view/plugins/header/web/components/header-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/assistant-text/web/components/assistant-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web/components/collapsible-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/compaction/web/components/compaction-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/preprompt/web/components/preprompt-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/request-shape/web/components/request-shape-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/subagents/web/components/subagent-pane-body.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/summary/web/components/summary-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-report-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/ask-user-question/web/components/option-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash/web/components/bash-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/flag-raise/web/components/flag-raise-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/backlog-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/list-agents-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/task-tree-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/search-tools/web/components/search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/send-message/web/components/send-message-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/web/components/task-progress-overlay.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/web-search/web/components/web-search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-graph.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-node-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/hook-band.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/tool-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/plugins/context/web/components/context-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/web/components/transcript-stats-strip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-image/web/components/user-image-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-text/web/components/user-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/echo-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/jsonl-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/pending-content-indicator.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx`, `plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx`, `plugins/conversation-view/plugins/op-status/web/components/op-status-banner.tsx`, `plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/conversation-view/plugins/status/web/components/stuck-turn-notice.tsx`, `plugins/conversation-view/plugins/turn-summary/web/components/turn-summary-card.tsx`, `plugins/conversation-view/plugins/user-message/web/components/user-message.tsx`, `plugins/conversation-view/web/components/conversation-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/sidebar-frame.tsx`, `plugins/launch-timeline/web/internal/launches-section.tsx`, `plugins/prompt-snippets/web/components/snippet-editor.tsx`, `plugins/recover/web/components/recovery-view.tsx`, `plugins/runtime-sdk/web/components/account-head.tsx`, `plugins/runtime-sdk/web/components/claude-account-foot.tsx`, `plugins/runtime-sdk/web/components/claude-accounts.tsx`, `plugins/runtime-sdk/web/components/error-stopped.tsx`, `plugins/summary/web/components/summary-pane.tsx` (debt)
+      - `surface-parts/no-spacing-in-feature` — `plugins/agent-thread/web/components/agent-thread-view.tsx`, `plugins/agent-thread/web/components/agent-thread.tsx`, `plugins/agent-thread/web/components/composer.tsx`, `plugins/agents/web/components/system-folder.tsx`, `plugins/agents/web/panes.tsx`, `plugins/before-after/web/components/artifacts-section.tsx`, `plugins/before-after/web/components/full-screen.tsx`, `plugins/before-after/web/components/pair-viewer.tsx`, `plugins/before-after/web/components/tool-view.tsx`, `plugins/before-after/web/panes.tsx`, `plugins/conversation-preprompt/web/components/preprompt-chip.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/screenshot/web/components/screenshot-section.tsx`, `plugins/conversation-view/plugins/artifacts/plugins/skill/web/components/skill-section.tsx`, `plugins/conversation-view/plugins/artifacts/web/components/artifact-section.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-chip.tsx`, `plugins/conversation-view/plugins/commits-graph/web/components/commits-graph-body.tsx`, `plugins/conversation-view/plugins/dependencies/web/components/dep-section.tsx`, `plugins/conversation-view/plugins/header/web/components/header-chip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/assistant-text/web/components/assistant-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/collapsible-card/web/components/collapsible-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/compaction/web/components/compaction-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/preprompt/web/components/preprompt-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/request-shape/web/components/request-shape-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/subagents/web/components/subagent-pane-body.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/summary/web/components/summary-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-report-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/agent/web/components/agent-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/ask-user-question/web/components/option-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/bash/web/components/bash-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/flag-raise/web/components/flag-raise-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/backlog-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/list-agents-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/orchestration-tools/web/components/task-tree-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/search-tools/web/components/search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/send-message/web/components/send-message-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/task-tools/web/components/task-progress-overlay.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/web-search/web/components/web-search-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-graph.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-node-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/plugins/workflow/web/components/workflow-tool-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/hook-band.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/tool-call/web/components/tool-section.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/plugins/context/web/components/context-card.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/transcript-stats/web/components/transcript-stats-strip.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-image/web/components/user-image-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/plugins/user-text/web/components/user-text-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/echo-row.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/jsonl-pane.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/pending-content-indicator.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/transcript-view.tsx`, `plugins/conversation-view/plugins/jsonl-viewer/web/components/turn-section.tsx`, `plugins/conversation-view/plugins/markdown-extensions/web/internal/code-enhancer.tsx`, `plugins/conversation-view/plugins/op-status/web/components/op-status-banner.tsx`, `plugins/conversation-view/plugins/pending-turn/web/components/pending-turn-card.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip-bar.tsx`, `plugins/conversation-view/plugins/prompt-templates/web/components/template-chip.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/conversation-view/plugins/status/web/components/stuck-turn-notice.tsx`, `plugins/conversation-view/plugins/turn-summary/web/components/turn-summary-card.tsx`, `plugins/conversation-view/plugins/user-message/web/components/user-message.tsx`, `plugins/conversation-view/web/components/conversation-view.tsx`, `plugins/conversations-view/plugins/data-view/web/components/conversations-sidebar-data-view.tsx`, `plugins/launch-timeline/web/internal/launches-section.tsx`, `plugins/prompt-snippets/web/components/snippet-editor.tsx`, `plugins/recover/web/components/recovery-view.tsx`, `plugins/runtime-sdk/web/components/account-head.tsx`, `plugins/runtime-sdk/web/components/claude-account-foot.tsx`, `plugins/runtime-sdk/web/components/claude-accounts.tsx`, `plugins/runtime-sdk/web/components/error-stopped.tsx`, `plugins/summary/web/components/summary-pane.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/conversation-view/plugins/jsonl-viewer/plugins/background-shells/web/components/shell-output-section.tsx`, `plugins/conversation-view/plugins/running-agents/web/components/running-agents-band.tsx`, `plugins/recover/web/components/recovery-view.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/conversations-view/plugins/data-view/web/components/sidebar-frame.tsx` (debt)
   - Plugins:
     - **`agent-launch`** — What every app-launched agent starts with, whatever runtime hosts it: the agent process's allowlisted environment (the env -i wrapper, the values it delivers, its PATH and login shell — agentSessionLaunch), the fixed CLI settings, the policy every runtime launches with (the agent-policy guards and deny rules, the compaction hook) and the one merge of the launch's settings fragments.
       - Cross-plugin:
@@ -29997,7 +30016,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
   - Cross-plugin:
     - Imported by: `infra/host/io-health`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/boot-profile/web/components/boot-profile-detail.tsx`, `plugins/boot-profile/web/components/boot-profile-gantt.tsx`, `plugins/boot-profile/web/components/boot-profile-live.tsx`, `plugins/boot-profile/web/components/boot-summary.tsx`, `plugins/broadcasts/web/components/broadcasts-panel.tsx`, `plugins/browser-recordings/web/components/recording-footer.tsx`, `plugins/browser-recordings/web/components/recordings-section.tsx`, `plugins/browser-recordings/web/components/run-strip.tsx`, `plugins/config-orphans/web/components/config-orphans-panel.tsx`, `plugins/config-orphans/web/components/stranded-config-notice.tsx`, `plugins/icons/web/components/icons-page.tsx`, `plugins/live-state-health/web/components/live-state-health.tsx`, `plugins/logs/web/components/log-reader.tsx`, `plugins/logs/web/components/worktree-picker.tsx`, `plugins/mcp-tools/web/components/tools-view.tsx`, `plugins/memory/web/components/memory-panel.tsx`, `plugins/profiling/plugins/boot/web/components/boot-section.tsx`, `plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx`, `plugins/profiling/plugins/ops/web/components/gantt-message.tsx`, `plugins/profiling/plugins/ops/web/components/op-detail.tsx`, `plugins/profiling/plugins/runtime/web/components/runtime-section.tsx`, `plugins/profiling/web/components/gantt-container.tsx`, `plugins/profiling/web/components/gantt-view.tsx`, `plugins/profiling/web/components/multi-span-lane.tsx`, `plugins/profiling/web/components/shared.tsx`, `plugins/profiling/web/components/wait-work-row.tsx`, `plugins/queue/web/components/detail-kit.tsx`, `plugins/queue/web/components/run-strip.tsx`, `plugins/render-profiler/web/components/initiator-row.tsx`, `plugins/render-profiler/web/components/remount-row.tsx`, `plugins/render-profiler/web/components/render-profiler-pane.tsx`, `plugins/reports/web/components/report-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-glance.tsx`, `plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx`, `plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx`, `plugins/tests/web/components/file-detail.tsx`, `plugins/tests/web/components/tests-view.tsx`, `plugins/timeline/web/components/detail-strip.tsx`, `plugins/timeline/web/components/gantt-rows.tsx`, `plugins/timeline/web/components/timeline-view.tsx`, `plugins/timeline/web/components/worktree-group.tsx`, `plugins/trace/plugins/boot/web/components/boot-lane.tsx`, `plugins/trace/plugins/client-boot/web/components/client-boot-lane.tsx`, `plugins/trace/plugins/contention/web/components/contention-lane.tsx`, `plugins/trace/plugins/gates/web/components/gates-lane.tsx`, `plugins/trace/plugins/pane/web/components/trace-detail.tsx`, `plugins/trace/plugins/spans/web/components/spans-lane.tsx`, `plugins/trace/plugins/stall/web/components/stall-lane.tsx`, `plugins/worktree-cleanup/web/components/worktree-cleanup-panel.tsx` (debt)
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `plugins/boot-profile/web/components/boot-profile-detail.tsx`, `plugins/boot-profile/web/components/boot-profile-gantt.tsx`, `plugins/boot-profile/web/components/boot-profile-live.tsx`, `plugins/broadcasts/web/components/broadcasts-panel.tsx`, `plugins/browser-recordings/web/components/recording-footer.tsx`, `plugins/browser-recordings/web/components/recordings-section.tsx`, `plugins/browser-recordings/web/components/run-strip.tsx`, `plugins/config-orphans/web/components/config-orphans-panel.tsx`, `plugins/config-orphans/web/components/stranded-config-notice.tsx`, `plugins/live-state-health/web/components/live-state-health.tsx`, `plugins/logs/web/components/log-reader.tsx`, `plugins/logs/web/components/worktree-picker.tsx`, `plugins/mcp-tools/web/components/tools-view.tsx`, `plugins/memory/web/components/memory-panel.tsx`, `plugins/profiling/plugins/boot/web/components/boot-section.tsx`, `plugins/profiling/plugins/ops/plugins/op-gantt/web/components/op-gantt.tsx`, `plugins/profiling/plugins/ops/web/components/op-detail.tsx`, `plugins/profiling/plugins/runtime/web/components/runtime-section.tsx`, `plugins/profiling/web/components/gantt-container.tsx`, `plugins/profiling/web/components/gantt-view.tsx`, `plugins/profiling/web/components/multi-span-lane.tsx`, `plugins/profiling/web/components/shared.tsx`, `plugins/profiling/web/components/wait-work-row.tsx`, `plugins/queue/web/components/detail-kit.tsx`, `plugins/queue/web/components/run-strip.tsx`, `plugins/render-profiler/web/components/initiator-row.tsx`, `plugins/render-profiler/web/components/remount-row.tsx`, `plugins/render-profiler/web/components/render-profiler-pane.tsx`, `plugins/reports/web/components/report-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-detail.tsx`, `plugins/sentinel/plugins/health-row/web/components/machine-watcher-glance.tsx`, `plugins/slow-ops/plugins/cluster/web/components/cluster-view.tsx`, `plugins/slow-ops/plugins/pane/web/components/slow-op-detail.tsx`, `plugins/tests/web/components/file-detail.tsx`, `plugins/tests/web/components/tests-view.tsx`, `plugins/timeline/web/components/detail-strip.tsx`, `plugins/timeline/web/components/gantt-rows.tsx`, `plugins/timeline/web/components/timeline-view.tsx`, `plugins/timeline/web/components/worktree-group.tsx`, `plugins/trace/plugins/boot/web/components/boot-lane.tsx`, `plugins/trace/plugins/client-boot/web/components/client-boot-lane.tsx`, `plugins/trace/plugins/contention/web/components/contention-lane.tsx`, `plugins/trace/plugins/gates/web/components/gates-lane.tsx`, `plugins/trace/plugins/pane/web/components/trace-detail.tsx`, `plugins/trace/plugins/spans/web/components/spans-lane.tsx`, `plugins/trace/plugins/stall/web/components/stall-lane.tsx`, `plugins/worktree-cleanup/web/components/worktree-cleanup-panel.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/boot-profile/web/components/boot-summary.tsx`, `plugins/profiling/plugins/ops/web/components/gantt-message.tsx` (debt)
   - Plugins:
     - **`backend-crash`** — Backend death report renderers: one-line Debug → Reports summaries for backend-crash (worktree, signal, uptime, Bun's panic line), backend-exit (worktree, exit code, booting or how long after ready) and backend-crash-loop (worktree, deaths and span, causes, looping or ended). The backend death report kinds, filed by the gateway through the report outbox for every backend (central and main included) death it did not cause, drained by main: backend-crash (a signal it did not send — the signal, Bun's panic line and bun.report link, the macOS crash report's location), backend-exit (an exit code nobody asked for — the code, whether it died booting or serving) and backend-crash-loop (a worktree that keeps dying: the deaths, their causes, the last one's stderr), each with the dead process's last stderr lines. Main's own deaths are filed by the next main backend that lives long enough to drain the outbox.
       - Web:
@@ -30878,10 +30899,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `DebugApp.Sidebar` "Icons"
           - `sources` "Matrix" → `MatrixSource`
           - `sources` "By set" → `BySetSource`
-        - Uses: 29 symbols — full list in [`plugins/debug/plugins/icons/REFERENCE.md`](../plugins/debug/plugins/icons/REFERENCE.md)
+        - Uses: 30 symbols — full list in [`plugins/debug/plugins/icons/REFERENCE.md`](../plugins/debug/plugins/icons/REFERENCE.md)
           - `primitives/data-view` ×6
           - `ui/icons` ×6
-          - `primitives/pane` ×3
+          - `primitives/pane` ×4
           - `primitives/css/toggle-chip` ×2
           - `apps-core.Apps`
           - `apps/debug/shell.DebugApp`
@@ -30898,7 +30919,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Uses tokens:
           - `ui/tokens/color-palette --border`
-          - `ui/tokens/density --chrome-pad-x`
           - `ui/tokens/shape --spacing`
     - **`latency-ledger`** — The browser half of the latency ledger: times every page load and in-app navigation until every list on screen has its data, and the delay of every update pushed into the tab, and posts them as per-minute histograms at most once a minute. The server half of the latency ledger: counts every delivery to a tab, every 10 s thread-lag sample and every stack sample by owning plugin into per-minute histograms, merges the browser's page-load / navigation / update-delay minutes into the same rows, and answers p50 / p95 for any window split into calm and under-pressure minutes, with the track's exit criteria as pass / fail.
       - Web:
@@ -31258,9 +31278,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/section-card.SectionCard`
           - `primitives/syntax-highlight.HighlightedCode`
       - Cross-plugin:
-        - Uses tokens:
-          - `ui/tokens/density --chrome-pad-x`
-          - `ui/tokens/shape --spacing`
+        - Uses tokens: `ui/tokens/shape --spacing`
     - **`memory`** — Browse Claude Code auto-memory files for the current project. The memory.files listing and memory.file content live values, each watched through the dir hub.
       - Web:
         - Slots: `memoryPane.Actions`
@@ -31915,6 +31933,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/data-view.defineDataView`
               - `primitives/data-view.FieldDef`
               - `primitives/loading.Loading`
+              - `primitives/pane.PaneMessage`
           - Server:
             - Contributes: `resource.declare` "runtime-profiler.profile"
             - Uses:
@@ -31956,7 +31975,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - Cross-plugin:
             - Uses tokens:
               - `ui/tokens/color-palette --muted-foreground`
-              - `ui/tokens/density --chrome-pad-x`
               - `ui/tokens/density --space-md`
               - `ui/tokens/font-family --font-mono`
               - `ui/tokens/type-scale --font-scale`
@@ -40453,7 +40471,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`history`** — Umbrella for the reusable version-history primitive: the domain-agnostic versioning engine substrate (more sub-plugins to follow).
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `rail/no-rail-in-feature` — `plugins/dialog/web/components/version-history-dialog.tsx` (debt)
   - Plugins:
     - **`dialog`** — Reusable version-history UI: the <VersionHistoryDialog> dialog — the timeline as a live DataView with a Restore row action, the active version's preview injected via renderPreview, navigation owned by the host.
       - Web:
@@ -40916,8 +40936,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - Cross-plugin:
         - Imported by: `apps/sonata/sources/ultimate-guitar/alignment`
     - **`background`** — Umbrella for what the app runs on its own: the catalog every background mechanism reports into, and the page that lists it.
-      - Exemptions:
-        - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/catalog/web/components/background-view.tsx` (debt)
       - Plugins:
         - **`catalog`** — Background activity catalog, browser half: the live read of one entry across both halves of the catalog, the countdown to its next run, and the catalog list (a DataView grouped by kind, with status, trigger in words, next and last run) and entry detail (scope, declaring plugin, recent runs with a row-action slot the mounting app fills, Run now) components — mounted as panes by Debug → Background activity. Background activity catalog: defineBackgroundKind registers a provider (a mechanism that runs things on its own: jobs, warm-ups, timers) that lists its entries with trigger, scope and latest run, its recent runs and an optional Run now; the catalog merges every provider into the pushed background.catalog value (throttled), serves background.recent-runs per entry and POST /api/background/run-now, fills event-triggered entries' event names from contributed BackgroundTriggerSource annotations, and names no provider. Background activity catalog, central half: defineBackgroundKind registers a provider for what the machine-wide central runtime runs on its own, merged into the pushed background.central-catalog value (every entry scope central) with background.central-recent-runs per entry.
           - Web:
@@ -41007,9 +41025,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `RECENT_RUNS_MAX`
               - `runBackgroundNowEndpoint`
           - Cross-plugin:
-            - Uses tokens:
-              - `ui/tokens/density --chrome-pad-x`
-              - `ui/tokens/shape --spacing`
+            - Uses tokens: `ui/tokens/shape --spacing`
             - Imported by:
               - `debug/background`
               - `debug/background/investigate`
@@ -56414,6 +56430,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `surface-parts/no-part-pane-in-feature` — `plugins/pane/web/components/pane-chrome.tsx`, `plugins/css/plugins/surface-parts` (sanctioned)
       - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
       - `surface-parts:no-spacing-in-feature-css` — `.` (sanctioned)
+      - `rail/no-rail-in-feature` — `.` (sanctioned)
   - Plugins:
     - **`action-presentation`** — The shrink-ladder seam between a widget and the bar that hosts it: useActionForm declares the smaller forms a widget can render ITSELF as (and how eagerly it yields room to its neighbours) and reads back the form the region assigned — one hook, both directions. A region can only hand a widget a form that widget declared, so a rich control can never be transformed into something it is not; PanelActionRow renders the 'row' rung, the one IconButton declares — a labelled row that stands alone in the always-mounted overflow panel, never a menu item.
       - Web:
@@ -58064,6 +58081,27 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/ui-kit`
               - `primitives/data-view`
               - `primitives/detail-sections`
+          - Exemptions:
+            - Exempted by:
+              - `apps/deploy` (2 debt)
+              - `apps/file-explorer` (1 debt)
+              - `apps/mail` (1 debt)
+              - `apps/pages` (2 debt)
+              - `apps/plugin-studio` (1 debt)
+              - `apps/sonata` (2 debt)
+              - `build` (2 debt)
+              - `code-explorer` (1 debt)
+              - `companions/menu-bar` (1 debt)
+              - `config_v2` (2 debt)
+              - `conversations` (4 debt)
+              - `debug` (2 debt)
+              - `history` (1 debt)
+              - `primitives` (0 debt)
+              - `reorder` (1 debt)
+              - `search` (1 debt)
+              - `shell` (1 debt)
+              - `tasks` (3 debt)
+              - `ui` (0 debt)
         - **`resizable`** — Resizable panel groups in the ui-kit look (react-resizable-panels): ResizablePanelGroup, ResizablePanel and ResizableHandle.
           - Web:
             - Uses: `primitives/css/ui-kit.cn`
@@ -58584,8 +58622,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `companions/menu-bar` (1 debt)
               - `companions/panel` (1 debt)
               - `config_v2` (7 debt)
-              - `conversations` (73 debt)
-              - `debug` (50 debt)
+              - `conversations` (72 debt)
+              - `debug` (47 debt)
               - `fields/date` (1 debt)
               - `fields/formatted-text` (1 debt)
               - `fields/json` (1 debt)
@@ -58597,7 +58635,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `hints` (1 debt)
               - `history` (1 debt)
               - `infra/attachments` (1 debt)
-              - `infra/background` (1 debt)
               - `infra/claude-cli` (1 debt)
               - `infra/events-test` (1 debt)
               - `integrations/youtube` (1 debt)
@@ -64394,10 +64431,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `ui/tokens/density --space-md`
           - `ui/tokens/density --space-sm`
           - `ui/tokens/shape --spacing`
-        - Imported by: 227 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
+        - Imported by: 228 plugins — full list in [`plugins/primitives/plugins/pane/REFERENCE.md`](../plugins/primitives/plugins/pane/REFERENCE.md)
           - `apps` ×83
           - `conversations` ×33
-          - `debug` ×29
+          - `debug` ×30
           - `active-data` ×13
           - `tasks` ×12
           - `primitives` ×10
@@ -67111,6 +67148,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `react-compiler:no-silent-skips` — `web/internal/area-writes.ts` (debt)
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
+      - `rail/no-rail-in-feature` — `plugins/node-types/plugins/divider/web/components/divider-box.tsx` (debt)
   - Shared:
     - Exports (types): `ReorderableSlot`
     - Exports (values):
@@ -68995,6 +69033,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `surface-parts/no-spacing-in-feature` — `.` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
+      - `rail/no-rail-in-feature` — `plugins/quick-find/web/components/quick-find-dialog.tsx` (debt)
   - Plugins:
     - **`engine`** — Domain-agnostic indexed full-text search substrate: search_documents table (tsvector GIN), generic index API, the live search.results typed-query value, and the GET /api/search endpoint.
       - Server:
@@ -69167,7 +69206,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
       - `tasks/supervisor-roles/pane`
       - `tasks/task-detail`
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `plugins/global-action-bar/web/components/global-action-bar.tsx`, `plugins/health-report/web/components/health-row.tsx`, `plugins/notifications/plugins/native/web/components/native-notifications.tsx`, `plugins/notifications/web/components/bell-button.tsx`, `plugins/notifications/web/components/notification-view.tsx`, `plugins/notifications/web/components/notifications-panel.tsx` (debt)
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `plugins/global-action-bar/web/components/global-action-bar.tsx`, `plugins/health-report/web/components/health-row.tsx`, `plugins/notifications/plugins/native/web/components/native-notifications.tsx`, `plugins/notifications/web/components/bell-button.tsx`, `plugins/notifications/web/components/notification-view.tsx`, `plugins/notifications/web/components/notifications-panel.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/notifications/web/components/notifications-panel.tsx` (debt)
   - Plugins:
     - **`action-bar`** — Shared cross-app action set. Defines the ActionBar.Item slot that plugins contribute their toolbar actions to, and the ActionBar.ViewOption slot for view options (surface mode, fullscreen, layout editing) folded behind the bar's gear popover; the global-action-bar plugin renders both, gating each contribution by the audience it declares (a developer-audience one shows only in Developer mode). ActionBar.Activity (background work as a ring around the collapsed bar's health dot) and ActionBar.Glance (compact chips beside it) keep that work visible while the floating bar is collapsed.
       - Web:
@@ -70485,6 +70526,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
     - Exempts itself from:
       - `surface-parts/no-spacing-in-feature` — `plugins/attempt-view/web/components/attempt-pane.tsx`, `plugins/automations/web/components/prompt-section.tsx`, `plugins/decisions/plugins/page-block/web/components/task-decisions-block.tsx`, `plugins/decisions/web/components/submit-bar.tsx`, `plugins/decisions/web/components/task-decisions-panel.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/events-section.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/role-detail.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/setting-row.tsx`, `plugins/task-description/web/components/description-view.tsx`, `plugins/task-draft-form/web/components/chain-connector.tsx`, `plugins/task-draft-form/web/components/task-draft-form.tsx`, `plugins/task-events/web/components/task-events.tsx`, `plugins/task-preprompt/web/components/preprompt-pill.tsx`, `plugins/task-triage/web/components/triage-card.tsx` (debt)
       - `surface-parts:no-spacing-in-feature-css` — `plugins/supervisor-roles/plugins/spend/web/components/spend.css` (debt)
+      - `rail/no-rail-in-feature` — `plugins/attempt-view/web/components/attempt-pane.tsx` (debt)
+      - `rail/no-rail-in-feature` — `plugins/decisions/web/components/submit-bar.tsx`, `plugins/decisions/web/components/task-decisions-panel.tsx` (debt)
   - Plugins:
     - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
       - Web:
@@ -74527,7 +74570,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
 
 - **`ui`** — Umbrella for pluggable UI components with switchable visual variants.
   - Exemptions:
-    - Exempts itself from: `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
+    - Exempts itself from:
+      - `surface-parts/no-spacing-in-feature` — `.` (sanctioned)
+      - `rail/no-rail-in-feature` — `.` (sanctioned)
   - Plugins:
     - **`breadcrumb-separator`** — Breadcrumb-separator region (chevron / slash). Contributes its variant-region host into BreadcrumbSlots.Separator.
       - Web:
@@ -76123,20 +76168,20 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 377 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+            - Tokens used by: 374 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
               - `apps` ×80
               - `primitives` ×75
               - `conversations` ×50
               - `ui` ×30
-              - `debug` ×29
+              - `debug` ×27
               - `page` ×21
               - `plugin-meta` ×13
               - `tasks` ×11
               - `fields` ×9
-              - `infra` ×5
               - `reorder` ×5
               - `review` ×5
               - `shell` ×5
+              - `infra` ×4
               - `stats` ×4
               - `apps-core` ×3
               - `build` ×3

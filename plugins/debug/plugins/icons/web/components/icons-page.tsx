@@ -8,6 +8,7 @@ import { useLive } from "@plugins/network/plugins/live/web";
 import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Rigid } from "@plugins/primitives/plugins/css/plugins/rigid/web";
 import { Fill } from "@plugins/primitives/plugins/css/plugins/fill/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import {
   SegmentedControl,
@@ -111,11 +112,11 @@ export function IconsPage(): ReactElement {
       <Fill>
         {manifest.status === "unavailable" ? (
           // A switcher source cannot carry the unavailable arm (data-view):
-          // the page says it in the switcher's place, on the edge its row
-          // bands follow.
-          <div className="rail-follow">
+          // the page says it in the switcher's place, on the pane's text
+          // edge (where its rows stand).
+          <PaneMessage>
             <Placeholder tone="muted">{manifest.message}</Placeholder>
-          </div>
+          </PaneMessage>
         ) : (
           <DataViewSwitcher
             storageKey={ICONS_VIEW}

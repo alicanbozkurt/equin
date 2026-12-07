@@ -132,9 +132,7 @@ own. Plan: `research/2026-09-30-infra-background-activity-catalog.md`.
     - `RECENT_RUNS_MAX`
     - `runBackgroundNowEndpoint`
 - Cross-plugin:
-  - Uses tokens:
-    - `ui/tokens/density --chrome-pad-x`
-    - `ui/tokens/shape --spacing`
+  - Uses tokens: `ui/tokens/shape --spacing`
   - Imported by:
     - `debug/background`
     - `debug/background/investigate`

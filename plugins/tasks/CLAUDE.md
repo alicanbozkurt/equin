@@ -159,6 +159,8 @@
   - Exempts itself from:
     - `surface-parts/no-spacing-in-feature` — `plugins/attempt-view/web/components/attempt-pane.tsx`, `plugins/automations/web/components/prompt-section.tsx`, `plugins/decisions/plugins/page-block/web/components/task-decisions-block.tsx`, `plugins/decisions/web/components/submit-bar.tsx`, `plugins/decisions/web/components/task-decisions-panel.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/events-section.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/role-detail.tsx`, `plugins/supervisor-roles/plugins/pane/web/components/setting-row.tsx`, `plugins/task-description/web/components/description-view.tsx`, `plugins/task-draft-form/web/components/chain-connector.tsx`, `plugins/task-draft-form/web/components/task-draft-form.tsx`, `plugins/task-events/web/components/task-events.tsx`, `plugins/task-preprompt/web/components/preprompt-pill.tsx`, `plugins/task-triage/web/components/triage-card.tsx` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `plugins/supervisor-roles/plugins/spend/web/components/spend.css` (debt)
+    - `rail/no-rail-in-feature` — `plugins/attempt-view/web/components/attempt-pane.tsx` (debt)
+    - `rail/no-rail-in-feature` — `plugins/decisions/web/components/submit-bar.tsx`, `plugins/decisions/web/components/task-decisions-panel.tsx` (debt)
 - Sub-plugins:
   - **`attempt-status`** — Single source of truth for Attempt status display metadata — badge tint, dot tint and sentence-case label, so a chip and a badge for the same attempt cannot disagree.
   - **`attempt-view`** — Main pane at /a/:id showing an attempt's conversations on the left and the selected conversation on the right. Adds a toolbar button to the conversation view to switch into it.

@@ -10,6 +10,7 @@ import {
   matchResource,
   type ResourceResult,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { Placeholder } from "@plugins/primitives/plugins/css/plugins/placeholder/web";
 import {
   Inset,
@@ -67,11 +68,11 @@ export function ToolsView({
   const result = useLive(mcpCatalog);
   // The MCP server is the computer's: a host without it says so.
   if (result.status === "unavailable") {
-    // In the DataView's place: on the edge its row bands follow.
+    // In the DataView's place, on the pane's text edge (where its rows stand).
     return (
-      <div className="rail-follow">
+      <PaneMessage>
         <Placeholder tone="muted">{result.message}</Placeholder>
-      </div>
+      </PaneMessage>
     );
   }
   return (

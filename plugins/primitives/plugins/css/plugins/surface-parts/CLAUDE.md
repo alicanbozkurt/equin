@@ -15,7 +15,7 @@ The surfaces feature code builds a screen from
   [`research/2026-12-05-global-edge-spacing-census.md`](../../../../../../research/2026-12-05-global-edge-spacing-census.md)).
 - **Feature code writes no padding and no rail class.** The rail
   ([`css/rail`](../rail/CLAUDE.md)) is what primitives are built on; the parts
-  publish it for them. A lint holds this (below).
+  publish it for them. Two lints hold this (below).
 
 ## What is in it
 
@@ -141,9 +141,11 @@ token.
 
 `surface-parts/no-spacing-in-feature` (`lint/`): outside `plugins/primitives`
 and `plugins/ui` (which exempt themselves), a file states no inset: no padding
-or margin class, no `space-x/y-*`, no `rail-*`, no `<Inset>`, no
-`insetClass()` / `railClass()`, no `padding*` / `margin*` key in a `style`
-object. `gap` stays. Its stylesheet half is the check
+or margin class, no `space-x/y-*`, no `<Inset>`, no `insetClass()`, no
+`padding*` / `margin*` key in a `style` object. `gap` stays. A `rail-*` class
+and `railClass()` are refused by a rule of their own, `rail/no-rail-in-feature`
+([`css/rail`](../rail/CLAUDE.md)), with its own per-file debt list: a debt
+entry of the spacing rule does not let a rail class in. Its stylesheet half is the check
 `surface-parts:no-spacing-in-feature-css`: a plugin's own `.css` declares no
 padding or margin.
 
@@ -160,7 +162,8 @@ Three ways through, in this order:
 3. **Debt, for an app not migrated yet.** `kind: "debt"` entries (generated
    2026-11-30, all naming task-1795999952-4462c1) cover what an app wrote
    before the lint; inside one nothing is linted. `surface-parts:debt-only-shrinks`
-   refuses a `debt` or `sanctioned` entry for these rules that covers anything
+   refuses a `debt` or `sanctioned` entry for these rules (and an entry of
+   any kind, `local-part` included, for `rail/no-rail-in-feature`) that covers anything
    the merge base with `main` did not exempt: an entry may be narrowed, moved
    into a child plugin's manifest or deleted, never added or widened. A pane
    migration narrows its app's entry to the files that still state an inset
@@ -366,8 +369,8 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `companions/menu-bar` (1 debt)
     - `companions/panel` (1 debt)
     - `config_v2` (7 debt)
-    - `conversations` (73 debt)
-    - `debug` (50 debt)
+    - `conversations` (72 debt)
+    - `debug` (47 debt)
     - `fields/date` (1 debt)
     - `fields/formatted-text` (1 debt)
     - `fields/json` (1 debt)
@@ -379,7 +382,6 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `hints` (1 debt)
     - `history` (1 debt)
     - `infra/attachments` (1 debt)
-    - `infra/background` (1 debt)
     - `infra/claude-cli` (1 debt)
     - `infra/events-test` (1 debt)
     - `integrations/youtube` (1 debt)

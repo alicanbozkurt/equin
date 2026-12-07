@@ -39,7 +39,7 @@ export function SubPluginsCount({ node }: { node: PluginNode }) {
 
 export function SubPluginsSection({ node }: { node: PluginNode }) {
   return (
-    <Stack direction="col" gap="none" className="rail-bleed">
+    <Stack direction="col" gap="none">
       {node.children.map((c) => (
         <PluginTreeNode key={c.id} node={c} depth={0} />
       ))}

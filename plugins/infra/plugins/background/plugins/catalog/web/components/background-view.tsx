@@ -4,6 +4,7 @@ import {
   ResourceErrorInline,
   foldResource,
 } from "@plugins/network/plugins/live/plugins/live-state/web";
+import { PaneMessage } from "@plugins/primitives/plugins/pane/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import {
   DataView,
@@ -166,7 +167,7 @@ export function BackgroundView({
   );
 
   // The central runtime's own state, as a strip above the DataView: it sits
-  // on the edge the DataView's row bands follow.
+  // on the pane's text edge, where the DataView's rows stand.
   const centralState =
     central.status === "loading" ? (
       <Loading variant="text" label="Loading what the central runtime runs…" />
@@ -185,9 +186,7 @@ export function BackgroundView({
 
   return (
     <>
-      {centralState !== null && (
-        <div className="rail-follow">{centralState}</div>
-      )}
+      {centralState !== null && <PaneMessage>{centralState}</PaneMessage>}
       <DataView<BackgroundEntry>
         rows={rows}
         fields={fields}
