@@ -175,7 +175,10 @@
   z-index: var(--z-float);
   pointer-events: none;
 }
-.part-overlay > * {
+/* A piece that is decoration (`pointer-events-none`: a find bar's tick
+   strip over the scrollbar) stays so: this stylesheet is unlayered and would
+   otherwise win over the utility. */
+.part-overlay > *:not(.pointer-events-none) {
   pointer-events: auto;
 }
 

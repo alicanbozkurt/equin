@@ -218,12 +218,6 @@ interface PartBody {
   /** Bars pinned at the pane's bottom: `Part.Pane`'s `footer`. */
   footer?: PartBars;
   inset?: never;
-  /**
-   * Not with `layout` yet: `PaneChrome`'s overlay would span the part's bars,
-   * and the part's own overlay layer (between the bars) is not wired here yet
-   * (kept for Pages' page surface, which will be its first user).
-   */
-  overlay?: never;
   header?: "bar";
   floatingHeader?: never;
   headerTheme?: never;
@@ -274,13 +268,15 @@ interface PaneChromeCommon {
   expand?: PaneExpandAction | undefined;
   /**
    * The pane's non-scrolling overlay layer — widgets that float over the BODY
-   * (an outline rail) rather than scroll with it. Rendered as a SIBLING of the
-   * single `PaneScroll`, inside a `relative isolate` host: an absolutely
-   * positioned child of a scroller scrolls away with the document, and a host
-   * wrapped around `PaneChrome` instead spans the header — so a corner-pinned
-   * overlay lands on the header's own actions.
+   * (an outline rail) rather than scroll with it. With `layout` it is the
+   * part's own overlay layer (`Part.Pane`'s `overlay`): over the body, between
+   * the part's bars. Otherwise a SIBLING of the body's scroller inside a
+   * `relative isolate` host. Either way never a child of the scroller (it
+   * would scroll away with the document), and never a host wrapped around
+   * `PaneChrome` (it spans the header — so a corner-pinned overlay lands on
+   * the header's own actions).
    *
-   * The wrapper exists only when this is passed; omit it and the body is the
+   * The layer exists only when this is passed; omit it and the body is the
    * same tree it always was.
    */
   overlay?: ReactNode;
@@ -640,6 +636,8 @@ export function PaneChrome({
             layout={layout}
             toolbar={toolbar}
             footer={footer}
+            // The part's own overlay layer: between the bars, over the body.
+            overlay={overlay ?? undefined}
             keep="pane"
           >
             {children}
@@ -663,7 +661,7 @@ export function PaneChrome({
       // `scrollBody={false}` so Column doesn't add a second scroll.
       scrollBody={false}
       body={
-        overlay == null ? (
+        overlay == null || layout !== undefined ? (
           grounded(scroll)
         ) : (
           // positioning host for the pane's overlay layer: it must be the scroller's PARENT (an absolute child of a scroller scrolls away) and sit below the header

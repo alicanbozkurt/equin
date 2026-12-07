@@ -237,7 +237,7 @@ describe("pane body on the part", () => {
     error.mockRestore();
   });
 
-  it("has no spelling with an inset, a floating header, a card header or an overlay", () => {
+  it("has no spelling with an inset, a floating header or a card header", () => {
     // Each element has children, so the one error left is the one named.
     void (
       (
@@ -271,14 +271,26 @@ describe("pane body on the part", () => {
         </PaneChrome>
       )
     );
-    void (
-      (
-        // @ts-expect-error PaneChrome's overlay would span the part's bars.
-        <PaneChrome pane={titled.pane} layout="flow" overlay={null}>
-          x
-        </PaneChrome>
-      )
+  });
+
+  it("hands its overlay to the part: one layer over the body, between the bars", () => {
+    const { container } = mountBody(
+      <PaneChrome
+        pane={titled.pane}
+        layout="fill"
+        toolbar={<i>a-toolbar</i>}
+        overlay={<b>floating</b>}
+      >
+        body
+      </PaneChrome>,
     );
+    const layer = container.querySelector(".part-overlay");
+    expect(layer?.textContent).toBe("floating");
+    expect(layer?.parentElement?.className).toContain("part-body");
+    // No second host around the part: the layer is the part's own.
+    expect(
+      container.querySelector(".part-pane")?.parentElement?.className,
+    ).not.toContain("relative");
   });
 });
 

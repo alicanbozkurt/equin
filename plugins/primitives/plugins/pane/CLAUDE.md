@@ -534,8 +534,10 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
 
 ### `PaneChrome` props
 
-- **`overlay={…}`** — non-scrolling widgets (outline rail, progress card),
-  sibling of the scroll in a `relative isolate` host.
+- **`overlay={…}`** — non-scrolling widgets (outline rail, find bar, progress
+  card). With `layout` it is the part's own overlay layer, over the body and
+  between the part's bars; otherwise a sibling of the scroll in a
+  `relative isolate` host.
   - Don't wrap `PaneChrome` in your own `relative` host — it spans the header
     and corner overlays land on its actions.
 - **`ground={…}`** — non-scrolling backdrop filling the body box (behind the
@@ -578,9 +580,8 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   pane sites state it; the `inset` props and the default body above are the
   old spellings, still held by the panes not moved yet: do not write a new
   pane on them. Excludes
-  `inset`, `floatingHeader`, `header="card"` and `overlay` (type errors): the
-  layout is how the body meets the edge, a `Part.Pane` does not hold the
-  header, and `PaneChrome`'s overlay would span the part's bars.
+  `inset`, `floatingHeader` and `header="card"` (type errors): the layout is
+  how the body meets the edge, and a `Part.Pane` does not hold the header.
 - **`header="card"`** — same header row as a floating card (below). Excludes
   `floatingHeader` / `headerTheme` / `headerGlass` (type error).
 - **`titleOnly`** — only the title cell; the host paints its actions in its
