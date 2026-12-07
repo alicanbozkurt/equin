@@ -1,0 +1,266 @@
+# One spacing system: the path to deleting the rail
+
+2026-12-07, task-1796601568-etl7n6. Design and plan only: no code is pushed with this document. A spike was built and measured in a worktree and thrown away (section 4).
+
+Asked by the user on decision D17 (dec-1796484489-grgkg6): "Let's do A now, but we should target a clean end state. The cleanest end state is one system. Feature code and primitives would both use surface parts only, and the rail would be deleted."
+
+Follows [`2026-12-05-global-edge-spacing-census.md`](2026-12-05-global-edge-spacing-census.md) (the census, which recommended against this), [`2026-11-27-global-surface-parts.md`](2026-11-27-global-surface-parts.md) (the parts' design, "What happens to the rail") and [`rail/CLAUDE.md`](../plugins/primitives/plugins/css/plugins/rail/CLAUDE.md).
+
+## Answer in short
+
+- **It can be done, and lists are the cheap half.** A follower (`rail-follow`) and a table that bleeds read two numbers, "what is still owed" and "what was applied". The parts already carry both (`--part-owed`, `--part-out-edge`). The spike moved every follower (DataView's bands, DataTable's rows, the `Loading` skeleton, the sidebar's menus) and the table's bleed onto the parts' variables in 5 files and about 60 lines, and nothing moved: 586 followers and 10 bleeding tables on 26 screens pay exactly what the rail's formula gives at the same element, and the geometry check and the DataView compatibility script pass. It did not cover asymmetric regions: a table inside a control panel would have stopped bleeding (section 4).
+- **Popovers, menus and dialogs are the expensive half, and the only one that moves pixels on purpose.** The rail pads a row host to the fill edge and gives text a second rail; the parts pad to text and let rows step out. That is a different model, not a rename. The text rail, `rail-rows`, `rail-band`, `rail-text-indent` and two of the four lints can only go when every overlay host stands on a panel part. The pilot running now (task-1796601557-bo8xit) is the first step of exactly that.
+- **The protocol grows from three names to seven**, not to two as the 2026-11-27 design hoped: the control panel publishes a different inset on each side, so the distances need a start and an end.
+- **Two of the three traps disappear by construction, one keeps a guard.** Nested followers (a payer clears the debt for its children) and a bleed inside a scroller (scrollers reset) cannot be written. A bleed under a padder is closed for every padding utility, and stays open for padding written in raw CSS inside a primitive: that needs a runtime guard, on every surface instead of the two hosts guarded today.
+- **Ten tasks**, in an order where each ships alone. Seven are meant to move no pixel and say how that is measured. Three kinds of step can move pixels: overlay hosts (4 to 12px in the Places pilot), the places where a trap is live today (a count the second task measures), and the cleanups that close traps by construction.
+- **Honest cost**: no user-visible gain. What it buys is one model to learn and document, 50 utilities, 10 variable names (4 are added), 4 lint rules, a guard and about 80 lint disables removed, and two silent bug classes that can no longer be written. The census's objection stands for the overlay half; for the list half the spike shows it was overestimated.
+
+## How this was established
+
+Read in full: the census, `rail/CLAUDE.md`, `surface-parts/CLAUDE.md`, `parts.css` (at `81364cde9c`, 1,002 lines; 488 since the frozen parts were deleted in `e7c733d847`, which this document is rebased on), the rail section of ui-kit's `app.css`, `data-table.css`, `use-rail-guard.ts`, and every line in `plugins/primitives` and `plugins/ui` that names a rail class or variable (one `rg` over the tree, tests, `e2e/`, `lint/` and generated files excluded).
+
+Measured: the spike of section 4, on a build of this worktree against main at the same commit (`81364cde9c`), with the surface parts' own capture and diff scripts (`surface-shots.ts`, `surface-diff.ts`), the compatibility script (`surface-parts-compat.ts`), the `layout-geometry` check, and two probes run in the page.
+
+Not done: no popover, menu, dialog or control panel was opened in the spike (the captures and the probe are of resting screens), so every statement here about a row host or an overlay is read from the stylesheet, not measured; the control panel's own classes were left on the rail; right-to-left was not looked at; counts of call sites are regex counts of opening tags, as in the census.
+
+## 1. The target
+
+### What a primitive reads: the edge protocol
+
+A region is a surface's body. It has three edges: `edge` (its box), `fill` (where a row's fill starts) and `text` (where content starts). Anywhere below a region, a box needs to know where its own content edge stands relative to those three. That is the whole protocol, and it is the parts' existing variables completed:
+
+| Variable | Means, at the box that reads it | In a `flow` / `page` body | In a `fill` body or a `Full` | Under a padder or a scroller | Outside every surface |
+|---|---|---|---|---|---|
+| `--part-out-edge-start` / `-end` | how far out the region's `edge` is from my content edge | the text distance | 0 | 0 | 0 |
+| `--part-out-fill-start` / `-end` | how far out the `fill` edge is | the row pad | 0 | 0 | 0 |
+| `--part-owed-start` / `-end` | how far in the `text` edge is: the inset nobody applied yet | 0 | the surface's text distance | unchanged (decision 3) | the chrome pad, from the app's surface (below) |
+| `--part-end` | `open` (a pane body: content runs on) or `closed` (a card, a panel) | | | | |
+
+All six lengths are registered (`@property`, inherited, initial 0), as the three existing ones are: a region computes its distance once, "no region" reads 0 without a fallback, and a read never needs the four-arm `var(a, var(b, var(c, d)))` chain every rail read carries today.
+
+What changes from today's `--part-out-fill`, `--part-out-edge`, `--part-owed`:
+
+- **A start and an end.** `cp-panel` publishes `panel pad + icon column` at the start and `panel pad + row pad` at the end, and `cp-group` moves the start alone. A `Separator bleed` or a placeholder dropped in a control panel must cancel a different amount on each side. One number per distance cannot describe that surface. A one-sided padder (`pl-*`) then resets its own side only, where today it resets both.
+- **`--part-end`** replaces `--rail-edge` (one reader: a grid table drops the rule under its last row in a closed region).
+- **The fill edge stays in the protocol.** Since the frozen content parts were deleted (`e7c733d847`) nothing reads `--part-out-fill`: its readers (`.part-at-fill`, `.part-row`, `.part-section-fold`) are gone, while it is still registered, set by every region, reset by every padding utility and `part-reset` (115 declarations), and required by the `padders-reset` check. It is kept on purpose, not deleted and re-added: the row of every menu, listbox and popover list is a box on `fill` with its content on `text`, and task 6 cannot be written without it (in a pane the fill distance is 0, which is why lists in panes do not need it; in a panel it is the 4px that makes a row a pill). Its first reader returns with task 6, and its start/end split is made in task 1 with the others. If the user stops overlays at the pilot (decision 1), it has no reader and is deleted with its 115 resets and its half of the check: that is the one case where its deletion is a step.
+- **The block pair is not in the protocol.** `--rail-block-start` / `-end` exist for a padded scroller: its edge fade and its pinned header and footer must cross the scroller's own block padding. A surface part pads a region inside its scroller and holds its bars outside it, so there is nothing to cross: the overlay strips' readers (`my-overlay-header` / `-footer`, `OverlayPanel`'s pinned header and footer, `sheet-form`) go with task 6 and the scroller's edge fade with the last padded scroller (tasks 6 and 7). One reader is not of that kind: `menu-field` lifts a field by the region's block padding, inside a panel. It reads the surface's `--part-block-start`, which exists already as skin. Read from the stylesheet, not built.
+- **`--pane-inset` stops being read by content.** It stays what the pane header pads by. The pane's root publishes `--part-owed` from it, as a `fill` body does today.
+
+What a primitive writes is one of three placements, named once and exported from `surface-parts` for primitives and local parts (the lint keeps them out of linted feature code, where the part is the spelling):
+
+| Placement | Does | Replaces |
+|---|---|---|
+| on `text` | pays what is owed (`padding-inline: owed`) and tells its children nothing is owed any more. In a region that paid, it does nothing | `rail-follow`, `rail-x-pane`, `rail-text-indent` |
+| on `fill` | steps out to the fill edge and pads back: the box is on `fill`, its content on `text`. The class existed (`.part-at-fill`) and went with the frozen parts; task 6 brings it back with its first real user | a menu row's `px-row` inside a `rail-rows` host |
+| on `edge` | steps out to the edge; with `pad`, pads back exactly what it stepped out by | `rail-bleed`, `Separator bleed`, DataTable's region bleed. `rail-band` is `edge` with `pad` and `text` together: it also pays what is owed (today's band lands on the pane edge in an unpaid body, a bleed lands on 0) |
+
+Content that knows nothing lands on `text` by doing nothing, as today.
+
+### What replaces each piece of the rail
+
+**Variables** (10 names removed: the rail's nine and `--rail-row-pad`. Four are added: the parts' three become six and `--part-end`. `--pane-inset` stays as the pane header's inset and stops being a floor that content reads):
+
+| Rail | After |
+|---|---|
+| `--rail-start` / `--rail-end` | `--part-out-edge-*`. Same number in a region; 0 under a padder, where the rail still carries the region's (trap 2) |
+| `--rail-owed-start` / `-end`, and the `--pane-inset` and chrome-pad fallbacks of every follower | `--part-owed-*`, with no fallback at the reader |
+| `--rail-text-start` / `-end`, `--rail-row-pad` | nothing. A region pads to `text`; a row steps out to `fill` |
+| `--rail-block-start` / `-end` | nothing, except `menu-field`, which reads the surface's `--part-block-start` (above) |
+| `--rail-edge` | `--part-end` |
+
+**Utilities** (50):
+
+| Rail | After | Sites in primitives today |
+|---|---|---|
+| `rail-<step>`, `rail-x-<step>`, `rail-y-<step>`, `rail-panel`, `rail-document` (32), `rail-x-pane` | no utility. A region is the body of a pane, panel or card part, and its distance is the surface's skin. A primitive that needs other distances declares a skin of an existing surface in `parts.css` with a token (as `Part.Panel skin="card"` does), never a class with a step in its name. A box that only pads, with nothing below it stepping out, is a plain padder | `OverlayPanel` and the hosts on it (6 steps), `DialogContent`, `Column inset`, `section-card`'s inspector chrome, `detail-sections`, `diff-view`, `log-channels`, `PaneChrome inset="document"` |
+| `rail-owe-<step>` (10), `rail-owe-sidebar` | a `fill` body: it applies nothing and owes its text distance. The sidebar is a panel with `layout="fill"` and a sidebar skin | app-shell's sidebar |
+| `rail-follow` | the `text` placement | 73 tokens: data-view 19, data-table 5, loading 2, the sidebar menu 1, the rest in exhibits and harness kits |
+| `rail-x-pane` (as a reader) | the `text` placement (`PaneMessage` pays what the pane owes) | `PaneMessage` (108 call sites) |
+| `rail-bleed`, `rail-band` | the `edge` placement with `pad`; a band adds the `text` placement. Without a text rail they differ only in an unpaid body | 32 + 8 tokens: menu separators, `Separator bleed`, the command palette's strips, `select`'s header, `Band`, overlay header and footer strips |
+| `rail-band-region` | a strip's content box is a small region: it declares its own padding as the distance to its edge | `Band`, overlay strips, `sheet-form` |
+| `rail-rows`, `rail-text-indent` | nothing, once no host is a row host (after task 6) | `OverlayPanel rows`, `DropdownMenuContent`, `Column inset`; `Placeholder`, `Loading`'s text variant |
+| `scroll-edge-fade`'s reads, `my-overlay-header` / `-footer`, `menu-field`'s margins, the `cp-*` cancellers | read the protocol; the overlay ones go when header and footer are a panel's bars | ui-kit, control-panel |
+
+**Lints and the guard:**
+
+| Today | After | Why |
+|---|---|---|
+| `rail/no-unowned-overlay` (`padding="none"` on a host) | deleted, **by construction** | a host on a panel part has no `padding` prop. A child that is a complete surface (a control panel, a colour picker) is the panel's `layout="fill"` |
+| `rail/no-panel-bleed` | deleted, **by construction** | there is no bleed class to put on a panel, and a panel part takes no `className` |
+| `rail/no-pad-under-owner` | deleted, **by construction for the geometry** | a padder resets the step-out distances, so padding under an owner no longer makes anything overhang. The doubled inset itself is refused in feature code by `surface-parts/no-spacing-in-feature` |
+| `rail/no-adhoc-band` (a border and a `px-*` on one element) | deleted | in feature code the spacing lint already refuses the `px-*` in a linted file. Its 65 feature disables (63 debt strips, 2 in a Places local part) stay until then: task-1796601579-lt81k3 found no conforming way to scope the rule to primitives. They go with the rule in task 10; the 6 `no-unowned-overlay` disables go with the hosts in task 6 |
+| `useRailGuard` (2 call sites: `OverlayPanel`, `ControlPanel`) | a guard on every surface part, dev-only: each box placed on `fill` or `edge` must land on its region's fill or edge | `Compensates for:` the reset is a closed list of utilities and primitives, not a property of CSS (below) |
+| `surface-parts:padders-reset` (check) | stays, extended to the `owed` pair if decision 3 is taken | it is what makes "closed for every utility" true |
+
+### The three traps
+
+| Trap | After | How |
+|---|---|---|
+| 1. Nested followers each pay | **gone by construction** | the `text` placement sets `--part-owed-*: 0` for its children (a child rule, the device `Part.Full` already uses, because an element cannot read a variable and redeclare it at once). A follower inside a follower pays 0. **Not built and not measured.** The rule must lose to a child that is itself a region: written unlayered in `parts.css` it would beat a layered `rail-owe-*` class on a direct child and force it to owe 0, so it goes in a layer under the utilities, at zero specificity, and its exhibit holds an owing region and a `Full` as direct children of a follower. It moves every nested follower that is live today: DataView is written to have none; elsewhere nobody has counted (task 2) |
+| 1b. A follower inside a hand-padded box in an unpaid body (an `<Inset>` around a `Loading` in a `fill` pane) pays the pane edge on top of the box's padding | **gone by construction only if padders reset what is owed** (decision 3); otherwise the guard reports it | rollout batch 1 found one by eye. The rail never named this case |
+| 2. A bleed under a padder that does not publish | **gone for every padding utility; guard for the rest** | every `@utility` that pads on the inline axis, and `part-reset` (scrollers, row layouts), resets the step-out distances (115 declarations in `app.css`); the `padders-reset` check refuses a new one that does not. Still open: padding written in raw CSS or a `style` object inside a primitive, an inline margin, a `max-width` column, a side border. Feature code cannot write those (lint); a primitive can |
+| 3. A bleed inside a `ScrollArea` buys sideways scroll | **gone by construction, once no region class is written on a scroller** | a scroller resets the distances: nothing inside it steps out. Measured by the existing `nested-scroller` exhibit. During the path a rail class on a scroller must keep publishing through the reset (the Files case of section 4), which is this trap kept alive on purpose: it ends with tasks 7 and 9 |
+| "Never bleed a panel itself" | **gone by construction** | above |
+
+## 2. The path
+
+Sizes: small is one push in under a day of agent work; medium is two or three pushes with before/after captures; large is a pilot and a rollout. "Reach" is where a mistake would show.
+
+| # | Task | Size | Touches | Reach | Pixels | Verified by |
+|---|---|---|---|---|---|---|
+| 1 | **Complete the protocol and publish it from both sides.** Start/end pairs and `--part-end`; every rail region class also publishes the parts' variables, as a part region already publishes the rail's, `cp-panel` and `cp-group` included (each side its own number); the pane root and the app's surface publish what is owed; the `padders-reset` check learns that a region publishes instead of resetting. A check that the number of rail tokens in primitives only shrinks | medium | `app.css` (the 44 region utilities, the 115 resets, `cp-panel`, `cp-group`), `parts.css`, `pane-chrome`; 0 call sites | nothing reads the new names yet, except `Part.Full` (3 feature sites), which would start stepping out inside an old rail region | none intended | a parity exhibit under `layout-geometry`: in every region kind (each rail class, each part body, `fill`, `Full`, the sidebar, a control panel and a group in it, a rail class on a scroller) the parts' variables equal the rail's, side by side. Capture and diff of the screens of section 4 |
+| 2 | **Measure where the two models disagree.** One dev-only probe, run over the app's screens by an e2e script, that lists: followers that resolve through the chrome-pad arm; followers under a padder in an unpaid body (trap 1b); bleeders with a padder between them and their region (trap 2 live); a follower inside a follower (trap 1 live); a bleed with content in an unpaid body; followers and loose children in a row host; a region class on a scroller; a theme scope inside a paid region; a `Part.Full` inside a rail region | small | a script and a probe; no product code | none | none | its own list. Each entry is fixed, or accepted as a move in the task that makes it |
+| 3 | **Lists read the protocol.** The `text` placement; DataView's 19 follower sites, DataTable's rows, bleed, pill margins and closing rule (`--rail-edge`), `Loading`'s skeletons (not its text variant: after 6), the sidebar menu, the scroller's edge fade. DataView pays for the slots it hands to feature code (a custom toolbar, a `notice`), so feature code passes bare content | medium (the edit is small, the verification is the work) | data-view, data-table, loading, ui-kit sidebar, scroll: about 12 files | every DataView (109 `<DataView` sites in 101 files, more through wrappers), 21 `DataTable`, about 470 `Loading` | none, except the trap-2 sites of task 2's list (a table under a padder stops overhanging it) | the spike of section 4 repeated: compat script, `layout-geometry`, capture and diff. Then the child rule that closes trap 1, in a push of its own, with its exhibit; it moves the nested followers of task 2's list |
+| 4 | **Bleeds and rules read the protocol.** The `edge` placement replaces `rail-bleed`: menu separators, `Separator bleed`, the command palette's strips, `select`'s header, dialog strips | small to medium | ui-kit, command-palette: about 8 files, 32 tokens | every menu and dialog that has a separator or a strip | none, except trap-2 sites. The messages of `spacing/no-adhoc-spacing` and `space-ramp/no-dead-spacing`, which tell authors to write `rail-bleed`, change here | an exhibit per host kind (a separator in a menu, in a popover, in a dialog, in a control panel) measured before and after; capture of the open hosts |
+| 5 | **The control panel's own classes read the protocol.** `cp-row`, `cp-rule`, `cp-setting`, `cp-band` and `menu-field` read the pairs task 1 made `cp-panel` and `cp-group` publish | small to medium | `app.css`'s `cp-*` block; 0 call sites | 21 `<ControlPanel>` sites, about 360 member sites | none (the same arithmetic under new names) | the control panel's exhibits under `layout-geometry`; the guard, which it already wears |
+| 6 | **Overlay hosts stand on a panel part.** The pilot (task-1796601557-bo8xit) on one host; then `PopoverContent`, `DropdownMenuContent`, `DialogContent`, sheets, `select`, the command palette. Rows step out to `fill`; header and footer become bars; `padding` and `rows` leave the hosts' API | large | ui-kit's hosts; 42 `padding` props and 6 `rows` in feature code | about 120 overlay sites in feature code | **yes**: 4 to 12px in the Places pilot (2026-11-27 doc, "As implemented: Places pilot"). By arithmetic, not measured here: a loose child of a row host moves one row pad (8px) onto `text` | the pilot's pairs, then pairs per host. The user decides from the pilot whether this goes on |
+| 7 | **The remaining region openers in primitives.** `Column inset` and `Band`, `section-card`'s inspector chrome, `detail-sections`' stack, `diff-view`, `log-channels`, the sidebar (a `fill` panel, with a bar for the strips feature code hand-pays today), `PaneMessage`; after task 6, `Placeholder` and `Loading`'s text variant (`rail-text-indent` reads the text rail the row hosts publish) | medium, one primitive per push | 9 primitives | `PaneMessage` 108 sites, `Placeholder` about 230, 7 `SectionCard`, the sidebar of every app | none intended; `Column inset` is a row host (Places' sidebar is its one feature site) | an exhibit per primitive, measured before and after |
+| 8 | **Old pane bodies are gone** (task-1796601547-5yoojc, running) | theirs | | | theirs | theirs. It removes `rail-document` and the last reader of `inset="content"`'s floor |
+| 9 | **Feature code writes no rail class** (task-1796601579-lt81k3, waiting) | theirs | 45 tokens in 31 files at `e7c733d847` (its recount) | | some | theirs. What it cannot say with parts today is listed below, with the task of this plan that gives it a spelling |
+| 10 | **Delete.** The rail plugin (variables, `railClass`, the guard, the lints, its four e2e scripts); the 50 utilities, their tailwind-merge groups and generated tables (`custom-utilities.generated.ts`, `space-ramp`'s `@ramp families` line, `ramp.generated.ts`, `ramp-verify.ts`); `popover-width.ts`'s padding-to-rail map and `MENU_SEPARATOR` if tasks 4 and 6 left them; the mirror in `parts.css`; the harness's rail oracle and kits; `scroll-fade-verify.ts`, `panel-inset-verify.ts`; the exhibits that write a rail class (placeholder, loading, column, section-card, control-panel); the `rail-*` arm of the feature lint; and every document that teaches it: 21 `.md` files name the rail (`rail`, `ui-kit/theme`, data-table, data-view, column, control-panel, pane, layout-harness, placeholder, density, `docs/plugins-details.md` among them) and the `css` skill | small to medium | | none | none | `rg` for a rail class or variable finds nothing; `layout-geometry`; capture and diff |
+
+After task 3 two cleanups become possible. Each moves pixels where something is wrong today and nowhere else, and each is the user's choice:
+
+- **A.** Padders reset what is owed (decision 3): closes trap 1b by construction.
+- **B.** DataView's sticky toolbar goes on `edge` with `pad` instead of on `text`: in a paid region its mask then spans the surface, where today rows scrolling under it show in the gutter (found in step 1 of the parts, "A DataView on `text`").
+
+### Order, and the work already running
+
+- 1 before everything, and 1 includes the control panel's publication: without it a table inside a control panel stops bleeding when task 3 lands (section 4). 2 before 3 and 4 (it says which of their sites move). 3, 4 and 5 are then independent of each other. 6 before 7's row hosts, before `Placeholder` and `Loading`'s text variant, and before 10. 8 and 9 before 10.
+- **Frozen-parts deletion (task-1796601536-kl2jy1)** landed while this was written (`e7c733d847`). It kept what tasks 1 to 4 stand on: `.part-at-edge`, `part-reset`, `--part-owed`, and the proofs of the mechanism (`traps`, `wrappers`, `nested-scroller`, `classic-scrollbar`, `virtual-rows`, `rail-on-edge`, the four `region-*`). It removed `.part-at-fill` and every reader of `--part-out-fill` (above), and its documents now teach "the rail is private to primitives": true for the length of this path, to be changed to "removed" by task 10.
+- **Old pane bodies (5yoojc)**: independent of 1 to 7, required by 10. The theme token it adds for `inset="content"` becomes what the pane root publishes as owed.
+- **The popover pilot (bo8xit)** is task 6's first step. For this plan it must end with rows that step out to `fill` in a body padded to `text`, not with a panel part that still publishes a text rail to its children, and it should list which children of the host read `--rail-text-*` or sit loose in a row host. If the user stops panels at the pilot, the rail cannot be deleted: popovers remain rail regions (decision 1).
+- **Feature code's rail classes (lt81k3, running)**: required by 10. It is adding a shrink-only lint of its own (`rail/no-rail-in-feature`, with a debt list) in place of the `rail-*` arm of the spacing lint: that is the feature half of the ratchet, task 1's check is the primitives half. What it reported it cannot say with parts today, and what in this plan answers each:
+
+| Its group | Sites | Answer |
+|---|---|---|
+| Strips inside the app sidebar that pay the sidebar's rail by hand (Pages' search and a nav row, the conversations sidebar's frame) | 3 | task 7: the sidebar is a `fill` panel, and the strip is one of its bars or a row its menu pays for |
+| A strip in or beside a DataView that must pay the list's gutter: custom toolbars (Deploy's sessions, Mail's threads), a `notice` (the commit diff), strips above lists (Plugin Studio's compositions, Sonata's library) | about 9 | task 3: DataView pays for the slots it hands out. A strip above a list in a `fill` pane is a pane `toolbar` bar |
+| A state in the list's place in a `fill` pane (four `rail-follow` wrappers it is moving to `PaneMessage`) | 4 | task 7 (`PaneMessage` is a `text` placement) |
+| Feature code opening a region at a number that is not its surface's, so that followers inside pay 0 or tables bleed to it: Files' tree scroller, the running-agents band, Deploy's site card, Debug's boot summary, the Gantt's message, Settings' diff boxes, the recovery view, and others | about 15 | each is one of three things. A surface (`Part.Card` for the site card; a `flow` pane for the boot summary). A state (`PaneMessage`). Or a plain padder whose only reason to publish is that the `Loading` or `Placeholder` inside must not pay again: that is trap 1b, and it disappears only with decision 3. Until then these stay on that task's debt list |
+| A shared separator that follows whatever host it is contributed into (`reorder`'s divider) | 1 | the exported `text` placement of task 3, in a local part |
+| `rail-bleed` around tree rows in a section card (Plugin Studio) | 2 | a block on `fill`: needs the `fill` placement of task 6, or is a no-op (that task is measuring it) |
+
+  So that task cannot reach zero before tasks 3, 6 and 7 and decision 3. It should not turn what is left into local parts that keep a rail class (a local part's file is exempt from the lint): those would block task 10 unseen. Its debt list is the right place for them.
+
+## 3. Cost and risk
+
+**The census's reasons against, and what the spike says of each.**
+
+| Census | Now |
+|---|---|
+| "It rewrites DataView, DataTable, `Loading`, `Placeholder`" | Not a rewrite for followers and bleeds: the parts' variables are the rail's numbers under other names, which the census itself showed. The spike is 5 files and about 50 changed lines for the whole DataView family |
+| "and every overlay host" | True. The hosts use the model the parts do not have (pad to `fill`, a second rail for text). This is task 6, large, and it moves pixels |
+| "with a visual risk on every list and menu" | Lists: the risk is real but measurable to zero (section 4). Menus: real, and paid in task 6 |
+| "for no user-visible gain" | True, and it stays true |
+
+**What it buys.** One model in one document instead of two that publish each other. 50 utilities, 10 variable names (4 added), 4 lint rules, one guard, about 80 `eslint-disable` lines and 4 e2e scripts removed. Reads without fallback chains. Traps 1 and 3 unwritable, trap 2 unwritable through a utility. A guard on every surface instead of two hosts.
+
+**What can go wrong.**
+
+1. **Every list in every app** (task 3). One wrong default and every DataView row moves. Mitigation: the parity exhibit of task 1 before any reader changes, and the capture and diff, which found the one divergence of the spike on the first run.
+2. **A rail class written on a scroller** (found by the spike, in Files: `rail-x-sm` on a `Scroll`). The scroller's `part-reset` and the region's publication are two declarations on one element, and stylesheet order picks the reset: the table inside stopped bleeding and its end columns moved 8px. Task 1 must make the publication win and measure that case. On a part it cannot happen: the region is a box inside the scroller.
+3. **The floor outside every surface is live** (measured: Home's list and icon grid, 2 followers, pay the chrome pad because Home draws no pane). Task 1 must publish it from the app's surface. On `:root` alone it would be computed once and ignore an app theme's own chrome pad (the `inherited-theme-defaults-scoped` check refused exactly that in the spike); on every theme scope, a theme scope inside a paid region re-arms the debt. Task 2 counts those. The clean end is that Home's surface is a surface.
+4. **Trap-2 sites change on purpose.** Where a table or a rule sits under a padder inside a paid region, it overhangs the padder today and will stop. Some of those overhangs look right by accident (a table reaching its card's edge through a small `Inset`). Count unknown until task 2.
+5. **`Part.Full` inside an old rail region** (3 feature sites: Places twice, Debug's tests view) steps out by nothing today, because rail classes reset the parts' distances. Once they publish them it steps out to the region's edge. None of the three is inside a rail region as far as the source shows. Not checked in the spike: neither screen was among the captures. Task 2 lists them, task 1's capture must include them.
+6. **The control panel's asymmetry** is why the protocol has pairs. If a second asymmetric surface appears, the pairs carry it; if the control panel's icon column were recast as a row-local lead cell, the pairs could be dropped. Not proposed: about 360 member sites for three names saved.
+7. **Row hosts' loose children** move 8px in task 6 even if the host keeps its number: a custom block in a menu sits on the fill edge today and on `text` after. By arithmetic from the stylesheet; no menu was opened.
+8. **The guard's coverage.** Until it is on every surface, raw CSS padding inside a primitive is the one place trap 2 can be written and not seen.
+9. **Two systems run side by side for the length of the path.** Tasks 1 to 9 leave both alive, each publishing the other. The check of task 1 that rail tokens only shrink is what stops the path from stalling half-way with more duplication than today. If the user stops after the pilot, tasks 1 to 5 are still a net reduction (followers and bleeds on one protocol), and the rail remains as the overlay hosts' private model.
+
+**The cheapest order that keeps every step shippable with no visual change** is the table's: publish from both sides (1), measure the disagreements (2), move readers one family at a time (3, 4, 5), then publishers one primitive at a time (7), and delete (10). Steps that cannot be made zero-change, and what moves:
+
+| Step | What moves |
+|---|---|
+| 3 and 4, at the sites task 2 lists | a table or a rule under a padder stops overhanging it |
+| 6 | overlay hosts: 4 to 12px at the hosts whose `padding` step is not the panel's (as in Places); 8px for loose children of row hosts (by arithmetic) |
+| The trap-1 child rule (in task 3) | a follower inside a follower loses its second inset |
+| Cleanup A | a skeleton or a list in a hand-padded box in a `fill` body loses its second inset |
+| Cleanup B | the DataView toolbar's mask in a paid region widens to the surface's edge; its content does not move |
+
+## 4. The proof: DataView on the parts' protocol
+
+DataView is the primitive most tied to the rail: its container applies no inset and each band pays (the "inverted topology" for which `rail-follow` and `rail-owe-*` exist), and its table view cancels a region's inset and hands it back to its rows.
+
+### On paper
+
+Everything DataView and DataTable ask of the rail is one of two reads:
+
+| What the code does | Rail read today | Protocol read |
+|---|---|---|
+| A band pays its inset: toolbar, section header, section body, group header, notices, footnote, hidden-rows and not-known tails, list captions, gallery header, table rows, group bands, footers (19 + 5 tokens) | `var(--rail-owed-start, var(--rail-start, var(--pane-inset, var(--chrome-pad-x))))` | `var(--part-owed)` |
+| An outline row's pill and a soft table's box stand on the rail (a margin) | the same chain | `var(--part-owed)` |
+| A nested section's indent starts from the rail | the same chain without the pane floor | `var(--part-owed)` |
+| A grid table cancels what the region paid, so its rows span the region | `rail-start − owed` | `var(--part-out-edge)` |
+| … and hands it back to its rows as owed | `--rail-owed-start: var(--rail-start)` on the grid | `--part-owed: out-edge + owed` on the grid, computed on the box above it (the `Part.Full` device), and `--part-out-edge: 0` |
+| A soft table's rows owe nothing | `--rail-owed-start: 0px` | `--part-owed: 0px` |
+| The closing rule under the last row | `--rail-edge` (`data-table.css`) | `--part-end`. Not in the spike |
+| The scroller's edge fade under a list | `rail-start − owed` (`scroll.css`) | `var(--part-out-edge)`. Not in the spike |
+| `Loading`'s text variant | `rail-text-indent` | nothing, after task 6. Not in the spike |
+
+And the two reads give the same number in every state a DataView can be in:
+
+| Where the DataView is | Rail: a follower pays / a table cancels | Protocol: `owed` / `out-edge` | Same |
+|---|---|---|---|
+| A pane's `fill` body (64 pane sites) | pane inset (16) / 0 | 16 / 0 | yes |
+| A `flow` or `page` body, on `text` | 0 / the text distance | 0 / the text distance | yes |
+| A `Full` in a `flow` body | the distance stepped out / 0 | the same / 0 | yes |
+| A card's or a panel's `fill` body | the surface's text distance / 0 | the same / 0 | yes |
+| A rail region that paid (`rail-lg`, a popover, a document pane, a section card's body) | 0 / the rail | 0 / the rail, **once the class publishes it** (task 1) | yes |
+| A region that owes (the sidebar) | the rail / 0 | the rail / 0 | yes |
+| No surface (Home) | the chrome pad / 0 | the chrome pad, **once the app's surface publishes it** / 0 | yes |
+| Under a padding utility inside a paid region | 0 / the region's rail: the table overhangs the padder (trap 2) | 0 / 0: the table stays in the padder | **no, on purpose** |
+| In a control panel | 0 / the panel's rail, each side its own | 0 / 0 in the spike, because `cp-panel` resets the parts' distances and publishes none: **the spike regresses it** (a grid table there stops bleeding). No control panel was opened, so no capture saw it. With the pairs published by task 1: the same | **no in the spike; yes after task 1** |
+| A soft table, an outline table | rows owe 0 inside the box; the pill's margin is the chain | `--part-owed: 0` on the grid; `var(--part-owed)` | yes (both are among the 10 tables measured) |
+
+### Measured
+
+The spike (kept as a diff outside the repository, not pushed) changed five files:
+
+- `app.css`: every rail region class also publishes the parts' variables (a paying class: `--part-out-edge` = its rail, `--part-owed: 0`; an owing class: `--part-out-edge: 0`, `--part-owed` = its rail), `rail-follow` became `padding-inline: var(--part-owed)` with no fallback, `cp-panel` says nothing is owed, and the theme scope roots publish the chrome pad as owed. 40 lines.
+- `data-table.tsx`: the five constants of the table above. 17 lines.
+- `nested-section-indent.tsx`, `pane-chrome.tsx` (the pane root publishes `--part-owed` from `--pane-inset`), and the exhibits' stage: 6 lines.
+
+So after it every follower in data-view, data-table and `loading`, and the table's bleed and hand-back, read the parts' variables alone. Three rail reads of that family were left as they are and belong to task 3 or later (the last three rows of the first table above). The spike reads one value for both sides, so it says nothing about a region whose sides differ. `parts.css` was not touched: a part region already publishes all three.
+
+| Measurement | Result |
+|---|---|
+| The rail's formula against the spike's value, at every element, in the page (data plays no part): each `rail-follow` box's padding against `var(--rail-owed-start, var(--rail-start, var(--pane-inset, var(--chrome-pad-x))))` resolved at that element; each bleeding table's margin against `rail-start − owed`; inside a bled grid, against the rail the grid hands back. 26 screens (the agent manager's lists and a task detail, Settings, eleven Debug screens, Events, Deploy, Files, Plugin Studio, Pages, Home, Prototypes, Sonata, Mail, Places, Chord) | 454 followers outside a table, 132 inside one, 10 tables: **0 differ**. (One more was reported and is a probe artefact: a menu inside a `display: none` box, where the probe measures 0.) |
+| `surface-parts-compat.ts`: the real DataView (list and table) and a `Loading` skeleton in a bare pane body, a `fill` body, a `flow` body and a `Full` | 10 of 10 pass |
+| `./equin check layout-geometry` (every geometry exhibit, the rail's child kit in every region kind, `rail-on-edge`, data-table's own) | passes |
+| Capture and geometry diff of 21 screens, main against the spike | 13 screens: 0 boxes moved. 8 screens: boxes moved by whole rows or tree levels, on screens whose data differs between main and the worktree's database (a task filed on main after the fork: the Tasks pane's region is one 30px row shorter). Every move read is a whole row, a tree level, or a label whose text differs (a commit hash, a relative time); none is an inset. The first table of this section is the measurement that does not depend on data |
+
+Three things the spike found, each in the plan above:
+
+1. **Files moved 8px on the first run.** Its folder pane writes `rail-x-sm` on a scroller; the scroller's `part-reset` won over the class's new publication, the table stopped bleeding and its end columns moved. With the publication made to win on that element, Files is identical (second run). Risk 2.
+2. **The build's checks refused the spike twice**, both correctly: `padders-reset` (a region class now publishes where the check demands a reset) and `inherited-theme-defaults-scoped` (the owed floor on `:root` alone). Task 1 and risk 3.
+3. **The chrome-pad floor is live**: forcing the floor to a marker value in the page shows 2 followers on Home resolve through it, and none on the seven other screens probed. Risk 3.
+
+### What the spike does not show
+
+- Popovers, menus and dialogs were not opened. A DataView in a popover is the "rail region that paid" row of the table and is covered by the parity exhibit of task 1, not by this capture.
+- The control panel's own classes stayed on the rail, and a list inside one is wrong in the spike (the state table). No region with two different sides was measured.
+- 26 screens probed and 21 captured are a sample. Task 3 repeats the method on the screens every DataView reaches; the before/after tool of task-1795736664-c7hfpw exists for that.
+- The spike keeps the rail's behaviour, traps included: it proves the rename, not the closures. Trap 1's child rule and decision 3 are measured in their own steps.
+
+## Decisions for the user
+
+1. **Overlay hosts.** The rail can only be deleted if every popover, menu, dialog and sheet host stands on a panel part (task 6), and that moves pixels (Places: 4 to 12px). (A, recommended) Decide from the pilot's pairs, as already planned, knowing that "stop at the pilot" also means "the rail stays for overlays". (B) Commit now to task 6 whatever the pilot shows, and treat its pairs as moves to accept or tune by token.
+2. **Start now or after the cleanup.** (A, recommended) Tasks 1 and 2 now: they move nothing, they are needed whatever happens to overlays, and task 2's list replaces the unknowns of this plan with counts. Tasks 3 to 5 after the user has seen that list. (B) Nothing until the popover pilot has reported.
+3. **Padders and what is owed** (cleanup A). (A, recommended) After task 3, padders reset what is owed, so a hand-padded box in a `fill` body is paid for once; the moves are the list of task 2 and come as pairs. (B) Keep today's behaviour: the trap stays writable and the guard reports it.
+4. **The DataView toolbar's mask** (cleanup B). (A, recommended) Fix it after task 3. (B) Leave it.
+5. **Start and end pairs.** (A, recommended) Seven names, the control panel untouched. (B) Three names, and the control panel's icon column is recast as a lead cell: a redesign of a primitive with 387 member sites.
+
+## Review
+
+An independent agent read the first draft against the stylesheets, the DataTable source and the spike's diff, and recounted a sample. It measured nothing in a page. Its findings, all applied above:
+
+- **Wrong: "no line of data-view, data-table or `loading` reads a rail variable" after the spike.** Three reads were left (`--rail-edge` in `data-table.css`, `Loading`'s text variant, the scroller's edge fade). The claim is now "every follower and the table's bleed".
+- **Wrong: the spike left the control panel alone.** `cp-panel` resets the parts' distances, so a grid table inside one stops bleeding in the spike, and no capture could see it. Task 1 now publishes the control panel's pairs, and the order says why.
+- **Wrong order: `Placeholder` and `Loading`'s text variant** read the text rail row hosts publish, so they move after task 6, not in tasks 3 and 7.
+- **Overstated: trap 1's child rule** (it must lose to a child that is a region: layer and specificity named, exhibit case added, live nested followers counted by task 2); **trap 3** (holds only once no region class sits on a scroller); **`rail-bleed` = `rail-band`** (they differ in an unpaid body: a band also pays what is owed); **the block pair has no reader** (`menu-field` is one).
+- **Missing from task 10**: the generated tables, `space-ramp`'s rail families, two lint messages that tell authors to write `rail-bleed`, two more e2e scripts, exhibits that write rail classes, and 18 more documents.
+- **Counts**: 10 variable names removed and 4 added, not 12 removed; 32 and 10 utilities in two rows; 109 `<DataView` sites, not 226 (the first count matched other tags); 21 control panels, not 46; three different screen counts made one (26 probed, 21 captured).
+- **Stated as measured and not**: the 8px move of a row host's loose children (arithmetic), the Places figure (the Places pilot's, now cited), and the three `Part.Full` sites (not captured).
+
+Not checked by the reviewer: the browser's cascade, `use-rail-guard.ts`, the census in full, which exhibits `e7c733d847` kept. Not checked by anyone: an open popover, menu, dialog or control panel under the protocol; right-to-left.
