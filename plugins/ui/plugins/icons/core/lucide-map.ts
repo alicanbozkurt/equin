@@ -264,7 +264,7 @@ export const LUCIDE_MAP = {
   "library-music": "list-music",
   lightbulb: "lightbulb",
   link: "link",
-  "link-off": "unlink",
+  "link-off": "link-off",
   list: "list",
   "local-bar": "wine",
   "local-shipping": "truck",
