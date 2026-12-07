@@ -149,7 +149,7 @@ function MailAttachmentPaneView() {
     }
   }
   return (
-    <PaneChrome pane={mailAttachmentPane}>
+    <PaneChrome pane={mailAttachmentPane} layout="fill">
       <PaneMessage>{body}</PaneMessage>
     </PaneChrome>
   );
@@ -171,7 +171,7 @@ function AttachmentViewer({
   const renderers = useFileRenderers({ file });
   return (
     <RenderersContext.Provider value={renderers}>
-      <PaneChrome pane={mailAttachmentPane}>
+      <PaneChrome pane={mailAttachmentPane} layout="fill">
         <FileContent file={file} renderers={renderers} />
       </PaneChrome>
     </RenderersContext.Provider>
@@ -240,5 +240,9 @@ function AttachedMessage({
       break;
     }
   }
-  return <PaneChrome pane={mailAttachmentPane}>{body}</PaneChrome>;
+  return (
+    <PaneChrome pane={mailAttachmentPane} layout="fill">
+      {body}
+    </PaneChrome>
+  );
 }

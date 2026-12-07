@@ -37,7 +37,7 @@ export const sortingCheckPane = Pane.define({
 
 function SortingCheckPaneView(): ReactNode {
   return (
-    <PaneChrome pane={sortingCheckPane}>
+    <PaneChrome pane={sortingCheckPane} layout="fill">
       <SortingCheck />
     </PaneChrome>
   );
@@ -80,7 +80,7 @@ export const sortingCheckMessagePane = Pane.define({
 function MessageCheckPaneView(): ReactNode {
   const { messageId } = sortingCheckMessagePane.useParams();
   return (
-    <PaneChrome pane={sortingCheckMessagePane}>
+    <PaneChrome pane={sortingCheckMessagePane} layout="fill">
       <MessageCheck messageId={messageId} />
     </PaneChrome>
   );
