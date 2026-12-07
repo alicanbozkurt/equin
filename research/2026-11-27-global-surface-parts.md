@@ -1369,6 +1369,8 @@ Decision D6 = A, fifth batch: Prototypes, Files, Chord, Sonata, and the panes sm
 
 **In short.** Fourteen panes moved onto `layout="fill"` and are pushed, in three pushes (Files; the agent manager's three side panes; five Debug panes): nothing moved on screen. Chord's trainer is migrated onto `page` and Sonata's two state panes onto `flow`, and both are held: each has a state that moves. Prototypes moved nothing: none of its panes can state `layout`. No prop was added and no local part was declared. The background entry pane of `infra/background/catalog`, named in the task, was already moved by batch 4.
 
+**Status (updated 2026-12-07, after D16 = A):** the three held panes are pushed, each move shown to the user as a pair first: Chord's trainer (ffd1582a2e) and Sonata's player and song peek state arms (the push after it). Their loading and failed states were captured after all, by holding back or failing the pane's own request (`surface-shots.ts`'s `request`, 1187b8c583) and by forcing Chord's progress read by its key alone; the measurements are the ones the code reading gave. Where the tables below say "held", read "pushed".
+
 ### Panes
 
 Pushed:
@@ -1381,13 +1383,13 @@ Pushed:
 
 The preview panes are the "Files: markdown preview" row of the `page` census. The pane itself never padded: the 32 / 12 / 48px document inset is the renderer's, worn through a sub-theme inside the preview's own scroller. So the pane is `fill` and the document inset is content.
 
-Migrated and held for the user, not on main:
+Migrated, held for the user, then pushed on D16 = A:
 
 | Pane | Now | What moves | By how much |
 |---|---|---|---|
-| Chord: trainer | `page`; the Chord theme states `partPageMaxW` 80rem and the insets `lg` / `lg` / `xl` (the 1280px box, 16px sides and top, 24px under, the pane wrote by hand); the hand-written `<Inset>` column is gone; the song index gate (loading, progress, failed) is a `Part.StandIn` | Loaded, scrolled, at the end, and the gate's states: nothing, at 1400, 1210, 1190 and 1800px. One state moves: while the progress read is loading, the four skeleton rows inside the "Your progress" card are 16px wider on each side | 16px. Cause: the hand-written column published no rail, so the `rail-follow` rows paid the pane edge inside the card; a `page` region is a paid rail region (finding 3 of batch 1). Read from the code by the review, not captured (the read's params are not nameable by the capture script) |
-| Sonata: player, its state arms (loading, failed read, a source preparing the song, a link preview unavailable) | `flow`; loading and failed arms are a `Part.StandIn` around a `PaneMessage`, the other two are content; the `<Inset pad="lg">` is gone | Loading text and the error block sit 16px higher (24 to 8px and 32 to 16px under the header). The preparing arm and the text line do not move | 16px. Read from the code, not captured |
-| Sonata: song peek, its state arms | `flow` in place of `inset="document"`; same split | Loading and error 12px higher; the preparing arm 4px lower, 4px more under it | 12px / 4px. Read from the code, not captured |
+| Chord: trainer | `page`; the Chord theme states `partPageMaxW` 80rem and the insets `lg` / `lg` / `xl` (the 1280px box, 16px sides and top, 24px under, the pane wrote by hand); the hand-written `<Inset>` column is gone; the song index gate (loading, progress, failed) is a `Part.StandIn` | Loaded, scrolled, at the end, and the gate's states: nothing, at 1400, 1210, 1190 and 1800px. One state moves: while the progress read is loading, the four skeleton rows inside the "Your progress" card are 16px wider on each side | 16px. Cause: the hand-written column published no rail, so the `rail-follow` rows paid the pane edge inside the card; a `page` region is a paid rail region (finding 3 of batch 1). Found by the review reading the code, then captured (ba-1796483594-qqvv3p): judged better by measurement and by eye, the rows stand on the card's own edge |
+| Sonata: player, its state arms (loading, failed read, a source preparing the song, a link preview unavailable) | `flow`; loading and failed arms are a `Part.StandIn` around a `PaneMessage`, the other two are content; the `<Inset pad="lg">` is gone | Loading text and the error block sit 16px higher (24 to 8px and 32 to 16px under the header). The preparing arm and the text line do not move | 16px, measured (ba-1796483590-8x7685 loading, ba-1796483591-td0037 failed): neutral. The preparing arm and the text line were not captured |
+| Sonata: song peek, its state arms | `flow` in place of `inset="document"`; same split | Loading and error 12px higher; the preparing arm 4px lower, 4px more under it | 12px, measured (ba-1796483592-z9qdj2 loading, ba-1796483593-cxwzsk failed): better by eye, the peek's states now sit where the player's do (4px apart before). The preparing arm's 4px is read from the code |
 
 The container query of the trainer's two tracks went from `@[1200px]` to `@[1168px]`: its box now stands inside the page's two 16px insets, so the same pane width switches the tracks (checked at 1210 and 1190px).
 
@@ -1415,7 +1417,7 @@ Read and left, with the measured value:
 | `Part.StandIn` written | 0 pushed; 3 held (the song index gate; one in each Sonata state wrapper) |
 | Spacing statements removed | 0 pushed; 2 held (the trainer's `<Inset>` column, the player states' `<Inset>`) |
 | Debt entries, before | 9 whole-plugin entries (`.`): `apps/prototypes`, `apps/file-explorer`, `apps/chord`, `apps/sonata`, `plugin-meta/exhibits`, `shell`, `screenshot`, `code-explorer`, `active-data`. `infra/deps` had none; `infra/background` was narrowed by batch 4 |
-| Debt entries, after, on main | files: `apps/prototypes` 8, `apps/file-explorer` 5, `plugin-meta/exhibits` 3, `shell` 6, `screenshot` 4, `code-explorer` 3, `active-data` 6. `apps/chord` and `apps/sonata` keep the whole app until their held panes land (then 4 and 35 files) |
+| Debt entries, after, on main | files: `apps/prototypes` 8, `apps/file-explorer` 5, `plugin-meta/exhibits` 3, `shell` 6, `screenshot` 4, `code-explorer` 3, `active-data` 6. `apps/chord` 4 and `apps/sonata` 35 once their panes landed |
 | What is left in those files | Content: rows, strips, popovers, the editor's tools, the canvas's floating controls, and the unmigrated panes above. Every list is as long as the generated count said (finding 4 of batch 2), but for Chord: 5 to 4 |
 
 ### What the batch showed
@@ -1424,7 +1426,7 @@ Read and left, with the measured value:
 2. **`inset="content"` is the next gap.** Three panes (two galleries, one library) align a DataView's bands on a pane-relative inset from the theme. It is a `fill` body whose floor is another token, not a new layout; the part cannot say it without a prop or a token for the floor. The user's call.
 3. **A hand-written column around cards hides a double inset in a loading state, again.** The trainer's loaded page is identical on `page`; one skeleton inside one card is not. Every hand-padded pane moved so far had one such state (batch 1's run pane, Deploy's lists, the agents list).
 4. **An app whose first read is a write cannot be compared on main.** Chord asks the server to open its song index on mount, and main refuses an agent's write: main draws the failed state. The trainer was compared between two builds of this worktree, without and with the change.
-5. **A body that hands over to another screen has no forced state.** Sonata's state arms are drawn before the player replaces them; once the song is loaded no read puts the pane back. They are compared by reading.
+5. **A body that hands over to another screen has no forced state, but its request can be held.** Sonata's state arms are drawn before the player replaces them; once the song is loaded no read puts the pane back. Holding back or failing the song's own HTTP read keeps the pane in its loading or failed arm. Such a capture files what a real failure files unless the read is typed as held (see the script's doc).
 6. **One wrapper per pane, not one per kind of state.** Two wrapper components (content, stand-in) would remount the pane header when a loading arm hands over to a preparing arm; the wrapper takes a `standIn` flag.
 
 ### Visual result
@@ -1437,7 +1439,7 @@ Chord, the build without the change against the build with it, at 1400, 1210, 11
 
 Pairs. Files: ba-1796482260-3hk34w ba-1796482261-nbd3qj ba-1796482262-krveni ba-1796482263-0lz4nz ba-1796482264-5bqnou ba-1796482265-7vnlp0 ba-1796482266-5rizx6 ba-1796482267-5efc12 ba-1796482268-vahyuz ba-1796482269-k7k11f ba-1796482270-khn2c5 ba-1796482271-9026qw ba-1796482272-npfpau ba-1796482273-v21gp4 ba-1796482274-hx50dz ba-1796482275-ipeqo2 ba-1796482276-d8hbc7. Agent manager: ba-1796482237-s1bk6p ba-1796482239-9fr48j ba-1796482240-tokuz3 ba-1796482242-iqcbgo ba-1796482243-poh9a8 (commit), ba-1796482245-ub1nwi (screenshot), ba-1796482247-bv0oig ba-1796482248-21hti7 (plugin). Chord (held): ba-1796482683-72kvki ba-1796482684-gotn56 ba-1796482685-zayp5o ba-1796482686-0zza1a ba-1796482687-cei4bd ba-1796482689-jpoarm ba-1796482690-xpxv7k (1400px), ba-1796482691-bf7mfn (1210px), ba-1796482692-pd0ljw (1190px), ba-1796482693-3k3sak (1800px).
 
-Not compared: the three held moves themselves (read from the code); the Screenshot pane with a capture; a real not-found of the plugin pane (an unknown id draws the "Select a plugin" placeholder on both sides); a file being edited; a real loading state of a folder listing; the Debug panes (by the task's rule); phone width; light theme; a classic-scrollbar system.
+Not compared: Sonata's "a source is preparing the song" arm and its link preview's "unavailable" line (they need a song mid-preparation, or a link with no reader: read from the code); the Screenshot pane with a capture; a real not-found of the plugin pane (an unknown id draws the "Select a plugin" placeholder on both sides); a file being edited; a real loading state of a folder listing; the Debug panes (by the task's rule); phone width; light theme; a classic-scrollbar system.
 
 ### Review
 

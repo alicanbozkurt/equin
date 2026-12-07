@@ -7,6 +7,7 @@ import {
   PaneHeaderBand,
   PaneHeaderCell,
   PaneLeadControls,
+  PaneMessage,
 } from "@plugins/primitives/plugins/pane/web";
 import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { SonataMiniPlayer } from "@plugins/apps/plugins/sonata/plugins/mini-player/web";
@@ -23,6 +24,7 @@ import {
 } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { ResourceErrorInline } from "@plugins/network/plugins/live/plugins/live-state/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { songIdKind, songLibrary } from "../../core";
 import { SongHydrator } from "../song-hydrator";
 import { songPeekPane } from "../panes";
@@ -45,7 +47,7 @@ export function SongPeek(): ReactNode {
   const deferredComplete = useDeferredLoadComplete();
   if (!deferredComplete)
     return (
-      <SongPeekState>
+      <SongPeekState standIn>
         <Loading />
       </SongPeekState>
     );
@@ -54,12 +56,12 @@ export function SongPeek(): ReactNode {
       {(hydration) =>
         matchResource(hydration, {
           loading: () => (
-            <SongPeekState>
+            <SongPeekState standIn>
               <Loading />
             </SongPeekState>
           ),
           error: (error) => (
-            <SongPeekState>
+            <SongPeekState standIn>
               <ResourceErrorInline
                 error={error}
                 refetch={hydration.refetch}
@@ -70,7 +72,7 @@ export function SongPeek(): ReactNode {
           ready: (h) => {
             if (h.kind === "awaiting-owner")
               return (
-                <SongPeekState>
+                <SongPeekState standIn>
                   <Loading />
                 </SongPeekState>
               );
@@ -110,10 +112,23 @@ export function SongPeek(): ReactNode {
  * alone (a phone) has its Back — and in columns its Expand and close — while
  * it loads. `titleOnly`: the header's tools (speed, volume) need the player.
  */
-function SongPeekState({ children }: { children: ReactNode }) {
+function SongPeekState({
+  standIn = false,
+  children,
+}: {
+  /** Nothing of the song is known yet: the state stands in for the body. */
+  standIn?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <PaneChrome pane={songPeekPane} titleOnly inset="document">
-      {children}
+    <PaneChrome pane={songPeekPane} titleOnly layout="flow">
+      {standIn ? (
+        <Part.StandIn>
+          <PaneMessage>{children}</PaneMessage>
+        </Part.StandIn>
+      ) : (
+        children
+      )}
     </PaneChrome>
   );
 }

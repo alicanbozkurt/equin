@@ -3,6 +3,7 @@ import {
   Pane,
   PaneChrome,
   PaneHeaderCell,
+  PaneMessage,
   type,
   type Hint,
   defineRoute,
@@ -37,15 +38,13 @@ import {
 } from "@plugins/apps/plugins/sonata/plugins/player/web";
 import { sonataApp } from "@plugins/apps/plugins/sonata/plugins/shell/core";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { Clip } from "@plugins/primitives/plugins/css/plugins/clip/web";
 import { Placed } from "@plugins/primitives/plugins/css/plugins/coords/web";
 import { Glass } from "@plugins/apps/plugins/sonata/plugins/primitives/plugins/glass/web";
 import { useElementSize } from "@plugins/primitives/plugins/dom/plugins/element-size/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import {
   SONG_LINK_KEYS,
   sonataPlayerRoute,
@@ -362,12 +361,12 @@ function SongLoader({
 
   return matchResource(hydration, {
     loading: () => (
-      <PlayerMessage>
+      <PlayerMessage standIn>
         <Loading />
       </PlayerMessage>
     ),
     error: (error) => (
-      <PlayerMessage>
+      <PlayerMessage standIn>
         <ResourceErrorInline
           error={error}
           refetch={hydration.refetch}
@@ -379,7 +378,7 @@ function SongLoader({
       // Loading into the player (the pane swaps to it once the document is
       // this song's), or waiting for the song's own source's content.
       h.kind === "awaiting-owner" || h.pending.length === 0 ? (
-        <PlayerMessage>
+        <PlayerMessage standIn>
           <Loading />
         </PlayerMessage>
       ) : (
@@ -403,14 +402,30 @@ function SongLoader({
 }
 
 /**
- * The player pane while it has no player to show — loading, a failed read, a
- * source's Body: the pane's header over the state, inset from the pane edge
- * (the player itself is full-bleed, so nothing around a state pads it).
+ * The player pane while it has no player to show: the pane's header over the
+ * state, on a `flow` body (the player itself is full-bleed, so nothing around
+ * a state pads it). `standIn`: nothing of the song is known yet (loading, a
+ * failed read), so the state stands in for the whole body; without it the
+ * children are the body's content (a source preparing the song, a line of
+ * text). One component for both, so the pane's header stays mounted when one
+ * follows the other.
  */
-function PlayerMessage({ children }: { children: ReactNode }): ReactNode {
+function PlayerMessage({
+  standIn = false,
+  children,
+}: {
+  standIn?: boolean;
+  children: ReactNode;
+}): ReactNode {
   return (
-    <PaneChrome pane={sonataPlayerPane}>
-      <Inset pad="lg">{children}</Inset>
+    <PaneChrome pane={sonataPlayerPane} layout="flow">
+      {standIn ? (
+        <Part.StandIn>
+          <PaneMessage>{children}</PaneMessage>
+        </Part.StandIn>
+      ) : (
+        children
+      )}
     </PaneChrome>
   );
 }
@@ -474,7 +489,7 @@ function SonataPlayerSurface(): ReactElement {
   if (!hydrated) {
     if (!deferredComplete)
       return (
-        <PlayerMessage>
+        <PlayerMessage standIn>
           <Loading />
         </PlayerMessage>
       );
@@ -542,7 +557,7 @@ function LinkPreviewSurface({
   if (loaded === null || !sameIdentity(loaded.identity, identity)) {
     if (!deferredComplete)
       return (
-        <PlayerMessage>
+        <PlayerMessage standIn>
           <Loading />
         </PlayerMessage>
       );
@@ -632,12 +647,12 @@ function LinkPreviewLoader({
   }
   return matchResource(preview, {
     loading: () => (
-      <PlayerMessage>
+      <PlayerMessage standIn>
         <Loading />
       </PlayerMessage>
     ),
     error: (error) => (
-      <PlayerMessage>
+      <PlayerMessage standIn>
         <ResourceErrorInline
           error={error}
           refetch={preview.refetch}
@@ -646,7 +661,7 @@ function LinkPreviewLoader({
       </PlayerMessage>
     ),
     ready: () => (
-      <PlayerMessage>
+      <PlayerMessage standIn>
         <Loading />
       </PlayerMessage>
     ),

@@ -12266,7 +12266,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by: `apps/sonata/sources/midi/folders`
       - Exemptions:
         - Exempts itself from:
-          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts/no-spacing-in-feature` — `plugins/audio/plugins/engine/web/components/volume-control.tsx`, `plugins/chord-chart/web/components/chord-chart.tsx`, `plugins/library/web/components/now-playing-bar.tsx`, `plugins/library/web/components/onboarding.tsx`, `plugins/library/web/components/player-header.tsx`, `plugins/library/web/components/section-pane.tsx`, `plugins/library/web/components/song-library.tsx`, `plugins/library/web/components/song-peek.tsx`, `plugins/library/web/components/song-title-field.tsx`, `plugins/library/web/panes.tsx`, `plugins/mini-player/web/components/mini-player.tsx`, `plugins/notation/web/components/notation.tsx`, `plugins/player/web/components/parts.tsx`, `plugins/primitives/plugins/jog-wheel/web/internal/jog-wheel.tsx`, `plugins/primitives/plugins/toolbar-control/web/internal/toolbar-control.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-edge.tsx`, `plugins/progress/plugins/loop/web/components/loop-roll-region.tsx`, `plugins/progress/plugins/scrubber/web/components/label-lane.tsx`, `plugins/progress/plugins/sections/web/components/section-label.tsx`, `plugins/recording/web/components/recording-video.tsx`, `plugins/rich/plugins/circle-of-fifths/web/components/circle-of-fifths.tsx`, `plugins/rich/plugins/key-chip/web/components/key-chip.tsx`, `plugins/rich/plugins/rhythm-controls/web/components/hand-block.tsx`, `plugins/rich/plugins/swing/web/components/swing-chip.tsx`, `plugins/songsheet/web/components/songsheet-line.tsx`, `plugins/songsheet/web/components/songsheet.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-notice.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folder-path.tsx`, `plugins/sources/plugins/midi/plugins/folders/web/internal/folders-settings.tsx`, `plugins/sources/plugins/midi/web/loader.tsx`, `plugins/sources/plugins/musicxml/web/loader.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/alignment-status.tsx`, `plugins/sources/plugins/ultimate-guitar/plugins/alignment/web/components/video-replace.tsx`, `plugins/track-mixer/web/components/track-mixer-panel.tsx`, `plugins/transpose/web/components/transpose-control.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`audio`** — Audio playback umbrella for Sonata: engine + instruments.
@@ -12664,8 +12664,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `Pane.Register` "sonata-library"
               - `Pane.Register` "sonata-player"
               - `Pane.Register` "sonata-song-peek"
-            - Uses: 107 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
-              - `primitives/pane` ×15
+            - Uses: 109 symbols — full list in [`plugins/apps/plugins/sonata/plugins/library/REFERENCE.md`](../plugins/apps/plugins/sonata/plugins/library/REFERENCE.md)
+              - `primitives/pane` ×16
               - `apps/sonata/document` ×7
               - `network/live` ×7
               - `primitives/css/ui-kit` ×7
@@ -12698,6 +12698,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/motion.prefersReducedMotion`
               - `primitives/css/pin.Pin`
               - `primitives/css/rigid.rigidClass`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
               - `primitives/dom/element-size.useElementSize`
@@ -58567,9 +58568,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
-              - `apps` ×5
+              - `apps` ×6
               - `tasks` ×4
               - `conversations` ×3
               - `primitives` ×2
@@ -58595,7 +58596,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps/places` (0 debt)
               - `apps/plugin-studio` (6 debt)
               - `apps/prototypes` (8 debt)
-              - `apps/sonata` (1 debt)
+              - `apps/sonata` (35 debt)
               - `apps/website` (1 debt)
               - `auth` (3 debt)
               - `backup` (1 debt)
