@@ -19,7 +19,7 @@ export const welcomePane = Pane.define({
 
 function WelcomeBody() {
   return (
-    <PaneChrome pane={welcomePane}>
+    <PaneChrome pane={welcomePane} layout="fill">
       <WelcomeView />
     </PaneChrome>
   );

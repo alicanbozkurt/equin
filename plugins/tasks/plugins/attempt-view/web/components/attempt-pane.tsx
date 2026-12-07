@@ -205,7 +205,7 @@ function TaskAttemptsPane({
 
   if (result.status === "loading") {
     return (
-      <PaneChrome pane={attemptPane}>
+      <PaneChrome pane={attemptPane} layout="fill">
         <PaneMessage>
           <Loading />
         </PaneMessage>
@@ -214,7 +214,7 @@ function TaskAttemptsPane({
   }
   if (result.status === "error") {
     return (
-      <PaneChrome pane={attemptPane}>
+      <PaneChrome pane={attemptPane} layout="fill">
         <ResourceErrorInline
           variant="block"
           subject="the attempts"
@@ -231,7 +231,7 @@ function TaskAttemptsPane({
     openPane.to(conversationPane, { convId }, { mode: "push" });
 
   return (
-    <PaneChrome pane={attemptPane}>
+    <PaneChrome pane={attemptPane} layout="fill">
       {/* A region of rows (each attempt header and conversation row pads
           px-sm): the empty state lands on the rows' text edge. */}
       <div className="rail-sm rail-rows">

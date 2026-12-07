@@ -25,7 +25,7 @@ export const scoreboardPane = Pane.define({
 
 function ScoreboardPaneBody() {
   return (
-    <PaneChrome pane={scoreboardPane}>
+    <PaneChrome pane={scoreboardPane} layout="fill">
       <Inset pad="xl">
         <ScoreboardSection />
       </Inset>
