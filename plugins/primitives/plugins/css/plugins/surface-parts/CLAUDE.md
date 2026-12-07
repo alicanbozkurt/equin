@@ -241,6 +241,11 @@ local part.
   the part's own `Scroll`. `layout` excludes `inset`, `floatingHeader`,
   `header="card"` and `PaneChrome`'s `overlay` (type errors). A `<PaneScroll>`
   under a `layout` pane would claim the same kept name: do not nest one.
+- **The body's scroller takes the focus.** A pane's and a panel's scroller is
+  focusable by a click (not by Tab); a pane's is also the body's Ctrl+A scope, so a click on plain content focuses it (or the
+  nearest focusable box inside it, a card) and the keyboard scrolls it (PageDown, the arrows, Space). A focusable box AROUND
+  the scroller scrolls nothing. Checked on a build by
+  `e2e/keyboard-scroll.ts --paths …`.
 - **`Part.Pane overlay` is kept for a pane that floats chrome between its
   bars** (a jump button, a scrim). `PaneChrome layout` does not forward it
   yet: Pages' page surface is the pane that needs it.

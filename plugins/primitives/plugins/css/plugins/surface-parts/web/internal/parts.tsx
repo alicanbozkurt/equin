@@ -157,7 +157,18 @@ function PartPane({
       <div className="part-surface part-pane" data-layout={layout}>
         <Bars edge="top" bars={toolbar} />
         <div className="part-body">
-          <Scroll axis="y" fill keep={keep} className="part-scroll">
+          {/* The scroller is focusable (and the body's Ctrl+A scope): a click
+              on plain content focuses the nearest focusable ancestor, and the
+              keyboard scrolls the scroller that holds the focus. Focus on a
+              box AROUND the scroller scrolls nothing (PageDown, Space, the
+              arrows were dead in every pane on the part). */}
+          <Scroll
+            axis="y"
+            fill
+            keep={keep}
+            className="part-scroll outline-none"
+            {...selectScopeProps}
+          >
             <div className="part-region">{children}</div>
           </Scroll>
           {overlay === undefined ? null : (
@@ -301,7 +312,17 @@ function PartPanel({
         {/* Both axes on purpose (a base-ui ScrollArea viewport does): a part on
           `edge` ends exactly on the padding edge, so it cannot create sideways
           scroll. */}
-        <Scroll axis="both" fill keep={keep} className="part-scroll">
+        {/* Focusable by a click, not by Tab, as a pane's body is: the
+            keyboard scrolls the scroller that holds the focus, and the
+            panel's host (a focusable surface AROUND it) is not one. Ctrl+A
+            stays the host's. */}
+        <Scroll
+          axis="both"
+          fill
+          keep={keep}
+          className="part-scroll outline-none"
+          tabIndex={-1}
+        >
           {media === undefined ? null : (
             <div className="part-media">{media}</div>
           )}

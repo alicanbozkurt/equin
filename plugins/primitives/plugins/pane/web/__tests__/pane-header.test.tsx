@@ -189,6 +189,14 @@ describe("pane body on the part", () => {
     // One scroller in the pane: the part's.
     expect(container.querySelectorAll(".overflow-y-auto").length).toBe(1);
     expect(part?.querySelector(".part-scroll.overflow-y-auto")).toBeTruthy();
+    // The scroller itself takes the focus of a click on plain content, so
+    // the keyboard scrolls it: no focusable box stands between it and the
+    // content, and the one around the part is not what a click lands on.
+    const scroller = part?.querySelector<HTMLElement>(".part-scroll");
+    expect(scroller?.getAttribute("tabindex")).toBe("-1");
+    expect(part?.querySelector(".part-region")?.closest("[tabindex]")).toBe(
+      scroller,
+    );
   });
 
   it("a stand-in is the body's direct child, in any layout", () => {
