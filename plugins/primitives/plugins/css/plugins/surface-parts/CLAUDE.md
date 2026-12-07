@@ -381,9 +381,9 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `ui/tokens/density` ×9
     - `ui/tokens/shape --radius`
     - `ui/tokens/type-scale --measure-reading`
-  - Imported by: 27 plugins — full list in [REFERENCE.md](./REFERENCE.md)
+  - Imported by: 28 plugins — full list in [REFERENCE.md](./REFERENCE.md)
     - `debug` ×10
-    - `apps` ×4
+    - `apps` ×5
     - `tasks` ×4
     - `conversations` ×3
     - `primitives` ×2
@@ -397,7 +397,7 @@ Geometry assertions are mostly about x: check a screenshot too.
     - `apps-core` (1 debt)
     - `apps/agent-manager` (1 debt)
     - `apps/browser` (1 debt)
-    - `apps/chord` (1 debt)
+    - `apps/chord` (4 debt)
     - `apps/deploy` (22 debt)
     - `apps/desktop` (1 debt)
     - `apps/events` (2 debt)

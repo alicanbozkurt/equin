@@ -5,6 +5,7 @@ import { matchResource } from "@plugins/network/plugins/live/plugins/live-state/
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 import { Center } from "@plugins/primitives/plugins/css/plugins/center/web";
+import { Part } from "@plugins/primitives/plugins/css/plugins/surface-parts/web";
 import { Meter } from "@plugins/primitives/plugins/css/plugins/meter/web";
 import {
   Inset,
@@ -101,13 +102,17 @@ export function SongIndexGate({ children }: { children: ReactNode }) {
 
 function GateFrame({ children }: { children: ReactNode }) {
   return (
-    <Inset pad="lg" className="h-full">
-      <Center className="h-full">
-        <Stack gap="sm" className="w-80 max-w-full">
-          {children}
-        </Stack>
-      </Center>
-    </Inset>
+    // A state in place of the pane's whole body: the pane's stand-in, so it
+    // fills the pane whatever layout the content under the gate has.
+    <Part.StandIn>
+      <Inset pad="lg" className="h-full">
+        <Center className="h-full">
+          <Stack gap="sm" className="w-80 max-w-full">
+            {children}
+          </Stack>
+        </Center>
+      </Inset>
+    </Part.StandIn>
   );
 }
 

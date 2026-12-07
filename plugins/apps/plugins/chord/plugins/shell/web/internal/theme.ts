@@ -2,6 +2,7 @@ import { both, defineTheme } from "@plugins/ui/plugins/theme-engine/core";
 import { colorPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/color-palette/core";
 import { chordPaletteGroup } from "@plugins/ui/plugins/tokens/plugins/chord-palette/core";
 import { fontFamilyGroup } from "@plugins/ui/plugins/tokens/plugins/font-family/core";
+import { surfacePartsGroup } from "@plugins/ui/plugins/tokens/plugins/surface-parts/core";
 
 // The mockup's "onyx" palette (proto-1789461303-updb): neutral blacks, and
 // off-white text that is never pure white.
@@ -101,6 +102,19 @@ const fontFamily = fontFamilyGroup.fragment(
 );
 
 /**
+ * A page pane (`layout="page"`: the trainer): a 1280px column, 16px at the
+ * sides and above, 24px under, as the pane wrote by hand.
+ */
+const surfaceParts = surfacePartsGroup.fragment(
+  both({
+    partPageMaxW: "80rem",
+    partPagePadX: "var(--space-lg)",
+    partPagePadTop: "var(--space-lg)",
+    partPagePadBottom: "var(--space-xl)",
+  }),
+);
+
+/**
  * The Chord app's own theme — dark only. Selected for the app in
  * `config/ui/theme-engine/@app/chord/theme.jsonc`. A group it does not mention
  * paints that group's schema defaults.
@@ -108,5 +122,5 @@ const fontFamily = fontFamilyGroup.fragment(
 export const chordTheme = defineTheme({
   id: "chord",
   label: "Chord",
-  fragments: [colorPalette, chordPalette, fontFamily],
+  fragments: [colorPalette, chordPalette, fontFamily, surfaceParts],
 });

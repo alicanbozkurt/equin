@@ -277,6 +277,7 @@ sample is every song whose slugs hash into bucket 0 of 20, plus
     - `primitives/css/meter.Meter`
     - `primitives/css/spacing.Inset`
     - `primitives/css/spacing.Stack`
+    - `primitives/css/surface-parts.Part`
     - `primitives/css/text.Text`
     - `primitives/css/ui-kit.Button`
     - `primitives/loading.Loading`

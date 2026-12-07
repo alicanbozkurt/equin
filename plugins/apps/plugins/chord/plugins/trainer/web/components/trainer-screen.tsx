@@ -50,10 +50,7 @@ import {
 import { useSurfaceShortcuts } from "@plugins/primitives/plugins/shortcuts/web";
 import { Loading } from "@plugins/primitives/plugins/loading/web";
 import { Card } from "@plugins/primitives/plugins/css/plugins/card/web";
-import {
-  Inset,
-  Stack,
-} from "@plugins/primitives/plugins/css/plugins/spacing/web";
+import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 import { Text } from "@plugins/primitives/plugins/css/plugins/text/web";
 import { yieldClass } from "@plugins/primitives/plugins/css/plugins/yield/web";
 import { Button } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
@@ -125,29 +122,28 @@ export function TrainerScreen() {
   const curriculum = useCurriculum();
   const catalog = useCatalog();
   return (
-    // The pane chrome owns the one scroll viewport; this box only scopes the
-    // trainer's CSS variables and its container queries.
+    // The pane is a page (`layout="page"`): it owns the scroll, the centred
+    // column and its insets (the Chord theme's page values). This box only
+    // scopes the trainer's CSS variables and its container queries.
     <div className="chord-trainer @container">
-      <Inset x="lg" t="lg" b="xl" className="mx-auto max-w-[1280px]">
-        {/* eslint-disable-next-line layout/no-adhoc-layout -- the page's two tracks: the main column and the 400px side panel (the Chords section mockup's width), which drops below it when the pane is under 1200px wide: the song card needs ~750px beside the 400px panel (the player, sound control, Play and Next song take ~600px; the title the rest). A container-query track template, which no layout primitive expresses. */}
-        <div className="grid items-start gap-lg @[1200px]:grid-cols-[minmax(0,1fr)_400px]">
-          {matchResource(curriculum, {
-            loading: () => <Loading variant="block" />,
-            ready: (c) =>
-              matchResource(catalog, {
-                loading: () => <Loading variant="block" />,
-                // `not-ready`: the index is still loading (the gate above
-                // waits for it, so this is the moment the catalog is built).
-                ready: (state) =>
-                  state.kind === "ready" ? (
-                    <TrainerBody selection={c} catalog={state.catalog} />
-                  ) : (
-                    <Loading variant="block" />
-                  ),
-              }),
-          })}
-        </div>
-      </Inset>
+      {/* eslint-disable-next-line layout/no-adhoc-layout -- the page's two tracks: the main column and the 400px side panel (the Chords section mockup's width), which drops below it when the pane is under 1200px wide (this box under 1168px: the pane less the page's two 16px insets): the song card needs ~750px beside the 400px panel (the player, sound control, Play and Next song take ~600px; the title the rest). A container-query track template, which no layout primitive expresses. */}
+      <div className="grid items-start gap-lg @[1168px]:grid-cols-[minmax(0,1fr)_400px]">
+        {matchResource(curriculum, {
+          loading: () => <Loading variant="block" />,
+          ready: (c) =>
+            matchResource(catalog, {
+              loading: () => <Loading variant="block" />,
+              // `not-ready`: the index is still loading (the gate above
+              // waits for it, so this is the moment the catalog is built).
+              ready: (state) =>
+                state.kind === "ready" ? (
+                  <TrainerBody selection={c} catalog={state.catalog} />
+                ) : (
+                  <Loading variant="block" />
+                ),
+            }),
+        })}
+      </div>
     </div>
   );
 }

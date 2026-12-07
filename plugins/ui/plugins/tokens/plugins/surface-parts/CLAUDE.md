@@ -78,6 +78,7 @@ child plugin).
     - `ui/tokens/shape --radius`
   - Tokens used by: `primitives/css/surface-parts`
   - Imported by:
+    - `apps/chord/shell`
     - `apps/deploy/shell`
     - `apps/pages/shell`
     - `ui/tokens/surface-parts/customizer`

@@ -39,6 +39,9 @@ The Chord app's identity and frame.
     - `ui/icons.symbol`
   - Exports (values): `chordApp`
 - Cross-plugin:
+  - Uses tokens:
+    - `ui/tokens/density --space-lg`
+    - `ui/tokens/density --space-xl`
   - Imported by:
     - `apps/chord`
     - `apps/chord/isle-building`

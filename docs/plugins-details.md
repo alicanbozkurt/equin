@@ -1227,7 +1227,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
         - Imported by: `apps/chord/song-index`
       - Exemptions:
         - Exempts itself from:
-          - `surface-parts/no-spacing-in-feature` — `.` (debt)
+          - `surface-parts/no-spacing-in-feature` — `plugins/curriculum/web/components/chords-section.tsx`, `plugins/song-index/web/components/song-index-gate.tsx`, `plugins/trainer/web/components/progress-panel.tsx`, `plugins/trainer/web/components/song-card.tsx` (debt)
           - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
       - Plugins:
         - **`curriculum`** — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live chord.catalog), useCurriculumWrites (chords, blanks, extras; refusals as toasts), and <ChordsSection> — the trainer side panel's collapsible Chords section: Clear / Undo clear, the Blanks and Other-chords-per-loop pills, and every chord of the song index in tracks and sections, each chip cycling off → hear → practise, one chip per section's rare chords, and a footer giving the exact numbers of the chip under the pointer. The Chord trainer's curriculum, server side: the chord_curriculum row (each chord practised, heard or off; how much of a loop is blank; how many other chords a loop may hold), the live chord.curriculum resource and its three writes — chords, blanks, extras —, the live chord.catalog: every chord of the song index in tracks and sections, built once per loaded index, and the live chord.curriculum.loops: the trainer's loop find over the stored selection.
@@ -1547,6 +1547,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/icons.symbol`
             - Exports (values): `chordApp`
           - Cross-plugin:
+            - Uses tokens:
+              - `ui/tokens/density --space-lg`
+              - `ui/tokens/density --space-xl`
             - Imported by:
               - `apps/chord`
               - `apps/chord/isle-building`
@@ -1564,6 +1567,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/meter.Meter`
               - `primitives/css/spacing.Inset`
               - `primitives/css/spacing.Stack`
+              - `primitives/css/surface-parts.Part`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.Button`
               - `primitives/loading.Loading`
@@ -1783,7 +1787,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Slots: `chord-trainer.actions`
             - Slot contributors: `chord-trainer.actions` ← `primitives.pane`
             - Contributes: `Pane.Register` "chord-trainer"
-            - Uses: 52 symbols — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
+            - Uses: 51 symbols — full list in [`plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md`](../plugins/apps/plugins/chord/plugins/trainer/REFERENCE.md)
               - `integrations/youtube` ×5
               - `apps/chord/curriculum` ×4
               - `apps/chord/piano` ×4
@@ -1792,7 +1796,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/pane` ×3
               - `apps/chord/vocabulary` ×2
               - `music/chord-box` ×2
-              - `primitives/css/spacing` ×2
               - `primitives/css/ui-kit` ×2
               - `primitives/latest-ref` ×2
               - `apps/chord/song-index.SongIndexGate`
@@ -1807,6 +1810,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `primitives/css/line.Line`
               - `primitives/css/overlay.Overlay`
               - `primitives/css/rigid.rigidClass`
+              - `primitives/css/spacing.Stack`
               - `primitives/css/text.Text`
               - `primitives/css/yield.yieldClass`
               - `primitives/loading.Loading`
@@ -58563,9 +58567,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/density` ×9
               - `ui/tokens/shape --radius`
               - `ui/tokens/type-scale --measure-reading`
-            - Imported by: 27 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Imported by: 28 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
-              - `apps` ×4
+              - `apps` ×5
               - `tasks` ×4
               - `conversations` ×3
               - `primitives` ×2
@@ -58579,7 +58583,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `apps-core` (1 debt)
               - `apps/agent-manager` (1 debt)
               - `apps/browser` (1 debt)
-              - `apps/chord` (1 debt)
+              - `apps/chord` (4 debt)
               - `apps/deploy` (22 debt)
               - `apps/desktop` (1 debt)
               - `apps/events` (2 debt)
@@ -76140,8 +76144,8 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `densityGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/shape --radius`
-            - Tokens used by: 376 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
-              - `apps` ×79
+            - Tokens used by: 377 plugins — full list in [`plugins/ui/plugins/tokens/plugins/density/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/density/REFERENCE.md)
+              - `apps` ×80
               - `primitives` ×75
               - `conversations` ×50
               - `ui` ×30
@@ -76837,6 +76841,7 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `ui/tokens/shape --radius`
             - Tokens used by: `primitives/css/surface-parts`
             - Imported by:
+              - `apps/chord/shell`
               - `apps/deploy/shell`
               - `apps/pages/shell`
               - `ui/tokens/surface-parts/customizer`

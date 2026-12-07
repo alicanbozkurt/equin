@@ -11,8 +11,9 @@ import { TrainerScreen } from "./components/trainer-screen";
  * The Chord app's index pane — what bare `/chord` shows. Its standard pane
  * header, titled with the app's name, is the surface's top chrome: the app
  * shell hands it the launcher icon at its leading edge. Opening it opens the
- * song index (`SongIndexGate` shows the load's progress on first use), then
- * the trainer.
+ * song index (`SongIndexGate` shows the load's progress on first use, as a
+ * stand-in for the body), then the trainer: a page (`layout="page"`), its
+ * column and insets the Chord theme's page values.
  */
 export const trainerPane = Pane.define({
   title: chordApp.name,
@@ -24,7 +25,7 @@ export const trainerPane = Pane.define({
 
 function TrainerPane() {
   return (
-    <PaneChrome pane={trainerPane}>
+    <PaneChrome pane={trainerPane} layout="page">
       <SongIndexGate>
         <TrainerScreen />
       </SongIndexGate>

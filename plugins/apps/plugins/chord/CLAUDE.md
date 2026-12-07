@@ -51,7 +51,7 @@ What exists today:
   - Imported by: `apps/chord/song-index`
 - Exemptions:
   - Exempts itself from:
-    - `surface-parts/no-spacing-in-feature` — `.` (debt)
+    - `surface-parts/no-spacing-in-feature` — `plugins/curriculum/web/components/chords-section.tsx`, `plugins/song-index/web/components/song-index-gate.tsx`, `plugins/trainer/web/components/progress-panel.tsx`, `plugins/trainer/web/components/song-card.tsx` (debt)
     - `surface-parts:no-spacing-in-feature-css` — `.` (debt)
 - Sub-plugins:
   - **`curriculum`** [exempt] — The curriculum's browser half: useCurriculum (the live chord.curriculum selection — each chord practised, heard or off, the blanks, how many other chords a loop may hold), useCatalog (the live…
