@@ -32,7 +32,7 @@ function usePluginViewTitle({
 function PluginViewBody() {
   const { pluginId } = pluginViewPane.useParams();
   return (
-    <PaneChrome pane={pluginViewPane}>
+    <PaneChrome pane={pluginViewPane} layout="fill">
       <PluginDetailForId pluginId={pluginId} />
     </PaneChrome>
   );
