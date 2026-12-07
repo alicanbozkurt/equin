@@ -21,7 +21,7 @@ export default [
     kind: "local-part",
     part: "TintedNote",
     reason:
-      "A washed note in an accent of the app's own (note slip, page accent, Sonnet's picks), a step tighter than Part.Callout, whose tones are the status colours only.",
+      "A washed note in an accent of the app's own (note slip, page accent, Sonnet's picks), inside a card's text column.",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
@@ -29,7 +29,7 @@ export default [
     kind: "local-part",
     part: "FactRow",
     reason:
-      "A ruled, control-height row led by an icon, holding rich content and an action, one of which folds out a body under its text: Part.Facts has no lead or action, Part.Rows are single-line and unruled, Part.Disclosure leads with its chevron.",
+      "A ruled, control-height row led by an icon, holding rich content and an action, one of which folds out a body under its text.",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
@@ -53,7 +53,7 @@ export default [
     kind: "local-part",
     part: "ResultRow",
     reason:
-      "A multi-line result row (thumbnail, facts, note, Save) lit by a hover linked with its map pin and holding controls of its own: Part.Row is one line of text, Part.Option a bordered choice.",
+      "A multi-line result row (thumbnail, facts, note, Save) lit by a hover linked with its map pin and holding controls of its own.",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",
@@ -61,7 +61,7 @@ export default [
     kind: "local-part",
     part: "FoldLine",
     reason:
-      "The button of a fold drawn as one rounded line outside any list of rows (the sidebar's title, an earlier answer's bordered summary): Part.Disclosure and Part.Section's fold are rows and captions of a region.",
+      "The button of a fold drawn as one rounded line outside any list of rows (the sidebar's title, an earlier answer's bordered summary).",
   },
   {
     rule: "surface-parts/no-spacing-in-feature",

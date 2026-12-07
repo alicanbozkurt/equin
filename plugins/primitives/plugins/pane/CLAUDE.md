@@ -557,11 +557,13 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   so with nothing said a body's bands stand on the header's edge too. There
   is no per-pane or per-header inset to set; a theme moves every pane's edge
   at once by setting `documentPadX`.
-- **`inset="content"`** — aligns a DataView toolbar and content on ONE
-  pane-relative edge from the theme (below). Default `"chrome"`.
-- **`inset="document"`** — the pane owns its body's inset (below): for a
-  detail / form / report body. Content inside declares no padding.
-- **`layout="flow" | "reading" | "wide" | "fill"`** (with `toolbar`,
+- **`inset="content"`** (old spelling, 3 panes left; a new pane states
+  `layout`) — aligns a DataView toolbar and content on ONE pane-relative edge
+  from the theme (below). Default `"chrome"`.
+- **`inset="document"`** (old spelling, 3 panes left; a new detail / form /
+  report pane is `layout="flow"`) — the pane owns its body's inset (below).
+  Content inside declares no padding.
+- **`layout="flow" | "page" | "fill"`** (with `toolbar`,
   `footer`) — a pane on the surface parts
   ([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)): `PaneChrome`
   renders the body as a `Part.Pane` itself, which is the pane's scroller (no
@@ -570,8 +572,12 @@ It forwards `ref` and `Scroll`'s props (`hideScrollbar`, `isolate`, `as`,
   `<Part.Pane>` in a pane. A state in place of the whole body (loading,
   failed, missing) is a `<Part.StandIn>` as the body's direct child: it gets a
   `fill` body whatever `layout` says, so the pane states its content's layout
-  once. Tasks' panes and the first rollout batch of small apps ("Rollout
-  batch 1" in the design doc); the other apps follow. Excludes
+  once. **This is how a pane's body is written**: `flow` (cards, a form, a
+  detail), `page` (one centred column, its max width and insets the app
+  theme's), `fill` (one DataView, a canvas, an editor). About 130 of the 157
+  pane sites state it; the `inset` props and the default body above are the
+  old spellings, still held by the panes not moved yet: do not write a new
+  pane on them. Excludes
   `inset`, `floatingHeader`, `header="card"` and `overlay` (type errors): the
   layout is how the body meets the edge, a `Part.Pane` does not hold the
   header, and `PaneChrome`'s overlay would span the part's bars.
@@ -606,6 +612,10 @@ Tokens and parts:
 - Header row is `data-part="pane.header"`, title box `data-part="pane.title"`.
 
 ### `inset="document"`
+
+Old spelling: a new pane is `layout="flow"`, where a strip that must reach the
+pane edge goes in a `Part.Full` and no `rail-*` class is written. What follows
+describes the panes still on it.
 
 The body's scroller opens a `rail-document` region
 ([`rail`](../css/plugins/rail/CLAUDE.md)): it pays and publishes the density

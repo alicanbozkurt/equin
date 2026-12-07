@@ -58452,7 +58452,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `debug/trace/pane`
               - `primitives/collapsible`
               - `primitives/css/sticky/stack`
-              - `primitives/css/surface-parts`
               - `primitives/data-table`
               - `primitives/data-view`
               - `primitives/data-view/list`
@@ -58517,57 +58516,37 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
               - `tasks/supervisor-roles/spend`
           - Exemptions:
             - Exempted by: `primitives/css/ui-kit` (0 debt)
-        - **`surface-parts`** — The closed list of surfaces and content parts, none of which can state an inset or a vertical distance (research/2026-11-27-global-surface-parts.md). Surfaces — Part.Pane (a pane's body, rendered by PaneChrome's layout prop: toolbar, footer, overlay, layout flow | reading | wide | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill), Part.Card (a head, media, toolbar, footer, layout flow | fill, maxHeight; a card in a card is a well) — own their bars and their body's three edges (edge, fill, text). A bar wraps, holds block parts on lines of their own and keeps to a reading pane's column. Content parts — Part.Head (a lead beside a title line and meta lines), Section, Group, Pinned (the band that pins), Rows, Row, Disclosure, Facts, Rule, Full, Strip, State, StandIn (a state in place of a pane's whole body), Callout, Option, Timeline — each sit on one edge, take no className and no padding prop, and nest without adding an inset. The body pads to text; a part on fill or edge steps out by the region's own distance, which every padding utility and scroller resets. Rhythm is two steps per surface (between a body's blocks, inside a group), never a prop.
+        - **`surface-parts`** — The surfaces feature code builds a screen from, none of which can state an inset (research/2026-11-27-global-surface-parts.md). Part.Pane (a pane's body, rendered by PaneChrome's layout prop, never written by hand: toolbar, footer, overlay, layout flow | page | fill), Part.Panel (popover, menu, dialog, sidebar, floating card: header, toolbar, media, footer, skin menu | card, layout flow | fill) and Part.Card (a head, toolbar, footer, layout flow | fill; a card in a card is a well) own their bars and their body's inset; their look is the ui/tokens/surface-parts token group, set per app theme. In a body: Part.Full (a block edge to edge: a DataView, a table, media), Part.State (text standing in for content, on the text edge in every layout) and Part.StandIn (a state in place of a pane's whole body). No part takes className or a padding prop. Content inside a surface is the app's own, written by the app; there are no shared content parts. Feature code states no inset and no rail class (lint surface-parts/no-spacing-in-feature).
           - Web:
             - Uses:
-              - `primitives/collapsible.CollapsibleChevron`
               - `primitives/collapsible.FoldMotion`
               - `primitives/collapsible.useCollapsible`
               - `primitives/css/row.SectionHeaderRow`
               - `primitives/css/scroll.Scroll`
               - `primitives/css/scroll.ScrollKeep`
-              - `primitives/css/sticky.Sticky`
               - `primitives/css/text.Text`
               - `primitives/css/ui-kit.ControlSizeProvider`
               - `primitives/css/ui-kit.SidewaysScrollProvider`
-              - `primitives/row-actions.RowActions`
               - `primitives/select-scope.selectScopeProps`
             - Exports (types):
               - `CardLayout`
-              - `CardMaxHeight`
               - `PaneLayout`
               - `PanelLayout`
               - `PanelSkin`
               - `PartBars`
-              - `PartCalloutProps`
               - `PartCardProps`
-              - `PartDisclosureProps`
-              - `PartFact`
-              - `PartFactsProps`
               - `PartFoldState`
               - `PartFullProps`
-              - `PartGroupProps`
-              - `PartHeadProps`
-              - `PartOptionProps`
               - `PartPanelProps`
               - `PartPaneProps`
-              - `PartPinnedProps`
-              - `PartRowProps`
-              - `PartRowsProps`
-              - `PartSectionProps`
               - `PartStandInProps`
               - `PartStateProps`
-              - `PartStripProps`
-              - `PartTimelineItem`
-              - `PartTimelineProps`
             - Exports (values): `Part`
           - Cross-plugin:
-            - Uses tokens: 48 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
+            - Uses tokens: 37 vars — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `ui/tokens/surface-parts` ×25
-              - `ui/tokens/color-palette` ×12
-              - `ui/tokens/density` ×9
-              - `ui/tokens/shape --radius`
-              - `ui/tokens/type-scale --measure-reading`
+              - `ui/tokens/color-palette` ×6
+              - `ui/tokens/density` ×6
             - Imported by: 29 plugins — full list in [`plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md`](../plugins/primitives/plugins/css/plugins/surface-parts/REFERENCE.md)
               - `debug` ×10
               - `apps` ×6
@@ -65051,7 +65030,6 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
           - `primitives/commit-list`
           - `primitives/css/control-panel`
           - `primitives/css/row`
-          - `primitives/css/surface-parts`
           - `primitives/data-table`
           - `primitives/data-view`
           - `primitives/data-view/gallery`
@@ -76622,10 +76600,10 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (values): `shapeGroup`
           - Cross-plugin:
             - Uses tokens: `ui/tokens/density --radius-chip-compact`
-            - Tokens used by: 436 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
+            - Tokens used by: 435 plugins — full list in [`plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/shape/REFERENCE.md)
               - `conversations` ×94
               - `apps` ×86
-              - `primitives` ×66
+              - `primitives` ×65
               - `page` ×36
               - `debug` ×27
               - `ui` ×26
@@ -76871,9 +76849,9 @@ A list longer than 20 values (importers, uses, contributions) is summarized here
             - Exports (types): `TypeScaleTokenValues`
             - Exports (values): `typeScaleGroup`
           - Cross-plugin:
-            - Tokens used by: 255 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
+            - Tokens used by: 254 plugins — full list in [`plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md`](../plugins/ui/plugins/tokens/plugins/type-scale/REFERENCE.md)
               - `apps` ×71
-              - `primitives` ×41
+              - `primitives` ×40
               - `conversations` ×39
               - `debug` ×15
               - `plugin-meta` ×14

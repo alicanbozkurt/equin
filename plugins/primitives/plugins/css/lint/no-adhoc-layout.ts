@@ -164,7 +164,7 @@ export default function buildRule({
           "  overflow          <Scroll axis fill> scrolls · <Clip axis> clips, no scroll\n" +
           "  positioning       <Overlay> in-flow full-bleed layers · <Layer> ONE standalone absolute inset-0 child · <Pin to> point-anchored child, offsets on the semantic ramp · <Sticky edge> · ViewportOverlay for true fixed inset-0\n" +
           "  coordinates       <Placed x y> — a box placed by RUNTIME numbers (%, px, a measured DOMRect): Gantt bars, windowed-row offsets, crop rects, editor decorations (css/plugins/coords). pct(fraction) writes the %. Its host is <Layer>, <Clip>, or any `relative` box — there is no separate plane primitive.\n" +
-          "  padding / gap     <Inset pad> · <Stack gap>  (css/plugins/spacing/web)\n" +
+          "  padding / gap     <Stack gap> everywhere · <Inset pad> in primitives and declared local parts only: feature code states no inset  (css/plugins/spacing/web)\n" +
           "When you cannot wrap the element (a third-party `className` prop, a Lexical `ContentEditable`, a raw <img>/<svg>/<button> leaf that must ITSELF be the box), " +
           "take the class string instead: fillClasses(axis), rigidClass(), yieldClass(axis) [css/plugins/yield], growClass() [css/plugins/grow], layerClasses({layer,decorative}), placedStyle(x, y) [css/plugins/coords], insetClass(step), selfClass(align) [css/plugins/spacing].\n" +
           "yield/grow/self ship NO component on purpose — yield/grow annotate a box you already have (a Stack/Line/Text), so there is nothing to wrap; selfClass is the opposite, a wrapper would BECOME the flex item and take the alignment itself.\n" +

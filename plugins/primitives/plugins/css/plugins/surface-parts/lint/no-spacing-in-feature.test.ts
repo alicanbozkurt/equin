@@ -22,7 +22,7 @@ ruleTester.run("no-spacing-in-feature", rule, {
     { code: `const el = <div style={{ width: 12, top: 4 }} />;` },
     // Parts state no inset.
     {
-      code: `const el = <Part.Section label="A"><Part.Rule /></Part.Section>;`,
+      code: `const el = <Part.Card title="A"><Part.Full>x</Part.Full></Part.Card>;`,
     },
   ],
   invalid: [

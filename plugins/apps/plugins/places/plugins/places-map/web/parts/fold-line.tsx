@@ -4,12 +4,11 @@ import { Line } from "@plugins/primitives/plugins/css/plugins/line/web";
 
 // Local part `FoldLine` (surface parts, kind "local-part").
 //
-// Why no shared part fits: the button of a fold drawn as one rounded line
-// lit on hover, outside any list of rows — the sidebar's title (which folds
-// the whole sidebar) and an earlier answer's summary in the Ask thread
-// (bordered, its chevron leading and "Show" trailing). `Part.Disclosure` is a
-// row of a region with its body on the label edge; `Part.Section`'s fold has
-// a caption label. Neither is a title line or a bordered summary.
+// What it is: the button of a fold drawn as one rounded line lit on hover,
+// outside any list of rows — the sidebar's title (which folds the whole
+// sidebar) and an earlier answer's summary in the Ask thread (bordered, its
+// chevron leading and "Show" trailing). Content of the app's own: the
+// surface parts hold no content parts.
 
 /** The sidebar's title line: it folds the sidebar (inside a `CollapsibleProvider`). */
 export function FoldTitleLine({

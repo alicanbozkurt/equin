@@ -8,9 +8,9 @@ const createRule = lintRuleCreator(import.meta.url);
  * Feature code writes no spacing
  * (research/2026-11-27-global-surface-parts.md, "Enforcement").
  *
- * Where a thing sits in a surface is the surface's and its parts'
- * (`primitives/css/surface-parts`): a part cannot state an inset, and content
- * the parts do not know lands on the region's `text` edge by doing nothing.
+ * The edge of a surface is the surface's (`primitives/css/surface-parts`): a
+ * surface owns its bars and its body's inset, and content inside it lands on
+ * the region's `text` edge by doing nothing.
  * So outside `plugins/primitives` and `plugins/ui` (which exempt themselves:
  * they are where spacing is owned), a file states no inset of its own:
  *
@@ -40,11 +40,12 @@ const createRule = lintRuleCreator(import.meta.url);
  * feature code may not write there is linted rather than designed away. The
  * parts themselves are the designed-away half: they take no `className`.
  *
- * Three ways through, in order of preference: build the screen from parts; a
- * shape the parts lack is a component of its own declared a local part in the
- * plugin's `exempt/index.ts` (`kind: "local-part"`); an app not migrated yet
- * carries one `kind: "debt"` entry for its whole directory, which a check
- * keeps from growing (`surface-parts:debt-only-shrinks`).
+ * Three ways through, in order of preference: put the content in a surface
+ * (it then needs no inset); a component that needs an inset of its own is a
+ * local part, declared in the plugin's `exempt/index.ts`
+ * (`kind: "local-part"`); an app not migrated yet carries `kind: "debt"`
+ * entries, which a check keeps from growing
+ * (`surface-parts:debt-only-shrinks`). There are no shared content parts.
  */
 const PAD = /^p(?:[xytrblse]|bs|be)?-./;
 const MARGIN = /^-?m(?:[xytrblse]|bs|be)?-./;
@@ -84,12 +85,21 @@ export default function buildRule({
       type: "problem",
       docs: {
         description:
-          "Feature code states no inset: no padding or margin class, no rail-* class, no <Inset>, no insetClass()/railClass(), no padding/margin in a style object. Surfaces and parts (primitives/css/surface-parts) own where things sit.",
+          "Feature code states no inset: no padding or margin class, no rail-* class, no <Inset>, no insetClass()/railClass(), no padding/margin in a style object. A surface (primitives/css/surface-parts) owns its edge; a component that needs its own inset is a declared local part.",
       },
       schema: [],
       messages: {
         spacing:
-          '`{{what}}` is {{kind}}: feature code states no inset. Build the screen from surface parts (`Part` from @plugins/primitives/plugins/css/plugins/surface-parts/web: `Part.Pane` / `Part.Panel` / `Part.Card` own the body\'s inset and bars; `Part.Section`, `Rows` / `Row`, `Facts`, `Rule`, `Full`, `Strip`, `State`, `Callout`, `Disclosure`, `Option`, `Timeline` each sit on one edge) — content the parts do not know lands on the text edge by doing nothing, and space between blocks is the container\'s `gap`. A shape the parts lack is a component of its own, declared a local part in this plugin\'s exempt/index.ts (`kind: "local-part"`, `part: "<Name>"`). Recipes to copy: the `surface-parts/recipe-*` exhibits. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.',
+          "`{{what}}` is {{kind}}: feature code states no inset. " +
+          "The edge of a surface is the surface's (`Part` from @plugins/primitives/plugins/css/plugins/surface-parts/web): " +
+          'a pane is `<PaneChrome layout="flow | page | fill" toolbar footer>` (it renders the pane part itself: never write `<Part.Pane>`), ' +
+          "the body of a popover, menu, sidebar or floating card is a `Part.Panel`, a card is a `Part.Card` (`SectionCard` and detail-sections draw one). " +
+          "A block that must reach the surface's edge (a DataView, a table, media) goes in `Part.Full`; a state in place of a pane's whole body goes in `Part.StandIn`. " +
+          "Inside a surface, content lands on the text edge by doing nothing, and the space between blocks is the container's `gap` (`<Stack gap>`). " +
+          "There are no shared content parts: content is written by the app, and a component that needs an inset of its own (a row, a note, a tile) is a local part: " +
+          'a file of its own, declared in this plugin\'s exempt/index.ts (`kind: "local-part"`, `part: "<Name>"`). ' +
+          "Do not write a `rail-*` class to get the inset back: the rail is private to primitives. " +
+          "Recipes to copy: the `surface-parts/recipe-*` exhibits. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.",
       },
     },
     defaultOptions: [],

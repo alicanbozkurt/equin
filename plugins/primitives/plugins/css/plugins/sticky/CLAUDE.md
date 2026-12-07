@@ -113,7 +113,6 @@ toggle, silently resetting any child component state (e.g. an inner
     - `debug/trace/pane`
     - `primitives/collapsible`
     - `primitives/css/sticky/stack`
-    - `primitives/css/surface-parts`
     - `primitives/data-table`
     - `primitives/data-view`
     - `primitives/data-view/list`

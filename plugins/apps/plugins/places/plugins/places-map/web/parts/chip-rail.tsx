@@ -10,9 +10,8 @@ import { DATA_VIEW_HEADER_OFFSET_VAR } from "@plugins/primitives/plugins/data-vi
 // map, under the DataView's floating search pill. It is on no surface: there
 // is no pane, panel or card whose text edge it could take, so it keeps the
 // screen's gutter itself, and it stands under a band whose height is only
-// known measured (the DataView's header offset). `Part.Strip` is the same
-// sideways line, but inside a region. Goes when floating chrome over a canvas
-// is a surface of the list.
+// known measured (the DataView's header offset). Goes when floating chrome
+// over a canvas is a surface of the list.
 
 /**
  * The phone's chips under the search pill: `children` (the chips) on one line

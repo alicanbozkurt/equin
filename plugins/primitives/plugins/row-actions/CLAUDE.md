@@ -280,7 +280,6 @@ each, moved, never drawn twice — and unfolds once the row has room again.
     - `primitives/commit-list`
     - `primitives/css/control-panel`
     - `primitives/css/row`
-    - `primitives/css/surface-parts`
     - `primitives/data-table`
     - `primitives/data-view`
     - `primitives/data-view/gallery`

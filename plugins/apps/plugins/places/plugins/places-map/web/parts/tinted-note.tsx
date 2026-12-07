@@ -7,11 +7,10 @@ import {
 
 // Local part `TintedNote` (surface parts, kind "local-part").
 //
-// Why no shared part fits: `Part.Callout` has a closed list of status tones
-// (info, success, warning, error) and one size (a bordered box padded sm /
-// md). These notes wear an accent of the app's own — the note slip's warm
-// paper, the page overlay's accent, Sonnet's primary wash — are borderless
-// but for the slip, and sit a step tighter, inside a card's text column.
+// What it is: a washed note in an accent of the app's own — the note slip's
+// warm paper, the page overlay's accent, Sonnet's primary wash — borderless
+// but for the slip, inside a card's text column. Content of the app's own:
+// the surface parts hold no content parts.
 
 /** Whose words the note carries, which decides its wash. */
 export type TintedNoteTone = "slip" | "page" | "pick";

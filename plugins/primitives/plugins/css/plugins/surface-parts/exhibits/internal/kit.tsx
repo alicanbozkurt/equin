@@ -37,9 +37,6 @@ export function Tall({ px }: { px: number }) {
   return <div aria-hidden="true" style={{ height: px }} />;
 }
 
-/** Rows do nothing in an exhibit. Module-level: one identity across renders. */
-export const NOOP = () => {};
-
 /**
  * Scrolls itself into view when the exhibit mounts. Placed after tall
  * content, it puts the fixture in a scrolled state before it is measured (a

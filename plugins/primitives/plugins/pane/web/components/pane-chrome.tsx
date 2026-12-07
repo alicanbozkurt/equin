@@ -220,7 +220,8 @@ interface PartBody {
   inset?: never;
   /**
    * Not with `layout` yet: `PaneChrome`'s overlay would span the part's bars,
-   * and the part's own overlay layer (between the bars) is a frozen option.
+   * and the part's own overlay layer (between the bars) is not wired here yet
+   * (kept for Pages' page surface, which will be its first user).
    */
   overlay?: never;
   header?: "bar";

@@ -2933,9 +2933,14 @@ Every horizontal band the DataView owns (toolbar, bodies, group headers, table r
 skeletons) applies `rail-follow`. **The DataView container itself never pads — its
 bands do** (making `PaneChrome` a region owner would inset full-bleed panes).
 
-- A host that insets a DataView **opens a region** (`rail-<step>`, pads and publishes,
-  zeroing `--rail-owed-*`). Never `Inset` + a rail class on one box.
-- A host wanting a **different** rail publishes `--rail-start` / `--rail-end` without
+- **Feature code hosts a DataView in a surface and writes no rail class**
+  ([`surface-parts`](../css/plugins/surface-parts/CLAUDE.md)): a pane that is one
+  DataView is `<PaneChrome layout="fill">`; a DataView between other content of a
+  `flow` / `page` body goes in a `<Part.Full>`; in a card or a panel,
+  `layout="fill"`. The bands then pay the surface's edge themselves.
+- A **primitive** that insets a DataView opens a region (`rail-<step>`, pads and
+  publishes, zeroing `--rail-owed-*`). Never `Inset` + a rail class on one box.
+- A primitive host wanting a **different** rail publishes `--rail-start` / `--rail-end` without
   padding (the app-shell sidebar).
 
 See `research/2026-08-17-global-inset-ownership-rail-contract-v2.md`.

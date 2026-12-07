@@ -7,10 +7,11 @@
      text   where text and ordinary content start
 
    The region pads to `text`, so content that knows nothing lands there by
-   doing nothing. A part on `fill` or `edge` steps OUT by the region's own
+   doing nothing. A part on `edge` (a `Full`) steps OUT by the region's own
    distance, which the region declares in two variables:
 
-     --part-out-fill   text → fill
+     --part-out-fill   text → fill   (declared and reset everywhere; no
+                                      shared part stands on `fill` today)
      --part-out-edge   text → edge
 
    A box between the region and the part whose content edge is not the
@@ -22,7 +23,7 @@
    column, a side border.
 
    They are REGISTERED lengths: a region's distance is computed once, on the
-   region, and inherited as a length. That is what lets the reading layout
+   region, and inherited as a length. That is what lets the page layout
    state its distance in container units without a nested container
    re-resolving it, and it makes "no region" read as 0 with no fallback. */
 @property --part-out-fill {
@@ -48,29 +49,26 @@
 
 /* ── Skins ───────────────────────────────────────────────────────────
    The two distances of each surface kind (edge → fill, fill → text), its
-   block padding and its two rhythm steps, from tokens that exist today:
+   block padding and its rhythm step, from tokens that exist today:
 
      --part-gap         between the blocks of a body
-     --part-gap-tight   inside a group: a Section's label and its content,
-                        the blocks of a Section or a Group, a head's lines
 
-   No part states another vertical distance, and none takes one as a prop: a
-   screen's rhythm is its surface's skin.
+   No surface takes a vertical distance as a prop: the step between a body's
+   blocks is its skin. Rhythm inside the app's own content is the content's
+   (`Stack gap`).
 
    A pane's and a card's values are THEME TOKENS (the `surface-parts` token
    group, `ui/tokens/surface-parts`): an app that wants another look sets them
    in its theme, and the defaults are what real screens drew before the parts
    reached them (a pane: the `rail-lg` body wrapper; a card: `section-card`).
-   A panel's are still fixed here, as are row heights and the lead cell's
-   width (1.75rem, 1rem): they become tokens when a pilot needs one to
-   differ. */
+   A panel's are still fixed here: they become tokens when a pilot needs one
+   to differ. */
 .part-pane {
   --part-fill: 0px;
   --part-row-pad: var(--part-pane-pad-x);
   --part-block-start: var(--part-pane-pad-top);
   --part-block-end: var(--part-pane-pad-bottom);
   --part-gap: var(--part-pane-gap);
-  --part-gap-tight: var(--space-xs);
   --part-bar-min-h: var(--part-pane-bar-min-h);
   --part-bar-pad-y: var(--part-pane-bar-pad-y);
 }
@@ -80,7 +78,6 @@
   --part-block-start: var(--panel-pad, var(--space-xs));
   --part-block-end: var(--panel-pad, var(--space-xs));
   --part-gap: 0px;
-  --part-gap-tight: var(--space-xs);
   --part-bar-min-h: 2.25rem;
   --part-bar-pad-y: var(--space-xs);
 }
@@ -97,11 +94,10 @@
   --part-block-start: var(--part-card-body-pad-top);
   --part-block-end: var(--part-card-body-pad-bottom);
   --part-gap: var(--part-card-gap);
-  --part-gap-tight: var(--space-xs);
   --part-bar-min-h: var(--part-card-bar-min-h);
   --part-bar-pad-y: var(--part-card-bar-pad-y);
 }
-/* Nothing over the body (no head, no toolbar, no media): the body keeps the
+/* Nothing over the body (no head, no toolbar): the body keeps the
    same distance from the card's top as from its bottom. */
 .part-card[data-headless] {
   --part-block-start: var(--part-card-body-pad-bottom);
@@ -134,8 +130,8 @@
   border-radius: var(--part-card-radius);
   background: var(--part-card-fill);
   box-shadow: var(--part-card-shadow);
-  /* What a `Pinned` band inside the card masks with, and what a hovered row,
-     a selected row and a field inside it are filled with: the `raised`
+  /* What a `<Sticky mask>` band inside the card masks with, and what a hovered
+     row, a selected row and a field inside it are filled with: the `raised`
      surface role's own (ui-kit `SURFACE_LEVELS`). */
   --chrome-mask: var(--part-card-fill);
   --hover-fill: var(--muted);
@@ -152,8 +148,8 @@
   box-shadow: none;
   --chrome-mask: var(--part-card-well-fill);
 }
-/* A body that runs to the card's edge (`fill`) or scrolls inside it
-   (`maxHeight`) is cut on the card's rounded corners. */
+/* A body that runs to the card's edge (`fill`) is cut on the card's rounded
+   corners. */
 .part-card[data-clip] {
   overflow: clip;
 }
@@ -161,17 +157,6 @@
 .part-card[data-bare] > .part-bars > .part-bar:last-child {
   border-bottom-width: 0;
 }
-/* A bounded card's body scrolls inside the card. */
-.part-scroll[data-max="sm"] {
-  max-height: 12rem;
-}
-.part-scroll[data-max="md"] {
-  max-height: 24rem;
-}
-.part-scroll[data-max="lg"] {
-  max-height: 32rem;
-}
-
 /* A pane's body: its scroller, and over it a layer for chrome that floats
    and does not scroll (`overlay`). The layer takes no pointer; what is
    pinned in it does. */
@@ -219,9 +204,9 @@
 /* A bar: a strip at the top or bottom of a surface that does not scroll,
    its content on `text`, its hairline on `edge`. Its inset is the surface's,
    like the body's. Loose content sits on one line and WRAPS onto the next
-   when the bar is too narrow; a block part placed directly in a bar (a Head,
-   a Card, a Callout, a Section) takes a whole line, so a bar may hold
-   several lines, or a stack of cards over a composer. */
+   when the bar is too narrow; a block part placed directly in a bar (a Card,
+   a State) takes a whole line, so a bar may hold several lines, or a stack
+   of cards over a composer. */
 .part-bar {
   display: flex;
   flex-wrap: wrap;
@@ -310,15 +295,7 @@
   padding-inline: var(--part-card-pad-x);
   padding-block-end: var(--part-card-head-pad-y);
 }
-.part-bar-title {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-/* A head's `meta`: lines under the title line, each child one line. In a
-   card's header bar it takes a line of the bar. */
+/* A card head's `meta`: lines under the title line, each child one line. */
 .part-head-meta {
   flex: 1 1 100%;
   min-width: 0;
@@ -328,14 +305,7 @@
   gap: var(--space-2xs);
   color: var(--muted-foreground);
 }
-.part-bar-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-/* A card's or a panel's media: one block edge to edge, above the body. */
+/* A panel's media: one block edge to edge, above the body. */
 .part-media {
   flex: none;
   min-width: 0;
@@ -362,7 +332,8 @@
   flex-direction: column;
   gap: var(--part-gap);
   min-width: 0;
-  /* At least as tall as the scroller, so a centred State has room to centre. */
+  /* At least as tall as the scroller: a short body's last block can still
+     grow to the surface's bottom. */
   min-height: 100%;
   padding-block: var(--part-block-start) var(--part-block-end);
   padding-inline: var(--part-out-edge);
@@ -379,60 +350,18 @@
   --rail-edge: open;
 }
 
-/* The measure of a pane's centred column: the reading measure, or the wide
-   one (a dashboard, a detail of cards). */
-.part-pane[data-layout="reading"] {
-  --part-measure: var(--measure-reading);
-}
-.part-pane[data-layout="wide"] {
-  --part-measure: 56rem;
-}
-
-/* Pane `reading` and `wide`: a centred text column of at most the measure. The
-   `edge` is still the pane's edge, so a Rule or a Full still reaches it. The
-   distance is stated against the scroller's own width (`cqi` of the body's
-   scroller, the region's nearest container) and computed here, once. The
-   bars are containers too and reserve the scroller's gutter, so a bar's
-   column and the body's are one. */
-.part-pane:is([data-layout="reading"], [data-layout="wide"])
-  > .part-body
-  > .part-scroll {
-  container-type: inline-size;
-}
-.part-pane:is([data-layout="reading"], [data-layout="wide"]) > .part-bars {
-  container-type: inline-size;
-}
-/* A bar's content is on `text` in every layout: in a reading pane the bars
-   keep to the column too (a composer under a transcript), their hairline
-   still on the pane's edge. */
-.part-pane:is([data-layout="reading"], [data-layout="wide"])
-  > .part-bars
-  > .part-bar {
-  padding-inline: max(
-    var(--part-row-pad),
-    calc((100cqi - var(--part-measure)) / 2)
-  );
-}
-.part-pane:is([data-layout="reading"], [data-layout="wide"])
-  > .part-body
-  > .part-scroll
-  > .part-region {
-  --part-out-fill: var(--pad-row-x);
-  --part-out-edge: max(
-    var(--part-row-pad),
-    calc((100cqi - var(--part-measure)) / 2)
-  );
-}
-
 /* Pane `page`: a page, not a pane of cards: one centred column under a max
    width, on a wider side inset than `flow`'s and with its own block padding.
    All four numbers are the app's theme's (`--part-page-*`, the surface-parts
    token group), so a pane states only that it is a page. The max width is the
    column's BOX (its side inset included, as a hand-written
    `max-w-… px-…` column was): a pane narrower than it keeps the side inset
-   and nothing else. The mechanism is `reading`'s: the distance is stated
-   against the scroller's own width and computed on the region, once; the
-   `edge` is still the pane's, and the bars keep to the column. */
+   and nothing else. The distance is stated against the scroller's own width
+   (`cqi` of the body's scroller, the region's nearest container) and
+   computed on the region, once; the `edge` is still the pane's, so a Full
+   still reaches it. The bars are containers too, so a bar's column and the
+   body's are one: a bar's content keeps to the column, its hairline still on
+   the pane's edge. */
 .part-pane[data-layout="page"] {
   --part-block-start: var(--part-page-pad-top);
   --part-block-end: var(--part-page-pad-bottom);
@@ -448,8 +377,8 @@
   );
 }
 .part-pane[data-layout="page"] > .part-body > .part-scroll > .part-region {
-  /* As in `reading`: a row's fill starts one row pad out of the column, not
-     at the pane edge (the column's edge is not the pane's). */
+  /* The fill edge is one row pad out of the column, not the pane edge (the
+     column's edge is not the pane's). */
   --part-out-fill: var(--pad-row-x);
   --part-out-edge: max(
     var(--part-page-pad-x),
@@ -497,8 +426,7 @@
 /* A pane reserves no gutter in any layout, in the body or the bars: a pane
    today reserves none (`PaneScroll`), and neither does its header. With a
    classic scrollbar a scrolling pane's bars therefore run one scrollbar past
-   its body's edge, as its header does. A panel and a bounded card reserve
-   theirs. */
+   its body's edge, as its header does. A panel reserves its own. */
 .part-pane > .part-body > .part-scroll,
 .part-pane > .part-bars {
   scrollbar-gutter: auto;
@@ -513,241 +441,11 @@
   height: auto;
 }
 
-/* ── Placements ────────────────────────────────────────────────────── */
+/* ── In a body ─────────────────────────────────────────────────────── */
 
-/* On `fill`: the box steps out to the fill edge and pads back, so its content
-   is on `text` again. */
-.part-at-fill {
-  margin-inline: calc(-1 * var(--part-out-fill));
-  padding-inline: var(--part-out-fill);
-}
 /* On `edge`: the box steps out to the region's edge. */
 .part-at-edge {
   margin-inline: calc(-1 * var(--part-out-edge));
-}
-
-/* ── Content parts ─────────────────────────────────────────────────── */
-
-/* Section: a labelled group. It adds no inset, so sections nest for free. */
-.part-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--part-gap-tight);
-  min-width: 0;
-}
-.part-section-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-  min-height: 1.5rem;
-  color: var(--muted-foreground);
-}
-.part-section-label {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-.part-section-trigger {
-  text-align: start;
-  cursor: default;
-  color: inherit;
-}
-/* A folding section's moving box spans the region edge to edge and pads back
-   (the fold clips while it moves: a Row's fill or a Rule stepping out of a
-   box on `text` would be cut for the length of the tween). Its children are
-   on `text` again and step out as before. */
-.part-section-fold {
-  margin-inline: calc(-1 * var(--part-out-edge));
-  padding-inline: var(--part-out-edge);
-}
-.part-section-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--part-gap-tight);
-  min-width: 0;
-}
-
-/* Group: blocks that belong together, with no label, one tight step apart. */
-.part-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--part-gap-tight);
-  min-width: 0;
-}
-
-/* Head: a title line over an optional meta block, on `text`. */
-.part-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-md);
-  min-width: 0;
-}
-/* The lead is as wide as what it holds (a glyph, an avatar, a tile); the
-   title and the meta lines share the cell beside it, so they start on one
-   edge. */
-.part-head-icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-}
-.part-head-text {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--part-gap-tight);
-}
-.part-head-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-/* Pinned: a band that pins to the top of the body it scrolls in. Its box is
-   on `edge` and pads back, so it masks edge to edge and its content is on
-   `text`; a Row or a Rule inside it steps out as in the body. The region is a
-   box inside the scroller, so the band pins at the scroller's top with no
-   offset, the region's own block padding scrolled away above it. */
-.part-pinned {
-  flex: none;
-  min-width: 0;
-  margin-inline: calc(-1 * var(--part-out-edge));
-  padding-inline: var(--part-out-edge);
-  padding-block: var(--part-gap-tight);
-}
-
-/* Rows: a group of rows, no gap between them. With `lead`, every row keeps a
-   lead cell of one width, and the group publishes the row-local `label` edge:
-   the distance from `text` to where a row's label starts. */
-.part-rows {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  --part-lead: 0px;
-}
-.part-rows[data-lead] {
-  --part-lead: calc(1rem + var(--space-sm));
-}
-
-/* Row: its box on `fill`, its content on `text`. The width is stated: a row
-   is often a `<button>`, which shrinks to its content wherever its parent is
-   not a stretching flex column (a plain block wrapper, a windowed row's
-   positioned box). */
-.part-row {
-  box-sizing: border-box;
-  width: calc(100% + 2 * var(--part-out-fill));
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  min-width: 0;
-  min-height: 1.75rem;
-  padding-block: var(--pad-row-y);
-  border-radius: calc(var(--radius) * 0.8);
-  text-align: start;
-  cursor: default;
-  color: inherit;
-}
-/* The fills follow the surface the row is on (ui-kit theme: `--hover-fill`,
-   `--selected-fill`), like every menu row. */
-.part-row:is(button):hover,
-.part-row:is(button):focus-visible {
-  background: var(--hover-fill);
-  outline: none;
-}
-.part-row[aria-current="true"] {
-  background: var(--selected-fill);
-}
-.part-row-lead {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1rem;
-}
-.part-row-label {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.part-row-trail {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  color: var(--muted-foreground);
-}
-
-/* Disclosure: a row that opens a body on the row's `label` edge. The body
-   pads to `label`, so it is a padder like any other: nothing inside steps
-   out of it. */
-.part-disclosure {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  --part-lead: calc(1rem + var(--space-sm));
-}
-.part-on-label {
-  padding-inline-start: var(--part-lead, 0px);
-  --part-out-fill: 0px;
-  --part-out-edge: 0px;
-  --part-owed: 0px;
-  min-width: 0;
-}
-.part-disclosure-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--part-gap-tight);
-  padding-block: var(--part-gap-tight);
-}
-
-/* Facts: a key/value list, label and value on `text`. With `ruled`, each
-   item's box is on `edge` (its hairline spans the region) and pads back, so
-   label and value stay on `text`. */
-.part-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  min-width: 0;
-}
-.part-fact {
-  display: grid;
-  grid-template-columns: minmax(5rem, 30%) minmax(0, 1fr);
-  column-gap: var(--space-md);
-  min-width: 0;
-}
-.part-fact > dt {
-  color: var(--muted-foreground);
-  min-width: 0;
-}
-.part-fact > dd {
-  margin: 0;
-  min-width: 0;
-}
-.part-facts[data-ruled] {
-  gap: 0;
-}
-.part-facts[data-ruled] > .part-fact {
-  margin-inline: calc(-1 * var(--part-out-edge));
-  padding-inline: var(--part-out-edge);
-  padding-block: var(--space-sm);
-}
-.part-facts[data-ruled] > .part-fact + .part-fact {
-  border-top-width: 1px;
-  border-top-style: solid;
-  border-top-color: var(--border);
-}
-
-/* Rule: a hairline on `edge`. */
-.part-rule {
-  flex: none;
-  height: 0;
-  border-top-width: 1px;
-  border-top-style: solid;
-  border-top-color: var(--border);
 }
 
 /* Full: a block on `edge`. Inside it the surface has applied nothing, which
@@ -775,25 +473,7 @@
   --part-out-edge: 0px;
 }
 
-/* Strip: one line that scrolls sideways edge to edge, its content starting
-   and ending on `text`. A scroller, so nothing inside it steps out. */
-.part-strip {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-inline: var(--part-out-edge);
-}
-.part-strip > * {
-  flex: none;
-  --part-out-fill: 0px;
-  --part-out-edge: 0px;
-}
-
-/* State: text standing in for content, on `text`; or centred in its box. */
+/* State: text standing in for content, on `text`. */
 .part-state {
   display: flex;
   flex-direction: column;
@@ -805,198 +485,4 @@
      in every layout, and a pane need not change `layout` to show one. */
   padding-inline: var(--part-owed);
   color: var(--muted-foreground);
-}
-.part-state[data-tone="error"] {
-  color: var(--destructive);
-}
-.part-state[data-centred] {
-  flex: 1 1 auto;
-  /* In a `fill` body (a block of the scroller's height) there is no flex
-     column to grow in: the state is as tall as the body. */
-  box-sizing: border-box;
-  min-height: 100%;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding-block: var(--space-xl);
-}
-
-/* Callout: a toned box on `text`. Its own padding makes it a padder. */
-.part-callout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-sm) var(--space-md);
-  --part-out-fill: 0px;
-  --part-out-edge: 0px;
-  /* A part that pads has paid: nothing inside it owes the surface's inset. */
-  --part-owed: 0px;
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--border);
-  border-radius: calc(var(--radius) * 0.8);
-  background: var(--muted);
-}
-.part-callout[data-tone="info"] {
-  border-color: color-mix(in srgb, var(--info) 40%, transparent);
-  background: color-mix(in srgb, var(--info) 10%, transparent);
-}
-.part-callout[data-tone="warning"] {
-  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
-}
-.part-callout[data-tone="error"] {
-  border-color: color-mix(in srgb, var(--destructive) 40%, transparent);
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
-}
-.part-callout[data-tone="success"] {
-  border-color: color-mix(in srgb, var(--success) 40%, transparent);
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-}
-/* The icon and the body are one cell that never wraps, so every line of the
-   body starts past the icon however narrow the callout; only the actions
-   move, under that cell. The icon keeps the first line's height. */
-.part-callout-main {
-  flex: 1 1 12rem;
-  min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-.part-callout-icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-  min-height: 1.25rem;
-}
-.part-callout-body {
-  flex: 1 1 0;
-  min-width: 0;
-}
-/* Several actions wrap, and drop under the body when the two do not fit on
-   a line. */
-.part-callout-actions {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-/* Option: a bordered, multi-line choice row, its box on `text`. */
-.part-option {
-  box-sizing: border-box;
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  min-width: 0;
-  padding: var(--space-sm) var(--space-md);
-  --part-out-fill: 0px;
-  --part-out-edge: 0px;
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--border);
-  border-radius: calc(var(--radius) * 0.8);
-  margin-block: var(--space-2xs);
-  text-align: start;
-  cursor: default;
-  color: inherit;
-}
-.part-option:hover,
-.part-option:focus-visible {
-  background: var(--hover-fill);
-  outline: none;
-}
-.part-option[aria-checked="true"] {
-  border-color: var(--primary);
-}
-.part-option-body {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-.part-option-trail {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-/* Timeline: steps or events on a node rail. The rail's column is the lead
-   cell, so every item's content is on the `label` edge. */
-.part-timeline {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  --part-lead: calc(1rem + var(--space-sm));
-}
-.part-timeline-item {
-  display: flex;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-.part-timeline-rail {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 1rem;
-}
-.part-timeline-node {
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-block: 0.375rem;
-  border-radius: 9999px;
-  border-width: 1px;
-  border-style: solid;
-  border-color: var(--muted-foreground);
-  background: var(--background);
-}
-.part-timeline-item[data-state="done"] .part-timeline-node {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-.part-timeline-item[data-state="active"] .part-timeline-node {
-  border-color: var(--primary);
-}
-.part-timeline-line {
-  flex: 1 1 auto;
-  width: 0;
-  border-left-width: 1px;
-  border-left-style: solid;
-  border-left-color: var(--border);
-}
-.part-timeline-item:last-child .part-timeline-line {
-  visibility: hidden;
-}
-.part-timeline-body {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  padding-block-end: var(--space-md);
-  --part-out-fill: 0px;
-  --part-out-edge: 0px;
-  --part-owed: 0px;
-}
-.part-timeline-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-.part-timeline-title {
-  flex: 1 1 0;
-  min-width: 0;
 }

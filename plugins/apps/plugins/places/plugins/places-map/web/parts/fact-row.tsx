@@ -4,12 +4,10 @@ import { Stack } from "@plugins/primitives/plugins/css/plugins/spacing/web";
 
 // Local part `FactRow` (surface parts, kind "local-part").
 //
-// Why no shared part fits: a fact of a place card is a ruled row led by an
-// icon, as tall as a control, holding rich content (two lines, a link) and an
-// action at its end; one of them folds out a body under its text. `Part.Facts`
-// is label / value text with no lead and no action; `Part.Rows` are
-// single-line, unruled and 28px; `Part.Disclosure` puts its chevron in the
-// lead cell, where these rows keep their icon.
+// What it is: a fact of a place card, a ruled row led by an icon, as tall as
+// a control, holding rich content (two lines, a link) and an action at its
+// end; one of them folds out a body under its text. Content of the app's
+// own: the surface parts hold no content parts.
 
 /** One ruled fact row: its cells in a line (an icon, the fact, an action). */
 export function FactRow({ children }: { children: ReactNode }): ReactNode {

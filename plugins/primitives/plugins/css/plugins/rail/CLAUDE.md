@@ -1,5 +1,16 @@
 # rail
 
+> **For primitives only.** The rail is what the shared primitives
+> (`plugins/primitives`, `plugins/ui`) are built on: the overlay hosts, the
+> sidebar, DataView, DataTable, `Loading`, `Placeholder`, and the surface
+> parts, which publish it for them. **Feature code writes no `rail-*` class**
+> (lint `surface-parts/no-spacing-in-feature`) **and reads no `--rail-*`
+> variable** (none does today; nothing checks it): it states a surface
+> ([`surface-parts`](../surface-parts/CLAUDE.md): `<PaneChrome layout>`,
+> `Part.Panel`, `Part.Card`) and the surface owns the edge. The few `rail-*`
+> tokens still in feature code are debt, not precedent. Read on only when
+> writing or debugging a primitive.
+
 Padding is not decoration. **Applying padding is the act of opening a region** —
 declaring where the things inside you start. A box either opens a region, or it
 lives in one somebody else opened and does nothing at all.

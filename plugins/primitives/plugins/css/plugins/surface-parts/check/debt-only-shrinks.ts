@@ -159,7 +159,7 @@ export const debtOnlyShrinks: Check = {
       return {
         ok: false,
         message: `${added.length} exemption(s) from the surface-parts spacing rules cover what the merge base ${base.slice(0, 10)} did not exempt:\n    ${added.map(describeExemption).join("\n    ")}`,
-        hint: 'These exemptions only shrink: an entry may be narrowed or deleted, never added or widened. New feature code states no inset: build it from surface parts, or declare the one component that needs its own spacing a local part (`kind: "local-part"`, `part: "<Name>"`, its file) in the plugin\'s exempt/index.ts. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.',
+        hint: 'These exemptions only shrink: an entry may be narrowed or deleted, never added or widened. New feature code states no inset: put it in a surface (PaneChrome layout, Part.Panel, Part.Card), or declare the one component that needs its own spacing a local part (`kind: "local-part"`, `part: "<Name>"`, its file) in the plugin\'s exempt/index.ts. See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.',
       };
     } finally {
       await rm(dir, { recursive: true, force: true });

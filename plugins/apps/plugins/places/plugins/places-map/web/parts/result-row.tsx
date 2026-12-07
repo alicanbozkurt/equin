@@ -5,11 +5,11 @@ import { cn } from "@plugins/primitives/plugins/css/plugins/ui-kit/web";
 
 // Local part `ResultRow` (surface parts, kind "local-part").
 //
-// Why no shared part fits: a search hit or a pick is a row of several lines
-// (a thumbnail beside a name, facts, a note, a Save button) whose fill is
-// lit by a hover LINKED with its pin on the map, not only by the pointer on
-// it, and which holds controls of its own. `Part.Row` is one line of text
-// with a fill of its own; `Part.Option` is a bordered choice.
+// What it is: a search hit or a pick, a row of several lines (a thumbnail
+// beside a name, facts, a note, a Save button) whose fill is lit by a hover
+// LINKED with its pin on the map, not only by the pointer on it, and which
+// holds controls of its own. Content of the app's own: the surface parts
+// hold no content parts.
 
 interface ResultRowProps {
   /** Lit: the pointer is on it, or on its pin. */

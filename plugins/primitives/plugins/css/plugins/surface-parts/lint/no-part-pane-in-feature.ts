@@ -28,7 +28,7 @@ export default createRule({
     schema: [],
     messages: {
       partPane:
-        '`<Part.Pane>` is rendered by `PaneChrome`: write `<PaneChrome pane={…} layout="flow | reading | wide | fill" toolbar footer>` ' +
+        '`<Part.Pane>` is rendered by `PaneChrome`: write `<PaneChrome pane={…} layout="flow | page | fill" toolbar footer>` ' +
         "and put the body's content in it (a state in place of the whole body goes in a `<Part.StandIn>`). " +
         "A hand-written one is a second scroller inside the pane's own. " +
         "See plugins/primitives/plugins/css/plugins/surface-parts/CLAUDE.md.",
